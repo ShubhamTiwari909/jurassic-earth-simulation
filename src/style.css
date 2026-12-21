@@ -200,3 +200,132 @@ output:empty {
     margin-left: 0;
   }
 }
+canvas,
+#walk {
+  touch-action: none;
+}
+#walk:not([hidden]) {
+  position: fixed;
+  z-index: 2;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  left: max(26px, env(safe-area-inset-left));
+  display: grid;
+  place-items: center;
+  width: clamp(96px, 25vw, 122px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #ffffff80;
+  background: #04161852;
+  user-select: none;
+}
+#walk div {
+  width: 36%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff9;
+  border: 1px solid white;
+  pointer-events: none;
+}
+#progress {
+  border-top: 1px solid #fff4;
+  margin-top: 12px;
+  padding-top: 8px;
+}
+#progress span {
+  font-size: 12px;
+  display: block;
+  margin: 3px 4px 7px;
+}
+.paused footer {
+  position: static;
+  flex-wrap: wrap;
+}
+@media (any-pointer: coarse), (max-width: 600px) {
+  body {
+    overscroll-behavior: none;
+  }
+  main {
+    padding: max(20px, env(safe-area-inset-top)) 5vw
+      max(24px, env(safe-area-inset-bottom));
+  }
+  header {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    gap: 9px;
+  }
+  header svg {
+    width: 34px;
+  }
+  small {
+    font-size: 10px;
+    letter-spacing: 1.8px;
+  }
+  footer {
+    position: static;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  #quality {
+    margin-left: 0;
+  }
+  footer span {
+    width: 100%;
+    line-height: 1.5;
+  }
+  aside {
+    top: max(14px, env(safe-area-inset-top));
+    left: max(14px, env(safe-area-inset-left));
+  }
+  aside button,
+  #map button,
+  footer button,
+  header button {
+    min-height: 44px;
+  }
+  output {
+    bottom: auto;
+    top: 16%;
+    font-size: 13px;
+    width: max-content;
+    max-width: 90vw;
+    pointer-events: none;
+  }
+  #tabs {
+    gap: 15px;
+    font-size: 14px;
+  }
+  .paused h1 {
+    font-size: 46px;
+    margin: 14px 0;
+  }
+  .paused section {
+    margin: 3vh 0;
+  }
+  #map {
+    margin-top: 12px;
+  }
+  #map button {
+    margin: 2px;
+  }
+  #go {
+    margin-top: 18px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  section {
+    margin: 12px 0;
+  }
+  h1 {
+    font-size: 52px;
+    margin: 10px 0;
+  }
+  footer {
+    width: 42vw;
+    position: absolute;
+    right: 3vw;
+    bottom: 8vh;
+  }
+  .paused footer {
+    width: auto;
+  }
+}

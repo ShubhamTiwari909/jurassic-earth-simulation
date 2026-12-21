@@ -1,4 +1,4 @@
-import { library, towerLot } from "./architecture";
+import { readingRoomMaterial, library, towerLot } from "./architecture";
 import { facade } from "./facade";
 import * as T from "three";
 import type { Block, World } from "./types";
@@ -71,6 +71,7 @@ export function create(scene: T.Scene): World {
     simple = bladeGeometry(true);
   const prototypes: Record<string, [T.BufferGeometry, T.Material]> = {
     box: [box, solid],
+    interior: [box, readingRoomMaterial()],
     sign: [new T.PlaneGeometry(), sign],
     round: [round, solid],
     wall: [box, tower],

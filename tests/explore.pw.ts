@@ -47,7 +47,7 @@ test("entry, saved movement, landmarks and repeated passage", async ({
   await page.waitForFunction(() => !!(window as any).diagnostics, undefined, {
     polling: 100,
   });
-  await click("#city");
+  expect((await info()).id).toBe("city");
   expect((await info()).z).toBeCloseTo(z);
   await click("#earth");
   let retained = 0;

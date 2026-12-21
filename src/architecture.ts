@@ -1,3 +1,50 @@
+import * as T from "three";
+// Room-local shading for the fixed shelf lights, pendant pools and joinery.
+// Keeps dozens of light fittings in one batch without extra shadow maps.
+export function readingRoomMaterial() {
+  const mat = new T.MeshStandardMaterial({ roughness: 0.54 });
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader =
+      "varying vec3 room;\n" +
+      s.vertexShader.replace(
+        "#include <begin_vertex>",
+        `
+ #include <begin_vertex>
+ room=(instanceMatrix*vec4(position,1.)).xyz-vec3(33.,0.,-33.);
+ `,
+      );
+    s.fragmentShader =
+      "varying vec3 room;\n" +
+      s.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+ #include <color_fragment>
+ vec3 local=vec3(abs(room.x),room.y,room.z);
+ vec2 desk=vec2(local.x-5.,abs(local.z+1.)-4.);
+ float pool=exp(-.37*dot(desk,desk));
+ float shelf=exp(-1.45*abs(local.z+9.38))*smoothstep(1.5,2.,local.x);
+ float spill=exp(-.4*abs(local.z+10.))*(.18+1.5*pow(max(0.,cos(local.x*1.52)),5.));
+ float lightGain=.23+.74*pool+shelf*(.3+.55*fract(local.y/.54))+.5*spill;
+ if(room.y<.024){
+ vec2 q=room.xz/vec2(.22,1.86);
+ q.y+=.37*floor(q.x);
+ vec2 edge=abs(fract(q)-.5);
+ vec2 seam=smoothstep(vec2(.49)-fwidth(q)*.5,vec2(.5),edge);
+ float oak=fract(sin(dot(floor(q),vec2(23.4,53.1)))*7243.);
+ float grain=sin(room.x*273.+1.5*sin(room.x*48.+room.z*2.));
+ diffuseColor.rgb*=vec3(1.12,.86,.61)*(.8+.35*oak+.07*grain)*(1.-.27*max(seam.x,seam.y));
+ float contact=length(max(abs(desk)-vec2(1.68,1.54),0.));
+ float shade=.46+.54*smoothstep(.0,.92,contact);
+ shade*=.45+.55*smoothstep(-9.6,-8.32,room.z);
+ diffuseColor.rgb*=shade;
+ lightGain*=shade;
+ }
+ totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.78,.52)*lightGain;
+ `,
+      );
+  };
+  return mat;
+}
 // Builders write into the parent tile's shared instance batches.
 type Put = (
   kind: string,
@@ -212,7 +259,7 @@ export function library(put: Put, block: Block) {
     d: number,
     kind = "box",
   ) {
-    put(kind, c, X + x, y, Z + z, w, h, d);
+    put(kind === "box" ? "interior" : kind, c, X + x, y, Z + z, w, h, d);
   }
   function solid(
     c: number,
@@ -228,7 +275,43 @@ export function library(put: Put, block: Block) {
   }
   const width = 26;
   // Limestone podium and projecting copper fascia.
-  part(0x978776, 0, 0.009, 0, width, 0.018, 22);
+  for (let i = 0; i < 11; i++)
+    part(0xc0a584, 0, 0.009, i * 2 - 10, width, 0.018, 2);
+  // Bronze inlaid compass rose on a fluted walnut screen.
+  for (let j = -32; j <= 32; j++)
+    part(0x965731, j * 0.39, 4.1, -10.52, 0.077, 7.4, 0.14);
+  for (let n = 0; n < 48; n++) {
+    const a = (n * Math.PI) / 24;
+    const radius = 1.39;
+    put(
+      "interior",
+      bronze,
+      X + radius * Math.sin(a),
+      4.15 + radius * Math.cos(a),
+      Z - 10.06,
+      0.19,
+      0.075,
+      0.2,
+      0,
+      -a,
+    );
+    if (n % 3 === 0)
+      put(
+        "light",
+        light,
+        X + 1.23 * Math.sin(a),
+        4.15 + 1.23 * Math.cos(a),
+        Z - 10,
+        0.034,
+        n % 12 === 0 ? 0.25 : 0.095,
+        0.08,
+        0,
+        -a,
+      );
+  }
+  put("interior", bronze, X, 4.15, Z - 10, 0.83, 0.83, 0.13, 0, 0.785);
+  part(light, 0, 4.15, -9.9, 0.06, 2.5, 0.04, "light");
+  part(light, 0, 4.15, -9.9, 1.78, 0.06, 0.04, "light");
   part(steel, 0, 8.1, 0, 28, 0.65, 24);
   part(stone, 0, 8.58, 0, 28.6, 0.44, 24.6);
   part(bronze, 0, 7.86, 0, 28.2, 0.22, 24.2);
@@ -279,12 +362,28 @@ export function library(put: Put, block: Block) {
     for (let j = 0; j < 6; j++)
       part(bronze, s * (1.84 + j * 2.08), 2.3, -9.34, 0.08, 4.6, 0.2);
     for (const z of [-5, 3]) {
-      solid(steel, s * 5, z, 2.9, 0.72, 0.85);
+      block(X + s * 5, Z + z, 3.6, 1.32);
+      for (const leg of [-1, 1]) {
+        part(steel, s * 5 + leg * 1.42, 0.38, z, 0.12, 0.72, 1.05);
+        part(0xdac29b, s * 5 + leg * 0.93, 0.846, z, 0.44, 0.035, 0.29);
+        part(0x305466, s * 5 + leg * 0.93, 0.87, z, 0.46, 0.02, 0.3);
+      }
+      part(bronze, s * 5, 0.68, z, 3.52, 0.09, 1.1);
       part(oak, s * 5, 0.77, z, 3.6, 0.1, 1.32);
       part(light, s * 5, 2.8, z, 3, 0.11, 0.12, "light");
       for (const t of [-1, 1]) {
         part(steel, s * 5 + t, 5.18, z, 0.025, 4.72, 0.025);
-        solid(0x466464, s * 5, z + t * 1.21, 3.25, 0.48, 0.55);
+        solid(0x334340, s * 5, z + t * 1.21, 3, 0.31, 0.45);
+        for (let k = -1; k <= 1; k++)
+          part(
+            0x648481,
+            s * 5 + 1.08 * k,
+            0.405,
+            z + t * 1.21,
+            1.05,
+            0.16,
+            0.56,
+          );
         part(0x37535a, s * 5, 0.7, z + t * 1.48, 3.25, 0.54, 0.1);
       }
     }
@@ -292,8 +391,8 @@ export function library(put: Put, block: Block) {
   }
   part(steel, 0, 4, 12.3, 9, 0.26, 3.1);
   part(light, 0, 3.84, 13.65, 8.7, 0.05, 0.08, "light");
-  part(bronze, 0, 4.69, 11.35, 8.8, 1.18, 0.23);
-  part(0xffffff, 0, 4.69, 11.48, 8.7, 1.14, 0.01, "sign");
+  part(bronze, 0, 4.69, 13.69, 8.8, 1.18, 0.23);
+  part(0xffffff, 0, 4.69, 13.82, 8.7, 1.14, 0.01, "sign");
   // Set-back glazed stacks, rooftop screened mechanical plant.
   for (let i = 0; i < 3; i++) {
     const W = 24 - i * 4;

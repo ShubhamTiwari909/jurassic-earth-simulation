@@ -27,3 +27,7 @@ Next.js 16 App Router, React 19 and Zustand now host the TypeScript simulation. 
 ## Architecture and ecosystems
 
 Added stepped towers, an enterable library, a rebuilt rail exchange, crowd spacing, a reactive herd, stratified gorge walls, waterfall sheets, changing skies and rain. Chromium rendered both worlds, station, city street, library, gorge and shower. First screenshots exposed a canopy/sign overlap and flat reading-room lighting. Type checking and 13 tests passed, including three obstacle-aware route tests in src/routes.test.ts. Next work covers visual fixes, saving and touch controls.
+
+## Local progress and mobile controls
+
+Added browser-session metadata to the existing per-world saves, automatic active refresh, reset position, a storage warning, and independent walk/look touch gestures. Playwright exercised both worlds, multi-touch, rotation and reset. Rechecked the landscape frame after waiting for resize. The library now has warm shelf lighting, oak flooring and an unobstructed sign. Day/night stills verified in Chromium. Real phone testing pending.

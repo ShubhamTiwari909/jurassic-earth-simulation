@@ -7,8 +7,18 @@ import type { mount } from "./main";
 
 export default function Explorer() {
   const [store] = useState(createUI);
-  const { id, started, playing, low, reduced, sound, ready, error } =
-    useStore(store);
+  const {
+    id,
+    started,
+    playing,
+    low,
+    reduced,
+    sound,
+    ready,
+    error,
+    touch,
+    storage,
+  } = useStore(store);
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<ReturnType<typeof mount> | null>(null);
   useEffect(() => {
@@ -87,9 +97,22 @@ export default function Explorer() {
                   {name}
                 </button>
               ))}
-              <button onClick={() => engine.current?.reset()}>
-                Reset world
-              </button>
+              <div id="progress">
+                <span role="status">
+                  {storage
+                    ? "Autosaved in this browser"
+                    : "Storage unavailable · session only"}
+                </span>
+                <button
+                  id="reset-position"
+                  onClick={() => engine.current?.resetPosition()}
+                >
+                  Reset position
+                </button>
+                <button onClick={() => engine.current?.reset()}>
+                  Reset world
+                </button>
+              </div>
             </div>
           )}
           {error ? (
@@ -105,10 +128,16 @@ export default function Explorer() {
           )}
         </section>
         <footer>
-          <span>
-            W A S D &nbsp; Move　 /　 Mouse or arrows &nbsp; Look　 /　 Shift
-            &nbsp; Brisk walk　 /　 Esc &nbsp; Menu
-          </span>
+          {touch ? (
+            <span>
+              Left stick to walk · Push fully to hurry · Swipe to look
+            </span>
+          ) : (
+            <span>
+              W A S D &nbsp; Move　 /　 Mouse or arrows &nbsp; Look　 /　 Shift
+              &nbsp; Brisk walk　 /　 Esc &nbsp; Menu
+            </span>
+          )}
           <button id="quality" onClick={() => engine.current?.quality()}>
             {low ? "Low" : "High"}
           </button>
@@ -118,11 +147,18 @@ export default function Explorer() {
         </footer>
       </main>
       <aside hidden={!playing}>
-        <button id="menu" onClick={() => engine.current?.pause()}>
+        <button
+          aria-label="Open exploration menu"
+          id="menu"
+          onClick={() => engine.current?.pause()}
+        >
           ☰
         </button>{" "}
         <span />
       </aside>
+      <div id="walk" aria-label="Walk" hidden={!playing || !touch}>
+        <div />
+      </div>
       <output />
       <div id="veil" />
     </div>

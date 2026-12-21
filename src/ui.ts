@@ -4,6 +4,8 @@ export const createUI = () =>
   createStore(() => ({
     id: "earth" as Id,
     started: false,
+    touch: false,
+    storage: true,
     playing: false,
     low: false,
     sound: false,

@@ -1,3 +1,5 @@
+import { lastVisit, persist } from "./progress";
+import { touchControls } from "./controls";
 import type { createUI } from "./ui";
 import * as T from "three";
 import { runtime } from "./runtime";
@@ -13,7 +15,19 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     veil = host.querySelector<HTMLElement>("#veil")!,
     clock = host.querySelector("aside span")!;
   const params = new URLSearchParams(location.search);
-  const lowStart = params.get("quality") === "low";
+  const touch =
+    matchMedia("(any-pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+  const lowStart =
+    params.get("quality") === "low" ||
+    (touch && params.get("quality") !== "high");
+  const visit = lastVisit(
+    params.get("world"),
+    (
+      performance.getEntriesByType("navigation")[0] as
+        PerformanceNavigationTiming | undefined
+    )?.type === "reload",
+  );
+  ui.setState({ touch });
   const renderer = new T.WebGLRenderer({
     antialias: !lowStart,
     powerPreference: "high-performance",
@@ -24,9 +38,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   const canvas = renderer.domElement;
   host.append(canvas);
   const camera = new T.PerspectiveCamera(67, 1, 0.18, 2500);
-  let id: Id = params.get("world") === "city" ? "city" : "earth",
-    playing = false,
-    started = false,
+  let id: Id = visit.id,
+    playing = visit.playing,
+    started = visit.started,
     busy = false,
     low = lowStart,
     reduced = matchMedia("(prefers-reduced-motion:reduce)").matches,
@@ -40,6 +54,20 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     phase = 0,
     preview = 0;
   const keys = new Set<string>();
+  const controls = touchControls(
+    host.querySelector<HTMLElement>("#walk")!,
+    canvas,
+    signal,
+    (dx, dy) => {
+      if (!playing || busy) return;
+      p.yaw -= dx * 0.005;
+      p.pitch = clamp(p.pitch - dy * 0.005);
+    },
+  );
+  function release() {
+    keys.clear();
+    controls.reset();
+  }
   let arrived = false;
   let staging: ReturnType<typeof runtime> | undefined;
   function cancelStage() {
@@ -68,15 +96,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   window.addEventListener("resize", resize, { signal });
   function save() {
     if (!started) return;
-    try {
-      localStorage.setItem(
-        "wb-" + id,
-        JSON.stringify({
-          version: 1,
-          p: Math.abs(p.x) < 3 && Math.abs(p.z + 32) < 3 ? { ...p, z: -27 } : p,
-        }),
-      );
-    } catch {}
+    const available = persist(id, p, playing);
+    if (available !== ui.getState().storage)
+      ui.setState({ storage: available });
   }
   function read(i: Id) {
     try {
@@ -113,10 +135,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       env.land(p);
       y = height(id, p.x, p.z);
       vy = speed = 0;
-      keys.clear();
+      release();
       draw();
       if (old.env !== env) old.env?.dispose();
       menu();
+      save();
       return true;
     } catch (e) {
       console.error(e);
@@ -137,7 +160,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     if (busy) return;
     playing = false;
     locked = false;
-    keys.clear();
+    release();
     document.exitPointerLock?.();
 
     msg.textContent = "";
@@ -145,6 +168,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     menu();
   }
   function lock() {
+    if (touch) return;
     try {
       canvas.requestPointerLock?.()?.catch(() => {});
     } catch {}
@@ -155,12 +179,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     started = playing = true;
     menu();
     msg.textContent = "";
+    save();
     lock();
   }
   const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
   async function cross() {
     busy = true;
-    keys.clear();
+    release();
     const next = worlds[id].exit;
     save();
     veil.style.opacity = reduced ? "0" : "1";
@@ -203,12 +228,22 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   window.addEventListener(
     "blur",
     () => {
-      keys.clear();
+      release();
       save();
     },
     { signal },
   );
   window.addEventListener("pagehide", save, { signal });
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.hidden) {
+        release();
+        save();
+      }
+    },
+    { signal },
+  );
   const clamp = (n: number) => Math.max(-1.48, Math.min(1.48, n));
   window.addEventListener(
     "mousemove",
@@ -229,10 +264,20 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     p.time += dt;
     p.yaw += (key("ArrowLeft") - key("ArrowRight")) * dt * 1.6;
     p.pitch = clamp(p.pitch + (key("ArrowUp") - key("ArrowDown")) * dt);
-    const f = key("KeyW") - key("KeyS"),
-      r = key("KeyD") - key("KeyA"),
+    const f = key("KeyW") - key("KeyS") + controls.movement.forward,
+      r = key("KeyD") - key("KeyA") + controls.movement.right,
       len = Math.hypot(f, r);
-    speed = len ? (key("ShiftLeft") || key("ShiftRight") ? 3.8 : 1.5) : 0;
+    const analog = Math.hypot(
+      controls.movement.forward,
+      controls.movement.right,
+    );
+    speed = !len
+      ? 0
+      : analog > 0
+        ? analog * (analog > 0.88 ? 3.8 : 1.7)
+        : key("ShiftLeft") || key("ShiftRight")
+          ? 3.8
+          : 1.5;
     const d = (dt * speed) / (len || 1),
       c = Math.cos(p.yaw),
       s = Math.sin(p.yaw);
@@ -266,7 +311,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         elapsed -= 1 / 60;
       }
       if (busy) return;
-      if (now - saved > 3000) {
+      if (now - saved > 1500) {
         save();
         saved = now;
       }
@@ -305,7 +350,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       frames,
     }),
   });
-  if (change(id, read(id))) renderer.setAnimationLoop(frame);
+  if (change(id, read(id)) || change(id, initial()))
+    renderer.setAnimationLoop(frame);
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     pause();
@@ -337,6 +383,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         })
       )
         play();
+    },
+    resetPosition() {
+      change(id, { ...initial(), time: p.time });
     },
     reset() {
       change(id, initial());
