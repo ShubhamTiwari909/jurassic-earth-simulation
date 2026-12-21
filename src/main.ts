@@ -86,6 +86,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     },
   );
   function release() {
+    env?.physics?.stop();
     keys.clear();
     controls.reset();
   }
@@ -205,7 +206,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   }
   function play() {
     if (lost) return;
-    if (!started) p.time += preview;
+    if (!started) {
+      p.time += preview;
+      env.physics?.reset(p, env.blocks);
+    }
     preview = 0;
     started = playing = true;
     last = performance.now();
@@ -258,6 +262,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     y = p.deck === undefined ? 0 : platformHeight;
     vy = speed = 0;
     env.stream(p.x, p.z, low);
+    env.physics?.reset(p, env.blocks);
     save();
     refreshRide();
   }
@@ -355,14 +360,20 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     const d = (dt * speed) / (len || 1),
       c = Math.cos(p.yaw),
       s = Math.sin(p.yaw);
-    if (p.deck !== undefined) {
-      moveDeck(p, d * (r * c - f * s), d * (-r * s - f * c), dt);
-      if (p.deck === "train") speed = 0;
-      phase += speed * dt * 4;
+    const x = p.x,
+      z = p.z,
+      dx = d * (r * c - f * s),
+      dz = d * (-r * s - f * c);
+    if (p.deck === "train") {
+      moveDeck(p, 0, 0, dt);
+      speed = 0;
       return;
     }
-    move(id, p, d * (r * c - f * s), d * (-r * s - f * c), env.blocks);
+    if (env.physics) env.physics.step(p, dx, dz, dt, env.blocks);
+    else move(id, p, dx, dz, env.blocks);
+    speed = Math.hypot(p.x - x, p.z - z) / dt;
     phase += speed * dt * 4;
+    if (p.deck !== undefined) return;
     vy -= 9.81 * dt;
     y += vy * dt;
     const floor = height(id, p.x, p.z);
@@ -433,6 +444,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       lost,
       rendered,
       cells: env.cells,
+      pedestrians: env.physics?.snapshot(),
       ...renderer.info.memory,
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,

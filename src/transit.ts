@@ -84,7 +84,80 @@ export function walker(i: number, t: number, x: number, z: number) {
   };
 }
 
-export function create(scene: Scene): World {
+// The renderer and solver share one timetable and a persistent traveler ID.
+export type Pedestrian = {
+  id: number;
+  deck: number | undefined;
+  x: number;
+  z: number;
+  yaw: number;
+  phase: number;
+  speed: number;
+};
+export function pedestrians(
+  t: number,
+  x: number,
+  z: number,
+  range: number,
+  deck?: number | "train",
+) {
+  const list: Pedestrian[] = [];
+  for (let i = 0; i < 18; i++) {
+    const w = walker(i, t, deck === undefined ? x : Infinity, z);
+    if (Math.hypot(w.x - x, w.z - z) < range)
+      list.push({
+        ...w,
+        id: i,
+        deck: undefined,
+        speed: i < 10 ? 1.27 : 1.35,
+      });
+  }
+  const { segment, local } = schedule(t);
+  for (let i = 0; i < 12; i++) {
+    const station = i % 2,
+      sign = station ? -1 : 1,
+      boarding = i % 4 < 2;
+    const progress =
+      station === segment ? clamp((local - (boarding ? 6 : 2)) / 4) : 0;
+    const r = boarding ? 1 - progress : progress;
+    if (r === 0) continue;
+    // Three groups rotate between the train and the two stations. Once the
+    // train departs, arrivals walk over to the queue for the next service.
+    const group =
+      (Math.floor(t / period) + (station !== segment ? 2 : boarding ? 1 : 0)) %
+      3;
+    const rejoin = boarding ? 0 : clamp((local - 12) / 3);
+    const crossing = rejoin > 0 && rejoin < 1;
+    const px =
+      station * 500 +
+      (Math.floor(i / 4) - 1) * 11 +
+      (boarding ? -1 : 1) * (0.4 + 0.5 * r) -
+      1.8 * rejoin;
+    const pz = (station ? -600 : -100) + sign * r * 5.5;
+    if (Math.hypot(px - x, pz - z) >= range) continue;
+    list.push({
+      id: 18 + Math.floor(i / 4) * 3 + group,
+      deck: station,
+      x: px,
+      z: pz,
+      yaw: crossing
+        ? Math.PI
+        : (sign * (boarding || rejoin === 1 ? 1 : -1) * Math.PI) / 2,
+      phase: crossing
+        ? rejoin * 2 * Math.PI
+        : r < 1
+          ? progress * 8 * Math.PI
+          : 0,
+      speed: crossing ? 0.6 : r < 1 ? 1.375 : 0,
+    });
+  }
+  return list;
+}
+
+export function create(
+  scene: Scene,
+  physics?: import("./physics").CityPhysics,
+): World {
   const group = new Group();
   scene.add(group);
   const boxes = new BoxGeometry(),
@@ -373,8 +446,10 @@ export function create(scene: Scene): World {
     z: number,
     a: number,
     phase: number,
+    speed: number,
   ) {
-    const stride = Math.sin(phase);
+    const gait = clamp(speed / 1.15);
+    const stride = Math.sin(phase) * gait;
     const bob = 0.034 * stride * stride;
     const skin = [0x8f5943, 0xcc855b, 0xf4bc95, 0x603731][i % 4];
     const coat = [
@@ -415,7 +490,7 @@ export function create(scene: Scene): World {
       // A planted foot travels backward at ground speed for half a cycle.
       const swing = s * stride;
       const travel = ((Math.asin(swing) / Math.PI) * 0.705) / scale;
-      const lift = phase === 0 ? 0 : Math.max(0, s * Math.cos(phase));
+      const lift = gait * Math.max(0, s * Math.cos(phase));
       const ankle = 0.092 + 0.125 * lift;
       const hip = 0.88 + bob;
       const knee = travel * 0.5 + 0.17 * lift + 0.045;
@@ -474,7 +549,7 @@ export function create(scene: Scene): World {
     },
     update(t, x, z) {
       train.count = people.count = 0;
-      const { d, open, local, segment } = schedule(t);
+      const { d, open } = schedule(t);
       for (const offset of [-11, 0, 11]) {
         const p = track(d + offset),
           q = track(d + offset + 0.1);
@@ -569,34 +644,17 @@ export function create(scene: Scene): World {
           }
         }
       }
-      for (let i = 0; i < 18; i++) {
-        const w = walker(i, t, x, z);
-        if (Math.hypot(w.x - x, w.z - z) < 90)
-          passenger(i, w.x, 0, w.z, w.yaw, w.phase);
-      }
-      for (let i = 0; i < 12; i++) {
-        const station = i % 2,
-          sign = station ? -1 : 1;
-        const px =
-            station * 500 +
-            (Math.floor(i / 4) - 1) * 11 +
-            (i % 4 < 2 ? -0.4 : 0.4),
-          pz = station ? -600 : -100;
-        if (Math.hypot(px - x, pz - z) > 115) continue;
-        // Each traveler rides one half-circuit, then waits for the next service.
-        const boarding = i % 4 < 2;
-        const progress =
-          station === segment ? clamp((local - (boarding ? 6 : 2)) / 4) : 0;
-        const r = boarding ? 1 - progress : progress;
-        if (r > 0)
-          passenger(
-            18 + Math.floor(i / 4) * 2 + (((i % 4 < 2 ? 0 : 1) + station) % 2),
-            px,
-            9.4,
-            pz + sign * r * 5.5,
-            (sign * (boarding ? 1 : -1) * Math.PI) / 2,
-            r < 1 ? progress * 8 * Math.PI : 0,
-          );
+      for (const target of pedestrians(t, x, z, 90, physics?.deck)) {
+        const person = physics?.pose(target.id, t) ?? target;
+        passenger(
+          target.id,
+          person.x,
+          target.deck === undefined ? 0 : 9.4,
+          person.z,
+          person.yaw,
+          person.phase,
+          person.speed,
+        );
       }
       for (const b of [train, people]) {
         b.instanceMatrix.needsUpdate = true;

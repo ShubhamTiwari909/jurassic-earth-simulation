@@ -61,3 +61,11 @@ TypeScript, 19 Vitest checks, the Next.js production build, standalone packaging
 The first gallery browser route stopped at a street planter before reaching the window. The revised test verifies the planter, sidesteps and checks the glass. It also walks into the café, stops at the counter, reloads, walks out and visits both Jurassic viewpoints.
 
 Type checking, 26 unit and route checks, the Next.js production build, standalone packaging and all six production Chromium tests passed. The standalone file served locally over HTTP also passed the new doorway journey. Mobile checks use Chromium emulation.
+
+## Pedestrian contacts and city movement
+
+Planck.js now resolves nearby body contacts in the [conservatory](views/walkers.jpg), streets and [station queues](views/queue.jpg). Visitors accelerate, brake and slide along walls. The camera stride follows distance traveled. Waiting pedestrians hold their places. Moving pedestrians turn with their actual travel and return toward their scheduled routes after contact. Queue changes retain traveler identity, with separate physics on each walking level.
+
+The first café check found that the solver settled by about 1.4 nanometers during sustained input. The test now compares positions to seven decimal places and lets the visitor brake before turning. The platform scenario attempts to walk through a waiting traveler, measures the separation, reloads, boards and checks arrival at North Terminal.
+
+TypeScript, 34 Vitest checks, the production Next.js build, standalone packaging and all six production Chromium scenarios passed. The standalone file served over HTTP also passed the queue and train test. Physical mobile hardware remains unverified.

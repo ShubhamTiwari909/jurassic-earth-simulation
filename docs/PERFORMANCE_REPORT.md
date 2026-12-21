@@ -32,3 +32,7 @@ Vitest walked the River bend to Floodplain route in both directions in 2.30 seco
 ## Tower interiors and river wildlife
 
 Chromium software WebGL, 1024 × 600 high detail, first static frames from the standalone build. Sol Café entrance recorded 52 draws and 312,912 triangles, inside the café 42 draws and 245,836 triangles, and Tide Gallery 35 draws and 195,296 triangles. River watch recorded 83 draws and 535,089 triangles at 7.46 seconds. These are camera-specific snapshots before the full outer ring finishes streaming. They do not establish hardware frame rates.
+
+## City physics
+
+Vitest streamed 3 km of city streets using the live Planck.js world at a simulated 3.8 m/s. The test took 1.67 seconds and stayed within 49 cells. A separate 172-second simulated station cycle checked contact spacing, queue counts and a stationary camera. Neither is a real-time GPU benchmark. The standalone HTML with Planck and notices is 1,058,199 bytes. Software WebGL screenshots at 1024 × 600 recorded 38 draws and 245,474 triangles on the platform, and 57 draws and 301,338 triangles in the conservatory, before the full outer ring streamed in.

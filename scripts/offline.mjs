@@ -20,6 +20,7 @@ const {
 const css = readFileSync("src/style.css", "utf8");
 const credits = ["three", "react", "react-dom", "scheduler", "zustand"]
   .map((name) => readFileSync("node_modules/" + name + "/LICENSE", "utf8"))
+  .concat(readFileSync("node_modules/planck/LICENSE.txt", "utf8"))
   .join("\n");
 mkdirSync("dist", { recursive: true });
 writeFileSync(

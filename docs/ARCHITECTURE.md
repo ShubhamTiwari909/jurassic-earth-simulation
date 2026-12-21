@@ -13,6 +13,12 @@ Next.js App Router serves the root page and metadata from src/app. The React cli
 
 The optional city pose field `deck` selects a station platform or the train. Ground saves omit it. journey.ts uses the same path and timetable as transit.ts to constrain motion and validate restored coordinates. The rider turns with the track while retaining independent look input. The runtime skips street-level obstacle correction for validated elevated poses.
 
-west.ts replaces the solid base of two towers with an open doorway, glazing, opaque side and rear walls and interior fittings. Physical blockers are generated independently of materials, including transparent glass. Walking uses a 0.35 m radius with independent horizontal axis checks at most 0.1 m apart per axis. A fixed simulation tick is 1/60 s.
+west.ts replaces the solid base of two towers with an open doorway, glazing, opaque side and rear walls and interior fittings. Physical blockers are generated independently of materials, including transparent glass. The terrain solver uses a 0.35 m radius with independent horizontal axis checks at most 0.1 m apart per axis. A fixed simulation tick is 1/60 s.
 
 wildlife.ts shares center, orientation and scale between herd.ts and the ground collision solver. A segment with rounded ends covers each torso and its legs. On approach the animal accumulates delay relative to world time. The optional validated delays array in wb-earth preserves the individual clocks across reload and passage. flight.ts uses the river centerline, banking on curves and varying wing stroke with climb rate.
+
+## City contact solver
+
+physics.ts runs a zero-gravity Planck.js world in meters on the current XZ walking plane. The visitor and nearby walkers use frictionless, nonrotating circles with radii 0.35 and 0.33 m. Static boxes use full dimensions from the scenery registry converted to half extents for Box2D. An 8 m movement threshold or a streaming change refreshes the 36 m obstacle neighborhood. Active pedestrians are scheduled within 24 m. Edges keep visitors on the platform while train passengers may cross the track-side boundary.
+
+transit.ts supplies routes and IDs to the solver and renderer. Three groups rotate between the train and the two stations. The solver limits recovery speed after a contact and derives facing and stride from actual travel. Resting people plant their feet. Elevator transfers, time skips and landings rebuild the local world around the saved visitor. Timetable poses take over at distance. Trains move along their existing rail path. Browser diagnostics expose a copy of the nearby pedestrian poses.

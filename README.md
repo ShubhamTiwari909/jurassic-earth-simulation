@@ -62,3 +62,9 @@ Choose **Sol Café** or **Tide Gallery** in Future Civilization and walk straigh
 ## Watch the wildlife
 
 In Jurassic Earth, choose **Herd meadow** for a broad view or **River watch** for the drinking site. Watch for two long-tailed pterosaurs over the river. Stand back to see the herd drink. Approaching a sauropod can interrupt feeding and slow its walk. Reset position keeps individual delays and Reset world clears them.
+
+## City walking physics
+
+Walk beside the conservatory pools or use the lift at **Transit exchange**. Nearby people now have solid bodies. You can stop at a queue, slide around someone or wait for them to move. Pressing into a counter stops your stride. Leave a little room to brake when hurrying. Pedestrians on the elevated platform do not block people below.
+
+The city uses Planck.js 1.5.1 on the horizontal plane of the street or platform. Jurassic Earth retains its terrain and herd solver. Both run at 60 simulation steps per second. Reload restores your location and clock. Nearby people resume from their schedules with room for the visitor.

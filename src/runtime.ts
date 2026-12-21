@@ -1,3 +1,4 @@
+import { CityPhysics } from "./physics";
 import { clearOfHerd } from "./wildlife";
 import * as T from "three";
 import { create as forest } from "./earth";
@@ -15,11 +16,12 @@ export function runtime(id: Id) {
     land = ground(id),
     air = sky(scene, id);
   scene.add(land.group);
+  const physics = id === "city" ? new CityPhysics() : undefined;
   const layers = [
     land,
     ...(id === "earth"
       ? [forest(scene), herd(scene)]
-      : [city(scene), transit(scene)]),
+      : [city(scene), transit(scene, physics)]),
   ];
   const gate = new T.Group(),
     stone = new T.MeshStandardMaterial({
@@ -127,6 +129,7 @@ export function runtime(id: Id) {
   }
   return {
     scene,
+    physics,
     stream,
     get blocks() {
       return blocks;
@@ -139,7 +142,7 @@ export function runtime(id: Id) {
     },
     land(p: Pose, low = false) {
       stream(p.x, p.z, low);
-      if (p.deck !== undefined) return;
+      if (p.deck !== undefined) return physics?.reset(p, blocks);
       for (let r = 0; r < 14; r++)
         for (let a = 0; a < 12; a++) {
           const x = p.x + r * Math.cos(a * 0.524),
@@ -151,6 +154,7 @@ export function runtime(id: Id) {
             p.x = x;
             p.z = z;
             stream(x, z, low);
+            physics?.reset(p, blocks);
             return;
           }
         }

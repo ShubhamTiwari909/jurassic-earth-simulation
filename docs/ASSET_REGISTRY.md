@@ -15,3 +15,5 @@ Three.js 0.180.0 from npm is MIT licensed. Its license is included in the standa
 west.ts generates the original café and gallery fixtures, wall reliefs and two 1536 × 512 panoramic murals. City signs use 1024 × 128 canvas textures. Sculptures use Three.js torus knot geometry. No downloaded art.
 
 flight.ts builds two original stylized pterosaurs with animated membrane geometry. herd.ts also generates expanding water rings. These are interpretive procedural animals without an assigned species or external assets.
+
+The city contact solver uses [Planck.js 1.5.1](https://github.com/piqnt/planck.js), an MIT-licensed Box2D port by Erin Catto and Ali Shakiba. The license is included in THIRD_PARTY_NOTICES.txt and the standalone build. No new art dependencies.

@@ -46,7 +46,8 @@ test("enter the café on foot, stop at the counter, reload and return outside", 
   expect(stopped).toBeGreaterThan(-36.9);
   expect(stopped).toBeLessThan(-36.8);
   await walk("w", 3);
-  expect((await info()).z).toBe(stopped);
+  // Contact resolution converges within a few nanometers.
+  expect((await info()).z).toBeCloseTo(stopped, 7);
   await page.reload();
   await ready();
   expect((await info()).z).toBeCloseTo(stopped);
@@ -57,9 +58,11 @@ test("enter the café on foot, stop at the counter, reload and return outside", 
   await walk("d", 7);
   // A planter sits in front of the window. Step around it before
   // testing the glazing so we exercise both obstacles.
+  await tick(); // brake before turning toward the planter
   await walk("w", 3);
   expect((await info()).z).toBeGreaterThan(-12.25);
   await walk("a", 2);
+  await tick();
   await walk("w", 21);
   expect((await info()).z).toBeGreaterThan(-22.6);
   expect((await info()).z).toBeLessThan(-22.4);

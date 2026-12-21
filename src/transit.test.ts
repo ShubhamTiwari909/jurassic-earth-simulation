@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { Scene, InstancedMesh } from "three";
-import { schedule, create, walker } from "./transit";
+import { schedule, create, walker, pedestrians } from "./transit";
 it("opens doors only during stops and repeats the train loop", () => {
   expect(schedule(0)).toEqual(schedule(172));
   expect(schedule(3).open).toBe(1);
@@ -44,4 +44,19 @@ it("preserves spacing and smooth turns on all three walking circuits", () => {
   expect(
     Math.hypot(initial.x - diverted.x, initial.z - diverted.z),
   ).toBeGreaterThan(1);
+});
+it("keeps each passenger on a single path through queue changes", () => {
+  let previous = pedestrians(0, 0, 0, 1000);
+  for (let i = 1; i <= 1720; i++) {
+    const crowd = pedestrians(i / 10, 0, 0, 1000);
+    if (new Set(crowd.map((a) => a.id)).size !== crowd.length)
+      throw Error("Duplicate passenger");
+    for (const a of crowd) {
+      const last = previous.find((b) => b.id === a.id);
+      if (last && Math.hypot(last.x - a.x, last.z - a.z) > 0.15)
+        throw Error("Passenger jumped at " + i);
+    }
+    previous = crowd;
+  }
+  expect(previous.length).toBeGreaterThan(18);
 });
