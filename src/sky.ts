@@ -27,7 +27,7 @@ function clouds() {
 const skyFragment = `
 varying vec3 ray;
 uniform vec3 sunDir, haze, zenith, radiance;
-uniform float time, day;
+uniform float time, day, storm;
 uniform sampler2D field;
 void main() {
   vec3 d=normalize(ray);
@@ -42,16 +42,75 @@ void main() {
   float spark=step(.997,seed)*(1.-smoothstep(.02,.24,length(fract(star)-.5)));
   float moon=max(0.,dot(d,-sunDir));
   c+=(1.-day)*vec3(.68,.82,1.)*(spark*.7+.24*pow(moon,360.)+smoothstep(.99981,.99986,moon));
-  vec2 uv=.24*d.xz/(elevation+.06)+vec2(time*.0012,0.);
+  // Parallax from the observer beneath a drifting cloud deck.
+  vec2 uv=.24*d.xz/(elevation+.06)+cameraPosition.xz*.00045+vec2(time*.0012,0.);
   float vapor=texture2D(field,uv).r*.78+texture2D(field,uv*2.41+time*.0009).r*.22;
   float shade=texture2D(field,uv+sunDir.xz*.016).r;
   vec3 cloud=mix(haze*.77,vec3(.99,1.,1.08)*day+.025,clamp(.54+4.*(vapor-shade),0.,1.));
   cloud+=radiance*pow(shine,14.)*.81;
-  c=mix(c,cloud,smoothstep(.49,.68,vapor)*smoothstep(.03,.21,elevation));
+  // Low, darker rain clouds move across the prevailing wind.
+  float scud=texture2D(field,uv*1.53+vec2(-time*.003,time*.001)).r;
+  float thickness=vapor+storm*(.13+.34*scud);
+  cloud=mix(cloud,haze*(1.05-.64*scud),storm);
+  float horizon=smoothstep(.015,.19,elevation);
+  c=mix(c,cloud,smoothstep(.49,.68,thickness)*horizon);
+  // Thin high clouds catch light long after the sun reaches the horizon.
+  float cirrus=smoothstep(.56,.77,texture2D(field,uv*vec2(1.6,5.)+time*.002).r);
+  c+=cirrus*horizon*radiance*.23*(1.-smoothstep(.5,.65,thickness));
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
+
+// Streaks share a single draw call. Wrap their centers around the visitor,
+// fading near the boundary so nearby rain stays fixed in world space.
+function rainfall(
+  city: boolean,
+  time: { value: number },
+  day: { value: number },
+) {
+  const geometry = new T.BufferGeometry();
+  const drops = new Float32Array(3200 * 6);
+  for (let i = 0; i < drops.length; i += 6)
+    for (let j = 0; j < 3; j++)
+      drops[i + j] = drops[i + j + 3] = hash(i, j) * 28;
+  geometry.setAttribute("position", new T.BufferAttribute(drops, 3));
+  const material = new T.ShaderMaterial({
+    uniforms: { time, day, rain: { value: 0 } },
+    defines: city ? { CITY: 1 } : {},
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      uniform float time,rain;
+      varying float alpha;
+      void main(){
+        float tail=float(gl_VertexID % 2);
+        float gust=.7*sin(.43*time+position.z*.1);
+        vec3 velocity=vec3(1.5,-7.-position.z*.11,.54);
+        vec3 center=position+time*velocity+vec3(gust,0.,0.);
+        vec3 offset=mod(center-cameraPosition+14.,28.)-14.;
+        alpha=rain*(.24-.17*tail)*(1.-smoothstep(6.,14.,length(offset)))*smoothstep(.5,2.,length(offset));
+        #ifdef CITY
+          // Exclude the interior of the glasshouse.
+          vec3 world=cameraPosition+offset;
+          if(abs(world.z)<22. && length(vec2(world.x,max(0.,world.y-3.)))<15.) alpha=0.;
+          if(abs(world.x-33.)<13. && abs(world.z+33.)<11. && world.y<8.) alpha=0.;
+        #endif
+        gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+offset-tail*velocity*.018,1.);
+      }`,
+    fragmentShader: `
+      varying float alpha;
+      uniform float day;
+      void main(){
+        gl_FragColor=vec4(vec3(.63,.79,.95)*(.24+.76*day),alpha);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const shower = new T.LineSegments(geometry, material);
+  shower.frustumCulled = false;
+  shower.visible = false;
+  return shower;
+}
 
 export function sky(scene: T.Scene, id: Id) {
   const forest = id === "earth";
@@ -80,6 +139,7 @@ export function sky(scene: T.Scene, id: Id) {
     sunDir: { value: new T.Vector3() },
     time: { value: 0 },
     day: { value: 1 },
+    storm: { value: 0 },
     haze: { value: fog.color },
     zenith: { value: new T.Color() },
     radiance: { value: new T.Color() },
@@ -136,7 +196,12 @@ export function sky(scene: T.Scene, id: Id) {
     }),
   );
   particles.frustumCulled = false;
-  scene.add(dome, hemi, sun, sun.target, particles);
+  const shower = rainfall(!forest, u.time, u.day);
+  scene.add(dome, hemi, sun, sun.target, particles, shower);
+  const overcast = new T.Color(0x99aabb);
+  const stormSky = new T.Color(0x687c96);
+  const twilight = new T.Color(0xe5b69a);
+  const skylight = hemi.color.clone();
 
   const noon = new T.Color(0xfff1d6),
     sunset = new T.Color(0xff9555),
@@ -153,18 +218,51 @@ export function sky(scene: T.Scene, id: Id) {
     );
     const day = ramp(-0.22, 0.22, dir.y);
     const warmth = ramp(0.35, 0.02, dir.y);
+    // One shower window per half-day, with seeded shifts in timing and
+    // strength. Absolute world time makes the weather resume after a save.
+    const cycle = Math.floor(seconds / 600);
+    const seed = forest ? 97 : 131;
+    const delta = (seconds % 600) - (310 + hash(cycle, seed) * 55);
+    const storm =
+      ramp(-109, -34, delta) *
+      ramp(108, 29, delta) *
+      (0.82 + 0.18 * hash(cycle, seed + 1));
+    const rain =
+      ramp(0.64, 0.9, storm) * (0.7 + 0.3 * noise(seconds * 0.18, seed));
+    shower.visible = rain > 0.001;
+    shower.material.uniforms.rain.value = rain;
+    particles.visible = storm < 0.8;
+    u.storm.value = storm;
     u.day.value = day;
     u.time.value = seconds;
     fog.color
       .copy(haze)
       .lerp(dusk, warmth)
+      .lerp(overcast, storm)
       .multiplyScalar(day)
       .addScalar(0.014);
-    u.zenith.value.set(0x07162f).lerp(blue, day);
+    const valleyMist = forest
+      ? ramp(24, 0, height(id, x, z)) * ramp(0.55, 0.06, Math.abs(dir.y))
+      : 0;
+    fog.density =
+      (forest ? 0.004 : 0.0026) *
+      (1 + storm * 0.85 + rain * 0.95 + valleyMist * 0.7);
+    u.zenith.value
+      .set(0x07162f)
+      .lerp(blue, day)
+      .lerp(stormSky, storm * day);
     sun.color.copy(noon).lerp(sunset, warmth);
     u.radiance.value.copy(sun.color).multiplyScalar(day);
     sun.color.lerp(night, 1 - day);
-    sun.intensity = 0.35 + 3.05 * ramp(-0.04, 0.55, dir.y);
+    // Fade the direct beam while the light source crosses the horizon.
+    const beam = ramp(0, 0.12, Math.abs(dir.y)) * (1 - 0.94 * storm);
+    sun.intensity = (0.35 + 3.05 * ramp(-0.04, 0.55, dir.y)) * beam;
+    u.radiance.value.multiplyScalar(1 - storm * 0.96);
+    hemi.color
+      .copy(skylight)
+      .lerp(twilight, warmth * 0.54)
+      .lerp(night, 1 - day)
+      .lerp(overcast, storm * 0.38);
     hemi.intensity = 0.43 + 1.45 * day;
     // Keep nearby terrain inside the shadow volume in the highlands.
     sun.target.position.set(x, height(id, x, z), z);
@@ -175,7 +273,9 @@ export function sky(scene: T.Scene, id: Id) {
   return {
     update,
     dispose() {
-      scene.remove(dome, hemi, sun, sun.target, particles);
+      scene.remove(dome, hemi, sun, sun.target, particles, shower);
+      shower.material.dispose();
+      shower.geometry.dispose();
       if (scene.fog === fog) scene.fog = null;
       texture.dispose();
       dome.geometry.dispose();

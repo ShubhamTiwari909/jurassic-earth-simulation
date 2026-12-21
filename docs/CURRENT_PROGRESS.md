@@ -23,3 +23,7 @@ Start with npm run dev from the root. README.md covers controls and packaging.
 ## Next.js migration
 
 Next.js 16 App Router, React 19 and Zustand now host the TypeScript simulation. Start with npm run dev on port 3000. Production uses npm run build and npm start. The offline command separately packages the same explorer. Nine unit tests passed and the Playwright journey passed on Next.js dev and production servers. Both production worlds and the offline Earth view each rendered one canvas in Chromium. The original 20-trip test and timing data predate this migration. No changes to world dimensions, procedural assets or save format.
+
+## Architecture and ecosystems
+
+Added stepped towers, an enterable library, a rebuilt rail exchange, crowd spacing, a reactive herd, stratified gorge walls, waterfall sheets, changing skies and rain. Chromium rendered both worlds, station, city street, library, gorge and shower. First screenshots exposed a canopy/sign overlap and flat reading-room lighting. Type checking and 13 tests passed, including three obstacle-aware route tests in src/routes.test.ts. Next work covers visual fixes, saving and touch controls.

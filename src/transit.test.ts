@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { Scene, InstancedMesh } from "three";
-import { schedule, create } from "./transit";
+import { schedule, create, walker } from "./transit";
 it("opens doors only during stops and repeats the train loop", () => {
   expect(schedule(0)).toEqual(schedule(172));
   expect(schedule(3).open).toBe(1);
@@ -21,4 +21,27 @@ it("keeps instances bounded and clears the transit scene", () => {
   }
   transit.dispose();
   expect(scene.children).toHaveLength(0);
+});
+it("preserves spacing and smooth turns on all three walking circuits", () => {
+  let minGap = Infinity,
+    maxStep = 0;
+  for (let t = 0; t < 172; t += 0.2) {
+    const crowd = Array.from({ length: 18 }, (_, i) => walker(i, t, 0, -89));
+    crowd.forEach((p, i) => {
+      const next = walker(i, t + 0.2, 0, -89);
+      maxStep = Math.max(maxStep, Math.hypot(next.x - p.x, next.z - p.z));
+      for (let j = 0; j < i; j++)
+        minGap = Math.min(
+          minGap,
+          Math.hypot(p.x - crowd[j].x, p.z - crowd[j].z),
+        );
+    });
+  }
+  expect(minGap).toBeGreaterThan(1.5);
+  expect(maxStep).toBeLessThan(0.36);
+  const initial = walker(0, 0, 0, 0);
+  const diverted = walker(0, 0, initial.x, initial.z);
+  expect(
+    Math.hypot(initial.x - diverted.x, initial.z - diverted.z),
+  ).toBeGreaterThan(1);
 });

@@ -26,6 +26,8 @@ export const worlds = {
       "Residential terraces": [-600, -600],
       "Energy waterfront": [700, 650],
       "Civic gardens": [-700, 650],
+      "City library": [33, -12],
+      "Reading room": [33, -24],
     },
   },
 } as const;

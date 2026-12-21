@@ -1,5 +1,10 @@
 import {
   Group,
+  Mesh,
+  CanvasTexture,
+  SRGBColorSpace,
+  MeshBasicMaterial,
+  PlaneGeometry,
   BoxGeometry,
   SphereGeometry,
   MeshStandardMaterial,
@@ -48,6 +53,37 @@ export function schedule(t: number) {
     segment,
   };
 }
+// Three separated circuits keep the central axis and arch open. Half-circle
+// turns preserve walking speed and tangents across each segment boundary.
+export function walker(i: number, t: number, x: number, z: number) {
+  const garden = i < 10;
+  const remote = i >= 14;
+  const length = garden ? 39 : 15,
+    r = garden ? 2.65 : 2.25;
+  const half = length + Math.PI * r;
+  const people = garden ? 10 : 4;
+  const distance =
+    t * (garden ? 1.27 : 1.35) + (((i % people) + 0.22) * 2 * half) / people;
+  const side = distance % (2 * half) < half ? 1 : -1;
+  const u = distance % half;
+  const angle = Math.max(0, u - length) / r;
+  const along = side * (Math.min(u, length) - length / 2 + r * Math.sin(angle));
+  const lateral = side * r * Math.cos(angle);
+  const yaw = angle + (side < 0 ? Math.PI : 0) - (garden ? Math.PI / 2 : 0);
+  const px = garden ? -lateral : along + (remote ? 500 : 0);
+  const pz = garden ? along - 2 : (remote ? -605 : -95) + lateral;
+  // Bend toward the inside of the circuit around a nearby visitor.
+  const delta = Math.hypot(px - x, pz - z);
+  const v = clamp(1 - delta / 2.8);
+  const offset = v * v * (3 - 2 * v) * 1.15;
+  return {
+    x: px - Math.sin(yaw) * offset,
+    z: pz - Math.cos(yaw) * offset,
+    yaw,
+    phase: (distance * Math.PI * 2) / 1.41,
+  };
+}
+
 export function create(scene: Scene): World {
   const group = new Group();
   scene.add(group);
@@ -63,8 +99,12 @@ export function create(scene: Scene): World {
     gold = 0xf1a347;
   const o = new Object3D(),
     color = new Color();
-  function batch(n: number, smooth = false) {
-    const mesh = new InstancedMesh(smooth ? round : boxes, material, n);
+  function batch(
+    n: number,
+    smooth = false,
+    surface: MeshBasicMaterial | MeshStandardMaterial = material,
+  ) {
+    const mesh = new InstancedMesh(smooth ? round : boxes, surface, n);
     mesh.frustumCulled = false;
     mesh.count = 0;
     mesh.receiveShadow = true;
@@ -92,7 +132,44 @@ export function create(scene: Scene): World {
     b.setColorAt(b.count++, color.setHex(c));
   }
   const blocks: Block[] = [];
-  const fixed = batch(2500);
+  const fixed = batch(4400);
+  const luminous = new MeshBasicMaterial();
+  const lighting = batch(300, false, luminous);
+  const signs: Mesh<PlaneGeometry, MeshBasicMaterial>[] = [];
+  function signBoard(x: number, z: number, side: number) {
+    if (typeof document === "undefined") return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 1024;
+    canvas.height = 128;
+    const g = canvas.getContext("2d");
+    if (!g) return;
+    g.fillStyle = "#102531";
+    g.fillRect(0, 0, 1024, 128);
+    g.fillStyle = "#8effeb";
+    g.fillRect(16, 16, 96, 96);
+    g.font = "bold 54px sans-serif";
+    g.fillStyle = "#112635";
+    g.fillText(side === 1 ? "01" : "02", 27, 83);
+    g.fillStyle = "#f9f3e5";
+    g.fillText(side === 1 ? "Garden Exchange" : "North Terminal", 144, 83);
+    g.fillStyle = "#8effeb";
+    g.fillRect(672, 63, 296, 4);
+    for (const a of [680, 820, 960]) {
+      g.beginPath();
+      g.arc(a, 65, 10, 0, Math.PI * 2);
+      g.fill();
+    }
+    const map = new CanvasTexture(canvas);
+    map.colorSpace = SRGBColorSpace;
+    const board = new Mesh(
+      new PlaneGeometry(6.4, 0.8),
+      new MeshBasicMaterial({ map }),
+    );
+    board.position.set(x, 4.5, z + side * 0.13);
+    board.rotation.y = side === 1 ? 0 : Math.PI;
+    group.add(board);
+    signs.push(board);
+  }
   const N = 320;
   for (let i = 0; i < N; i++) {
     const p = track((i * 2 * half) / N),
@@ -122,7 +199,22 @@ export function create(scene: Scene): World {
     if (i % 5 === 2) {
       add(fixed, concrete, p.x, 4, p.y, 1.15, 8, 1.15);
       add(fixed, dark, p.x, 7.4, p.y, 2.1, 0.7, 2.1);
-      blocks.push({ x: p.x, z: p.y, w: 1.15, d: 1.15 });
+      add(fixed, dark, p.x, 0.4, p.y, 1.3, 0.8, 1.3);
+      for (const side of [-1, 1]) {
+        add(
+          fixed,
+          concrete,
+          p.x + side * Math.cos(yaw) * 1.43,
+          6.58,
+          p.y - side * Math.sin(yaw) * 1.43,
+          3.86,
+          0.48,
+          0.85,
+          yaw,
+          side * 0.79,
+        );
+      }
+      blocks.push({ x: p.x, z: p.y, w: 1.3, d: 1.3 });
     }
   }
   for (const [x, z, sign] of [
@@ -133,20 +225,141 @@ export function create(scene: Scene): World {
     add(fixed, concrete, x, 9, platform, 39, 0.8, 5.8);
     add(fixed, gold, x, 9.42, z + 2 * sign, 39, 0.04, 0.24);
     add(fixed, dark, x, 10, z + 7.4 * sign, 39, 0.08, 0.08);
-    add(fixed, concrete, x, 13, platform, 40, 0.26, 6.8);
-    add(fixed, sky, x, 12.8, z + 7.7 * sign, 39, 0.14, 0.15);
-    for (let i = -18; i <= 18; i += 3) {
-      add(fixed, dark, x + i, 11.15, z + 7.4 * sign, 0.14, 3.5, 0.14);
-      add(fixed, dark, x + i, 12.78, platform, 0.1, 0.22, 6.6);
+    // Rising ceramic wings above the platform, bronze fascia and light wells.
+    for (let i = -10; i <= 10; i++) {
+      const rise = 0.019 * i * i,
+        a = Math.atan(0.019 * i);
+      add(
+        fixed,
+        0xfff4da,
+        x + i * 2,
+        13 + rise,
+        platform,
+        2.06,
+        0.24,
+        7.3,
+        0,
+        a,
+      );
+      add(
+        fixed,
+        gold,
+        x + i * 2,
+        12.86 + rise,
+        platform + sign * 3.58,
+        2.06,
+        0.16,
+        0.18,
+        0,
+        a,
+      );
+      add(
+        fixed,
+        dark,
+        x + i * 2,
+        11.12 + rise / 2,
+        platform + sign * 2.78,
+        0.125,
+        3.5 + rise,
+        0.125,
+      );
+      add(fixed, dark, x + i * 2, 12.72 + rise, platform, 0.12, 0.26, 6.95);
+      add(
+        lighting,
+        sky,
+        x + i * 2,
+        12.69 + rise,
+        platform + sign * 3.33,
+        1.8,
+        0.055,
+        0.09,
+        0,
+        a,
+      );
+      add(fixed, 0x8c664c, x + i * 2, 8.47, platform, 0.26, 0.28, 5.85);
+      if (i % 2 === 0)
+        add(lighting, 0xffe8c0, x + i * 2, 8.31, platform, 0.16, 0.04, 4.7);
     }
+    // Slung route marker, visible at street level.
+    const fascia = platform + sign * 2;
+    for (const d of [-2.8, 2.8])
+      add(fixed, dark, x + d, 6.6, fascia, 0.09, 3.45, 0.09);
+    add(fixed, dark, x, 4.5, fascia, 6.6, 1, 0.24);
+    signBoard(x, fascia, sign);
     for (const offset of [-14, 14]) {
-      add(fixed, dark, x + offset, 4.4, platform, 3, 8.8, 3);
-      add(fixed, sky, x + offset, 5, platform + 1.51, 1.65, 7, 0.02);
-      blocks.push({ x: x + offset, z: platform, w: 3, d: 3 });
+      const cx = x + offset;
+      add(fixed, dark, cx, 4.35, platform, 3, 8.7, 3);
+      for (const side of [-1, 1]) {
+        add(
+          fixed,
+          concrete,
+          cx + side * 1.42,
+          4.34,
+          platform,
+          0.26,
+          8.68,
+          3.34,
+        );
+        add(
+          fixed,
+          0x38616d,
+          cx + side * 0.55,
+          1.33,
+          platform + 1.51 * sign,
+          1.07,
+          2.66,
+          0.05,
+        );
+        add(
+          lighting,
+          sky,
+          cx + side * 1.15,
+          1.35,
+          platform + 1.54 * sign,
+          0.045,
+          2.7,
+          0.04,
+        );
+        add(
+          fixed,
+          concrete,
+          cx + side * 1.75,
+          7.03,
+          platform,
+          4.68,
+          0.46,
+          1.66,
+          0,
+          side * 0.7,
+        );
+      }
+      add(fixed, concrete, cx, 3.05, platform + sign * 1.9, 4.1, 0.24, 1.8);
+      add(
+        lighting,
+        0xffdfab,
+        cx,
+        2.9,
+        platform + sign * 2.6,
+        3.92,
+        0.065,
+        0.11,
+      );
+      for (let k = 0; k < 12; k++)
+        add(
+          fixed,
+          0xc28753,
+          cx,
+          3.42 + k * 0.4,
+          platform + sign * 1.55,
+          2.64,
+          0.15,
+          0.23,
+        );
+      blocks.push({ x: cx, z: platform, w: 3.1, d: 3.34 });
     }
   }
-  const train = batch(150),
-    people = batch(320, true);
+  const train = batch(240),
+    people = batch(512, true);
   people.castShadow = true;
   function passenger(
     i: number,
@@ -154,8 +367,10 @@ export function create(scene: Scene): World {
     y: number,
     z: number,
     a: number,
-    stride: number,
+    phase: number,
   ) {
+    const stride = Math.sin(phase);
+    const bob = 0.034 * stride * stride;
     const skin = [0x8f5943, 0xcc855b, 0xf4bc95, 0x603731][i % 4];
     const coat = [
       0xede6cb, 0x258e96, 0xb56040, 0xf4fbfe, 0x334f78, 0x798d61, 0xe8a950,
@@ -184,30 +399,49 @@ export function create(scene: Scene): World {
         angle,
       );
     }
-    limb(coat, 0, 1.18, 0, 0.32, 0.72, 0.47);
-    limb(skin, 0.02, 1.61, 0, 0.225, 0.31, 0.225);
-    limb(dark, -0.02, 1.71, 0, 0.25, 0.18, 0.245);
-    limb(skin, 0, 1.46, 0, 0.135, 0.19, 0.135);
+    limb(coat, 0, 1.17 + bob, 0, 0.32, 0.75, 0.47, -0.07);
+    limb(coat, 0.012, 1.33 + bob, 0, 0.27, 0.28, 0.55);
+    if (i % 3 === 0) limb(0x665043, -0.17, 1.19 + bob, 0, 0.16, 0.43, 0.38);
+    limb(dark, 0.115, 1.641 + bob, 0, 0.058, 0.056, 0.19);
+    limb(skin, 0.02, 1.61 + bob, 0, 0.225, 0.31, 0.225);
+    limb(dark, -0.02, 1.71 + bob, 0, 0.25, 0.18, 0.245);
+    limb(skin, 0, 1.46 + bob, 0, 0.135, 0.19, 0.135);
     for (const s of [-1, 1]) {
+      // A planted foot travels backward at ground speed for half a cycle.
       const swing = s * stride;
-      limb(dark, swing * 0.14, 0.67, s * 0.106, 0.19, 0.56, 0.18, swing * 0.52);
+      const travel = ((Math.asin(swing) / Math.PI) * 0.705) / scale;
+      const lift = phase === 0 ? 0 : Math.max(0, s * Math.cos(phase));
+      const ankle = 0.092 + 0.125 * lift;
+      const hip = 0.88 + bob;
+      const knee = travel * 0.5 + 0.17 * lift + 0.045;
+      const mid = (hip + ankle) / 2;
       limb(
         dark,
-        swing * 0.23 - 0.04,
-        0.26 + Math.max(0, -swing) * 0.08,
+        knee / 2,
+        (hip + mid) / 2,
         s * 0.106,
-        0.145,
-        0.5,
-        0.135,
-        swing * 0.27 - 0.12,
+        0.198,
+        Math.hypot(knee, hip - mid) + 0.116,
+        0.185,
+        Math.atan2(knee, hip - mid),
+      );
+      limb(
+        dark,
+        (knee + travel) / 2,
+        (mid + ankle) / 2,
+        s * 0.106,
+        0.14,
+        Math.hypot(travel - knee, mid - ankle) + 0.085,
+        0.138,
+        Math.atan2(travel - knee, mid - ankle),
       );
       limb(
         0xe8e4d8,
-        swing * 0.28,
-        0.064 + Math.max(0, -swing) * 0.08,
+        travel + 0.052,
+        ankle - 0.028,
         s * 0.106,
         0.28,
-        0.13,
+        0.128,
         0.15,
       );
       limb(coat, -swing * 0.08, 1.2, s * 0.23, 0.14, 0.43, 0.14, -swing * 0.46);
@@ -249,6 +483,7 @@ export function create(scene: Scene): World {
           l: number,
           h: number,
           b: number,
+          roll = 0,
         ) {
           add(
             train,
@@ -260,7 +495,24 @@ export function create(scene: Scene): World {
             h,
             b,
             a,
+            roll,
           );
+        }
+        if (offset !== 0) {
+          const end = Math.sign(offset);
+          car(0x1e3845, end * 5.59, 10.88, 0, 0.18, 2.08, 2.74, 0.51 * end);
+          car(concrete, end * 5.71, 9.91, 0, 1.21, 0.91, 2.8);
+          car(dark, end * 5.68, 9.38, 0, 1.27, 0.26, 2.67);
+          for (const side of [-1, 1])
+            car(
+              end > 0 ? 0xcfffff : 0xff6333,
+              end * 6.34,
+              9.94,
+              side * 0.86,
+              0.085,
+              0.15,
+              0.68,
+            );
         }
         car(dark, 0, 9.25, 0, 10.5, 0.3, 2.8);
         car(concrete, 0, 12, 0, 10.35, 0.35, 2.95);
@@ -271,10 +523,28 @@ export function create(scene: Scene): World {
             car(concrete, sign * 3, 9.85, side * 1.45, 4.1, 0.9, 0.1);
             car(0x183748, sign * 3, 11.1, side * 1.45, 4.1, 1.6, 0.12);
             car(sky, sign * 3, 10.35, side * 1.525, 4.1, 0.08, 0.06);
-            car(dark, sign * (0.5 + open), 10.64, side * 1.585, 1, 2.48, 0.07);
+            for (const pane of [2.33, 3.66])
+              car(
+                concrete,
+                sign * pane,
+                11.12,
+                side * 1.52,
+                0.066,
+                1.36,
+                0.052,
+              );
+            car(
+              dark,
+              sign * (0.5 + (side > 0 ? open : 0)),
+              10.64,
+              side * 1.585,
+              1,
+              2.48,
+              0.07,
+            );
             car(
               gold,
-              sign * (0.05 + open),
+              sign * (0.05 + (side > 0 ? open : 0)),
               10.64,
               side * 1.63,
               0.06,
@@ -284,25 +554,10 @@ export function create(scene: Scene): World {
           }
         }
       }
-      for (let i = 0; i < 12; i++) {
-        const across = i >= 7,
-          span = across ? 78 : 43;
-        const phase = (t * (1.15 + i * 0.019) + i * 11 + 17) % (2 * (span + 6));
-        const back = phase >= span + 6,
-          u = phase % (span + 6);
-        const along = (back ? -1 : 1) * (Math.min(u, span) - span / 2);
-        const lane = (i % 2 ? 1 : -1) * (1.75 + (i % 3) * 0.87);
-        const px = across ? along : lane,
-          pz = across ? lane : along - 2;
-        if (Math.hypot(px - x, pz - z) < 100)
-          passenger(
-            i,
-            px,
-            0,
-            pz,
-            (across ? 0 : -Math.PI / 2) + (back ? Math.PI : 0),
-            u < span ? Math.sin(t * 5.6 + i) : 0,
-          );
+      for (let i = 0; i < 18; i++) {
+        const w = walker(i, t, x, z);
+        if (Math.hypot(w.x - x, w.z - z) < 90)
+          passenger(i, w.x, 0, w.z, w.yaw, w.phase);
       }
       for (let i = 0; i < 12; i++) {
         const station = i % 2,
@@ -320,12 +575,12 @@ export function create(scene: Scene): World {
         const r = boarding ? 1 - progress : progress;
         if (r > 0)
           passenger(
-            12 + Math.floor(i / 4) * 2 + (((i % 4 < 2 ? 0 : 1) + station) % 2),
+            18 + Math.floor(i / 4) * 2 + (((i % 4 < 2 ? 0 : 1) + station) % 2),
             px,
             9.4,
             pz + sign * r * 5.5,
             (sign * (boarding ? 1 : -1) * Math.PI) / 2,
-            r < 1 ? Math.sin(t * 6) : 0,
+            r < 1 ? progress * 8 * Math.PI : 0,
           );
       }
       for (const b of [train, people]) {
@@ -335,6 +590,13 @@ export function create(scene: Scene): World {
     },
     dispose() {
       scene.remove(group);
+      for (const sign of signs) {
+        sign.material.map?.dispose();
+        sign.material.dispose();
+        sign.geometry.dispose();
+      }
+      lighting.dispose();
+      luminous.dispose();
       for (const mesh of [people, train, fixed]) mesh.dispose();
       material.dispose();
       boxes.dispose();

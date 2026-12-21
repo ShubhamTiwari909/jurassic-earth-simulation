@@ -1,3 +1,5 @@
+import { library, towerLot } from "./architecture";
+import { facade } from "./facade";
 import * as T from "three";
 import type { Block, World } from "./types";
 
@@ -23,40 +25,26 @@ function bladeGeometry(compact = false) {
   return g;
 }
 
-// Fit the glazing rhythm to each instance so floor heights stay consistent.
-function facade() {
-  const mat = new T.MeshStandardMaterial({ roughness: 0.29, metalness: 0.23 });
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader =
-      "varying vec2 grid;\n" +
-      shader.vertexShader.replace(
-        "#include <begin_vertex>",
-        `
-      #include <begin_vertex>
-      grid = uv * vec2(floor(length(instanceMatrix[0].xyz)*1.4),max(1.,floor(length(instanceMatrix[1].xyz)/3.6)));
-    `,
-      );
-    shader.fragmentShader =
-      "varying vec2 grid;\n" +
-      shader.fragmentShader.replace(
-        "#include <color_fragment>",
-        `
-      #include <color_fragment>
-      vec2 st=fract(grid);
-      vec2 delta=max(fwidth(grid),vec2(.001));
-      float light=fract(43758.545*sin(dot(floor(grid),vec2(13.11,36.71))));
-      float band=1.-smoothstep(.12-delta.y*.5,.12+delta.y*.5,st.y);
-      float rib=1.-smoothstep(.04-delta.x*.5,.04+delta.x*.5,st.x);
-      diffuseColor.rgb*=.47+.35*light+.36*st.y;
-      diffuseColor.rgb+=vec3(.10,.13,.15)*smoothstep(.25,.9,vNormal.y*.25+vViewPosition.y*-.008);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.81,.68),max(rib,band));
-      if(light>.92&&st.y>.2) totalEmissiveRadiance+=vec3(.55,.34,.14);
-    `,
-      );
-  };
-  return mat;
+function librarySign() {
+  const sign = new T.MeshBasicMaterial({ color: 0x47372a });
+  if (typeof document !== "undefined") {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1024;
+    canvas.height = 128;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#283230";
+    ctx.fillRect(0, 0, 1024, 128);
+    ctx.fillStyle = "#ffedbe";
+    ctx.font = "500 61px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("A R C   /   C I T Y   L I B R A R Y", 512, 84);
+    sign.color.set(0xffffff);
+    sign.map = new T.CanvasTexture(canvas);
+    sign.map.colorSpace = T.SRGBColorSpace;
+    sign.map.anisotropy = 4;
+  }
+  return sign;
 }
-
 export function create(scene: T.Scene): World {
   const solid = new T.MeshStandardMaterial({
     roughness: 0.57,
@@ -74,7 +62,8 @@ export function create(scene: T.Scene): World {
     roughness: 0.8,
   });
   const glow = new T.MeshBasicMaterial();
-  const tower = facade();
+  const tower = facade(),
+    sign = librarySign();
   const box = new T.BoxGeometry();
   const round = new T.CylinderGeometry(0.5, 0.5, 1, 18);
   const shrub = new T.IcosahedronGeometry(0.5, 1);
@@ -82,6 +71,7 @@ export function create(scene: T.Scene): World {
     simple = bladeGeometry(true);
   const prototypes: Record<string, [T.BufferGeometry, T.Material]> = {
     box: [box, solid],
+    sign: [new T.PlaneGeometry(), sign],
     round: [round, solid],
     wall: [box, tower],
     spire: [round, tower],
@@ -99,7 +89,8 @@ export function create(scene: T.Scene): World {
   let lastX = Infinity,
     lastZ = Infinity;
   return {
-    update(_, x, z) {
+    update(t, x, z) {
+      tower.userData.clock.value = t;
       const a = Math.floor(x / 100),
         b = Math.floor(z / 100);
       if (lastX === a && lastZ === b) return;
@@ -128,6 +119,7 @@ export function create(scene: T.Scene): World {
     dispose() {
       scene.remove(distant);
       far.dispose();
+      sign.map?.dispose();
       simple.dispose();
       for (const g of new Set(Object.values(prototypes).map(([g]) => g)))
         g.dispose();
@@ -201,7 +193,12 @@ export function create(scene: T.Scene): World {
             hue: abs(cx + 600) === 50 && abs(cz + 600) === 50 ? 0.8 : rand(),
           });
         }
-      for (const { x, z, w, d, h, circular, hue } of lots) {
+      for (const lot of lots) {
+        const { x, z } = lot;
+        if (x === 33 && z === -33) {
+          library(put, block);
+          continue;
+        }
         if (conservatory && abs(z) < 40) continue;
         if (cz === 650 && abs(abs(x) - 700) < 38) {
           if (x > 0) {
@@ -261,62 +258,7 @@ export function create(scene: T.Scene): World {
           }
           continue;
         }
-        const shell = circular ? "spire" : "wall",
-          floor = circular ? "round" : "box";
-        block(x, z, w, d);
-        const color = hue < 0.33 ? 0x368391 : hue < 0.66 ? 0x43778d : 0x315969;
-        put(shell, color, x, h / 2, z, w, h, d);
-        put(floor, ceramic, x, h, z, w + 1.7, 1.2, d + 1.7);
-        put(floor, trim, x, h + 2, z, w * 0.57, 4, d * 0.65);
-        put(floor, ceramic, x, 5, z, w + 2.2, 1, d + 2.2);
-        const spacing = hue > 0.62 ? 9 : 17;
-        for (let y = spacing; y < h - 2; y += spacing) {
-          put(floor, ceramic, x, y, z, w + 2.8, 1.4, d + 2.8);
-          if (near) {
-            put(floor, trim, x, y - 0.88, z, w + 2, 0.36, d + 2);
-            if (!circular)
-              for (let i = -2; i <= 2; i++)
-                put(
-                  "plant",
-                  0x578534,
-                  x + i * w * 0.18,
-                  y + 1,
-                  z + Math.sign(cz - z) * (d / 2 + 0.36),
-                  w * 0.25,
-                  1.5,
-                  1.8,
-                );
-          }
-        }
-        for (const s of [-1, 1]) {
-          put(
-            "box",
-            ceramic,
-            x + s * w * 0.49,
-            h * 0.52,
-            z,
-            1.7,
-            h * 1.04,
-            d * 0.27,
-          );
-          put(
-            "light",
-            cyan,
-            x + s * (w * 0.49 + 0.86),
-            h * 0.52,
-            z,
-            0.1,
-            h,
-            0.24,
-          );
-          if (!circular) {
-            put("box", copper, x, h * 0.5, z + s * d * 0.5, 2, h, 0.82);
-            if (near) {
-              put("box", trim, x, 1.9, z + s * (d / 2 + 0.2), 4, 3.8, 0.7);
-              put("light", cyan, x, 3.8, z + s * (d / 2 + 0.6), 4, 0.09, 0.08);
-            }
-          }
-        }
+        towerLot(lot, near, put, block);
       }
       if (near) {
         for (const s of [-1, 1]) {
@@ -325,7 +267,11 @@ export function create(scene: T.Scene): World {
               [cx + s * 36, cz + k],
               [cx + k, cz + s * 36],
             ] as const) {
-              if (abs(x) < 24 && abs(z) < 26) continue;
+              if (
+                (abs(x) < 24 && abs(z) < 26) ||
+                (abs(x - 33) < 16 && abs(z + 33) < 16)
+              )
+                continue;
               block(x, z, 3, 3);
               put("round", ceramic, x, 0.39, z, 3, 0.78, 3);
               put("plant", 0x7a9f30, x, 0.82, z, 3.1, 0.64, 3.1);
@@ -342,6 +288,31 @@ export function create(scene: T.Scene): World {
       if (conservatory) {
         const a = Math.sign(cx),
           b = Math.sign(cz);
+        // Glulam trusses brace the glazed end walls above a clear central bay.
+        for (let n = 0; n < 7; n++) {
+          const x = a * (n + 0.5) * 2;
+          put("box", 0x876449, x, 8.1, b * 22, 2.01, 0.32, 0.46);
+          put("box", trim, x, 7.52, b * 22, 2, 0.08, 0.12);
+          put(
+            "box",
+            0xaf8660,
+            x,
+            7.81,
+            b * 22,
+            2.1,
+            0.085,
+            0.1,
+            0,
+            (n % 2 ? 1 : -1) * 0.28,
+          );
+          const top = 3 + Math.sqrt(225 - x * x);
+          put("box", trim, x, (top + 8) / 2, b * 22, 0.075, top - 8, 0.092);
+          if (n >= 3) {
+            put("box", trim, x, 4, b * 22, 0.1, 8, 0.15);
+            put("glass", 0x95bdc9, x, 4, b * 22, 2, 8, 0.025);
+          }
+        }
+        block(a * 10, b * 22, 8, 0.21);
         const R = 15,
           step = PI / 24;
         // Quarter of the vault per cell. Ribs and transparent panels share edge coordinates.

@@ -1,0 +1,148 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { expect, it, vi, afterEach } from "vitest";
+import { initial, move, worlds, cell, safe } from "./navigation";
+import { runtime } from "./runtime";
+import type { Id, Block } from "./types";
+
+type Point = readonly [number, number];
+
+// Node has no canvas. Skip only leaf texture painting, leaving the scenery
+// builders, streaming, collision geometry and walk solver intact.
+function skipLeafPainting() {
+  const noop = () => {};
+  const context = {
+    fillRect: noop,
+    beginPath: noop,
+    moveTo: noop,
+    quadraticCurveTo: noop,
+    fill: noop,
+    lineTo: noop,
+    stroke: noop,
+  };
+  vi.stubGlobal("document", {
+    createElement(name: string) {
+      if (name !== "canvas") throw Error(name);
+      return { getContext: () => context };
+    },
+  });
+}
+afterEach(() => vi.unstubAllGlobals());
+
+function walk(id: Id, start: Point, route: Point[]) {
+  if (id === "earth") skipLeafPainting();
+  const env = runtime(id);
+  const p = { ...initial(), x: start[0], z: start[1] };
+  const step = 1.5 / 60; // main.ts, walking speed at one fixed update
+  const visited = new Set<string>();
+  try {
+    env.stream(p.x, p.z);
+    expect(env.blocks.length).toBeGreaterThan(2); // more than the gate posts
+    expect(safe(id, p.x, p.z, env.blocks)).toBe(true);
+    let loaded: Block[] = [],
+      nearby: Block[] = [];
+    let refresh = 0;
+    for (const [x, z] of route) {
+      const dx = x - p.x,
+        dz = z - p.z,
+        length = Math.hypot(dx, dz);
+      for (let i = 0; i < Math.ceil(length / step); i++) {
+        env.stream(p.x, p.z);
+        visited.add([cell(id, p.x), cell(id, p.z)].join());
+        // Refresh on every streaming change or after at most 3 m of travel.
+        // A 4 m margin covers the full sweep including the 0.35 m radius.
+        if (loaded !== env.blocks || refresh === 0) {
+          loaded = env.blocks;
+          nearby = loaded.filter(
+            (b) =>
+              Math.abs(b.x - p.x) <= 4 + b.w / 2 &&
+              Math.abs(b.z - p.z) <= 4 + b.d / 2,
+          );
+          refresh = 120;
+        }
+        refresh--;
+        const fraction = Math.min(step, length - i * step) / length;
+        const target = { x: p.x + dx * fraction, z: p.z + dz * fraction };
+        move(id, p, dx * fraction, dz * fraction, nearby);
+        const portal = Math.abs(p.x) < 1.9 && Math.abs(p.z + 32) < 0.65;
+        if (portal || p.x !== target.x || p.z !== target.z) {
+          const failure = JSON.stringify({
+            id,
+            target,
+            actual: [p.x, p.z],
+            waypoint: [x, z],
+            portal,
+          });
+          mkdirSync("test-results", { recursive: true });
+          writeFileSync(`test-results/${id}-blocked.json`, failure);
+          throw Error("First unreachable step " + failure);
+        }
+      }
+      expect(p.x).toBeCloseTo(x, 6);
+      expect(p.z).toBeCloseTo(z, 6);
+    }
+    expect(visited.size).toBeGreaterThan(1);
+  } finally {
+    env.dispose();
+  }
+}
+
+it("walks from River bend over the gravel ford to Floodplain", () => {
+  const places = worlds.earth.places;
+  // Fixed waypoints keep procedural regressions reproducible. The eastward
+  // leg along z=60 spans both banks without jumping or changing heading.
+  walk("earth", places["River bend"], [
+    [13, 38],
+    [12, 58],
+    places["River crossing"],
+    [40, 60],
+    [58, -18],
+    [135, 3],
+    [159, -73],
+    [156, -153],
+    [216, -151],
+    [273, -169],
+    [271, -249],
+    [305, -269],
+    [336, -320],
+    [378, -363],
+    [387, -402],
+    [446, -392],
+    [465, -399],
+    [489, -454],
+    [526, -439],
+    [586, -437],
+    [588, -442],
+    [623, -462],
+    [637, -499],
+    [705, -541],
+    [773, -498],
+    [852, -508],
+    [863, -524],
+    [876, -539],
+    [874, -559],
+    [927, -587],
+    [928, -607],
+    [961, -630],
+    places.Floodplain,
+  ]);
+}, 20000);
+
+it("walks from Conservatory around Garden passage to Transit exchange", () => {
+  const places = worlds.city.places;
+  walk("city", places.Conservatory, [
+    [5, -25],
+    [5, -39],
+    places["Transit exchange"],
+  ]);
+}, 10000);
+it("walks from the conservatory through the public library doors and returns", () => {
+  const places = worlds.city.places;
+  walk("city", places.Conservatory, [
+    [33, 0],
+    places["City library"],
+    places["Reading room"],
+    [33, -40],
+    [33, 0],
+    places.Conservatory,
+  ]);
+});

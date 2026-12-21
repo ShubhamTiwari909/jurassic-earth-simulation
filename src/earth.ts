@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { Block, World } from "./types";
-import { height, river } from "./geo";
+import { height, river, noise } from "./geo";
 
 function random(seed: number) {
   return () => {
@@ -184,6 +184,112 @@ function plant(
   return geo;
 }
 
+// A shared seamless noise field, including a high-frequency grain channel.
+function mineralTexture() {
+  const n = 256,
+    data = new Uint8Array(n * n * 4);
+  const r = random(376);
+  for (let i = 0; i < n * n; i++) {
+    let value = 0,
+      amp = 0.5;
+    for (let period = 8; period <= n; period *= 2) {
+      value +=
+        noise(
+          ((i % n) * period) / n,
+          (Math.floor(i / n) * period) / n,
+          period,
+        ) * amp;
+      amp *= 0.56;
+    }
+    data[i * 4] = Math.min(255, value * 228);
+    data[i * 4 + 1] = r() * 255;
+    data[i * 4 + 2] = noise((i % n) * 0.25, Math.floor(i / n) * 0.25, 64) * 255;
+    data[i * 4 + 3] = 255;
+  }
+  const map = new T.DataTexture(data, n, n);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.generateMipmaps = true;
+  map.minFilter = T.LinearMipmapLinearFilter;
+  map.magFilter = T.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+
+// Broad planar fractures separated by recessed, weathered bedding planes.
+function outcrop() {
+  const pos: number[] = [],
+    index: number[] = [];
+  const r = random(791),
+    n = 11;
+  const directions = Array.from({ length: n }, (_, i) => ({
+    angle: (tau * (i + 0.38 * r())) / n,
+    radius: 0.85 + 0.23 * r(),
+  }));
+  const rings = [
+    [0, 1.11],
+    [0.27, 1],
+    [0.3, 0.88],
+    [0.32, 1],
+    [0.57, 0.99],
+    [0.61, 0.8],
+    [0.63, 0.9],
+    [0.91, 0.86],
+    [1, 0.7],
+  ];
+  for (const [j, [y, k]] of rings.entries()) {
+    for (const [i, { angle, radius }] of directions.entries()) {
+      const d = k * radius * (0.89 + 0.23 * r());
+      pos.push(
+        Math.cos(angle) * d + 0.24 * y,
+        y + 0.041 * Math.sin(angle) + 0.022 * r(),
+        Math.sin(angle) * d,
+      );
+      const a = j * n + i,
+        b = j * n + ((i + 1) % n);
+      if (j) index.push(a - n, a, b, b, b - n, a - n);
+    }
+  }
+  const top = n * (rings.length - 1);
+  for (let i = 1; i < n - 1; i++) index.push(top, top + i + 1, top + i);
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Water follows a parabolic free fall. The UV coordinate along the arc is
+// travel time so the streaks accelerate naturally on the way to the pool.
+function curtain() {
+  const pos: number[] = [],
+    uv: number[] = [],
+    idx: number[] = [];
+  const m = 28,
+    n = 48;
+  for (let j = 0; j <= m; j++) {
+    const t = j / m;
+    for (let i = 0; i <= n; i++) {
+      const f = i / n - 0.5,
+        u = f * 5.6;
+      const velocity = 4.55 + 0.4 * Math.sin(u * 3) + 0.15 * Math.sin(u * 13);
+      pos.push(
+        4.15 - velocity * t + 0.04 * Math.sin(j + u * 8),
+        10.8 - 11.2 * t * t + 0.08 * Math.cos(u * 4),
+        u * (1 + 0.21 * t * t),
+      );
+      uv.push(i / n, t);
+      const k = j * (n + 1) + i;
+      if (i && j) idx.push(k - n - 2, k - n - 1, k, k, k - 1, k - n - 2);
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export function create(_scene: T.Scene): World {
   const map = leaves(),
     clock = { value: 0 };
@@ -208,6 +314,7 @@ export function create(_scene: T.Scene): World {
   const stone = new T.MeshStandardMaterial({
     color: 0x766f61,
     flatShading: true,
+    side: T.DoubleSide,
   });
   const shapes = {
     fern: plant("fern"),
@@ -220,8 +327,11 @@ export function create(_scene: T.Scene): World {
     pine: plant("conifer"),
     far: plant("distant"),
     rock: new T.DodecahedronGeometry(1, 0),
+    ledge: outcrop(),
   };
+  const mineral = mineralTexture();
   stone.onBeforeCompile = (shader) => {
+    shader.uniforms.field = { value: mineral };
     shader.vertexShader =
       "varying vec3 stonePosition;\n" +
       shader.vertexShader.replace(
@@ -232,68 +342,109 @@ export function create(_scene: T.Scene): World {
     `,
       );
     shader.fragmentShader =
-      "varying vec3 stonePosition;\n" +
+      "uniform sampler2D field;varying vec3 stonePosition;\n" +
       shader.fragmentShader.replace(
         "#include <color_fragment>",
         `
       #include <color_fragment>
       vec3 q=stonePosition;
-      float strata=sin(q.y*22.+sin(q.x*2.)+q.z*3.);
-      float moss=smoothstep(.1,1.7,sin(q.x*3.)+cos(q.z*5.)+.6*strata);
-      diffuseColor.rgb*=mix(vec3(.85+.12*strata),vec3(.47,.75,.39),moss);
+      vec2 plane=vec2(q.x*.81+q.z*.62,q.y-.04*q.z);
+      vec3 seams=texture2D(field,plane*vec2(.036,.082)).rgb;
+      vec3 grit=texture2D(field,plane*.28).rgb;
+      float band=plane.y+.45*seams.r+.06*grit.b;
+      float stratum=texture2D(field,vec2(.006*plane.x,band*.49)).r;
+      float cracks=smoothstep(.12,.53,stratum+.07*grit.g);
+      float moss=smoothstep(.51,.78,seams.r+.33*grit.r-.13*seams.b);
+      float wet=smoothstep(.0,1.5,q.y-.4*grit.b);
+      diffuseColor.rgb*=mix(vec3(.45,.39,.36)+vec3(.99,.89,.83)*stratum,vec3(.35,.57,.21),moss)
+        *(.38+.62*cracks)*(.65+.48*grit.b+.21*grit.g)*(.35+.65*wet);
     `,
       );
   };
   const water = new T.MeshStandardMaterial({
-    color: 0x397b72,
-    roughness: 0.22,
-    metalness: 0.08,
+    color: 0x27635b,
+    roughness: 0.16,
+    metalness: 0.04,
     side: T.DoubleSide,
   });
   water.onBeforeCompile = (s) => {
     s.uniforms.time = clock;
+    s.uniforms.field = { value: mineral };
+    s.uniforms.pool = {
+      value: falls.map((z) => new T.Vector2(river(z) + 3.3, z)),
+    };
     s.vertexShader =
       "varying vec3 wp;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
         `
  #include <begin_vertex>
- wp=position;
+ wp=vec3(position.x,uv.x,position.z);
  `,
       );
     s.fragmentShader =
-      "uniform float time; varying vec3 wp;\n" +
+      "uniform float time; uniform vec2 pool[2]; uniform sampler2D field; varying vec3 wp;\n" +
       s.fragmentShader.replace(
         "#include <normal_fragment_maps>",
         `
  #include <normal_fragment_maps>
  vec2 p=wp.xz;
- float wave=sin(p.y*8.+time*2.+sin(p.x*2.+time))*cos(p.x*4.-time);
- float crest=sin(p.y*25.+wave*4.+time*3.+sin(p.x*7.));
- normal=normalize(normal+vec3(.08*wave,.05*crest,0.));
- float fres=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),4.);
- diffuseColor.rgb+=vec3(.11,.17,.19)*fres+vec3(.28)*smoothstep(.86,1.,crest*wave);
+ vec2 flow=p-vec2(.07,.57)*time;
+ vec3 a=texture2D(field,flow*vec2(.054,.12)).rgb-.5;
+ vec3 b=texture2D(field,(p.yx-vec2(.29,-.09)*time)*vec2(.1,.04)+.028*a.rb).rgb-.5;
+ float d=min(length((pool[0]-p)*vec2(1.,.56)),length((pool[1]-p)*vec2(1.,.56)));
+ float impact=1.-smoothstep(.3,3.7,d+a.r+.8*b.b);
+ vec2 slope=vec2(.26*a.r+.06*b.b,.49*b.r+.09*a.b);
+ normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,slope.y)*(1.+impact*1.7));
+ float fres=pow(1.-clamp(dot(normal,normalize(vViewPosition)),.0,1.),3.);
+ vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+ float canopy=texture2D(field,ray.xz+wp.xz*.004).r;
+ float sky=smoothstep(.19,.52,ray.y+.34*(canopy-.5));
+ vec3 reflection=mix(vec3(.022,.076,.048),vec3(.43,.61,.73),sky);
+ float margin=smoothstep(2.8,5.3,abs(wp.y)+a.r);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.22,.137),margin);
+ diffuseColor.rgb=mix(diffuseColor.rgb,reflection,.21+.73*fres);
+ float froth=smoothstep(.37,.9,impact+.36*a.b+.78*b.r);
+ diffuseColor.rgb+=vec3(.63,.79,.81)*froth;
  `,
       );
   };
   const foam = new T.MeshStandardMaterial({
-    color: 0xcbf3ee,
+    color: 0xe2f8fa,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.95,
+    depthWrite: false,
     side: T.DoubleSide,
+    roughness: 0.35,
   });
+  foam.forceSinglePass = true;
   foam.onBeforeCompile = (s) => {
     s.uniforms.time = clock;
+    s.uniforms.field = { value: mineral };
+    s.vertexShader =
+      "uniform float time;varying vec2 arc;\n" +
+      s.vertexShader.replace(
+        "#include <begin_vertex>",
+        `
+      #include <begin_vertex>
+      arc=uv;
+      transformed.x+=.065*uv.y*sin(uv.x*45.+time*3.+uv.y*8.);
+    `,
+      );
     s.fragmentShader =
-      "uniform float time;\n" +
+      "uniform sampler2D field;uniform float time;varying vec2 arc;\n" +
       s.fragmentShader.replace(
         "#include <color_fragment>",
         `
  #include <color_fragment>
- float ripple=sin(vViewPosition.y*4.-time*7.+sin(vViewPosition.x*9.));
- float streak=sin(vViewPosition.x*67.+sin(vViewPosition.y*3.-time*11.)*.75);
- diffuseColor.a*=.84+.16*streak;
- diffuseColor.rgb*=.85+.15*ripple;
+ float t=arc.y-.7*time;
+ float eddy=texture2D(field,vec2(arc.x*.9,t*.8)).r;
+ float u=arc.x+.035*(eddy-.5)*arc.y;
+ float threads=texture2D(field,vec2(u*2.8,t*.35)).r;
+ float drops=texture2D(field,vec2(arc.x*1.9,t*2.6)).b;
+ float curtain=smoothstep(.19,.61,threads*.7+eddy*.3+.13*sin(u*37.));
+ diffuseColor.a*=mix(.15,1.,curtain)*smoothstep(.0,.09,min(u,1.-u))*(.8+.2*drops);
+ diffuseColor.rgb*=mix(vec3(.13,.36,.4),vec3(1.18),clamp(arc.y*.43+.45*threads+.24*drops,0.,1.));
  `,
       );
   };
@@ -308,7 +459,7 @@ export function create(_scene: T.Scene): World {
     float t=fract(position.y+time*.42);
     vec3 p=vec3(position.x-t*2.,t*(2.8+position.x),position.z+sin(position.y*80.)*t);
     vec4 mv=modelViewMatrix*vec4(p,1.);
-    opacity=.14*sin(t*3.14159);
+    opacity=.076*sin(t*3.14159);
     gl_Position=projectionMatrix*mv;
     gl_PointSize=min(96.,(400.+700.*t)/max(.1,-mv.z));
    }`,
@@ -319,7 +470,7 @@ export function create(_scene: T.Scene): World {
     gl_FragColor=vec4(.83,.96,1.,opacity*(1.-smoothstep(.0,.25,dot(delta,delta))));
    }`,
   });
-  const cascade = new T.CylinderGeometry(0.55, 1, 1, 10, 1, true);
+  const cascade = curtain();
 
   return {
     update(t) {
@@ -329,6 +480,7 @@ export function create(_scene: T.Scene): World {
       for (const x of [
         ...Object.values(shapes),
         cascade,
+        mineral,
         spray,
         foliage,
         stone,
@@ -486,6 +638,7 @@ export function create(_scene: T.Scene): World {
       }
       if (Math.abs(cx - river(cz)) < 125) {
         const pos: number[] = [],
+          uv: number[] = [],
           indices: number[] = [];
         for (let i = 0; i <= 100; i++) {
           const z = cz - 50 + i,
@@ -493,11 +646,13 @@ export function create(_scene: T.Scene): World {
           const edge = (offset: number) =>
             T.MathUtils.clamp(x + offset, cx - 50, cx + 50);
           pos.push(edge(-10), 0, z, edge(10), 0, z);
+          uv.push(edge(-10) - x, 0, edge(10) - x, 0);
           const j = i * 2;
           if (i > 0) indices.push(j - 2, j, j - 1, j - 1, j, j + 1);
         }
         const strip = new T.BufferGeometry();
         strip.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+        strip.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
         strip.setIndex(indices);
         strip.computeVertexNormals();
         const surface = new T.Mesh(strip, water);
@@ -523,30 +678,81 @@ export function create(_scene: T.Scene): World {
         plume.position.set(x - 1, 0.1, z);
         group.add(plume);
         free.push(() => droplets.dispose());
-        batch(shapes.rock, stone, 29, (i) => {
-          const offset = (i % 9) - 4;
-          const h = 7 + r() * 4 - Math.abs(offset) * 1.1;
-          obj.position.set(x + 6 + r() * 4, h * 0.52, z + offset * 2);
-          obj.scale.set(3 + r() * 2, h * 0.91, 3);
-          blocks.push({ x: obj.position.x, z: obj.position.z, w: 6, d: 5 });
+        // Keep the cliff arrangement independent of tree density and LOD.
+        const rand = random(5823 + z);
+        const shelves: {
+          x: number;
+          z: number;
+          h: number;
+          w: number;
+          d: number;
+        }[] = [];
+        for (let i = -11; i <= 11; i++) {
+          const offset = i * 2.75,
+            flank = Math.abs(offset);
+          if (flank < 4) continue;
+          const w = 2.1 + rand() * 2.6,
+            d = 2 + rand();
+          const rim = river(z + offset) + 6 + w + rand() * 2;
+          const h = 4 + Math.max(0, 1 - flank / 34) * (7 + rand() * 12);
+          shelves.push({ x: rim, z: z + offset, h, w, d });
+          if (flank < 25) {
+            shelves.push({
+              x: rim + 7,
+              z: z + offset,
+              h: h + 3 + rand() * 9,
+              w: 5,
+              d: 4,
+            });
+          }
+        }
+        // Recess the lip behind the sheet and buttress it with smaller stones.
+        shelves.push({ x: x + 6, z, h: 10.56, w: 3.45, d: 5 });
+        shelves.push({ x: x + 9, z, h: 10.36, w: 4, d: 6 });
+        batch(shapes.ledge, stone, shelves.length, (i) => {
+          const a = shelves[i];
+          obj.position.set(a.x, -1.7, a.z);
+          obj.scale.set(a.w, a.h + 1.7, a.d);
+          obj.rotation.y = rand() * 0.68;
+          if (i < shelves.length - 2) obj.rotation.z = (rand() - 0.5) * 0.19;
+          blocks.push({ x: a.x, z: a.z, w: 2 * a.w, d: 2 * a.d });
           return true;
         });
-        batch(shapes.rock, stone, 6, (i) => {
-          obj.position.set(x + 4, 7.8, z + i - 2.5);
-          obj.scale.set(2.7, 1, 1.7);
+        batch(shapes.fern, foliage, near ? 150 : 0, (i) => {
+          const a = shelves[i % (shelves.length - 2)];
+          if (i % 3 === 0) {
+            obj.position.set(
+              a.x - a.w * 0.78,
+              (a.h + 1.7) * (i % 2 ? 0.605 : 0.3) - 1.7,
+              a.z + (rand() - 0.5) * a.d,
+            );
+            obj.rotation.z = 0.4 + rand() * 0.7;
+            obj.scale.setScalar(0.4 + rand() * 0.9);
+            return true;
+          }
+          obj.position.set(
+            a.x + (rand() - 0.5) * a.w,
+            a.h - 0.19,
+            a.z + (rand() - 0.5) * a.d,
+          );
+          obj.scale.setScalar(0.65 + rand() * 1.66);
           return true;
         });
-        batch(cascade, foam, 12, (i) => {
-          obj.position.set(x + 0.55 + r() * 0.35, 4, z + i * 0.41 - 2.45);
-          obj.scale.set(0.58, 9 + r(), 0.67);
-          obj.rotation.z = -0.29;
+        batch(shapes.rock, stone, near ? 115 : 30, () => {
+          const side = rand() < 0.5 ? -1 : 1;
+          const pz = z + side * (3.25 + rand() ** 2 * 18);
+          const px = river(pz) + 2 + rand() * 6;
+          const size = 0.14 + rand() ** 3 * 1.7;
+          obj.position.set(px, Math.max(-0.34, land(px, pz)) - 0.04, pz);
+          obj.scale.set(size * 1.13, size * 0.82, size);
+          obj.rotation.x = rand() * 2;
+          if (size > 0.52)
+            blocks.push({ x: px, z: pz, w: size * 1.85, d: size * 1.8 });
           return true;
         });
-        batch(shapes.rock, foam, 42, () => {
-          obj.position.set(x - 1 + r() * 1.25, 0.06, z + r() * 6 - 3);
-          obj.scale.set(0.7, r() * 0.57, 0.74);
-          return true;
-        });
+        const sheet = new T.Mesh(cascade, foam);
+        sheet.position.set(x, 0, z);
+        group.add(sheet);
       }
       return {
         group,

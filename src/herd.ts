@@ -1,5 +1,5 @@
 import * as T from "three";
-import { height, river } from "./geo";
+import { height, river, hash } from "./geo";
 import type { World } from "./types";
 
 // Profiles run along the spine. Each ring carries its center and two radii.
@@ -10,14 +10,36 @@ const ease = (v: number) => clamp(v) ** 2 * (3 - 2 * clamp(v));
 const land = (x: number, z: number) => height("earth", x, z);
 
 function skinMaterial() {
-  const bytes = new Uint8Array(128 * 128 * 4);
-  for (let i = 0; i < 128 * 128; i++) {
-    const n =
-      175 +
-      Math.floor(80 * (0.5 + 0.5 * Math.sin(i * 22.82) * Math.cos(i * 8.124)));
+  // Tileable cellular hide, with the grooves between neighboring scutes
+  // carrying both the occlusion and the bump signal.
+  const width = 256,
+    cells = 32;
+  const bytes = new Uint8Array(width * width * 4);
+  for (let i = 0; i < width * width; i++) {
+    const x = ((i % width) * cells) / width,
+      y = (Math.floor(i / width) * cells) / width;
+    let first = 10,
+      second = 10,
+      tone = 0;
+    for (let j = -1; j <= 1; j++)
+      for (let k = -1; k <= 1; k++) {
+        const a = Math.floor(x) + j,
+          b = Math.floor(y) + k;
+        const u = (a + cells) % cells,
+          v = (b + cells) % cells;
+        const dx = x - a - 0.18 - 0.64 * hash(u, v),
+          dy = y - b - 0.18 - 0.64 * hash(v, u + 101);
+        const d = dx * dx + dy * dy;
+        if (d < first) {
+          second = first;
+          first = d;
+          tone = hash(u + 427, v);
+        } else second = Math.min(d, second);
+      }
+    const n = 145 + tone * 38 + 62 * ease((second - first) * 6);
     bytes.set([n, n, n, 255], i * 4);
   }
-  const map = new T.DataTexture(bytes, 128, 128);
+  const map = new T.DataTexture(bytes, width, width);
   map.wrapS = map.wrapT = T.RepeatWrapping;
   map.magFilter = T.LinearFilter;
   map.generateMipmaps = true;
@@ -26,7 +48,7 @@ function skinMaterial() {
   return new T.MeshStandardMaterial({
     map,
     bumpMap: map,
-    bumpScale: 0.028,
+    bumpScale: 0.012,
     vertexColors: true,
     roughness: 0.86,
   });
@@ -44,8 +66,8 @@ function animal(
   const root = new T.Group();
   root.scale.setScalar(size);
   const geo = new T.BufferGeometry();
-  const bodyRings = 79,
-    legRings = 15,
+  const bodyRings = 103,
+    legRings = 21,
     sides = 20;
   const positions = new T.BufferAttribute(
     new Float32Array((bodyRings + 4 * legRings) * (sides + 1) * 3),
@@ -70,13 +92,19 @@ function animal(
           .lerp(new T.Color(0xe7cf9f), limb ? 0 : clamp(-dorsal) * 0.65);
         color.multiplyScalar(
           limb
-            ? 0.74 - 0.25 * u
-            : 1 - 0.28 * dorsal - 0.38 * ease(stripe) * ease(dorsal + 0.6),
+            ? 0.98 -
+                0.38 * u +
+                0.06 * Math.sin(66 * u) -
+                0.11 * ease((u - 0.8) * 6)
+            : 1 -
+                0.35 * dorsal -
+                0.43 * ease(stripe) * ease(dorsal + 0.65) +
+                0.27 * Math.exp(-((dorsal + 0.12 - 0.09 * stripe) ** 2) * 65),
         );
         const a = colors.length / 3,
           b = a + sides + 1;
         colors.push(color.r, color.g, color.b);
-        uv.push(u * (limb ? 1 : 6), v * (limb ? 1 : 3));
+        uv.push(u * (limb ? 4 : 15), v * (limb ? 2 : 5));
         if (j < sides && i < rings - 1)
           indices.push(a, a + 1, b, b, a + 1, b + 1);
       }
@@ -90,17 +118,70 @@ function animal(
   root.add(skin);
   const skull = new T.Group();
   const sphere = new T.SphereGeometry(1, 10, 8);
-  for (const sign of [-1, 1]) {
-    for (const [x, y, r, w] of [
-      [0.09, 0.074, 0.054, 0.217],
-      [0.48, 0.044, 0.026, 0.166],
-    ]) {
-      const eye = new T.Mesh(sphere, eyeMaterial);
-      eye.scale.setScalar(r);
-      eye.position.set(x, y, w * sign);
-      skull.add(eye);
-    }
+  const iris = new T.MeshStandardMaterial({ color: 0xc98636, roughness: 0.26 });
+  const horn = new T.MeshStandardMaterial({
+    color: base.clone().multiplyScalar(0.62),
+  });
+  const eyes: T.Mesh[] = [];
+  function detail(
+    parent: T.Group,
+    m: T.Material,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+  ) {
+    const mesh = new T.Mesh(sphere, m);
+    mesh.scale.set(w, h, d);
+    mesh.position.set(x, y, z);
+    parent.add(mesh);
+    return mesh;
   }
+  for (const sign of [-1, 1]) {
+    detail(
+      skull,
+      horn,
+      0.073,
+      0.148,
+      0.198 * sign,
+      0.145,
+      0.046,
+      0.062,
+    ).rotation.z = -0.09;
+    eyes.push(
+      detail(skull, iris, 0.09, 0.077, 0.217 * sign, 0.067, 0.064, 0.047),
+    );
+    eyes.push(
+      detail(
+        skull,
+        eyeMaterial,
+        0.108,
+        0.077,
+        0.25 * sign,
+        0.034,
+        0.038,
+        0.021,
+      ),
+    );
+    detail(skull, eyeMaterial, 0.476, 0.045, 0.158 * sign, 0.038, 0.022, 0.018);
+    detail(
+      skull,
+      eyeMaterial,
+      0.38,
+      -0.094,
+      0.137 * sign,
+      0.217,
+      0.012,
+      0.042,
+    ).rotation.z = -0.065;
+  }
+  const jaw = detail(skull, horn, 0.34, -0.136, 0, 0.293, 0.096, 0.162);
+  const claws = new T.InstancedMesh(sphere, horn, 6);
+  claws.frustumCulled = false;
+  root.add(claws);
+  const toeMatrix = new T.Matrix4();
   root.add(skull);
   let cursor = 0;
   function sweep(profile: Ring[], count: number, spine = false) {
@@ -128,7 +209,7 @@ function animal(
         const angle = (tau * j) / sides;
         const ridge =
           spine && i % 2 === 0 && (j === 0 || j === sides) && f < 16
-            ? 0.12 * Math.min(1, h * 3)
+            ? 0.078 * Math.min(1, h * 3)
             : 0;
         const d = Math.cos(angle) * h + ridge;
         positions.setXYZ(
@@ -146,8 +227,9 @@ function animal(
     // Absolute time reconstructs a trip exactly after sleep, streaming, or reload.
     const t = (seconds + offset) % 96;
     const progress = ease(t / 32) - ease((t - 48) / 32);
-    const shore = river(z) - 5;
-    const center = shore - size * 6.35 - (1 - progress) * (16 + index * 1.5);
+    const range = 16 + index * 1.5;
+    const bank = river(z) - 5.1 - size * 5.35;
+    const center = bank - (1 - progress) * range;
     const distance = Math.hypot(center - x, z - visitorZ);
     root.visible = distance < 175;
     if (
@@ -169,21 +251,43 @@ function animal(
       size;
     const sip = ease((t - 30) / 4) * (1 - ease((t - 39) / 4));
     const graze = ease((t - 76) / 5) * (1 - ease((t - 87) / 4));
-    const low = sip + graze;
-    const step = tau * (progress * (6 + index) + yaw / Math.PI);
+    // Nearby visitors interrupt feeding. Turn the neck toward their side
+    // while remaining inside the herd's lane.
+    const alert = ease((10 - distance) / 6);
+    const low = (sip + graze) * (1 - alert);
     const walking =
       Math.sin(Math.PI * clamp(t / 32)) +
       Math.sin(Math.PI * clamp((t - 48) / 32));
+    const cycles = Math.round(range / (1.94 * size));
+    const returning = t >= 48;
+    const turn = ease((t - (returning ? 91 : 43)) / 5);
+    const travel = returning ? 1 - progress : progress;
+    const stride = cycles * travel + 4 * turn;
+    const step = tau * stride;
     const breath =
-      0.05 * Math.sin(t * 1.7) + 0.065 * walking * Math.cos(step * 2);
-    const back = 3.04 + breath;
-    const sway = (a: number) => a * Math.sin(t * 0.85 + a * 4);
-    const hx = 4.35 + 2 * low;
+      0.048 * Math.sin(seconds * 1.7 + index) +
+      0.054 * walking * Math.cos(step * 2);
+    const back = 3.04 + breath - 0.31 * low;
+    const sway = (a: number) => a * Math.sin(seconds * 0.85 + a * 4 + index);
+    const look = (x - center) * Math.sin(yaw) + (visitorZ - z) * Math.cos(yaw);
+    const hx = 4.02 + 1.33 * low + 1.2 * Math.sin(low * Math.PI);
     const hy =
-      (6.8 + 0.3 * Math.sin(t * 0.63)) * (1 - low) +
-      sip * (-ground / size + 0.13) +
-      graze * (floor(hx, 0) + 0.34 + 0.1 * Math.sin(t * 3));
-    const hz = 0.26 * Math.sin(0.71 * t);
+      (7.38 + 0.26 * Math.sin(seconds * 0.63 + index) + 0.23 * alert) *
+        (1 - low) +
+      (1 - alert) *
+        (sip * (-ground / size + 0.16 + 0.05 * Math.sin(seconds * 3)) +
+          graze * (floor(hx, 0) + 0.36 + 0.1 * Math.sin(seconds * 3)));
+    const hz =
+      0.37 * Math.sin(0.71 * seconds + index) +
+      alert * Math.tanh(look * 0.45) * 1.18;
+    const blink =
+      1 - 0.94 * ease((Math.sin(seconds * 1.3 + index) - 0.994) * 170);
+    for (const eye of eyes)
+      eye.scale.y = (eye.material === iris ? 0.064 : 0.038) * blink;
+    jaw.position.y =
+      -0.139 -
+      0.055 * graze * (1 - alert) * (0.5 + 0.5 * Math.sin(seconds * 6));
+    jaw.rotation.z = (jaw.position.y + 0.139) * 2;
     skull.position.set(hx, hy, hz);
     cursor = 0;
     sweep(
@@ -199,22 +303,23 @@ function animal(
         [0.34, back, 0, 1.34, 1.13],
         [1.24, back + 0.14, 0, 1.11, 0.92],
         [1.85, back + 0.43, 0, 0.78, 0.64],
-        [2.48, back + 0.82 - low * 0.6, hz * 0.2, 0.56, 0.49],
+        [2.43 + 0.1 * low, back + 0.87 - low * 0.91, hz * 0.1, 0.58, 0.49],
         [
-          3.05 + 0.57 * low,
-          T.MathUtils.lerp(back + 1.5, hy + 0.98, low),
-          hz * 0.38,
-          0.426,
-          0.37,
+          T.MathUtils.lerp(2.43, hx, 0.32),
+          T.MathUtils.lerp(back + 0.48, hy, 0.31) - 0.31 * low,
+          hz * 0.33,
+          0.43,
+          0.39,
         ],
         [
-          3.47 + 1.1 * low,
-          T.MathUtils.lerp(back + 2.47, hy + 0.35, low),
-          hz * 0.7,
-          0.31,
-          0.27,
+          T.MathUtils.lerp(2.43, hx, 0.59),
+          T.MathUtils.lerp(back + 0.48, hy, 0.64) - 0.54 * low,
+          hz * 0.6,
+          0.341,
+          0.296,
         ],
-        [hx - 0.49, hy - 0.17 * (1 - low) + 0.12 * low, hz, 0.22, 0.206],
+        [hx - 0.54, hy - 0.56 + 0.77 * low, hz * 0.91, 0.247, 0.218],
+        [hx - 0.36, hy - 0.152 + 0.213 * low, hz, 0.217, 0.19],
         [hx - 0.19, hy, hz, 0.212, 0.19],
         [hx + 0.06, hy, hz, 0.28, 0.235],
         [hx + 0.28, hy - 0.016, hz, 0.216, 0.18],
@@ -224,29 +329,85 @@ function animal(
       bodyRings,
       true,
     );
+    // Each leg has a stance target in world coordinates. Sample the
+    // centerline at mid-stance, then lift only between successive contacts.
+    let toe = 0;
     for (const side of [-1, 1])
       for (const end of [-1, 1]) {
-        const hip = end * 1.16,
-          lateral = side * 0.7;
-        const phase = step + (side < 0 ? Math.PI : 0) + (end < 0 ? 1.55 : 0);
-        const foot = hip + 0.45 * Math.sin(phase) * walking;
-        const y =
-          floor(foot, lateral) + 0.26 * walking * Math.max(0, Math.cos(phase));
-        const knee = hip + 0.23 * end + 0.17 * walking * Math.sin(phase);
+        const front = end > 0;
+        const hip = front ? 1.25 : -1.19;
+        const lateral = side * (front ? 0.61 : 0.72);
+        const phase = (side < 0 ? 0.5 : 0) + (front ? 0.25 : 0) + 0.125;
+        const anchor = Math.floor(stride - phase - 0.38) + phase;
+        function contact(frame: number) {
+          const duration = cycles + 4;
+          const segment = Math.floor(frame / duration);
+          const local = frame - duration * segment;
+          const westbound = segment === 0 ? returning : !returning;
+          const legYaw =
+            (westbound ? Math.PI : 0) + Math.PI * clamp((local - cycles) / 4);
+          const delta = legYaw - yaw;
+          const target = westbound
+            ? 1 - clamp(local / cycles)
+            : clamp(local / cycles);
+          const shift = ((target - progress) * range) / size;
+          return [
+            shift * Math.cos(yaw) +
+              hip * Math.cos(delta) +
+              lateral * Math.sin(delta),
+            shift * Math.sin(yaw) +
+              lateral * Math.cos(delta) -
+              hip * Math.sin(delta),
+          ];
+        }
+        const from = contact(anchor);
+        const to = contact(anchor + 1);
+        const f = clamp((stride - anchor - 0.38) / 0.24);
+        const foot = T.MathUtils.lerp(from[0], to[0], ease(f));
+        const width = T.MathUtils.lerp(from[1], to[1], ease(f));
+        const lift = Math.sin(Math.PI * f) ** 2;
+        const y = floor(foot, width) + lift * 0.29;
+        const joint = hip + (foot - hip) * 0.47 - end * (0.19 + 0.16 * lift);
+        const bulk = front ? 0.86 : 1.07;
         sweep(
           [
-            [hip, back + 0.43, lateral, 0, 0],
-            [hip, back - 0.07, lateral, 0.54, 0.45],
-            [hip, back - 0.64, lateral, 0.51, 0.436],
-            [knee, 1.57 + y * 0.45, lateral, 0.35, 0.32],
-            [foot - 0.1, 0.86 + y, lateral, 0.264, 0.249],
-            [foot, 0.32 + y, lateral, 0.298, 0.27],
-            [foot + 0.046, y + 0.082, lateral, 0.347, 0.31],
-            [foot + 0.046, y - 0.035, lateral, 0, 0],
+            [hip, back + 0.53, lateral, 0, 0],
+            [hip, back + 0.05, lateral, 0.58 * bulk, 0.453 * bulk],
+            [hip, back - 0.48, lateral, 0.54 * bulk, 0.44 * bulk],
+            [
+              joint,
+              1.58 + y * 0.45,
+              (width + lateral) / 2,
+              0.373 * bulk,
+              0.337 * bulk,
+            ],
+            [
+              joint * 0.42 + foot * 0.58,
+              1.15 + y * 0.74,
+              width,
+              0.332 * bulk,
+              0.307 * bulk,
+            ],
+            [foot - 0.097, 0.68 + y, width, 0.248 * bulk, 0.235 * bulk],
+            [foot, 0.32 + y, width, 0.3 * bulk, 0.286 * bulk],
+            [foot + 0.046, y + 0.083, width, 0.354 * bulk, 0.32 * bulk],
+            [foot + 0.046, y - 0.033, width, 0, 0],
           ],
           legRings,
         );
+        if (!front)
+          for (const digit of [-1, 0, 1]) {
+            toeMatrix
+              .makeScale(0.136, 0.11, 0.075)
+              .setPosition(
+                foot + 0.396 - digit ** 2 * 0.052,
+                y + 0.081,
+                width + 0.152 * digit,
+              );
+            claws.setMatrixAt(toe++, toeMatrix);
+          }
       }
+    claws.instanceMatrix.needsUpdate = true;
     positions.needsUpdate = true;
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
@@ -257,6 +418,9 @@ function animal(
     dispose() {
       root.removeFromParent();
       sphere.dispose();
+      iris.dispose();
+      horn.dispose();
+      claws.dispose();
       geo.dispose();
     },
   };
@@ -268,8 +432,8 @@ export function create(scene: T.Scene): World {
   const animals = [
     [-14, 1, 10],
     [-23, 0.89, 35],
-    [-32, 0.6, 17],
-    [-41, 1.23, 8],
+    [-35, 0.6, 17],
+    [-46, 1.23, 8],
   ].map(([z, size, time], i) => animal(skin, eyes, i, z, size, time));
   animals.forEach((a) => scene.add(a.root));
   return {
