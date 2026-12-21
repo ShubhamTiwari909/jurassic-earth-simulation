@@ -48,7 +48,31 @@ export function ruins(scene: T.Scene, walls: Ruin[]) {
   }
   for (const { x, z, w, h, d } of walls) {
     const { box } = batch(x, z);
-    if (w === 2) {
+    if (h === 6) {
+      box(x, h / 2, z, w, h, d, 0x4f5955);
+      box(x, 1, z, w + 0.04, 0.35, d + 0.04, 0xe6ad46);
+      if (d === 37 && (x - 46) % 56 === 0) {
+        const cx = x - 18;
+        box(cx, 0.025, z, 37, 0.05, 37, 0x64615b);
+        for (let i = -1; i <= 1; i++)
+          box(cx + i * 13, 6, z, 11, 0.24, 38, 0x333d42);
+        for (const sign of [-1, 1]) {
+          box(cx, 5, z + sign * 18, 5, 2, 1, 0x283a38);
+          box(cx, 4.3, z + sign * 18, 4, 0.24, 1.3, 0xffca50);
+          for (let j = -2; j <= 2; j++)
+            box(cx, 5.8, z + j * 8, 37, 0.4, 0.4, 0x332d25);
+        }
+      }
+    } else if (w === 2.5) {
+      for (const sign of [-1, 1])
+        box(x, 1.35, z + sign * 6.8, w, h, 0.2, 0x374047);
+      for (let i = 0; i < 4; i++) {
+        box(x, i * 0.8 + 0.2, z, w, 0.12, d, 0x864b2b);
+        for (let j = -4; j <= 4; j++)
+          if ((i + j) % 3)
+            box(x, i * 0.8 + 0.55, z + j * 1.3, 2.2, 0.6, 1, 0x917154);
+      }
+    } else if (w === 2) {
       box(x, 0.62, z, 2, 0.72, 5, 0x703e30);
       box(x, 1.15, z, 1.8, 0.62, 2.85, 0x252d30);
       box(x, 1.5, z, 1.9, 0.09, 2.7, 0x985844, 0.06);

@@ -189,3 +189,6 @@ Two-minute cycles with faster night pursuit, invasion siren, 180 attackers and a
 
 ### Bring drivable vehicles to Dead Streets
 Seven vehicles with fuel, damage and ramming. E beside the car behind the starting position. WASD and Space to brake. Tested collisions and exit.
+
+### Open abandoned supply depots for scavenging
+Gold-striped warehouses have two entrances, shelving and caches. Gold cases grant scrap and service the nearest car. Tested entrances and loot.

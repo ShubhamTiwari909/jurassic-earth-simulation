@@ -154,3 +154,14 @@ test("district car burns fuel and takes collision damage", () => {
   g.use();
   expect(g.car).toBeUndefined();
 });
+test("depots have open doors, solid shelving and supply caches", () => {
+  const g = outbreak(() => 0.5);
+  expect(g.depots.length).toBeGreaterThan(8);
+  for (const { x, z } of g.depots) {
+    expect(g.clear(x, z - 18)).toBe(true);
+    expect(g.clear(x + 7, z)).toBe(false);
+  }
+  Object.assign(g.player, g.depots[0]);
+  g.use();
+  expect(g.player.scrap).toBe(14);
+});

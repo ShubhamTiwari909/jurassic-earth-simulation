@@ -56,6 +56,23 @@ export function district() {
       const x = i * 56 + 28,
         z = j * 56 + 28;
       if ((i + j + 12) % 5 === 1) continue; // plazas
+      if (i % 3 === 0 && j % 3 === 0) {
+        for (const sign of [-1, 1]) {
+          ruins.push(
+            { x: x + sign * 18, z, w: 1, d: 37, h: 6 },
+            { x: x + sign * 7, z, w: 2.5, d: 14, h: 2.7 },
+          );
+          for (const face of [-1, 1])
+            ruins.push({
+              x: x + sign * 10,
+              z: z + face * 18,
+              w: 16,
+              d: 1,
+              h: 6,
+            });
+        }
+        continue;
+      }
       ruins.push({
         x,
         z,
@@ -95,6 +112,7 @@ export function outbreak(
     player = {
       elapsed: 8,
       moons: 0,
+      scrap: 6,
       x: 0,
       z: 0,
       hp: 100,
@@ -169,6 +187,16 @@ export function outbreak(
     [rocket, 6, 0],
   ])
     crates.push({ gun, x, z, used: false, refill: 0 });
+  const depots = walls
+    .filter((b) => b.d === 37 && (b.x - 46) % 56 === 0)
+    .map((b) => ({ x: b.x - 18, z: b.z }));
+  for (const { x, z } of depots)
+    for (const [dx, gun] of [
+      [0, -2],
+      [-12, rocket],
+      [12, grenade],
+    ])
+      crates.push({ x: x + dx, z, gun, used: false, refill: 0 });
   const ammo = weapons.map(() => 0);
   let primary = 0;
   function cycle() {
@@ -295,7 +323,7 @@ export function outbreak(
         !c.used &&
         distance(player, c) < 2.35 &&
         (c.gun < 0
-          ? player.hp < 100
+          ? c.gun === -2 || player.hp < 100
           : c.gun >= grenade || c.gun !== player.gun),
     );
   const cars = [0, 56, -56, 112, -112, 168, -168].map((x, i) => ({
@@ -366,7 +394,17 @@ export function outbreak(
     const c = nearby();
     if (!c) return;
     cue("pickup", player.gun);
-    if (c.gun === -1) {
+    if (c.gun === -2) {
+      player.scrap += 8;
+      player.hp = Math.min(100, player.hp + 25);
+      const a = cars.reduce((a, b) =>
+        distance(a, c) < distance(b, c) ? a : b,
+      );
+      a.fuel = 100;
+      a.hull = 100;
+      c.used = true;
+      c.refill = 90;
+    } else if (c.gun === -1) {
       player.hp = Math.min(100, player.hp + 40);
       c.used = true;
     } else if (c.gun >= grenade) {
@@ -690,6 +728,7 @@ export function outbreak(
     }
   }
   return {
+    depots,
     cars,
     steer,
     engine,

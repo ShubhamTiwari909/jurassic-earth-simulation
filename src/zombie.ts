@@ -86,7 +86,8 @@ export function mountZombie(host: HTMLDivElement) {
     b.box(0, 0.51, 0, 1.06, 0.09, 0.63, 0x576456);
     for (const s of [-1, 1])
       b.box(s * 0.35, 0.27, 0, 0.054, 0.54, 0.66, 0x1a2024);
-    if (c.gun < 0) {
+    if (c.gun === -2) light.box(0, 0.48, 0, 1.1, 0.15, 0.68, 0xffba22);
+    else if (c.gun < 0) {
       light.box(0, 0.25, 0, 0.29, 0.09, 0.61, 0xff6052);
       light.box(0, 0.25, 0, 0.09, 0.29, 0.61, 0xff6052);
     } else light.box(0, 0.44, 0, 1.02, 0.05, 0.62, 0x96ffca);
@@ -444,11 +445,13 @@ export function mountZombie(host: HTMLDivElement) {
     if (near)
       action.textContent =
         (touch ? "" : "E · ") +
-        (near.gun < 0
-          ? "Heal"
-          : "Take " +
-            weapons[near.gun].name +
-            (near.gun >= grenade ? " +5" : ""));
+        (near.gun === -2
+          ? "Salvage + service nearest car"
+          : near.gun < 0
+            ? "Heal"
+            : "Take " +
+              weapons[near.gun].name +
+              (near.gun >= grenade ? " +5" : ""));
     const motor = game.motorAction();
     if (motor && !paused) {
       action.hidden = false;
