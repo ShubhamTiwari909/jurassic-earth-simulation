@@ -6,7 +6,9 @@ export default defineConfig({
   timeout: 420000,
   workers: 1,
   webServer: {
-    command: "npm run dev -- --port 5182 --strictPort",
+    command: process.env.PRODUCTION
+      ? "npm start -- --port 5182"
+      : "npm run dev -- --port 5182",
     url: "http://localhost:5182",
   },
   use: {

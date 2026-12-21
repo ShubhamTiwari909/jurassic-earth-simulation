@@ -29,6 +29,9 @@ test("entry, saved movement, landmarks and repeated passage", async ({
       selector,
     );
   await page.goto("/?quality=low");
+  await page.waitForFunction(() => !!(window as any).diagnostics, undefined, {
+    polling: 100,
+  });
   await click("#city");
   expect((await info()).id).toBe("city");
   await click("#go");
@@ -41,6 +44,9 @@ test("entry, saved movement, landmarks and repeated passage", async ({
   await page.keyboard.press("m");
   expect((await info()).playing).toBe(false);
   await page.reload();
+  await page.waitForFunction(() => !!(window as any).diagnostics, undefined, {
+    polling: 100,
+  });
   await click("#city");
   expect((await info()).z).toBeCloseTo(z);
   await click("#earth");

@@ -14,7 +14,7 @@ npm ci --cache /tmp/npm-cache --no-audit --no-fund
 npm run dev
 ```
 
-Use the address Vite prints (port 5173 by default). In Cloud, request a private preview of port 5173 at the root. Append `?quality=low` for fewer triangles, reduced resolution and disabled shadows, or `?world=city` to start at the conservatory. Hardware acceleration is strongly recommended.
+Use the address Next.js prints (port 3000 by default). In Cloud, request a private preview of port 3000 at the root. Append `?quality=low` for fewer triangles, reduced resolution and disabled shadows, or `?world=city` to start at the conservatory. Hardware acceleration is strongly recommended.
 
 ## Visit
 
@@ -29,10 +29,12 @@ npm run check
 npm test
 npm run smoke
 TRIPS=20 npm run smoke
+npm run build
+PRODUCTION=1 npm run smoke
 npm run offline
-npm run preview
+npm start
 ```
 
-Playwright uses system Chromium on this Cloud machine. Elsewhere install Chromium with `npx playwright install chromium` if needed. Tests use port 5182. Production builds use `npm run build` and serve the contents of dist at a site's root. The offline command also bundles scripts, CSS and the Three.js license into dist/Worlds-Beyond.html. Open the HTML in a WebGL 2 desktop browser. If local files are blocked, serve dist with the preview command. Browser storage for local files varies.
+Playwright uses system Chromium on this Cloud machine. Elsewhere install Chromium with `npx playwright install chromium` if needed. Tests use port 5182. Build the Next.js App Router site with `npm run build` and serve it with `npm start`. The optional `npm run offline` command bundles the same React explorer and Three.js engine separately into `dist/Worlds-Beyond.html`. If local files are blocked, serve the file with `python3 -m http.server 4191 --directory dist`. Browser storage for local files varies. Saves stay with the original browser origin, including its port.
 
 Read [current status](docs/CURRENT_PROGRESS.md), [limitations](docs/KNOWN_ISSUES.md) and [handoff](docs/SESSION_HANDOFF.md).

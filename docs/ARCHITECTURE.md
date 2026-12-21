@@ -1,6 +1,6 @@
 # Runtime
 
-One Vite TypeScript entry in src/main.ts owns the DOM, renderer, perspective camera, keyboard, pointer lock and optional Web Audio graph. The UI updates imperatively. Three.js runs independently of a component lifecycle. There is no backend.
+Next.js App Router serves the root page and metadata from src/app. The React client component src/Explorer.tsx owns menus and subscribes to a per-mount Zustand store (src/ui.ts). After hydration it imports src/main.ts, which owns the renderer, camera, input, clock and optional audio. Component cleanup stops rendering, aborts listeners and releases resources. The frame loop runs outside React. The optional esbuild offline export shares Explorer and runs without a Next.js server.
 
 - navigation.ts defines bounds, exits, landmarks, save validation and XZ movement. Ground is sampled in meters at 60 Hz with a 180 ms catch-up limit. A disk slides along rectangular footprints. Gravity settles eye height. geo.ts provides deterministic global elevation and channel samples.
 - runtime.ts owns each scene, its arch, lighting and a queue of 100 m tiles centered at 100i + 50. Recompute the queue on cell changes. Build the nearest collision neighborhood synchronously, then queue detail through 3 × 3 and medium tiles through 7 × 7. At edges clamp to the registry. Dispose retired meshes and retain shared materials until scene shutdown. ground.ts stitches high-resolution edges to the coarse grid.

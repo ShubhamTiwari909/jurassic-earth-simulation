@@ -19,3 +19,7 @@ Packaging checkpoint — 20 return trips passed on 4837187. Added waterfall spra
 | Remaining | See KNOWN_ISSUES.md for placeholders, untested hardware performance and deferred work. See NEXT_TASK.md for the next route check. |
 
 Start with npm run dev from the root. README.md covers controls and packaging.
+
+## Next.js migration
+
+Next.js 16 App Router, React 19 and Zustand now host the TypeScript simulation. Start with npm run dev on port 3000. Production uses npm run build and npm start. The offline command separately packages the same explorer. Nine unit tests passed and the Playwright journey passed on Next.js dev and production servers. Both production worlds and the offline Earth view each rendered one canvas in Chromium. The original 20-trip test and timing data predate this migration. No changes to world dimensions, procedural assets or save format.

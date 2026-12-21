@@ -10,7 +10,8 @@ const browser = await chromium.launch({
 try {
   for (const world of ["city", "earth"]) {
     const p = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-    await p.goto("http://localhost:5173/?quality=low&world=" + world);
+    await p.goto("http://localhost:3000/?quality=low&world=" + world);
+    await p.waitForFunction(() => !!window.diagnostics);
     const first = await p.evaluate(() => {
       document.querySelector("#go").click();
       const gl = document.querySelector("canvas").getContext("webgl2");

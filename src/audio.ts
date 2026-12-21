@@ -18,7 +18,7 @@ export function ambience() {
   source.connect(filter);
   source.start();
   let next = 0;
-  return (id: Id, x: number, z: number, yaw: number, on: boolean) => {
+  const update = (id: Id, x: number, z: number, yaw: number, on: boolean) => {
     const now = ctx.currentTime,
       earth = id === "earth",
       offset = earth ? river(z) - x : -100 - z;
@@ -47,4 +47,5 @@ export function ambience() {
       next = now + 2 + Math.random() * 6;
     }
   };
+  return { update, dispose: () => ctx.close() };
 }

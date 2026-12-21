@@ -1,5 +1,6 @@
 # Rendering measurements
 
+Historical Vite measurements below predate the Next.js migration. Rerun scripts/profile.mjs with the Next.js server on port 3000 before comparing timing or bundle sizes.
 Cloud Linux, Chromium 156, ANGLE Vulkan SwiftShader software rasterizer. Node 24.22.3 and Vite 7.3.8. With npm run dev running, execute `SAMPLES=22 node scripts/profile.mjs`. The 1280 × 720 CSS viewport uses an 832 × 468 low-mode drawing buffer. This short start-view sample drops two initial frames, then measures 20 intervals while streaming. Timing varies with CPU contention. Startup is elapsed browser time through scripted Enter world, including JS initialization and render submission, before GPU presentation.
 
 | Scene | Entry ms | Median ms | p95 ms | Draw calls | Triangles | Resident cells |

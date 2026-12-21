@@ -3,24 +3,31 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
+    "dev": "next dev",
+    "build": "next build",
     "check": "tsc",
     "test": "vitest run src",
     "smoke": "playwright test",
-    "preview": "vite preview",
-    "offline": "npm run build && node scripts/offline.mjs"
+    "preview": "next start",
+    "offline": "node scripts/offline.mjs",
+    "start": "next start"
   },
   "dependencies": {
-    "three": "0.180.0"
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.180.0",
+    "zustand": "5.1.0"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
     "@types/three": "0.180.0",
+    "esbuild": "0.28.2",
     "prettier": "3.10.3",
     "typescript": "5.9.3",
-    "vite": "7.3.8",
     "vitest": "3.2.7"
   }
 }
