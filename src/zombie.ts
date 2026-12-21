@@ -328,7 +328,7 @@ export function mountZombie(host: HTMLDivElement) {
       pan = 0;
     monsters.forEach((a) => (a.root.visible = false));
     const boss = game.boss;
-    bar.hidden = paused || !boss;
+    bar.hidden = paused || !boss || boss.enemy.hp <= 0;
     if (boss) {
       const { enemy, max, name, warning } = boss;
       health.max = max;
@@ -370,11 +370,11 @@ export function mountZombie(host: HTMLDivElement) {
         actor.animate(t * (boss.speed > 4 ? 1.65 : 0.85), d < 2.6);
         return;
       }
-      const type = e.kind + (member ? 3 : 0),
+      const type = e.kind + (member ? strains.length : 0),
         slot = used.get(type) ?? 0;
       if (d < 12 && slot < 4) {
         used.set(type, slot + 1);
-        const id = type + slot * 6;
+        const id = type + slot * strains.length * 2;
         if (!actors[id]) {
           actors[id] = infected(e.kind, member);
           scene.add(actors[id].root);
@@ -536,6 +536,7 @@ export function mountZombie(host: HTMLDivElement) {
         alive +
         " left" +
         (horde ? " · HORDE " + horde : "");
+    if (game.rally > 0) status.textContent += " · SIREN";
     get("#aim").textContent = hit > 0 ? "✕" : "+";
     get("#aim").style.boxShadow = hurt > 0.67 ? "inset 0 0 100px #d32e19" : "";
     renderer.render(scene, camera);

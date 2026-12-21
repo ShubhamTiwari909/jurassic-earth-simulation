@@ -195,3 +195,6 @@ Gold-striped warehouses have two entrances, shelving and caches. Gold cases gran
 
 ### Build destructible barricades and proximity traps
 B spends two scrap on a barricade. T spends three on a trap. Tested solid placement and trap kills. Infected wear down walls.
+
+### Add Sirens, Pouncers, Blisters and boss reinforcements
+Pink Sirens rally nearby attackers. Cyan Pouncers sprint. Lime Blisters burst at close range. Wounded bosses summon four Pouncers. Tested rally and burst.

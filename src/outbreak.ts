@@ -45,6 +45,9 @@ export const strains = [
   { name: "Drifter", speed: 0.86, hp: 80, height: 1.82, coat: 0x495e66 },
   { name: "Warden", speed: 0.52, hp: 180, height: 2.25, coat: 0x85362a },
   { name: "Hazmat", speed: 1.13, hp: 64, height: 1.72, coat: 0xd5a63a },
+  { name: "Siren", speed: 0.92, height: 1.94, hp: 100, coat: 0xd64fa1 },
+  { name: "Pouncer", speed: 1.35, height: 1.61, hp: 72, coat: 0x38d8ce },
+  { name: "Blister", speed: 0.76, height: 2.01, hp: 124, coat: 0xb6dd35 },
 ];
 const index = (x: number, z: number) =>
   Math.round(x) + edge + (Math.round(z) + edge) * width;
@@ -252,7 +255,7 @@ export function outbreak(
       available[(available.indexOf(player.gun) + 1) % available.length];
   }
   function spawn(i: number, wave: number) {
-    const kind = i % 3;
+    const kind = i > 3 && i % 13 === 0 ? 3 + (i % 3) : i % 3;
     if (wave === 1 && i === 0)
       return { x: 0, z: -10, kind, hp: strains[kind].hp };
     for (let tries = 0; ; tries++) {
@@ -291,13 +294,33 @@ export function outbreak(
     enemies.splice(0, enemies.length, enemy);
     hordeStart = Infinity;
     cue("boss", player.gun);
-    return { enemy, max, name, variant, age: 0, warning: "", speed: 2 };
+    return {
+      enemy,
+      max,
+      name,
+      variant,
+      summoned: false,
+      age: 0,
+      warning: "",
+      speed: 2,
+    };
   }
   let boss: ReturnType<typeof finale> | undefined;
   function attack(b: ReturnType<typeof finale>, dt: number) {
     const phase = b.age % (7 + 0.6 * Math.sin(player.wave - 1) ** 2);
     b.age += dt;
     b.warning = "";
+    if (!b.summoned && b.enemy.hp < b.max * 0.5 && b.age > 2) {
+      b.summoned = true;
+      cue("horde", player.gun);
+      for (let i = 0; i < 4; i++) {
+        const a = spawn(i, 2);
+        a.kind = 4;
+        a.hp = 72;
+        enemies.push(a);
+      }
+    }
+
     if (b.variant === 0) {
       b.speed = phase < 4 ? 2 : phase < 5 ? 0 : phase < 6.6 ? 7 : 1;
       if (phase >= 4 && phase < 6.6) b.warning = "Charge";
@@ -358,6 +381,7 @@ export function outbreak(
     }
     hordeStart = Infinity;
   }
+  let rally = 0;
   let cooldown = 0,
     hurt = 0,
     flash = 0,
@@ -678,6 +702,7 @@ export function outbreak(
       )
         Object.assign(player, old);
     }
+    rally -= dt;
     cooldown -= dt;
     hurt -= dt;
     flash -= dt;
@@ -743,6 +768,20 @@ export function outbreak(
         } else b.hp -= dt * (boss?.enemy === e ? 55 : 7);
       }
       if (e.hp <= 0) continue;
+      if (e.kind === 3 && d < 11 && rally <= -6) {
+        rally = 4;
+        cue("horde", 0);
+      }
+      if (e.kind === 5 && d < 2.6) {
+        e.hp = 0;
+        blasts.push({ ...e, y: 1, radius: 4, life: 0.36 });
+        cue("blast", 0);
+        if (hurt <= 0) {
+          player.hp = Math.max(0, player.hp - 18);
+          hurt = 1;
+        }
+        continue;
+      }
       if (car && d < 2.4) {
         if (Math.abs(engine.speed) > 4 && car.hull > 0) {
           damage(e, 240);
@@ -779,7 +818,9 @@ export function outbreak(
       const s =
         ((boss?.enemy === e
           ? boss.speed
-          : strains[e.kind].speed * (sky.blood ? 1.8 : sky.night ? 1.32 : 1)) *
+          : strains[e.kind].speed *
+            (e.kind === 4 && d < 7 ? 2.4 : rally > 0 && d < 16 ? 1.55 : 1) *
+            (sky.blood ? 1.8 : sky.night ? 1.32 : 1)) *
           dt) /
         Math.max(0.01, Math.hypot(x, z));
       move(e, x * s, z * s);
@@ -819,6 +860,9 @@ export function outbreak(
     use,
     step,
     clear,
+    get rally() {
+      return rally;
+    },
     get boss() {
       return boss;
     },

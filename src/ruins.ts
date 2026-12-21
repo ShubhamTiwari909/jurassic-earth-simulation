@@ -207,7 +207,9 @@ export function infected(kind: number, member: boolean, mutation?: number) {
     { height, coat } = strains[kind];
   const scale = height / 1.82;
   root.scale.set(scale * (kind === 1 ? 1.28 : 1), scale, scale);
-  const skin = [0x929879, 0x858875, 0xaaa17b][kind],
+  const skin = [0x929879, 0x858875, 0xaaa17b, 0xc57895, 0x6aafa2, 0xaab854][
+      kind
+    ],
     dark = 0x25252a,
     bruise = 0x602e27;
   const shape = new T.SphereGeometry(1, 10, 7);
@@ -314,6 +316,13 @@ export function infected(kind: number, member: boolean, mutation?: number) {
     leg.form(0x241f1c, 0, -0.795, 0.049, 0.091, 0.086, 0.169);
     return { arm: arm.finish(), leg: leg.finish(), s };
   });
+  if (kind === 3) f(0x4d1026, 0, -0.09, 0.17, 0.09, 0.095, 0.022);
+  if (kind === 4)
+    for (const side of [-1, 1])
+      b(coat, side * 0.18, 0.51, -0.11, 0.065, 0.24, 0.075, -0.6);
+  if (kind === 5)
+    for (let i = -1; i <= 1; i++)
+      b(0xcaff39, i * 0.12, 0.3, 0.16, 0.12, 0.17, 0.14);
   if (mutation !== undefined) {
     root.scale.multiplyScalar(2.2);
     const glow = [0xff5a21, 0xa3f944, 0xad81ff][mutation];

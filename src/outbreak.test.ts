@@ -176,3 +176,15 @@ test("salvage builds solid walls and single use traps", () => {
   expect(g.defenses.length).toBe(1);
   expect(g.player.kills).toBe(1);
 });
+test("siren rallies nearby infected and blisters burst once", () => {
+  const g = outbreak(() => 0.5);
+  g.step(0.01, 0, 0, false, 0, 0);
+  g.step(6, 0, 0, false, 0, 0);
+  const a = g.enemies.find((e) => e.kind === 3)!,
+    b = g.enemies.find((e) => e.kind === 5)!;
+  Object.assign(a, { x: 0, z: 6 });
+  Object.assign(b, { x: 0, z: 2 });
+  g.step(0.02, 0, 0, false, 0, 0);
+  expect(g.rally).toBeGreaterThan(0);
+  expect(b.hp).toBe(0);
+});
