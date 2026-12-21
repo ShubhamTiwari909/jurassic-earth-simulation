@@ -10,3 +10,9 @@
 - The nine elevator towers share a circulation layout. Each elevator takes a player and one guest to one destination at a time. The rider can look around while traveling and can walk again after the doors fully open. Loose objects remain on the landing. Walking away from the block resets the guest routes and elevator. Station lifts and older two-storey buildings do not use these animated elevators.
 
 - Two building visitors run in the active neighborhood. They choose local detours within a set itinerary. One uses stairs and the other uses the elevator where available. A completely blocked door, landing or flight can make them wait until the obstruction moves. They do not operate props or switch travel modes when a route is blocked. Leaving the area resets these visits. Street navigation is local and station queues follow the timetable. Foot placement on stairs can still slide during sideways steps and turns. The aquarium creatures are stationary exhibit models. Exhibits and furnishings use approximate collision volumes. Decorative trim may clip at close range.
+
+## Expansion
+
+- Dead Streets has a separate session, simplified exterior geometry, grid pursuit and ray-based shots. A new run shuffles supplies. It has no network multiplayer or persistent loadout.
+- City vehicles use road-constrained steering, tire grip and force limits. Collision bounds approximate vehicles. Driving has no suspension, rollover simulation or crash damage. Reload restores a driven vehicle at rest. Other parking positions and bus schedules are temporary.
+- The tower's express lift serves the street and roof only. Distant blocks in the elevated view share the street layout and use simplified architecture. Switching to this view may briefly stall on the first ride.

@@ -1,3 +1,4 @@
+import { spire, towerX, towerZ, roof } from "./lookout";
 import { highrise } from "./highrise";
 import { venues } from "./venues";
 import { publicTower, lobbyMaterial, panorama } from "./west";
@@ -11,6 +12,31 @@ const ceramic = 0xfff4da,
   copper = 0xd49459,
   cyan = 0x80fff0;
 const { sin, cos, PI, abs } = Math;
+function layout(cx: number, cz: number) {
+  let seed = (cx * 12149 + cz * 1181 + 6472) >>> 0;
+  function rand() {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  // Stable layout across LOD changes
+  const lots = [];
+  for (const dx of [-17, 17])
+    for (const dz of [-17, 17]) {
+      lots.push({
+        x: cx + dx,
+        z: cz + dz,
+        w: 20 + rand() * 10,
+        d: 19 + rand() * 10,
+        h:
+          23 +
+          rand() ** 2 *
+            (abs(cx + 600) === 50 && abs(cz + 600) === 50 ? 32 : 124),
+        circular: rand() > 0.46,
+        hue: abs(cx + 600) === 50 && abs(cz + 600) === 50 ? 0.8 : rand(),
+      });
+    }
+  return { lots, rand };
+}
 function bladeGeometry(compact = false) {
   const g = new T.PlaneGeometry(1, 1, compact ? 1 : 2, compact ? 3 : 8);
   const p = g.attributes.position!;
@@ -97,6 +123,7 @@ export function create(scene: T.Scene): World {
       new T.TorusKnotGeometry(0.56, 0.17, 128, 12),
       new T.MeshStandardMaterial({ roughness: 0.31, metalness: 0.32 }),
     ],
+    skylineSign: [new T.PlaneGeometry(), librarySign("SKYLINE   /   260 M")],
     sign: [new T.PlaneGeometry(), sign],
     round: [round, solid],
     globe: [new T.SphereGeometry(0.5, 24, 16), solid],
@@ -142,9 +169,133 @@ export function create(scene: T.Scene): World {
   const far = new T.InstancedMesh(box, tower, 400);
   far.frustumCulled = false;
   distant.add(far);
+  // Keep the nine closest tiles in full detail. Rebuild the rest of the
+  // 2 km skyline from the same seeds only when the lift clears the podium.
+  const overview = new T.Group();
+  scene.add(overview);
+  function skyline() {
+    const batches = new Map<string, [T.Matrix4, T.Color][]>();
+    function add(
+      kind: string,
+      color: number,
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+      h: number,
+      d: number,
+    ) {
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(w, h, d);
+      dummy.position.set(x, y, z);
+      dummy.updateMatrix();
+      if (!batches.has(kind)) batches.set(kind, []);
+      batches.get(kind)!.push([dummy.matrix.clone(), new T.Color(color)]);
+    }
+    // Water beyond the perimeter gives an elevated view a continuous horizon.
+    add("box", 0x337f9e, 0, -2, 0, 4600, 1, 4600);
+    for (let cx = -950; cx < 1000; cx += 100)
+      for (let cz = -950; cz < 1000; cz += 100) {
+        if (abs(cx - 150) <= 100 && abs(cz - 150) <= 100) continue;
+        add("box", 0x556574, cx - 50, 0.02, cz, 15, 0.06, 100);
+        add("box", 0x556574, cx, 0.03, cz - 50, 100, 0.06, 15);
+        for (const { x, z, h, w, d, circular, hue } of layout(cx, cz).lots) {
+          const venue = venues.find((v) => v.x === x && v.z === z);
+          if (abs(x) < 100 && abs(z) < 40 && !venue && !(x === 33 && z === -33))
+            continue;
+          const waterfront = cz === 650 && abs(abs(x) - 700) < 38;
+          const top = waterfront
+            ? 6
+            : venue
+              ? "height" in venue
+                ? venue.height
+                : venue.floors.length * 5.1 + 2
+              : 6 + Math.round((h - 6) / 3.8) * 3.8;
+          const shape = circular ? "round" : "box";
+          const paint =
+            hue < 0.33 ? 0x43899b : hue < 0.66 ? 0x67899d : 0x607e77;
+          const glass = circular ? "spire" : "wall";
+          const size = top > 65 ? 0.72 : top > 36 ? 0.87 : 1;
+          const lower = size === 1 ? top : top * 0.59;
+          add("box", 0x7c9289, x, 0.04, z, w + 6, 0.09, d + 6);
+          add(glass, paint, x, lower / 2, z, w, lower, d);
+          if (size < 1) {
+            add(
+              shape,
+              hue > 0.57 ? 0x789456 : 0xd3cbbb,
+              x,
+              lower,
+              z,
+              w + 0.6,
+              0.52,
+              d + 0.6,
+            );
+            add(
+              glass,
+              paint,
+              x,
+              (lower + top) / 2,
+              z,
+              w * size,
+              top - lower,
+              d * size,
+            );
+          }
+          const roofColor = waterfront
+            ? 0x43939a
+            : hue < 0.24
+              ? 0x79994d
+              : hue < 0.65
+                ? 0xcac5b1
+                : 0xc7996c;
+          add(
+            shape,
+            roofColor,
+            x,
+            top,
+            z,
+            w * size + 0.6,
+            0.69,
+            d * size + 0.6,
+          );
+          if (hue < 0.24) {
+            add("plant", 0x46693d, x, top + 1.3, z, w * 0.45, 3.1, d * 0.46);
+          } else if (hue < 0.65) {
+            add(shape, 0x486377, x, top + 1.7, z, w * 0.34, 3, d * 0.35);
+          } else {
+            for (const side of [-1, 1])
+              add(
+                "box",
+                0x305878,
+                x,
+                top + 0.62,
+                z + side * d * 0.104,
+                w * 0.43,
+                0.46,
+                d * 0.16,
+              );
+          }
+          if (top > 108) add("box", 0xa7adb3, x, top + 5, z, 0.59, 10, 0.59);
+        }
+      }
+    for (const [key, batch] of batches) {
+      const [g, m] = prototypes[key];
+      const mesh = new T.InstancedMesh(g, m, batch.length);
+      batch.forEach(([matrix, color], i) => {
+        mesh.setMatrixAt(i, matrix);
+        mesh.setColorAt(i, color);
+      });
+      overview.add(mesh);
+    }
+  }
   let lastX = Infinity,
     lastZ = Infinity;
   return {
+    overview(enabled) {
+      if (enabled && !overview.children.length) skyline();
+      distant.visible = !enabled;
+      overview.visible = enabled;
+    },
     update(t, x, z) {
       tower.userData.clock.value = t;
       const a = Math.floor(x / 100),
@@ -160,10 +311,12 @@ export function create(scene: T.Scene): World {
             Math.hypot(i - a, j - b) > 7
           )
             continue;
-          const h = 75 + 45 * sin(267 * i + 77 * j);
+          const lookout = i === 1 && j === 1;
+          const h = lookout ? roof : 75 + 45 * sin(267 * i + 77 * j);
           dummy.position.set(i * 100 + 50, h / 2, j * 100 + 50);
           dummy.rotation.set(0, 0, 0);
-          dummy.scale.set(38, h, 30);
+          dummy.scale.set(lookout ? 18 : 38, h, lookout ? 18 : 30);
+          if (lookout) dummy.position.set(towerX, h / 2, towerZ);
           dummy.updateMatrix();
           far.setMatrixAt(n, dummy.matrix);
           far.setColorAt(n++, new T.Color(0x3f7283));
@@ -173,7 +326,9 @@ export function create(scene: T.Scene): World {
       if (far.instanceColor) far.instanceColor.needsUpdate = true;
     },
     dispose() {
-      scene.remove(distant);
+      scene.remove(distant, overview);
+      for (const child of overview.children)
+        (child as T.InstancedMesh).dispose();
       far.dispose();
       for (const [, m] of Object.values(prototypes))
         if (m instanceof T.MeshBasicMaterial) m.map?.dispose();
@@ -187,11 +342,7 @@ export function create(scene: T.Scene): World {
       const group = new T.Group(),
         blocks: Block[] = [];
       const batches = new Map<string, [T.Matrix4, T.Color][]>();
-      let seed = (cx * 12149 + cz * 1181 + 6472) >>> 0;
-      function rand() {
-        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
-        return seed / 4294967296;
-      }
+      const { lots, rand } = layout(cx, cz);
       function put(
         kind: string,
         color: number,
@@ -274,25 +425,12 @@ export function create(scene: T.Scene): World {
           stripe(0, j * 8, 0.14, 3.5, 0xf5c86f, 0.027);
       }
       const conservatory = abs(cx) === 50 && abs(cz) === 50;
-      // Stable layout across LOD changes
-      const lots = [];
-      for (const dx of [-17, 17])
-        for (const dz of [-17, 17]) {
-          lots.push({
-            x: cx + dx,
-            z: cz + dz,
-            w: 20 + rand() * 10,
-            d: 19 + rand() * 10,
-            h:
-              23 +
-              rand() ** 2 *
-                (abs(cx + 600) === 50 && abs(cz + 600) === 50 ? 32 : 124),
-            circular: rand() > 0.46,
-            hue: abs(cx + 600) === 50 && abs(cz + 600) === 50 ? 0.8 : rand(),
-          });
-        }
       for (const lot of lots) {
         const { x, z } = lot;
+        if (x === towerX && z === towerZ) {
+          spire(put, block);
+          continue;
+        }
         if (x === 33 && z === -33) {
           library(put, block);
           continue;

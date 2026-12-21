@@ -1,6 +1,6 @@
 # Worlds Beyond
 
-Explore two interpretive environments in a WebGL 2 browser. No server-side data, accounts, external assets or API keys are required.
+Explore two landscapes or play a separate zombie survival mode in a WebGL 2 browser. No server-side data, accounts, external assets or API keys are required.
 
 ![Jurassic Earth](docs/views/river-bend.jpg)
 ![Future Civilization](docs/views/conservatory.jpg)
@@ -25,6 +25,17 @@ Select a world and press **Enter world**. Walk with WASD, hold Shift for a brisk
 On touch devices, use the lower-left joystick to walk. Push it fully to hurry and drag elsewhere to look, including while moving. Tap ☰ to pause. Touch devices start on Low graphics. Test on your target phone before relying on frame rate or memory usage.
 
 Start at River bend or Conservatory and walk straight ahead about 32 m through the arch. Turn around at the other end to come back. For a shortcut, press M and choose Fern passage or Garden passage. The menu offers direct world selection and landmark jumps. River crossing is a shallow gravel ford. In Future Civilization, select City library and walk forward beneath the sign. The reading room is open at ground level.
+
+## New places and controls
+
+| Mode | Where to go | What to try |
+|---|---|---|
+| Zombie mode | Choose **Zombie mode** or open `?world=zombie` | Click or hold Space to fire. Aim with the mouse or arrows. Press E near green cases to swap weapons and at red crosses to heal. On touch, swipe to aim and hold Fire. Every weapon has unlimited ammunition. Reload starts a new run. |
+| Jurassic Earth | **Feeding bank** | Face the river herd and press E or tap Feed dinosaur. Explore **Amber prairie**, **Sunlit basin** and **High fern downs** from the menu. |
+| Future Civilization | **Solstice GT**, **Atlas SUV**, **Volt sport bike** or **Coast cruiser** | E enters or exits a stopped vehicle. W accelerates, S brakes then reverses, A/D steer and Space brakes. On touch, steer and accelerate with the stick and hold Brake to stop. Buses run as background traffic. |
+| Future Civilization | **Skyline Tower** | Press E or tap the express lift to reach the 260 m observation deck. Walk around the rooftop. Return to the dark landing on its north edge to ride down. |
+
+[Dead Streets](docs/views/dead-streets.jpg) · [Feeding bank](docs/views/feeding-bank.jpg) · [Solstice GT](docs/views/solstice.jpg) · [Volt](docs/views/volt.jpg) · [Skyline Tower by day](docs/views/skyline.jpg) · [At night](docs/views/skyline-night.jpg) · [Mobile view](docs/views/skyline-mobile.jpg)
 
 ## Ride the elevated train
 

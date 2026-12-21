@@ -1,3 +1,4 @@
+import { altitude, moveLookout, lookoutAction } from "./lookout";
 import { models } from "./driving";
 import { level } from "./storey";
 import { feedAction, muzzle, yieldToVisitor } from "./wildlife";
@@ -25,6 +26,7 @@ const views: Record<string, [number, number]> = {
   "Mist gorge": [0.16, -Math.PI / 2],
   "River crossing": [0, -Math.PI / 2],
   "River watch": [0.04, 0.05],
+  "Skyline Tower": [0.48, Math.PI],
   "Herd meadow": [0.18, -0.74],
   "Amber prairie": [0, -Math.PI / 2],
 };
@@ -143,7 +145,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   }
   function draw() {
     const time = p.time + (started ? 0 : preview);
-    env.update(time, p.x, p.z, low, p.delays, p.meal);
+    env.update(time, p.x, p.z, low, p.delays, p.meal, altitude(p.express));
+    if (p.express) y = altitude(p.express);
     camera.position.set(
       p.x,
       y + 1.68 + (reduced ? 0 : 0.024 * speed * Math.sin(phase)),
@@ -279,7 +282,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     }
   }
   function cityAction() {
+    if (p.express) return lookoutAction(p);
     return (
+      lookoutAction(p) ??
       env.physics?.interior?.action(p) ??
       env.motors?.action(p, env.blocks) ??
       transitAction(p)
@@ -296,6 +301,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     const action = cityAction();
     if (!action) return;
     action.run();
+    if (p.express) {
+      release();
+      save();
+      refreshRide();
+      return;
+    }
     if (env.physics?.interior) {
       refreshRide();
       return;
@@ -335,6 +346,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       !playing ||
       id !== "city" ||
       !!env?.physics?.interior ||
+      !!p.express ||
       p.deck === "train";
     const driving = p.vehicle !== undefined;
     gauge.hidden = !playing || !driving;
@@ -353,7 +365,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     if (ride.textContent !== label) ride.textContent = label;
   }
   function hop() {
-    if (playing && !busy && !lost && p.vehicle === undefined)
+    if (playing && !busy && !lost && !p.express && p.vehicle === undefined)
       env.physics?.jump();
   }
   jump.addEventListener(
@@ -486,6 +498,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       z = p.z,
       dx = d * (r * c - f * s),
       dz = d * (-r * s - f * c);
+    if (p.express) {
+      moveLookout(p, dt, dx, dz, reduced);
+      y = altitude(p.express);
+      if (!p.express) env.physics?.reset(p, env.blocks);
+      return;
+    }
     if (p.deck === "train") {
       moveDeck(p, 0, 0, dt);
       speed = 0;
@@ -553,6 +571,14 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         msg.textContent = touch
           ? "Stick to steer and accelerate · Hold Brake to stop"
           : "W / S · Accelerate / reverse    A / D · Steer    Space · Brake";
+      if (p.express)
+        msg.textContent = p.express.direction
+          ? "Skyline Tower · " + Math.round(y) + " m"
+          : "260 m · " +
+            ["N", "NW", "W", "SW", "S", "SE", "E", "NE"][
+              ((Math.round((p.yaw * 4) / Math.PI) % 8) + 8) % 8
+            ] +
+            " · Lift on north edge";
       if (p.deck === 0 || p.deck === 1)
         msg.textContent =
           Math.abs(p.x - (p.deck === 0 ? 0 : 500)) >= 9

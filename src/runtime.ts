@@ -1,3 +1,4 @@
+import { towerX, carZ, roof } from "./lookout";
 import { motorPool } from "./vehicles";
 import { CityPhysics } from "./physics";
 import { clearOfHerd } from "./wildlife";
@@ -25,6 +26,16 @@ export function runtime(id: Id) {
       ? [forest(scene), herd(scene)]
       : [city(scene), transit(scene, physics)]),
   ];
+  const platform = motors
+    ? new T.Mesh(
+        new T.BoxGeometry(4.1, 0.21, 3.7),
+        new T.MeshStandardMaterial({ color: 0x344651 }),
+      )
+    : undefined;
+  if (platform) {
+    scene.add(platform);
+    platform.position.set(towerX, -0.09, carZ);
+  }
   const gate = new T.Group(),
     stone = new T.MeshStandardMaterial({
       color: id === "earth" ? 0x645e50 : 0xbfcfcf,
@@ -158,7 +169,7 @@ export function runtime(id: Id) {
     land(p: Pose, low = false) {
       motors?.sync(p);
       stream(p.x, p.z, low);
-      if (p.deck !== undefined || p.elevation !== undefined)
+      if (p.express || p.deck !== undefined || p.elevation !== undefined)
         return physics?.reset(p, obstacles());
       for (let r = 0; r < 14; r++)
         for (let a = 0; a < 12; a++) {
@@ -184,9 +195,14 @@ export function runtime(id: Id) {
       low: boolean,
       delays?: number[],
       meal?: import("./wildlife").Meal,
+      altitude = 0,
     ) {
+      const high = altitude > 25;
+      for (const l of layers) l.overview?.(high);
       for (const { x: a, z: b, tiles } of loaded.values()) {
-        const visible = !low || Math.hypot(a - x, b - z) < 185;
+        const visible = high
+          ? Math.max(Math.abs(a - 150), Math.abs(b - 150)) <= 100
+          : !low || Math.hypot(a - x, b - z) < 185;
         for (const tile of tiles) {
           tile.group.visible = visible;
           tile.setLow?.(low);
@@ -194,9 +210,17 @@ export function runtime(id: Id) {
       }
       motors?.update(x, z);
       air.update(t, x, z);
+      if (altitude > 0 && scene.fog instanceof T.FogExp2)
+        scene.fog.density *= 1 - 0.825 * Math.min(1, altitude / 155);
+      if (platform) {
+        platform.visible = altitude < roof - 0.1;
+        platform.position.y = altitude - 0.09;
+      }
       for (const l of layers) l.update(t, x, z, delays, meal);
     },
     dispose() {
+      platform?.geometry.dispose();
+      platform?.material.dispose();
       motors?.dispose();
       physics?.dispose();
       for (const { tiles } of loaded.values())

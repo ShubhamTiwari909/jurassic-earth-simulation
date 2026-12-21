@@ -131,3 +131,13 @@ Original procedural meshes and animation, no third-party assets added. Checked 1
 The city menu recalls Solstice GT, Atlas SUV, Volt sport bike and Coast cruiser to their bays. Use E to drive and to leave once stopped. Use W/S for power and reverse, A/D to steer and Space to brake. Touch controls reuse the stick with a separate brake button. Refresh restores an occupied vehicle at rest. Parked locations are session-only. Eight ambient buses cross two east–west streets.
 
 The fixed-step bicycle model includes wheelbase, limited steering rate, power, drag, rolling resistance, wet grip, braking and lateral acceleration. Oriented vehicle bounds use substeps and refine contacts against nearby blocks. The model is road-bound, with no suspension, crash damage or rollovers. Buses use simple lane following. Original Three.js models, existing Three.js and cannon-es dependencies, no new assets. Checked production and offline builds, TypeScript, 13 driving and navigation tests and a Chromium drive, brake, exit and motorcycle switch. Inspected four rendered street views. The thin-wall test exposed a residual speed after impact. Refining the final contact resolved it.
+
+## Skyline Tower and expansion checks
+
+Select Skyline Tower in the city, then tap the express lift or press E. The north platform climbs to 260 m in eleven simulation seconds, or 2.4 seconds with reduced motion. The 28 m square roof supports walking to all four railings. A compass points out the north landing for the trip down. The saved pose includes travel direction and lift progress.
+
+At altitude, the nearest nine cells keep their street models. The other 391 use instanced architecture generated from the same lot seeds, with simpler profiles, rooftop planting and solar panels. Original procedural geometry, existing Three.js materials and no new external assets or license requirements. See the README for rendered views.
+
+Verified TypeScript and 116 unit tests. A separate clean install from the staged files passed the production build and reproduced the offline HTML byte for byte. Checked the offline lift, rooftop reload and return in Chromium. Mobile Chromium emulation at 390 × 844 also verified firing, driving the SUV, braking, exiting and riding the tower both ways. Physical iOS and Android performance is still unverified.
+
+All 14 production Chromium scenarios passed in 6.6 minutes. The clean build also passed the driving and lookout scenarios after the final panorama and landmark ordering changes.

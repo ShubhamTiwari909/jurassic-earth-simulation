@@ -1,4 +1,5 @@
 import type { VisitState } from "./visits";
+import { validExpress, type Express } from "./lookout";
 import { garages, obstructed, models } from "./driving";
 import { validLift, type LiftState } from "./lift-state";
 import { venues, type Venue } from "./venues";
@@ -34,6 +35,8 @@ export const worlds = {
       Conservatory: [0, 0],
       "Garden passage": [0, -25],
       "Transit exchange": [0, -89],
+      "Skyline Tower": [133, 118],
+      ...garages,
       "Residential terraces": [-600, -600],
       "Energy waterfront": [700, 650],
       "Civic gardens": [-700, 650],
@@ -45,7 +48,6 @@ export const worlds = {
       ) as Record<Venue["name"], readonly [number, number]>),
       "Sol stairs": [-23.58, -24.8],
       "Tide stairs": [-57.58, -24.8],
-      ...garages,
     },
   },
 } as const;
@@ -62,6 +64,7 @@ export type Pose = ReturnType<typeof initial> & {
   visit?: VisitState;
   items?: Items;
   vehicle?: number;
+  express?: Express;
   delays?: number[];
   meal?: import("./wildlife").Meal;
 };
@@ -74,6 +77,7 @@ export function restore(id: Id, data: string | null): Pose {
       Math.abs(p.pitch) <= 1.5 &&
       p.time >= 0 &&
       p.time < 1e9 &&
+      (p.express === undefined || (id === "city" && validExpress(p))) &&
       (p.vehicle === undefined ||
         (id === "city" &&
           Number.isInteger(p.vehicle) &&
