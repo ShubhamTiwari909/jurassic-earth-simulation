@@ -4,7 +4,7 @@ import { venues, type Venue } from "./venues";
 import { validItems, type Items } from "./storey";
 import { clearOfHerd, herd } from "./wildlife";
 import { validDeck, type Deck } from "./journey";
-import { height, river } from "./geo";
+import { clearings, height, river } from "./geo";
 import type { Id, Block } from "./types";
 export const worlds = {
   earth: {
@@ -21,6 +21,8 @@ export const worlds = {
       "River crossing": [river(60) - 9, 60],
       "River watch": [10, -5],
       "Herd meadow": [-16, -5],
+      "Feeding bank": [-2, -8.5],
+      ...clearings,
     },
   },
   city: {
@@ -58,6 +60,7 @@ export type Pose = ReturnType<typeof initial> & {
   visit?: VisitState;
   items?: Items;
   delays?: number[];
+  meal?: import("./wildlife").Meal;
 };
 export function restore(id: Id, data: string | null): Pose {
   try {
@@ -68,6 +71,17 @@ export function restore(id: Id, data: string | null): Pose {
       Math.abs(p.pitch) <= 1.5 &&
       p.time >= 0 &&
       p.time < 1e9 &&
+      (p.meal === undefined ||
+        (id === "earth" &&
+          Number.isInteger(p.meal?.animal) &&
+          herd[p.meal.animal] &&
+          Number.isFinite(p.meal.start) &&
+          p.meal.start >= 0 &&
+          p.meal.start <= p.time &&
+          p.time - p.meal.start < 5.1 &&
+          [p.meal.x, p.meal.z].every(
+            (v: number) => Number.isFinite(v) && Math.abs(v) <= 1500,
+          ))) &&
       (p.delays === undefined ||
         (id === "earth" &&
           Array.isArray(p.delays) &&

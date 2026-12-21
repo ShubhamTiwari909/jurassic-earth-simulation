@@ -81,3 +81,28 @@ it("keeps the fliers over the river and lifts them near the visitor", () => {
   expect(min).toBeGreaterThan(1.7);
   expect(max).toBeLessThan(6);
 });
+
+it("offers food only within reach and holds the chosen animal through reload", async () => {
+  const { feedAction, muzzle } = await import("./wildlife");
+  const p: Pose = { ...initial(), x: 700, z: 600 };
+  expect(feedAction(p)).toBeUndefined();
+  const target = muzzle(0, p);
+  p.x = target.x;
+  p.z = target.z + 5.5;
+  feedAction(p)!.run();
+  expect(p.meal?.animal).toBe(0);
+  for (let i = 0; i < 120; i++) {
+    yieldToVisitor(p, 1 / 60);
+    p.time += 1 / 60;
+  }
+  const saved = restore("earth", JSON.stringify({ version: 1, p }));
+  expect(saved.meal).toEqual(p.meal);
+  expect(feedAction(saved)).toBeUndefined();
+  expect(muzzle(0, saved)).toEqual(target);
+  for (let i = 0; i < 240; i++) {
+    yieldToVisitor(saved, 1 / 60);
+    saved.time += 1 / 60;
+  }
+  expect(saved.meal).toBeUndefined();
+  expect(muzzle(0, saved).x).toBeGreaterThan(target.x);
+});

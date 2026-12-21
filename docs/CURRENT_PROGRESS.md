@@ -119,3 +119,9 @@ All 10 Playwright scenarios passed against the Next.js production server in Chro
 Use Zombie mode in the menu or `?world=zombie`. This independent 672 m square district resets on reload and leaves exploration saves alone. Three slow variants share a street navigation field. Survive escalating waves with a pistol, scattergun, carbine or marksman weapon, all with unlimited ammunition. Use E near a green case to swap or near a red cross to heal. Hold click or Space to shoot. Touch uses stick, swipe and Fire.
 
 Original procedural Three.js scenery, characters and props. No new dependencies or external assets. Simplified ray and obstacle bounds, exterior streets only, no persistent score or multiplayer. Checked TypeScript, production and offline builds, unit coverage of pursuit, cover and weapon swapping, and Chromium shooting and pause. Inspected the street and weapon view at 900 × 500.
+
+## Jurassic feeding
+
+Travel to Feeding bank to land south of the first animal, or approach a muzzle within 12 m. Tap Feed dinosaur or use E. A five-second offering animates the shoots, neck and jaw and holds just that animal's route. The meal clock survives browser saves. Amber prairie, Sunlit basin and High fern downs are open fern clearings in the existing terrain. The clearings remove trees and blocking rocks, retaining the natural grades.
+
+Original procedural meshes and animation, no third-party assets added. Checked 12 navigation and wildlife tests, production build, offline bundle and the Chromium feeding scenario. Inspected the bite and the view across Amber prairie. Feeding is repeatable with no inventory requirements. Only the river herd accepts food.

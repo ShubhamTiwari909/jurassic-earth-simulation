@@ -1,5 +1,5 @@
 import { level } from "./storey";
-import { yieldToVisitor } from "./wildlife";
+import { feedAction, muzzle, yieldToVisitor } from "./wildlife";
 import { moveDeck, platformHeight, transitAction } from "./journey";
 import { lastVisit, persist } from "./progress";
 import { touchControls } from "./controls";
@@ -25,6 +25,7 @@ const views: Record<string, [number, number]> = {
   "River crossing": [0, -Math.PI / 2],
   "River watch": [0.04, 0.05],
   "Herd meadow": [0.18, -0.74],
+  "Amber prairie": [0, -Math.PI / 2],
 };
 
 export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
@@ -138,7 +139,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   }
   function draw() {
     const time = p.time + (started ? 0 : preview);
-    env.update(time, p.x, p.z, low, p.delays);
+    env.update(time, p.x, p.z, low, p.delays, p.meal);
     camera.position.set(
       p.x,
       y + 1.68 + (reduced ? 0 : 0.024 * speed * Math.sin(phase)),
@@ -265,7 +266,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     }
   }
   function interact() {
-    if (!playing || busy || id !== "city" || lost) return;
+    if (!playing || busy || lost) return;
+    if (id === "earth") {
+      feedAction(p)?.run();
+      refreshRide();
+      save();
+      return;
+    }
     const action = env.physics?.interior?.action(p) ?? transitAction(p);
     if (!action) return;
     action.run();
@@ -298,9 +305,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         });
     } else if (panel) ui.setState({ elevator: undefined });
     const action =
-      playing && id === "city"
-        ? (env?.physics?.interior?.action(p) ?? transitAction(p))
-        : undefined;
+      playing && id === "earth"
+        ? feedAction(p)
+        : playing && id === "city"
+          ? (env?.physics?.interior?.action(p) ?? transitAction(p))
+          : undefined;
     jump.hidden =
       !touch ||
       !playing ||
@@ -474,6 +483,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
             (dest === "city" ? "Future" : "Late Jurassic")
           : "";
       refreshRide();
+      if (id === "earth" && p.meal)
+        msg.textContent =
+          p.time - p.meal.start < 3.6
+            ? "Offering fern shoots…"
+            : "The dinosaur ate your offering";
       if (p.deck === 0 || p.deck === 1)
         msg.textContent =
           Math.abs(p.x - (p.deck === 0 ? 0 : 500)) >= 9
@@ -600,6 +614,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     },
     travel(name: string, x: number, z: number) {
       const view = views[name];
+      if (name === "Feeding bank") {
+        const target = muzzle(0, p);
+        x = target.x;
+        z = Math.max(-9, target.z + 5.5);
+      }
       if (
         change(id, {
           ...initial(),

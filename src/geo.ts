@@ -33,6 +33,12 @@ export function river(z: number) {
   );
 }
 
+export const clearings = {
+  "Amber prairie": [-95, -36],
+  "Sunlit basin": [490, -115],
+  "High fern downs": [-430, 310],
+} as const;
+
 export function height(id: Id, x: number, z: number) {
   if (id === "city") return 0;
   const bank = Math.abs(x - river(z));

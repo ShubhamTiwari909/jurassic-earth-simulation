@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { Block, World } from "./types";
-import { height, river, noise } from "./geo";
+import { height, river, noise, clearings } from "./geo";
 
 function random(seed: number) {
   return () => {
@@ -556,6 +556,11 @@ export function create(_scene: T.Scene): World {
         return (
           (Math.abs(x) < 4 && z > -45 && z < 10) ||
           (x > -40 && x < 10 && z > -55 && z < -10) ||
+          Object.values(clearings).some(
+            ([a, b]) =>
+              Math.hypot((x - a) * 0.8, z - b) <
+              54 + noise(x / 22, z / 22) * 16,
+          ) ||
           anchors.some(([a, b]) => Math.hypot(x - a, z - b) < 4)
         );
       }

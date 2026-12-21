@@ -161,7 +161,14 @@ export function runtime(id: Id) {
         }
       throw Error("No clear landing");
     },
-    update(t: number, x: number, z: number, low: boolean, delays?: number[]) {
+    update(
+      t: number,
+      x: number,
+      z: number,
+      low: boolean,
+      delays?: number[],
+      meal?: import("./wildlife").Meal,
+    ) {
       for (const { x: a, z: b, tiles } of loaded.values()) {
         const visible = !low || Math.hypot(a - x, b - z) < 185;
         for (const tile of tiles) {
@@ -170,7 +177,7 @@ export function runtime(id: Id) {
         }
       }
       air.update(t, x, z);
-      for (const l of layers) l.update(t, x, z, delays);
+      for (const l of layers) l.update(t, x, z, delays, meal);
     },
     dispose() {
       physics?.dispose();

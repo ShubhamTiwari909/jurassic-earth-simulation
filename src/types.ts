@@ -16,7 +16,13 @@ export type Tile = {
 };
 export type World = {
   tile: (x: number, z: number, near: boolean) => Tile;
-  update: (seconds: number, x: number, z: number, delays?: number[]) => void;
+  update: (
+    seconds: number,
+    x: number,
+    z: number,
+    delays?: number[],
+    meal?: import("./wildlife").Meal,
+  ) => void;
   dispose: () => void;
 };
 // tile centers are multiples of 100 PLUS 50. seconds absolute world time.

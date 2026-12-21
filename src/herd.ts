@@ -179,6 +179,35 @@ function animal(
     ).rotation.z = -0.065;
   }
   const jaw = detail(skull, horn, 0.34, -0.136, 0, 0.293, 0.096, 0.162);
+  const shoots = new T.Group();
+  const green = new T.MeshStandardMaterial({ color: 0x91c439 });
+  const bud = new T.MeshStandardMaterial({ color: 0xffa331 });
+  for (let j = 0; j < 10; j++) {
+    const a = j * 2.4;
+    const leaf = detail(
+      shoots,
+      green,
+      0.23 * Math.cos(a),
+      0.13,
+      0.23 * Math.sin(a),
+      0.38,
+      0.073,
+      0.12,
+    );
+    leaf.rotation.order = "YXZ";
+    leaf.rotation.set(0, -a, 0.45);
+    detail(
+      shoots,
+      bud,
+      0.16 * Math.cos(a),
+      0.2,
+      0.16 * Math.sin(a),
+      0.085,
+      0.104,
+      0.085,
+    );
+  }
+  root.add(shoots);
   const claws = new T.InstancedMesh(sphere, horn, 6);
   claws.frustumCulled = false;
   root.add(claws);
@@ -242,6 +271,7 @@ function animal(
     visitorZ: number,
     delay = 0,
     groupAlert = 0,
+    meal?: import("./wildlife").Meal,
   ) {
     // Absolute time reconstructs a trip exactly after sleep, streaming, or reload.
     const { t, progress, range, center, yaw } = route(index, seconds - delay);
@@ -275,7 +305,9 @@ function animal(
       groupAlert,
     );
 
-    const low = (sip + graze) * (1 - alert);
+    const age = meal ? seconds - meal.start : -1;
+    const bite = ease(age / 1.65) * (1 - ease((age - 3.6) / 1.4));
+    const low = T.MathUtils.lerp((sip + graze) * (1 - alert), 0.86, bite);
     const walking =
       Math.sin(Math.PI * clamp(t / 32)) +
       Math.sin(Math.PI * clamp((t - 48) / 32));
@@ -291,27 +323,53 @@ function animal(
     const back = 3.04 + breath - 0.31 * low;
     const sway = (a: number) => a * Math.sin(seconds * 0.85 + a * 4 + index);
     const look = (x - center) * Math.sin(yaw) + (visitorZ - z) * Math.cos(yaw);
-    const hx = 4.02 + 1.33 * low + 1.2 * Math.sin(low * Math.PI);
-    const hy =
+    const hx = T.MathUtils.lerp(
+      4.02 + 1.33 * low + 1.2 * Math.sin(low * Math.PI),
+      4.43,
+      bite,
+    );
+    let hy =
       (7.38 + 0.26 * Math.sin(seconds * 0.63 + index) + 0.23 * alert) *
         (1 - low) +
       (1 - alert) *
         (sip * (-ground / size + 0.16 + 0.05 * Math.sin(seconds * 3)) +
           graze * (floor(hx, 0) + 0.36 + 0.1 * Math.sin(seconds * 3)));
-    const hz =
+    let hz =
       0.37 * Math.sin(0.71 * seconds + index) +
       alert * Math.tanh(look * 0.45) * 1.18;
+    if (meal) {
+      const y = floor(4.9, 0);
+      hy = T.MathUtils.lerp(hy, y + 0.49 + 0.065 * Math.sin(age * 10), bite);
+      hz *= 1 - bite;
+      const dx = (meal.x - center) / size,
+        dz = (meal.z - z) / size;
+      const u = clamp(age / 1.4);
+      shoots.position.set(
+        T.MathUtils.lerp(dx * Math.cos(yaw) - dz * Math.sin(yaw), 4.9, u),
+        T.MathUtils.lerp(
+          (land(meal.x, meal.z) - ground + 1.15) / size,
+          y + 0.05,
+          u,
+        ) +
+          (4 * u * (1 - u) * 1.6) / size,
+        (dx * Math.sin(yaw) + dz * Math.cos(yaw)) * (1 - u),
+      );
+      shoots.scale.setScalar(1 - ease((age - 1.85) / 1.75));
+    }
+    shoots.visible = age >= 0 && age < 3.6;
     const blink =
       1 - 0.94 * ease((Math.sin(seconds * 1.3 + index) - 0.994) * 170);
     for (const eye of eyes)
       eye.scale.y = (eye.material === iris ? 0.064 : 0.038) * blink;
     jaw.position.y =
       -0.139 -
-      0.055 * graze * (1 - alert) * (0.5 + 0.5 * Math.sin(seconds * 6));
+      0.105 *
+        Math.max(bite, graze * (1 - alert)) *
+        (0.5 + 0.5 * Math.sin(seconds * 6));
     jaw.rotation.z = (jaw.position.y + 0.139) * 2;
     skull.position.set(hx, hy, hz);
     const pulse = (seconds * 0.63 + index * 0.3) % 1;
-    ripples.visible = sip > 0.9 && low > 0.94;
+    ripples.visible = !meal && sip > 0.9 && low > 0.94;
     ripples.position.set(hx + 0.43, 0.013 / size - ground / size, hz);
     ripples.scale.setScalar(0.18 + pulse * 1.46);
     ripples.material.opacity = 0.42 * (1 - pulse) * ease((low - 0.94) / 0.06);
@@ -446,6 +504,8 @@ function animal(
       ripples.geometry.dispose();
       ripples.material.dispose();
       sphere.dispose();
+      green.dispose();
+      bud.dispose();
       iris.dispose();
       horn.dispose();
       claws.dispose();
@@ -462,7 +522,7 @@ export function create(scene: T.Scene): World {
   animals.forEach((a) => scene.add(a.root));
   return {
     tile: () => ({ group: new T.Group(), blocks: [], dispose() {} }),
-    update(t, x, z, delays) {
+    update(t, x, z, delays, meal) {
       flight.update(t, x, z);
       // A startled neighbor interrupts feeding more gently than direct contact.
       const poses = herd.map((_, i) => route(i, t - (delays?.[i] ?? 0)));
@@ -482,7 +542,14 @@ export function create(scene: T.Scene): World {
               proximity * vigilance[j] * (a.size < 0.8 ? 0.82 : 0.54),
             );
           }
-        animal.update(t, x, z, delays?.[i], warning);
+        animal.update(
+          t,
+          x,
+          z,
+          delays?.[i],
+          warning,
+          meal?.animal === i ? meal : undefined,
+        );
       });
     },
     dispose() {
