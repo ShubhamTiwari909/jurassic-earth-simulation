@@ -99,6 +99,15 @@ export function create(scene: T.Scene): World {
     ],
     sign: [new T.PlaneGeometry(), sign],
     round: [round, solid],
+    globe: [new T.SphereGeometry(0.5, 24, 16), solid],
+    bead: [new T.SphereGeometry(0.5, 12, 8), solid],
+    decal: [new T.RingGeometry(0.44, 0.5, 28), solid],
+    dome: [
+      new T.SphereGeometry(0.5, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+      solid,
+    ],
+    rim: [new T.TorusGeometry(0.47, 0.03, 6, 36), solid],
+    orbit: [new T.TorusGeometry(0.49, 0.01, 6, 48).rotateX(Math.PI / 2), glow],
     wall: [box, tower],
     spire: [round, tower],
     glass: [box, pane],
@@ -107,7 +116,8 @@ export function create(scene: T.Scene): World {
     leaf: [blade, leaf],
   };
   for (const v of venues) {
-    prototypes[v.key + "Mural"] = [new T.PlaneGeometry(), panorama(v)];
+    if (!("theme" in v))
+      prototypes[v.key + "Mural"] = [new T.PlaneGeometry(), panorama(v)];
     prototypes[v.key] = [
       new T.PlaneGeometry(),
       librarySign(v.name.toUpperCase().split("").join(" ")),

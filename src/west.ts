@@ -17,7 +17,7 @@ export function lobbyMaterial() {
  lobby=(instanceMatrix*vec4(position,1.)).xyz;
  vec2 origin=vec2(0.);
  cafeRoom=0.; original=0.;
- ${venues.map((v) => `if(all(lessThan(abs(lobby.xz-vec2(${v.x}.,${v.z}.)),vec2(16.)))){origin=vec2(${v.x}.,${v.z}.);cafeRoom=${v.warm ? 1 : 0}.; original=${v.use === "cafe" || v.use === "art" ? 1 : 0}.;}`).join("\n")}
+ ${venues.map((v) => `if(all(lessThan(abs(lobby.xz-vec2(${v.x}.,${v.z}.)),vec2(16.)))){origin=vec2(${v.x}.,${v.z}.);cafeRoom=${v.warm ? 1 : 0}.; original=${v.key === "-33" || v.key === "-67" ? 1 : 0}.;}`).join("\n")}
  lobby.xz-=origin;`,
       );
     s.fragmentShader =
@@ -30,7 +30,7 @@ export function lobbyMaterial() {
  float beam=exp(-.29*dot(base,base));
  float wall=exp(-.75*(10.-p.y))*(.5+.5*cos(1.6*lobby.x));
  float light=.24+.72*beam+.52*wall;
- if(lobby.y<.035 || abs(lobby.y-5.1)<.001){
+ if(lobby.y<.035 || abs(lobby.y-5.1*round(lobby.y/5.1))<.001){
  vec2 uv=lobby.xz/1.2;
  vec2 edge=abs(fract(uv)-.5);
  vec2 seams=smoothstep(vec2(.49)-fwidth(uv)*.35,vec2(.5),edge);

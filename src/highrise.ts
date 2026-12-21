@@ -1,3 +1,4 @@
+import { exhibit } from "./exhibit";
 import { sill } from "./lift-state";
 import type { Tower } from "./venues";
 import type { Put } from "./architecture";
@@ -57,7 +58,14 @@ export function highrise(v: Tower, near: boolean, write: Put, solid: Solid) {
     }
     for (let i = 0; i < v.floors.length; i++) {
       const y = i * level;
-      const floor = i % 2 ? 0xbaa68a : 0xb7c3bd;
+      const floor =
+        "theme" in v
+          ? { space: 0x49536a, sea: 0x548187, clay: 0xc89f7a, cycle: 0x92968c }[
+              v.theme
+            ]
+          : i % 2
+            ? 0xbaa68a
+            : 0xb7c3bd;
       // Finish the lobby above the street paving to avoid coplanar surfaces.
       if (!i) part(floor, 0, 0.01, 2, 21.6, 0.02, 16);
       // Walkable slabs leave a continuous 4 x 4 shaft and a stacked stairwell.
@@ -144,18 +152,69 @@ export function highrise(v: Tower, near: boolean, write: Put, solid: Solid) {
     part(light, 0, 3.79, 13.26, 11.85, 0.044, 0.075, "light");
     for (const s of [-1, 1]) {
       box(basalt, s * 2.15, 2, 10, 0.42, 4, 0.68);
-      for (let j = 0; j < 6; j++)
-        part(v.color, s * (7.3 + j * 0.66), top / 2, 10.47, 0.18, top, 1.24);
+      // Keep the street route clear of the projecting sun shades.
+      if ("theme" in v) solid(s * 8.78, 1.55, 10.62, 4.68, 3.1, 1.04);
+      if ("theme" in v && v.theme === "sea") {
+        for (let j = 0; j < 19; j++) {
+          const width = 3.3 + 0.81 * Math.sin(j * 0.52);
+          part(
+            j % 4 ? v.color : 0x50b8c4,
+            s * (11 - width / 2),
+            0.47 + j * 0.79,
+            10.51,
+            width,
+            0.25,
+            1.2,
+          );
+        }
+      } else if ("theme" in v && v.theme === "cycle") {
+        for (let j = 0; j < 3; j++)
+          for (const k of [-1, 1])
+            put(
+              "lobby",
+              k === 1 ? v.color : oak,
+              s * 8.7,
+              level * (j + 0.5),
+              10.68,
+              0.28,
+              6.65,
+              0.55,
+              0,
+              k * 0.7,
+            );
+      } else if ("theme" in v && v.theme === "clay") {
+        for (let j = 0; j < 3; j++) {
+          part(v.color, s * (7.14 + j * 1.85), top / 2, 10.46, 0.72, top, 1.22);
+          for (let i = 0; i < 3; i++)
+            part(
+              brass,
+              s * (7.14 + j * 1.85),
+              i * level + 4.89,
+              10.46,
+              0.79,
+              0.27,
+              1.32,
+            );
+        }
+      } else
+        for (let j = 0; j < 6; j++)
+          part(v.color, s * (7.3 + j * 0.66), top / 2, 10.47, 0.18, top, 1.24);
     }
   }
   part(ivory, 0, top, 0, 24, 0.54, 22);
   part(v.color, 0, top + 0.37, 0, 23, 0.25, 21);
-  part(basalt, 0, top + 1, 0, 10, 1.8, 7);
+  if ("theme" in v && v.theme === "space") {
+    part(ivory, 0, top + 0.9, 0, 10, 1.25, 10, "round");
+    part(basalt, 0, top + 1.4, 0, 9.6, 9.5, 9.6, "dome");
+    part(brass, 0, top + 1.6, 0, 9.9, 0.3, 9.9, "round");
+    put("round", ivory, 2.7, top + 5, 0, 1.45, 6, 1.45, 0, -0.63);
+  } else part(basalt, 0, top + 1, 0, 10, 1.8, 7);
   for (let j = -4; j <= 4; j++)
     part(0x244756, j * 2.32, top + 0.78, 6, 2.22, 0.11, 4);
 }
 
 function furnishFloor(v: Tower, i: number, put: Put, solid: Solid) {
+  if ("theme" in v) return exhibit(v, i, put, solid);
   const label = v.floors[i],
     y = i * level;
   const kind = /garden|nursery|plant|palm/i.test(label)
