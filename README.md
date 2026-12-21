@@ -54,3 +54,7 @@ npm start
 Playwright uses system Chromium on this Cloud machine. Elsewhere install Chromium with `npx playwright install chromium` if needed. Tests use port 5182. Build the Next.js App Router site with `npm run build` and serve it with `npm start`. The optional `npm run offline` command bundles the same React explorer and Three.js engine separately into `dist/Worlds-Beyond.html`. If local files are blocked, serve the file with `python3 -m http.server 4191 --directory dist`. Browser storage for local files varies. Saves stay with the original browser origin, including its port.
 
 Read [current status](docs/CURRENT_PROGRESS.md), [limitations](docs/KNOWN_ISSUES.md) and [handoff](docs/SESSION_HANDOFF.md).
+
+## West plaza
+
+Choose **Sol Café** or **Tide Gallery** in Future Civilization and walk straight through the central doorway. Both open onto the avenue west of the conservatory. The glazed bays beside the doors are solid. Only the ground floors are accessible.

@@ -46,7 +46,7 @@ export function readingRoomMaterial() {
   return mat;
 }
 // Builders write into the parent tile's shared instance batches.
-type Put = (
+export type Put = (
   kind: string,
   color: number,
   x: number,
@@ -58,7 +58,7 @@ type Put = (
   yaw?: number,
   roll?: number,
 ) => void;
-type Block = (x: number, z: number, w: number, d: number) => void;
+export type Block = (x: number, z: number, w: number, d: number) => void;
 type Lot = {
   x: number;
   z: number;
@@ -78,6 +78,7 @@ export function towerLot(
   near: boolean,
   put: Put,
   block: Block,
+  openBase = false,
 ) {
   const roof = 6 + Math.max(4, Math.round((h - 6) / 3.8)) * 3.8;
   const cladding = hue < 0.33 ? 0x43899b : hue < 0.66 ? 0x67899d : 0x607e77;
@@ -181,6 +182,7 @@ export function towerLot(
     D = d - 2;
   put(edge, stone, x, 5.72, z, w + 2, 0.64, d + 2);
   put(edge, steel, x, 5.25, z, w + 1.6, 0.3, d + 1.6);
+  if (openBase) return;
   put(wall, 0x435968, x, 2.55, z, W, 5.1, D);
   if (!near) return;
   if (circular) {
@@ -192,10 +194,14 @@ export function towerLot(
       block(px, pz, 0.72, 0.72);
       // Overlapping strips approximate the curved ground floor.
       const t = (i + 0.5) / 6 - 1;
-      block(x, z + (t * D) / 2, W * Math.sqrt(1 - t * t), D / 12);
+      const inner = Math.max(0, Math.abs(t) - 1 / 12);
+      block(x, z + (t * D) / 2, W * Math.sqrt(1 - inner * inner), D / 12);
     }
   } else {
     block(x, z, W, D);
+    for (const s of [-1, 1])
+      for (const j of [-1, 1])
+        block(x + j * (W / 2 - 0.24), z + s * (D / 2 - 0.14), 0.75, 0.58);
     for (const sign of [-1, 1]) {
       for (const j of [-1, 1]) {
         put(
@@ -328,6 +334,7 @@ export function library(put: Put, block: Block) {
     for (let n = -5; n <= 5; n++) {
       const z = n * 2;
       part(steel, s * 12.9, 3.9, z, 0.2, 7.8, 0.13);
+      block(X + s * 13.3, Z + z, 0.64, 0.13);
       part(bronze, s * 13.3, 4, z, 0.64, 7.6, 0.13);
     }
     for (let n = 0; n < 6; n++) {

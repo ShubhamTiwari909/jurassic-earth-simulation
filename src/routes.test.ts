@@ -40,7 +40,8 @@ function walk(id: Id, start: Point, route: Point[]) {
     expect(safe(id, p.x, p.z, env.blocks)).toBe(true);
     let loaded: Block[] = [],
       nearby: Block[] = [];
-    let refresh = 0, peak = 0;
+    let refresh = 0,
+      peak = 0;
     for (const [x, z] of route) {
       const dx = x - p.x,
         dz = z - p.z,
@@ -173,5 +174,72 @@ it("reclaims the outer ring on low quality and keeps collision coverage", () => 
 });
 
 it("walks three kilometres along the city avenue", () => {
-  walk("city", [0, 0], [[750, 0], [-750, 0], [0, 0]]);
+  walk(
+    "city",
+    [0, 0],
+    [
+      [750, 0],
+      [-750, 0],
+      [0, 0],
+    ],
+  );
 }, 20000);
+
+it.each(["Sol Café", "Tide Gallery"] as const)(
+  "walks from the conservatory through %s and back",
+  (name) => {
+    const [x, z] = worlds.city.places[name];
+    walk(
+      "city",
+      [0, 0],
+      [
+        [x, 0],
+        [x, z],
+        [x, -33],
+        [x - 8, -33],
+        [x + 8, -33],
+        [x, -33],
+        [x, 0],
+        [0, 0],
+      ],
+    );
+    const env = runtime("city");
+    try {
+      env.stream(x, -33);
+      for (const [dx, dz] of [
+        [5.5, 4],
+        [4, 10],
+        [11, 1],
+        [0, -10],
+      ])
+        expect(safe("city", x + dx, -33 + dz, env.blocks)).toBe(false);
+      expect(safe("city", x, -23, env.blocks)).toBe(true);
+    } finally {
+      env.dispose();
+    }
+  },
+);
+
+it("stops a long motion at glazing, passes the open doors and stops at furniture", () => {
+  const env = runtime("city");
+  try {
+    env.stream(-33, -22);
+    for (const x of [-33, -67, 33]) {
+      const p = { ...initial(), x: x + 5, z: -17 };
+      move("city", p, 0, -13, env.blocks);
+      expect(p.z).toBeGreaterThan(x === 33 ? -22 : -23);
+      expect(p.z).toBeLessThan(-21);
+      Object.assign(p, { x, z: -17 });
+      move("city", p, 0, -14, env.blocks);
+      expect(p.z).toBeCloseTo(-31);
+      if (x !== 33) {
+        move("city", p, 0, 2, env.blocks);
+        move("city", p, 10, 0, env.blocks);
+        expect(p.x - x).toBeGreaterThan(2);
+        expect(p.x - x).toBeLessThan(4.5);
+      }
+    }
+  } finally {
+    env.dispose();
+  }
+});

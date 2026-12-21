@@ -491,7 +491,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           pitch:
             name === "Transit exchange"
               ? 0.58
-              : name === "City library"
+              : ["City library", "Sol Café", "Tide Gallery"].includes(name)
                 ? 0.27
                 : name === "Reading room"
                   ? 0.15

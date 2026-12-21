@@ -49,3 +49,7 @@ Low quality retains up to 25 tiles. Quiescent menus stop redrawing, hidden tabs 
 Both Future Civilization stations now support instant lifts, walking along the platform, timed boarding, first-person rides, arrival, fast-forward and reload aboard. See [boarding](views/platform.jpg) and [carriage](views/car.jpg). The train position follows the same schedule as the exterior model. Low quality limits streaming to 25 cells. Idle menus stop drawing, hidden tabs suspend audio and a restored graphics context returns to a paused visit.
 
 TypeScript, 19 Vitest checks, the Next.js production build, standalone packaging and five production Chromium scenarios passed. The standalone file served over HTTP passed the rail scenario as well. The extended routes are accelerated collision checks. Physical phone, hardware frame timing, listening and sustained memory checks remain open.
+
+## West plaza
+
+[Two tower bases](views/west.jpg) open onto the avenue. Walk forward from [Sol Café](views/sol.jpg) to visit the [coffee bar](views/cafe.jpg), or choose [Tide Gallery](views/tide.jpg) for the sculpture hall. Type checking and 22 tests passed, including visits from the conservatory and a long-step collision test for both storefronts and the library. Inspected Chromium renders of the standalone build. Added relief panels after the first review. Upper stories remain exterior models.

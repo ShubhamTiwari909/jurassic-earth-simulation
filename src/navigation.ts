@@ -30,6 +30,8 @@ export const worlds = {
       "City library": [33, -12],
       "Reading room": [33, -24],
       "North Terminal": [500, -611],
+      "Sol Café": [-33, -12],
+      "Tide Gallery": [-67, -12],
     },
   },
 } as const;
@@ -72,16 +74,20 @@ export function safe(id: Id, x: number, z: number, blocks: Block[]) {
   return true;
 }
 export function move(id: Id, p: Pose, dx: number, dz: number, blocks: Block[]) {
-  for (const k of ["x", "z"] as const) {
-    const step = k === "x" ? dx : dz;
-    if (!step) continue;
-    const x = p.x + (k === "x" ? step : 0),
-      z = p.z + (k === "z" ? step : 0);
-    if (
-      safe(id, x, z, blocks) &&
-      Math.abs(height(id, x, z) - height(id, p.x, p.z)) <
-        Math.abs(step) * 1.15 + 0.003
-    )
-      p[k] += step;
-  }
+  // Keep the swept distance well inside the body radius, even on a long
+  // input step. Resolve axes independently to preserve sliding along walls.
+  const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.1);
+  for (let i = 0; i < steps; i++)
+    for (const k of ["x", "z"] as const) {
+      const step = (k === "x" ? dx : dz) / steps;
+      if (!step) continue;
+      const x = p.x + (k === "x" ? step : 0),
+        z = p.z + (k === "z" ? step : 0);
+      if (
+        safe(id, x, z, blocks) &&
+        Math.abs(height(id, x, z) - height(id, p.x, p.z)) <
+          Math.abs(step) * 1.15 + 0.003
+      )
+        p[k] += step;
+    }
 }

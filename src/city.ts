@@ -1,3 +1,4 @@
+import { westTower, lobbyMaterial, panorama } from "./west";
 import { readingRoomMaterial, library, towerLot } from "./architecture";
 import { facade } from "./facade";
 import * as T from "three";
@@ -25,7 +26,7 @@ function bladeGeometry(compact = false) {
   return g;
 }
 
-function librarySign() {
+function librarySign(title = "A R C   /   C I T Y   L I B R A R Y") {
   const sign = new T.MeshBasicMaterial({ color: 0x47372a });
   if (typeof document !== "undefined") {
     const canvas = document.createElement("canvas");
@@ -37,7 +38,7 @@ function librarySign() {
     ctx.fillStyle = "#ffedbe";
     ctx.font = "500 61px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("A R C   /   C I T Y   L I B R A R Y", 512, 84);
+    ctx.fillText(title, 512, 84);
     sign.color.set(0xffffff);
     sign.map = new T.CanvasTexture(canvas);
     sign.map.colorSpace = T.SRGBColorSpace;
@@ -72,6 +73,18 @@ export function create(scene: T.Scene): World {
   const prototypes: Record<string, [T.BufferGeometry, T.Material]> = {
     box: [box, solid],
     interior: [box, readingRoomMaterial()],
+    lobby: [box, lobbyMaterial()],
+    coffee: [new T.PlaneGeometry(), librarySign("S O L   /   C A F É")],
+    gallery: [
+      new T.PlaneGeometry(),
+      librarySign("T I D E   /   G A L L E R Y"),
+    ],
+    dusk: [new T.PlaneGeometry(), panorama(true)],
+    tide: [new T.PlaneGeometry(), panorama(false)],
+    knot: [
+      new T.TorusKnotGeometry(0.56, 0.17, 128, 12),
+      new T.MeshStandardMaterial({ roughness: 0.31, metalness: 0.32 }),
+    ],
     sign: [new T.PlaneGeometry(), sign],
     round: [round, solid],
     wall: [box, tower],
@@ -120,7 +133,8 @@ export function create(scene: T.Scene): World {
     dispose() {
       scene.remove(distant);
       far.dispose();
-      sign.map?.dispose();
+      for (const [, m] of Object.values(prototypes))
+        if (m instanceof T.MeshBasicMaterial) m.map?.dispose();
       simple.dispose();
       for (const g of new Set(Object.values(prototypes).map(([g]) => g)))
         g.dispose();
@@ -198,6 +212,10 @@ export function create(scene: T.Scene): World {
         const { x, z } = lot;
         if (x === 33 && z === -33) {
           library(put, block);
+          continue;
+        }
+        if ((x === -33 || x === -67) && z === -33) {
+          westTower(x, near, put, block);
           continue;
         }
         if (conservatory && abs(z) < 40) continue;
