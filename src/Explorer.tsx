@@ -204,8 +204,8 @@ function Expedition() {
           </div>
           {started && ready && id === "earth" && (
             <p className="fieldGuide">
-              Befriend Fern at Amber prairie · Fly from High fern downs · Dive
-              at Blue Reach
+              Look for green dinosaur icons. Feed three times to ride. Fly from
+              High fern downs · Dive at Blue Reach
             </p>
           )}
           {started && ready && (

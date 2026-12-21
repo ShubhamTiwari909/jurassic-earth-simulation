@@ -220,3 +220,11 @@ Living runs save locally every three simulation seconds, on pause and on page ex
 New runs have 170 cars, covering all 169 intersections within 12 m. Seven-car saves retain the active vehicle and skip occupied new bays. Models are pooled within 115 m. Original canvas car icons use blue for available vehicles and gray for empty or disabled ones. Markers near the center and rim are offset slightly for readability. No new assets or dependencies.
 
 All 154 unit tests passed, along with type checking and both production and offline builds. Inspected the minimap and entered the new car at (-4, -10) in Chromium. The sound toggle check failed during concurrent browser testing. All three targeted browser checks passed on an isolated rerun.
+
+### Jurassic companions and assisted flight
+
+Fifteen named animals across four ground mount types have independent saved trust, positions and follow settings. Legacy Fern saves keep their original identifier. Nearby green and gold dinosaur icons indicate tameable and trusted animals respectively. The pterosaur now accelerates, banks, glides and flares for touchdown. Its speed and height appear during flight. A landed pterosaur remains available locally until a landmark jump or reset. Wing clearance near trees and direct companion movement remain approximate.
+
+The new Three.js models, animation and canvas silhouettes are original procedural artwork. No new assets, licenses or dependencies. TypeScript, all 156 unit tests, the Next.js production build and offline packaging passed. Inspected River bend, Sunlit basin and flight in Chromium with software WebGL. Physical mobile hardware remains untested.
+
+Three targeted Chromium checks passed covering Fern, flight, diving, herd feeding and the new Stegosaurus ride. The Ember check passed on rerun after removing an extra Resume click because reload already restores active play.

@@ -34,8 +34,8 @@ Future Civilization spans 10 km east to west and 8 km north to south. Open the t
 
 Open the map with **M** or **☰** after entering the world. Tap the on-screen actions or use the keys below.
 
-- **Amber prairie** • Approach Fern, the green dinosaur, and offer shoots with **E** three times. Wait three seconds between offerings. Once trusted, **E** toggles follow and stay. **R** mounts or dismounts. Watch for predators chasing small herds here, at Sunlit basin and at High fern downs.
-- **High fern downs** • Press **R** near the pterosaur. Steer with the mouse or arrows and move with WASD or the stick. The mount follows the terrain automatically. **R** lands over clear ground.
+- **Ride a dinosaur** • Green dinosaur icons show nearby animals you can tame. Gold icons mark trusted animals. Meet Ember the Stegosaurus at **River bend**, Fern the runner at **Amber prairie**, Willow the Camarasaurus at **Sunlit basin** or Flint the raptor at **Floodplain**. There are 15 named animals across the valley. Approach one and press **E** or tap **Offer shoots** three times, waiting three seconds between offerings. Once trusted, **R** mounts or dismounts and **E** switches between follow and stay. Only one companion follows at a time. Each animal’s trust saves separately in this browser.
+- **High fern downs** • Press **R** near the pterosaur to take off. It flies forward automatically. Use **W/S** to speed up or slow down and **A/D** to bank, or use the stick. Look up or down to adjust cruising height. Press **R** over clear ground to start landing and again to cancel. You can fly again from the landing site. A landmark jump returns the pterosaur to High fern downs.
 - **Blue Reach** • Press **E** to dive. Swim with the movement controls, look up or down to change depth, then press **E** to return to the bank.
 
 ### Dead Streets survival guide

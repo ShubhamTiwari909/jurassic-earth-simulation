@@ -1,3 +1,4 @@
+import { homes } from "./bond";
 import * as T from "three";
 import type { Block, World } from "./types";
 import { height, river, noise, clearings } from "./geo";
@@ -9,6 +10,7 @@ function random(seed: number) {
   };
 }
 const anchors = [
+  ...homes.map((h) => [h.x, h.z]),
   [0, 0],
   [0, -32],
   [-950, -850],

@@ -1,7 +1,8 @@
+import { soar } from "./soaring";
 import { journal } from "./journal";
 import { dive, swim } from "./lagoon";
-import { toggleMount, mountLabel } from "./mounts";
-import { befriend, follow } from "./bond";
+import { toggleMount, mountLabel, landingClear } from "./mounts";
+import { befriend, follow, homes, resident, rider, pace } from "./bond";
 import { railAction, regionalTrain, lines } from "./regional";
 import { expressStops } from "./metro";
 import { altitude, moveLookout, lookoutAction } from "./lookout";
@@ -183,30 +184,53 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     if (p.depth !== undefined) camera.position.y = -p.depth;
     if (p.mount) {
       const sky = p.mount === "sky",
-        back = sky ? 10 : 5;
-      camera.position.set(
-        p.x + Math.sin(p.yaw) * back,
-        height("earth", p.x, p.z) + (sky ? 49 : 3.3),
-        p.z + Math.cos(p.yaw) * back,
+        a = p.air;
+      const yaw = a?.heading ?? p.yaw;
+      const back = sky
+        ? 10 + (a?.speed ?? 0) * 0.1
+        : homes[rider(p)].kind === 2
+          ? 8
+          : 6;
+      const x = p.x + Math.sin(yaw) * back,
+        z = p.z + Math.cos(yaw) * back;
+      const feet = height("earth", p.x, p.z);
+      const level = sky
+        ? (a?.y ?? feet + 45) + back * 0.37
+        : feet + back * 0.61;
+      camera.position.set(x, Math.max(level, height("earth", x, z) + 1.5), z);
+      camera.rotation.set(
+        sky ? -0.34 + (p.pitch + 0.17) * 0.29 : p.pitch - 0.17,
+        yaw,
+        reduced ? 0 : (a?.bank ?? 0) * 0.14,
+        "YXZ",
       );
-      camera.rotation.set(p.pitch - 0.17, p.yaw, 0, "YXZ");
     }
     if (playing) {
       if (p.bond?.trust === 3) log.unlock(4);
-      if (p.mount === "fern") log.unlock(5);
+      if (rider(p) >= 0) log.unlock(5);
       if (p.mount === "sky") log.unlock(6);
       if (p.depth) log.unlock(7);
       if (p.vehicle !== undefined) log.unlock(8);
       if (p.rail !== undefined || p.deck === "train") log.unlock(9);
     }
-    log.draw(id, p, p.yaw, playing, () => [
+    log.draw(id, p, p.air?.heading ?? p.yaw, playing, () => [
       ...Object.values(worlds[id].places).map(([x, z]) => ({
         x,
         z,
         color: "#ffdf9c",
       })),
       ...(id === "earth"
-        ? [{ ...(p.bond ?? { x: -90, z: -36 }), color: "#82efa7" }]
+        ? homes
+            .map((h, i) => {
+              const a = resident(p, i);
+              return {
+                x: a.x,
+                z: a.z,
+                dino: true,
+                color: a.trust === 3 ? "#ffd573" : "#84efaa",
+              };
+            })
+            .filter((_, i) => i !== rider(p))
         : []),
       ...(env.motors?.buses ?? []).map((b) => ({
         x: b.x,
@@ -563,7 +587,14 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         : key("ShiftLeft") || key("ShiftRight")
           ? 3.8
           : 1.5;
-    if (p.mount && len) speed = p.mount === "sky" ? 25 : 8;
+    if (p.mount === "sky") {
+      soar(p, dt, f, r, () => landingClear(p, env.blocks));
+      y = height("earth", p.x, p.z);
+      speed = 0;
+      vy = 0;
+      return;
+    }
+    if (p.mount && len) speed = pace[homes[rider(p)].kind];
     const d = (dt * speed) / (len || 1),
       c = Math.cos(p.yaw),
       s = Math.sin(p.yaw);
@@ -573,12 +604,6 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       dz = d * (-r * s - f * c);
     if (p.depth !== undefined) {
       swim(p, dx * 1.8, dz * 1.8, dt);
-      return;
-    }
-    if (p.mount === "sky") {
-      p.x = Math.max(-1498, Math.min(1498, p.x + dx));
-      p.z = Math.max(-1498, Math.min(1498, p.z + dz));
-      y = height("earth", p.x, p.z);
       return;
     }
     if (p.express) {
@@ -653,6 +678,18 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
             (dest === "city" ? "Future" : "Late Jurassic")
           : "";
       refreshRide();
+      if (p.air)
+        msg.textContent =
+          (p.air.landing
+            ? "Landing"
+            : p.air.effort > 0.4
+              ? "Flying"
+              : "Gliding") +
+          " · " +
+          Math.round(p.air.speed * 3.6) +
+          " km/h · " +
+          Math.round(p.air.y - y) +
+          " m";
       if (p.depth)
         msg.textContent =
           "Blue Reach · " + p.depth.toFixed(1) + " m · Look up or down to swim";
@@ -821,6 +858,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           time: p.time,
           delays: p.delays,
           bond: p.bond,
+          friends: p.friends,
           items: p.items,
           x,
           z,
@@ -836,6 +874,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         time: p.time,
         delays: p.delays,
         bond: p.bond,
+        friends: p.friends,
         items: p.items,
       });
     },

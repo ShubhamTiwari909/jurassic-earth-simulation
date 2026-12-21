@@ -1,3 +1,5 @@
+import { homes, resident, rider } from "./bond";
+import { grazer } from "./grazers";
 import { fliers } from "./flight";
 import * as T from "three";
 import { clearings, height } from "./geo";
@@ -168,6 +170,7 @@ export function runner(scene: T.Scene, hunter = false) {
     },
   };
 }
+import { roost } from "./soaring";
 export function ecology(scene: T.Scene) {
   const sites = Object.values(clearings).map(([x, z]) => ({
     x,
@@ -177,43 +180,68 @@ export function ecology(scene: T.Scene) {
   }));
   const sky = fliers(scene, true);
   sky.mesh.scale.setScalar(3);
-  const companion = runner(scene);
-  companion.root.scale.setScalar(1);
+  const companions = new Map<number, ReturnType<typeof runner>>();
+  const previous = new T.Vector2();
   let last = 0;
   return {
     friend(p: import("./navigation").Pose) {
       const flight = p.mount === "sky";
-      const x = flight ? p.x : -430,
-        z = flight ? p.z : 306;
-      sky.update(p.time * 0.52, x, z);
+      const { x, z } = flight ? p : (p.perch ?? roost);
+      sky.mesh.scale.x = flight ? 3 : 1.2;
+      const a = p.air;
+      sky.update(p.time * 0.52, x, z, a);
       sky.mesh.visible = flight || Math.hypot(x - p.x, z - p.z) < 70;
-      sky.mesh.position.set(x, height("earth", x, z) + (flight ? 45 : 1.1), z);
+      sky.mesh.position.set(
+        x,
+        a
+          ? a.y + 0.09 * a.effort * Math.cos(a.wing)
+          : height("earth", x, z) + (flight ? 45 : 1.1),
+        z,
+      );
       sky.mesh.rotation.set(
-        flight ? p.pitch * 0.25 : 0,
-        flight ? p.yaw : Math.PI,
-        0,
+        a
+          ? Math.atan2(a.rise, Math.max(10, a.speed)) * 0.48 +
+              (a.landing ? 0.21 : 0)
+          : 0,
+        a?.heading ?? (flight ? p.yaw : Math.PI),
+        a?.bank ?? 0,
         "YXZ",
       );
-      if (p.mount === "fern") {
-        companion.root.visible = true;
-        companion.root.position.set(p.x, height("earth", p.x, p.z), p.z);
-        companion.root.rotation.y = p.yaw;
-        companion.animate(p.time, true, false);
-        return;
-      }
-      const a = p.bond ?? { x: -90, z: -36, fed: -10 };
-      const o = companion.root,
-        d = range(p, a);
-      o.visible = d < 85;
-      if (!o.visible) return;
-      o.position.set(a.x, height("earth", a.x, a.z), a.z);
-      o.rotation.y =
-        Math.atan2(a.x - p.x, a.z - p.z) + (p.bond?.trust === 3 ? 0 : 0.8);
-      companion.animate(
-        p.time,
-        d > 3.2 && !p.bond?.stay && p.bond?.trust === 3,
-        p.time - a.fed < 3,
-      );
+      const moving =
+        previous.distanceToSquared(new T.Vector2(p.x, p.z)) > 0.00001;
+      previous.set(p.x, p.z);
+      homes.forEach(({ kind }, i) => {
+        const a = resident(p, i),
+          mounted = rider(p) === i,
+          d = range(p, a);
+        let rig = companions.get(i);
+        if (!mounted && d > 95) {
+          if (rig) {
+            rig.dispose();
+            companions.delete(i);
+          }
+          return;
+        }
+        if (!rig) {
+          rig =
+            kind === 1 || kind === 2
+              ? grazer(scene, kind === 2)
+              : runner(scene, kind === 3);
+          if (kind === 0) rig.root.scale.setScalar(1);
+          companions.set(i, rig);
+        }
+        const o = rig.root,
+          pos = mounted ? p : a;
+        o.position.set(pos.x, height("earth", pos.x, pos.z), pos.z);
+        o.rotation.y = mounted
+          ? p.yaw
+          : Math.atan2(a.x - p.x, a.z - p.z) + (a.trust === 3 ? 0 : 0.8);
+        rig.animate(
+          p.time,
+          mounted ? moving : d > 3.2 && !a.stay && a.trust === 3,
+          !mounted && p.time - a.fed < 3,
+        );
+      });
     },
     update(t: number, x: number, z: number) {
       const dt = Math.max(0, Math.min(t - last, 0.15));
@@ -242,7 +270,7 @@ export function ecology(scene: T.Scene) {
     },
     dispose() {
       sky.dispose();
-      companion.dispose();
+      companions.forEach((r) => r.dispose());
       sites.forEach((s) => s.rigs.forEach((r) => r.dispose()));
     },
   };

@@ -96,6 +96,7 @@ export function fliers(scene: T.Scene, mount = false) {
   }
   geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   const meshes: T.Mesh[] = [];
+  let air: import("./soaring").Air | undefined;
   const pair = (mount ? [0] : [0, 1]).map((i) => {
     const g = geometry.clone();
     const pos = new T.Float32BufferAttribute(points, 3).setUsage(
@@ -124,8 +125,15 @@ export function fliers(scene: T.Scene, mount = false) {
       const power = ramp(-1, 2, tangent.y / 0.12);
       for (let j = wingStart; j < pos.count; j++) {
         const r = Math.abs(points[3 * j]);
+        const beat = air?.wing ?? 13 * t + i;
+        const effort = air?.effort ?? (mount ? 0.12 : power);
+        const bend = Math.max(0, r - 0.52);
         const angle =
-          0.13 + (0.06 + 0.54 * power) * Math.sin(13 * t - 0.83 * r + i);
+          0.12 +
+          (0.045 + 0.59 * effort) * Math.sin(beat - 0.65 * r) +
+          bend * (0.11 - 0.27 * effort * Math.cos(beat - 0.9 * r)) +
+          (air?.bank ?? 0) * Math.sign(points[3 * j]) * 0.09;
+        pos.setZ(j, points[3 * j + 2] + bend * effort * 0.14 * Math.cos(beat));
         pos.setXY(
           j,
           points[3 * j] * Math.cos(angle),
@@ -138,7 +146,8 @@ export function fliers(scene: T.Scene, mount = false) {
   });
   return {
     mesh: meshes[0],
-    update(t: number, x: number, z: number) {
+    update(t: number, x: number, z: number, state?: import("./soaring").Air) {
+      air = state;
       pair.forEach((fn) => fn(t, x, z));
     },
     dispose() {

@@ -1,9 +1,9 @@
 import { river } from "./geo";
 import type { Id } from "./types";
 type Point = { x: number; z: number };
-type Pin = Point & { color: string; car?: boolean };
+type Pin = Point & { color: string; car?: boolean; dino?: boolean };
 
-function carIcon(
+function mapIcon(
   ctx: CanvasRenderingContext2D,
   q: Pin,
   p: Point,
@@ -23,6 +23,30 @@ function carIcon(
   ctx.fill();
   ctx.fillStyle = q.color;
   ctx.beginPath();
+  if (q.dino) {
+    ctx.moveTo(-16, -3);
+    ctx.quadraticCurveTo(-10, 2, 0, -3);
+    ctx.lineTo(3, -12);
+    ctx.lineTo(13, -12);
+    ctx.lineTo(16, -6);
+    ctx.lineTo(14, -3);
+    ctx.lineTo(8, -3);
+    ctx.lineTo(8, 5);
+    ctx.lineTo(5, 6);
+    ctx.lineTo(5, 13);
+    ctx.lineTo(1, 13);
+    ctx.lineTo(0, 7);
+    ctx.lineTo(-5, 7);
+    ctx.lineTo(-6, 12);
+    ctx.lineTo(-10, 12);
+    ctx.lineTo(-9, 4);
+    ctx.quadraticCurveTo(-15, 2, -16, -3);
+    ctx.fill();
+    ctx.fillStyle = "#071721";
+    ctx.fillRect(7, -10, 3, 3);
+    ctx.restore();
+    return;
+  }
   ctx.moveTo(-14, 7);
   ctx.lineTo(-14, -2);
   ctx.lineTo(-10, -5);
@@ -134,7 +158,7 @@ export function journal(host: HTMLElement) {
       }
       const marks = pins();
       for (const q of marks) {
-        if (q.car) continue;
+        if (q.car || q.dino) continue;
         if (Math.hypot(q.x - p.x, q.z - p.z) * scale > 96) continue;
         ctx.fillStyle = q.color;
         ctx.beginPath();
@@ -148,7 +172,7 @@ export function journal(host: HTMLElement) {
         ctx.fill();
       }
       ctx.restore();
-      for (const q of marks) if (q.car) carIcon(ctx, q, p, scale);
+      for (const q of marks) if (q.car || q.dino) mapIcon(ctx, q, p, scale);
       ctx.fillStyle = "#ffdf9c";
       ctx.font = "bold 21px Arial";
       ctx.fillText("N", 92, 23);

@@ -57,3 +57,25 @@ test("save defenses and resume a run", async ({ page }) => {
   await page.locator("#go").click();
   await expect(page.locator("#workbench")).toContainText("4 scrap");
 });
+test("bond with Ember at River bend and resume riding", async ({ page }) => {
+  await page.goto("/?world=earth&quality=low");
+  await page.locator("#go").click({ timeout: 60000 });
+  for (let i = 0; i < 3; i++) {
+    await expect(page.locator("#ride")).toContainText(
+      "Ember · Stegosaurus " + i + "/3",
+      { timeout: 90000 },
+    );
+    await page.keyboard.press("e");
+  }
+  await expect(page.locator("#mount")).toContainText("Ride Ember", {
+    timeout: 15000,
+  });
+  await page.keyboard.press("r");
+  await expect(page.locator("#mount")).toContainText("Dismount");
+  await page.reload();
+  await expect(page.locator("#mount")).toContainText("Dismount", {
+    timeout: 15000,
+  });
+  await page.keyboard.press("r");
+  await expect(page.locator("#mount")).toContainText("Ride Ember");
+});

@@ -1,4 +1,5 @@
-import { type Bond, validBond } from "./bond";
+import { type Air, validAir } from "./soaring";
+import { type Bond, validBond, homes } from "./bond";
 import { regionalPlaces, validRail } from "./regional";
 import { cityBounds, expressPlaces } from "./metro";
 import type { VisitState } from "./visits";
@@ -63,9 +64,12 @@ export function cell(id: Id, x: number, axis: "x" | "z" = "x") {
 }
 export const initial = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0 });
 export type Pose = ReturnType<typeof initial> & {
+  air?: Air;
+  perch?: { x: number; z: number };
   depth?: number;
   bond?: Bond;
-  mount?: "sky" | "fern";
+  friends?: Record<number, Bond>;
+  mount?: "sky" | "fern" | number;
   deck?: Deck;
   rail?: number;
   elevation?: number;
@@ -84,6 +88,13 @@ export function restore(id: Id, data: string | null): Pose {
     const { version, p } = JSON.parse(data || "{}");
     if (
       version === 1 &&
+      (p.perch === undefined ||
+        (id === "earth" &&
+          p.perch &&
+          [p.perch.x, p.perch.z].every(
+            (v) => Number.isFinite(v) && Math.abs(v) < 1510,
+          ))) &&
+      (p.air === undefined || (p.mount === "sky" && validAir(p.air))) &&
       (p.depth === undefined ||
         (id === "earth" &&
           !p.mount &&
@@ -92,9 +103,24 @@ export function restore(id: Id, data: string | null): Pose {
           p.depth <= 12 &&
           Math.abs(p.z + 300) <= 51 &&
           Math.abs(p.x - river(p.z)) <= 4.01)) &&
+      (p.friends === undefined ||
+        (id === "earth" &&
+          p.friends &&
+          typeof p.friends === "object" &&
+          Object.keys(p.friends).every(
+            (k) =>
+              Number.isInteger(+k) &&
+              +k > 0 &&
+              +k < homes.length &&
+              validBond(p.friends[k], p.time),
+          ))) &&
       (p.mount === undefined ||
         (id === "earth" &&
           (p.mount === "sky" ||
+            (Number.isInteger(p.mount) &&
+              p.mount > 0 &&
+              p.mount < homes.length &&
+              p.friends?.[p.mount]?.trust === 3) ||
             (p.mount === "fern" && p.bond?.trust === 3)))) &&
       (p.bond === undefined || (id === "earth" && validBond(p.bond, p.time))) &&
       Object.keys(initial()).every((k) => Number.isFinite(p[k])) &&

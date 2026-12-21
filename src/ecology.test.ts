@@ -55,3 +55,45 @@ it("dives, follows the channel, saves underwater and surfaces", () => {
   dive(p)!.run();
   expect(p.depth).toBeUndefined();
 });
+import { homes, resident, rider } from "./bond";
+it("keeps individual trust and mounted identities across all habitats", () => {
+  const p: Pose = initial();
+  for (const [i, a] of homes.entries()) {
+    p.x = a.x;
+    p.z = a.z + 4;
+    for (let j = 0; j < 3; j++) {
+      befriend(p)!.run();
+      p.time += 3;
+    }
+    toggleMount(p, []);
+    expect(rider(p)).toBe(i);
+    expect(restore("earth", JSON.stringify({ version: 1, p }))).toEqual(p);
+    toggleMount(p, []);
+  }
+  expect(homes.every((_, i) => resident(p, i).trust === 3)).toBe(true);
+});
+import { soar } from "./soaring";
+import { height } from "./geo";
+it("accelerates into flight, banks, saves and lands gradually", () => {
+  const p: Pose = { ...initial(), x: -430, z: 310 };
+  toggleMount(p, []);
+  const tick = (r = 0) => {
+    p.time += 1 / 60;
+    soar(p, 1 / 60, 0, r, () => true);
+  };
+  const start = p.air!.y;
+  for (let i = 0; i < 180; i++) tick(i > 120 ? 1 : 0);
+  expect(p.air!.bank).toBeLessThan(-0.2);
+  expect(p.air!.y).toBeGreaterThan(start + 5);
+  expect(p.air!.speed).toBeGreaterThan(10);
+  expect(restore("earth", JSON.stringify({ version: 1, p }))).toEqual(p);
+  p.air!.landing = true;
+  tick();
+  expect(p.mount).toBe("sky");
+  for (let i = 0; i < 1200 && p.air; i++) tick();
+  expect(p.mount).toBeUndefined();
+  expect(height("earth", p.x, p.z)).toBeGreaterThan(0);
+  expect(restore("earth", JSON.stringify({ version: 1, p }))).toEqual(p);
+  toggleMount(p, []);
+  expect(p.mount).toBe("sky");
+});
