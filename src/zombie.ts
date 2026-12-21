@@ -39,6 +39,13 @@ export function mountZombie(host: HTMLDivElement) {
     new T.MeshBasicMaterial({ fog: false }),
   );
   scene.add(moon);
+  const fort = new T.InstancedMesh(
+    new T.BoxGeometry(),
+    new T.MeshStandardMaterial(),
+    24 * 6,
+  );
+  fort.frustumCulled = false;
+  scene.add(fort);
   const rigs = game.cars.map((a) => {
     const rig = build(a.model);
     scene.add(rig.root);
@@ -143,6 +150,7 @@ export function mountZombie(host: HTMLDivElement) {
     }
     audio?.pause(value || !sound);
     paused = value;
+    get("#workbench").hidden = value;
     if (paused) bar.hidden = true;
     keys.clear();
     fire = false;
@@ -166,6 +174,12 @@ export function mountZombie(host: HTMLDivElement) {
   );
   get("#menu").addEventListener("click", () => pause(true), { signal });
   get("#cycle").addEventListener("click", game.cycle, { signal });
+  let denied = 0;
+  function construct(trap: boolean) {
+    if (!paused && !game.place(yaw, trap)) denied = clock + 1.3;
+  }
+  get("#wall").addEventListener("click", () => construct(false), { signal });
+  get("#trap").addEventListener("click", () => construct(true), { signal });
   action.addEventListener("click", game.use, { signal });
   window.addEventListener(
     "keydown",
@@ -174,6 +188,8 @@ export function mountZombie(host: HTMLDivElement) {
       if (e.code === "Escape" || e.code === "KeyM") pause(true);
       if (paused) return;
       keys.add(e.code);
+      if (!e.repeat && ["KeyB", "KeyT"].includes(e.code))
+        construct(e.code === "KeyT");
       if (e.code === "KeyQ" && !e.repeat) game.cycle();
       if (e.code === "KeyE" && !e.repeat) game.use();
     },
@@ -440,6 +456,46 @@ export function mountZombie(host: HTMLDivElement) {
       a.item!.position.set(0.14, 0.96 + 0.06 * Math.sin(clock * 2), 0);
       a.item!.rotation.y = 1.57 + Math.sin(clock) * 0.38;
     });
+    get("#workbench").hidden = paused || !!game.car;
+    get("#workbench span").textContent =
+      denied > clock ? "Cannot place" : p.scrap + " scrap";
+    let count = 0;
+    for (const b of game.defenses) {
+      for (let i = 0; i < 5; i++) {
+        const post = i > 2;
+        const along = b.w > b.d;
+        const off = post ? (i === 3 ? -1.55 : 1.55) : 0;
+        part.position.set(
+          b.x + (along ? off : 0),
+          b.trap ? 0.1 : post ? 0.63 : 0.25 + i * 0.4,
+          b.z + (along ? 0 : off),
+        );
+        part.scale.set(
+          b.trap ? 2 : post ? 0.22 : b.w,
+          b.trap ? 0.2 : post ? 1.34 : 0.3,
+          b.trap ? 2 : post ? 0.22 : b.d,
+        );
+        part.rotation.set(0, 0, 0);
+        part.updateMatrix();
+        fort.setMatrixAt(count, part.matrix);
+        fort.setColorAt(
+          count++,
+          tint.setHex(
+            b.trap
+              ? 0xf05c21
+              : post
+                ? 0x242422
+                : b.hp < 40
+                  ? 0x553421
+                  : 0xb7864a,
+          ),
+        );
+        if (b.trap) break;
+      }
+    }
+    fort.count = count;
+    fort.instanceMatrix.needsUpdate = true;
+    if (fort.instanceColor) fort.instanceColor.needsUpdate = true;
     const near = game.nearby();
     action.hidden = paused || !near;
     if (near)

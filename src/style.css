@@ -593,3 +593,20 @@ canvas,
     font-size: 11px;
   }
 }
+#workbench:not([hidden]) {
+  position: fixed;
+  right: 12px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #151211e6;
+  border-radius: 18px;
+  padding: 6px 12px;
+  font-size: 12px;
+  z-index: 3;
+}
+#workbench button {
+  padding: 7px;
+  color: #ffd095;
+}

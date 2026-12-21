@@ -131,8 +131,53 @@ export function outbreak(
         z++
       )
         blocked[index(x, z)] = 1;
+  const defenses: (Ruin & { trap: boolean; hp: number })[] = [];
+  function place(yaw: number, trap: boolean) {
+    const cost = trap ? 3 : 2;
+    const x = Math.round(player.x - 3 * Math.sin(yaw)),
+      z = Math.round(player.z - 3 * Math.cos(yaw));
+    const horizontal = Math.abs(Math.cos(yaw)) > 0.707;
+    const b = {
+      x,
+      z,
+      w: trap ? 2 : horizontal ? 4 : 0.6,
+      d: trap ? 2 : horizontal ? 0.6 : 4,
+      h: trap ? 0.2 : 1.25,
+      trap,
+      hp: 100,
+    };
+    if (
+      car ||
+      player.scrap < cost ||
+      defenses.length >= 24 ||
+      Math.max(Math.abs(x), Math.abs(z)) > 332 ||
+      [
+        ...walls,
+        ...defenses,
+        ...cars.map((c) => bounds(c, c.model)),
+        ...crates,
+        ...enemies.filter((e) => e.hp > 0),
+      ].some(
+        (q) =>
+          Math.abs(q.x - x) < b.w / 2 + ("w" in q ? q.w / 2 : 0.65) &&
+          Math.abs(q.z - z) < b.d / 2 + ("d" in q ? q.d / 2 : 0.65),
+      )
+    )
+      return false;
+    player.scrap -= cost;
+    defenses.push(b);
+    cue("pickup", 0);
+    return true;
+  }
   const clear = (x: number, z: number) =>
-    Math.max(Math.abs(x), Math.abs(z)) < edge - 1 && !blocked[index(x, z)];
+    Math.max(Math.abs(x), Math.abs(z)) < edge - 1 &&
+    !blocked[index(x, z)] &&
+    !defenses.some(
+      (b) =>
+        !b.trap &&
+        Math.abs(x - b.x) < b.w / 2 + 0.42 &&
+        Math.abs(z - b.z) < b.d / 2 + 0.42,
+    );
   function move(p: Point, dx: number, dz: number) {
     if (clear(p.x + dx, p.z)) p.x += dx;
     if (clear(p.x, p.z + dz)) p.z += dz;
@@ -355,6 +400,7 @@ export function outbreak(
       dt,
       [
         ...walls,
+        ...defenses.filter((b) => !b.trap),
         ...cars.filter((a) => a !== car).map((a) => bounds(a, a.model)),
       ],
       true,
@@ -676,6 +722,27 @@ export function outbreak(
     for (const e of enemies) {
       if (e.hp <= 0) continue;
       const d = distance(e, player);
+      for (const b of defenses) {
+        if (
+          b.hp <= 0 ||
+          Math.abs(e.x - b.x) > b.w / 2 + 0.75 ||
+          Math.abs(e.z - b.z) > b.d / 2 + 0.75
+        )
+          continue;
+        if (b.trap) {
+          b.hp = 0;
+          detonate({
+            ...b,
+            y: 0.4,
+            vx: 0,
+            vy: 0,
+            vz: 0,
+            life: 0,
+            gun: grenade,
+          });
+        } else b.hp -= dt * (boss?.enemy === e ? 55 : 7);
+      }
+      if (e.hp <= 0) continue;
       if (car && d < 2.4) {
         if (Math.abs(engine.speed) > 4 && car.hull > 0) {
           damage(e, 240);
@@ -726,8 +793,12 @@ export function outbreak(
             move(e, (e.x - other.x) * dt * 2, (e.z - other.z) * dt * 2);
         }
     }
+    for (let i = defenses.length - 1; i >= 0; i--)
+      if (defenses[i].hp <= 0) defenses.splice(i, 1);
   }
   return {
+    defenses,
+    place,
     depots,
     cars,
     steer,

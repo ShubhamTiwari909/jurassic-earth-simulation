@@ -192,3 +192,6 @@ Seven vehicles with fuel, damage and ramming. E beside the car behind the starti
 
 ### Open abandoned supply depots for scavenging
 Gold-striped warehouses have two entrances, shelving and caches. Gold cases grant scrap and service the nearest car. Tested entrances and loot.
+
+### Build destructible barricades and proximity traps
+B spends two scrap on a barricade. T spends three on a trap. Tested solid placement and trap kills. Infected wear down walls.

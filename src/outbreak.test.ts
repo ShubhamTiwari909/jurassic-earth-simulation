@@ -165,3 +165,14 @@ test("depots have open doors, solid shelving and supply caches", () => {
   g.use();
   expect(g.player.scrap).toBe(14);
 });
+test("salvage builds solid walls and single use traps", () => {
+  const g = outbreak(() => 0.5);
+  expect(g.place(0, false)).toBe(true);
+  expect(g.clear(0, -3)).toBe(false);
+  expect(g.place(Math.PI, true)).toBe(true);
+  expect(g.player.scrap).toBe(1);
+  Object.assign(g.enemies[0], { x: 0, z: 3 });
+  g.step(0.02, 0, 0, false, 0, 0);
+  expect(g.defenses.length).toBe(1);
+  expect(g.player.kills).toBe(1);
+});

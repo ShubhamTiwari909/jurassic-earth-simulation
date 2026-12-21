@@ -82,6 +82,11 @@ function Zombie() {
         <strong />
         <progress aria-label="Boss health" />
       </div>
+      <div id="workbench">
+        <span />
+        <button id="wall">B · Wall 2</button>
+        <button id="trap">T · Trap 3</button>
+      </div>
       <div id="aim" hidden />
       <div id="walk" hidden>
         <div />
