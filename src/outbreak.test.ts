@@ -42,3 +42,13 @@ test("a single tougher pack reinforces each wave from a clear street", () => {
   expect(g.player.wave).toBe(2);
   expect(g.hordeStart).toBe(Infinity);
 });
+test("hundreds pursue from wave one and emit combat cues", () => {
+  const cues: string[] = [];
+  const g = outbreak(Math.random, (event) => cues.push(event));
+  expect(g.enemies.length).toBe(240);
+  g.step(0.02, 0, 0, true, 0, 0);
+  expect(cues).toEqual(["shot", "hit"]);
+  g.enemies.slice(0, 3).forEach((e) => (e.hp = 0));
+  g.step(0.02, 0, 0, false, 0, 0);
+  expect(cues).toContain("horde");
+});

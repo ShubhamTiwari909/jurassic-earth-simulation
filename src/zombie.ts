@@ -1,12 +1,17 @@
+import { survivalAudio } from "./survival-audio";
 import * as T from "three";
 import { touchControls } from "./controls";
-import { outbreak, weapons } from "./outbreak";
+import { outbreak, weapons, strains, waveSize } from "./outbreak";
 import { ruins, infected, weapon } from "./ruins";
 import { parts } from "./parts";
 
 export function mountZombie(host: HTMLDivElement) {
   const get = (s: string) => host.querySelector<HTMLElement>(s)!;
-  const game = outbreak(),
+  let audio: ReturnType<typeof survivalAudio> | undefined,
+    sound = true;
+  const game = outbreak(Math.random, (event, gun) => {
+      if (sound) audio?.play(event, gun);
+    }),
     p = game.player;
   const renderer = new T.WebGLRenderer({ antialias: true });
   const canvas = renderer.domElement;
@@ -26,6 +31,16 @@ export function mountZombie(host: HTMLDivElement) {
   flare.box(0, 0, 0, 0.112, 0.18, 0.14, 0xffd96e, 0, 0.6);
   const spark = flare.finish();
   const actors: ReturnType<typeof infected>[] = [];
+  // Only the closest attackers need full skeletons. The rest share a draw.
+  const crowd = new T.InstancedMesh(
+    new T.DodecahedronGeometry(1),
+    new T.MeshStandardMaterial(),
+    (waveSize(10) + 15) * 7,
+  );
+  crowd.frustumCulled = false;
+  scene.add(crowd);
+  const part = new T.Object3D(),
+    tint = new T.Color();
   const caches = game.crates.map((c) => {
     const root = new T.Group();
     scene.add(root);
@@ -72,7 +87,25 @@ export function mountZombie(host: HTMLDivElement) {
     pitch = T.MathUtils.clamp(pitch - y * 0.003, -1.3, 1.3);
   }
   const stick = touchControls(pad, canvas, signal, look);
+  const toggle = get("#survivalSound");
+  toggle.addEventListener(
+    "click",
+    () => {
+      sound = !sound;
+      toggle.textContent = sound ? "Sound on" : "Sound off";
+      toggle.setAttribute("aria-pressed", String(sound));
+    },
+    { signal },
+  );
   function pause(value: boolean) {
+    if (!value && sound && !audio && window.AudioContext) {
+      try {
+        audio = survivalAudio();
+      } catch {
+        toggle.textContent = "Audio unavailable";
+      }
+    }
+    audio?.pause(value || !sound);
     paused = value;
     keys.clear();
     fire = false;
@@ -99,6 +132,7 @@ export function mountZombie(host: HTMLDivElement) {
   window.addEventListener(
     "keydown",
     (e) => {
+      if (e.code === "KeyM" && paused) return;
       if (e.code === "Escape" || e.code === "KeyM") pause(true);
       if (paused) return;
       keys.add(e.code);
@@ -189,30 +223,97 @@ export function mountZombie(host: HTMLDivElement) {
     guns.forEach((g, i) => (g.visible = p.gun === i));
     spark.visible = flash > 0;
     spark.position.set(0, 0.03, -[0.38, 0.64, 0.76, 0.88][p.gun]);
-    let horde = 0;
+    let horde = 0,
+      alive = 0,
+      instances = 0,
+      closest = Infinity,
+      pan = 0;
     actors.forEach((actor) => (actor.root.visible = false));
+    const used = new Map<number, number>();
     game.enemies.forEach((e, i) => {
       if (e.hp <= 0) return;
+      alive++;
       const member = i >= game.hordeStart;
       if (member) horde++;
-      if (actors[i] && actors[i].member !== member) {
-        actors[i].root.removeFromParent();
-        actors[i].root.traverse((o) => {
-          if (o instanceof T.Mesh) dispose(o);
-        });
-        delete actors[i];
-      }
-      if (!actors[i]) {
-        actors[i] = infected(e.kind, member);
-        scene.add(actors[i].root);
-      }
-      const { root, animate } = actors[i],
+      const dx = e.x - p.x,
+        dz = e.z - p.z,
+        d = Math.hypot(dx, dz),
+        angle = Math.atan2(-dx, -dz),
         t = clock * 4 + i * 3;
-      root.visible = e.hp > 0;
-      root.position.set(e.x, 0, e.z);
-      root.rotation.y = Math.atan2(p.x - e.x, p.z - e.z);
-      animate(t, Math.hypot(p.x - e.x, p.z - e.z) < 1.8);
+      if (d < closest) {
+        closest = d;
+        pan = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(0.01, d);
+      }
+      const type = e.kind + (member ? 3 : 0),
+        slot = used.get(type) ?? 0;
+      if (d < 12 && slot < 4) {
+        used.set(type, slot + 1);
+        const id = type + slot * 6;
+        if (!actors[id]) {
+          actors[id] = infected(e.kind, member);
+          scene.add(actors[id].root);
+        }
+        const actor = actors[id];
+        actor.root.visible = true;
+        actor.root.position.set(e.x, 0, e.z);
+        actor.root.rotation.y = angle;
+        actor.animate(t, d < 1.8);
+        return;
+      }
+      const { height, coat } = strains[e.kind],
+        scale = height / 1.82,
+        c = Math.cos(angle),
+        s = Math.sin(angle);
+      function limb(
+        x: number,
+        y: number,
+        z: number,
+        w: number,
+        h: number,
+        depth: number,
+        color: number,
+        tilt = 0,
+      ) {
+        part.position.set(
+          e.x + (x * c + z * s) * scale,
+          y * scale,
+          e.z + (z * c - x * s) * scale,
+        );
+        part.rotation.set(tilt, angle, 0, "YXZ");
+        part.scale.set(w * scale, h * scale, depth * scale);
+        part.updateMatrix();
+        crowd.setMatrixAt(instances, part.matrix);
+        crowd.setColorAt(instances++, tint.setHex(color));
+      }
+      limb(0, 1.18, 0.05, 0.33, 0.5, 0.22, coat, 0.24);
+      limb(0, 1.63, 0.2, 0.17, 0.2, 0.18, 0x848b68);
+      for (const side of [-1, 1]) {
+        limb(
+          0.13 * side,
+          0.46,
+          0,
+          0.12,
+          0.52,
+          0.14,
+          0x2a3032,
+          side * Math.sin(t) * 0.34,
+        );
+        limb(
+          0.31 * side,
+          1.19,
+          0.29,
+          0.095,
+          0.42,
+          0.11,
+          member ? 0xcd4927 : coat,
+          -1.15 + side * 0.22 * Math.sin(t),
+        );
+      }
     });
+    crowd.count = instances;
+    crowd.instanceMatrix.needsUpdate = true;
+    if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
+    if (!paused && sound) audio?.ambience(clock, closest, pan);
     game.crates.forEach((c, i) => {
       const a = caches[i];
       a.root.visible = !c.used && Math.hypot(c.x - p.x, c.z - p.z) < 60;
@@ -244,7 +345,9 @@ export function mountZombie(host: HTMLDivElement) {
       p.wave +
       "  /  " +
       p.kills +
-      " kills" +
+      " kills · " +
+      alive +
+      " left" +
       (horde ? " · HORDE " + horde : "");
     get("#aim").textContent = hit > 0 ? "✕" : "+";
     get("#aim").style.boxShadow = hurt > 0.67 ? "inset 0 0 100px #d32e19" : "";
@@ -282,6 +385,7 @@ export function mountZombie(host: HTMLDivElement) {
     if (!p.hp) pause(true);
   });
   return () => {
+    audio?.close();
     abort.abort();
     renderer.setAnimationLoop(null);
     scene.traverse((o) => {

@@ -55,7 +55,11 @@ export function district() {
     }
   return ruins;
 }
-export function outbreak(random = Math.random) {
+export const waveSize = (wave: number) => Math.min(600, 240 + (wave - 1) * 60);
+export function outbreak(
+  random = Math.random,
+  cue: (event: string, gun: number) => void = () => {},
+) {
   const walls = district(),
     player = { x: 0, z: 0, hp: 100, gun: 0, kills: 0, wave: 1 };
   const blocked = new Uint8Array(width * width),
@@ -123,14 +127,14 @@ export function outbreak(random = Math.random) {
       return { x: 0, z: -10, kind, hp: strains[kind].hp };
     for (let tries = 0; ; tries++) {
       const a = random() * Math.PI * 2,
-        r = tries < 100 ? 13 + random() * 36 : 12;
+        r = tries < 100 ? 13 + random() * 48 : 12;
       const x = player.x + Math.sin(a) * r,
         z = player.z + Math.cos(a) * r;
       if (clear(x, z)) return { x, z, kind, hp: strains[kind].hp };
       if (tries === 120) return { x: 0, z: -10, kind, hp: strains[kind].hp };
     }
   }
-  const enemies = Array.from({ length: 9 }, (_, i) => spawn(i, 1));
+  const enemies = Array.from({ length: waveSize(1) }, (_, i) => spawn(i, 1));
   let waveAge = 0,
     hordeStart = Infinity;
   // Reinforcements arrive together on a clear street, even if the player
@@ -156,6 +160,7 @@ export function outbreak(random = Math.random) {
             spots.push({ x: x + i, z: z + k });
           }
       if (spots.length < count) continue;
+      cue("horde", player.gun);
       for (const spot of spots.slice(0, count)) {
         const kind = enemies.length % 3;
         enemies.push({ ...spot, kind, hp: Math.ceil(strains[kind].hp * 1.6) });
@@ -178,6 +183,7 @@ export function outbreak(random = Math.random) {
   function use() {
     const c = nearby();
     if (!c) return;
+    cue("pickup", player.gun);
     if (c.gun === -1) {
       player.hp = Math.min(100, player.hp + 40);
       c.used = true;
@@ -187,6 +193,7 @@ export function outbreak(random = Math.random) {
   function shoot(yaw: number, pitch: number) {
     const gun = weapons[player.gun];
     if (cooldown > 0) return;
+    cue("shot", player.gun);
     cooldown = gun.interval;
     flash = 0.082;
     for (let i = 0; i < gun.pellets; i++) {
@@ -224,11 +231,26 @@ export function outbreak(random = Math.random) {
       }
       if (victim) {
         victim.hp -= gun.damage;
+        if (hit <= 0) cue("hit", player.gun);
         hit = 0.14;
         if (victim.hp <= 0) player.kills++;
       }
     }
   }
+  // Link each live actor to its one-metre cell for local separation.
+  const heads = new Int32Array(width * width),
+    links = new Int32Array(waveSize(10) + 15);
+  const neighbors = [
+    -width - 1,
+    -width,
+    -width + 1,
+    -1,
+    0,
+    1,
+    width - 1,
+    width,
+    width + 1,
+  ];
   function step(
     dt: number,
     dx: number,
@@ -257,18 +279,26 @@ export function outbreak(random = Math.random) {
       enemies.splice(
         0,
         enemies.length,
-        ...Array.from({ length: Math.min(30, 6 + player.wave * 3) }, (_, i) =>
+        ...Array.from({ length: waveSize(player.wave) }, (_, i) =>
           spawn(i, player.wave),
         ),
       );
     }
     paths();
+    heads.fill(-1);
+    enemies.forEach((e, i) => {
+      if (e.hp <= 0) return;
+      const k = index(e.x, e.z);
+      links[i] = heads[k];
+      heads[k] = i;
+    });
     for (const e of enemies) {
       if (e.hp <= 0) continue;
       const d = distance(e, player);
       if (d < 1.2) {
         if (hurt <= 0) {
           player.hp = Math.max(0, player.hp - (e.kind === 1 ? 22 : 12));
+          cue("hurt", player.gun);
           hurt = 0.95;
         }
         continue;
@@ -284,12 +314,15 @@ export function outbreak(random = Math.random) {
         z = (d < 2 ? player.z : Math.floor(n / width) - edge) - e.z;
       const s = (strains[e.kind].speed * dt) / Math.max(0.01, Math.hypot(x, z));
       move(e, x * s, z * s);
-      for (const other of enemies) {
-        if (other === e || other.hp <= 0) continue;
-        const r = distance(e, other);
-        if (r < 0.88)
-          move(e, (e.x - other.x) * dt * 2, (e.z - other.z) * dt * 2);
-      }
+      const cell = index(e.x, e.z);
+      for (const offset of neighbors)
+        for (let j = heads[cell + offset]; j >= 0; j = links[j]) {
+          const other = enemies[j];
+          if (other === e || other.hp <= 0) continue;
+          const r = distance(e, other);
+          if (r < 0.88)
+            move(e, (e.x - other.x) * dt * 2, (e.z - other.z) * dt * 2);
+        }
     }
   }
   return {

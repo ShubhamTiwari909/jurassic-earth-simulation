@@ -35,7 +35,12 @@ function Zombie() {
   return (
     <div id="outbreak" ref={host}>
       <main>
-        <header>WORLDS BEYOND　 /　 SURVIVAL</header>
+        <header>
+          WORLDS BEYOND　 /　 SURVIVAL
+          <button id="survivalSound" aria-pressed="true">
+            Sound on
+          </button>
+        </header>
         <section>
           <small>QUARANTINE DISTRICT　 07</small>
           <h1>

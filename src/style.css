@@ -543,3 +543,18 @@ canvas,
     font-size: 11px;
   }
 }
+#survivalSound {
+  margin-left: auto;
+  white-space: nowrap;
+}
+#outbreak aside {
+  max-width: calc(100vw - 30px);
+  display: flex;
+  align-items: center;
+}
+#outbreak aside[hidden] {
+  display: none;
+}
+#vitals {
+  line-height: 1.5;
+}

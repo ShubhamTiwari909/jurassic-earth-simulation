@@ -3,6 +3,9 @@ test("third mode starts independently and fires at the street target", async ({
   page,
 }) => {
   await page.goto("/?world=zombie");
+  await page.locator("#survivalSound").click();
+  await expect(page.locator("#survivalSound")).toHaveText("Sound off");
+  await page.locator("#survivalSound").click();
   await page.locator("#go").click({ timeout: 60000 });
   await page.keyboard.down("Space");
   await expect(page.locator("#vitals")).toContainText("1 kills", {

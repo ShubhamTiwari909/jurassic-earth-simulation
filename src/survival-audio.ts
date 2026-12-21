@@ -1,0 +1,80 @@
+// Procedural effects share one noise buffer. Transient nodes expire on their own.
+export function survivalAudio() {
+  const ctx = new AudioContext(),
+    mix = ctx.createGain();
+  mix.gain.value = 0.38;
+  mix.connect(ctx.destination);
+  const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const data = noise.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  function sound(
+    from: number,
+    to: number,
+    seconds: number,
+    level: number,
+    rough = false,
+    pan = 0,
+  ) {
+    const t = ctx.currentTime,
+      volume = ctx.createGain(),
+      stereo = ctx.createStereoPanner();
+    stereo.pan.value = pan;
+    volume.connect(stereo).connect(mix);
+    volume.gain.setValueAtTime(0.0001, t);
+    volume.gain.exponentialRampToValueAtTime(level, t + 0.012);
+    volume.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+    const source = rough ? ctx.createBufferSource() : ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    if (source instanceof AudioBufferSourceNode) {
+      source.buffer = noise;
+      source.loop = true;
+      filter.type = "lowpass";
+      source.connect(filter).connect(volume);
+    } else {
+      source.type = "triangle";
+      source.connect(volume);
+    }
+    const f =
+      source instanceof OscillatorNode ? source.frequency : filter.frequency;
+    f.setValueAtTime(from, t);
+    f.exponentialRampToValueAtTime(to, t + seconds);
+    source.start(t);
+    source.stop(t + seconds);
+  }
+  let next = 0;
+  return {
+    pause(paused: boolean) {
+      void (paused ? ctx.suspend() : ctx.resume()).catch(() => {});
+    },
+    close() {
+      void ctx.close();
+    },
+    play(event: string, gun: number) {
+      if (event === "shot") {
+        sound(
+          [4200, 6400, 2650, 5100][gun],
+          95,
+          [0.32, 0.18, 0.58, 0.73][gun],
+          0.86,
+          true,
+        );
+        sound([172, 222, 114, 138][gun], 33, 0.24, 0.47);
+      } else if (event === "hurt") {
+        sound(105, 36, 0.65, 0.6);
+        sound(840, 90, 0.32, 0.56, true);
+      } else if (event === "horde") {
+        sound(190, 420, 1.7, 0.28);
+        sound(185, 400, 1.7, 0.24);
+      } else if (event === "pickup") sound(390, 1330, 0.32, 0.25);
+      else if (event === "hit") sound(1100, 230, 0.14, 0.55, true);
+    },
+    ambience(time: number, distance: number, pan: number) {
+      if (time < next) return;
+      const threat = Math.max(0, 1 - distance / 24);
+      next = time + 2.1 - threat * 1.38;
+      sound(470, 130, 3, 0.17, true);
+      sound(87 + Math.random() * 43, 49, 1.6, 0.048 + threat * 0.2, false, pan);
+      sound(600, 186, 1.3, 0.13 + threat * 0.24, true, pan);
+    },
+  };
+}
