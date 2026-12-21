@@ -210,3 +210,8 @@ R or touch to mount and dismount. Flight tracks terrain at 45 m. Landing checks 
 
 ### Dive into Blue Reach with swimming reptiles and fish
 E enters the 102 m submerged river reach and returns to shore. Look up or down to control depth. Original animated marine rigs, submerged vegetation and water fog. Tested swimming and saved dives.
+
+### Progress, achievements and minimaps
+Living runs save locally every three simulation seconds, on pause and on page exit. Ten achievements persist across worlds and new runs. A north-up minimap shows nearby threats, vehicles, supplies, defenses and exploration landmarks. Updated the center cache placement after browser testing found that its position could overlap the first wall.
+
+152 unit tests passed. Six production Chromium checks passed covering taming, riding, flight, diving and underwater reload, survival saves, feeding, shooting, rockets and emulated mobile navigation. Type checking, the Next.js build and offline bundling passed. Inspected rendered views of Fern, the pterosaur, Blue Reach and Dead Streets. Physical mobile hardware and extended play balancing remain unverified. All additions are procedural, with no new dependencies.

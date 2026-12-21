@@ -621,3 +621,69 @@ canvas,
   border-radius: 24px;
   padding: 12px;
 }
+.radar {
+  position: fixed;
+  z-index: 2;
+  right: 18px;
+  top: 18px;
+  width: clamp(82px, 12vw, 144px);
+  aspect-ratio: 1;
+  background-size: cover;
+  border-radius: 50%;
+  border: 2px solid #efdfad95;
+  box-shadow: 0 2px 14px #0006;
+  pointer-events: none;
+}
+.unlock {
+  position: fixed;
+  top: 23%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  background: #102425ec;
+  color: var(--gold);
+  border-radius: 20px;
+  z-index: 3;
+  pointer-events: none;
+}
+.awards {
+  font-size: 12px;
+  color: #ffdf9c;
+  line-height: 1.6;
+  margin: 8px 0;
+  max-width: 540px;
+}
+#newRun {
+  margin-right: 16px;
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  .radar {
+    right: 6px;
+    top: 8px;
+    width: 72px;
+  }
+  #outbreak aside {
+    max-width: calc(100vw - 96px);
+    font-size: 11px;
+  }
+}
+.fieldGuide {
+  color: var(--gold);
+  font-size: 13px;
+  line-height: 1.45;
+}
+@media (any-pointer: coarse) {
+  #outbreak #ride {
+    bottom: 65px;
+    right: 50%;
+    transform: translateX(50%);
+    max-width: 46vw;
+    padding: 9px 14px;
+  }
+  #workbench:not([hidden]) {
+    bottom: 6px;
+    right: 6px;
+    padding: 3px 8px;
+  }
+}

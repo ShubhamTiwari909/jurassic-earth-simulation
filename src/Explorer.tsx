@@ -35,6 +35,7 @@ function Zombie() {
   return (
     <div id="outbreak" ref={host}>
       <main>
+        <div className="awards" />
         <header>
           WORLDS BEYOND　 /　 SURVIVAL
           <button id="survivalSound" aria-pressed="true">
@@ -58,6 +59,13 @@ function Zombie() {
             to pick up · Q or tap Cycle to switch · Esc for menu
           </p>
           <p>On touch, use the stick, swipe to aim and hold Fire.</p>
+          <p>
+            Gold depots supply scrap. B builds a wall, T sets a trap. Find cars
+            south of spawn. Every seventh night brings a Blood Moon.
+          </p>
+          <button id="newRun" hidden>
+            New run
+          </button>
           <button id="go" disabled>
             Preparing district…
           </button>
@@ -69,6 +77,8 @@ function Zombie() {
           </button>
         </section>
       </main>
+      <div className="radar" hidden />
+      <div className="unlock" hidden />
       <aside hidden>
         <button id="menu" aria-label="Pause survival">
           ☰
@@ -192,6 +202,12 @@ function Expedition() {
               Zombie mode
             </button>
           </div>
+          {started && ready && id === "earth" && (
+            <p className="fieldGuide">
+              Befriend Fern at Amber prairie · Fly from High fern downs · Dive
+              at Blue Reach
+            </p>
+          )}
           {started && ready && (
             <div id="map">
               {Object.entries(worlds[id].places).map(([name, [x, z]]) => {
@@ -246,6 +262,7 @@ function Expedition() {
             </button>
           )}
         </section>
+        <div className="awards" />
         <footer>
           {touch ? (
             <span>
@@ -274,6 +291,8 @@ function Expedition() {
           </button>
         </footer>
       </main>
+      <div className="radar" hidden />
+      <div className="unlock" hidden />
       <aside hidden={!playing}>
         <button
           aria-label="Open exploration menu"

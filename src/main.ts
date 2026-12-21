@@ -1,3 +1,4 @@
+import { journal } from "./journal";
 import { dive, swim } from "./lagoon";
 import { toggleMount, mountLabel } from "./mounts";
 import { befriend, follow } from "./bond";
@@ -34,10 +35,11 @@ const views: Record<string, [number, number]> = {
   "River watch": [0.04, 0.05],
   "Skyline Tower": [0.48, Math.PI],
   "Herd meadow": [0.18, -0.74],
-  "Amber prairie": [0, -Math.PI / 2],
+  "Amber prairie": [-0.28, -Math.PI / 2],
 };
 
 export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
+  const log = journal(host);
   const events = new AbortController();
   const { signal } = events;
   const msg = host.querySelector("output")!,
@@ -189,6 +191,29 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       );
       camera.rotation.set(p.pitch - 0.17, p.yaw, 0, "YXZ");
     }
+    if (playing) {
+      if (p.bond?.trust === 3) log.unlock(4);
+      if (p.mount === "fern") log.unlock(5);
+      if (p.mount === "sky") log.unlock(6);
+      if (p.depth) log.unlock(7);
+      if (p.vehicle !== undefined) log.unlock(8);
+      if (p.rail !== undefined || p.deck === "train") log.unlock(9);
+    }
+    log.draw(id, p, p.yaw, playing, () => [
+      ...Object.values(worlds[id].places).map(([x, z]) => ({
+        x,
+        z,
+        color: "#ffdf9c",
+      })),
+      ...(id === "earth"
+        ? [{ ...(p.bond ?? { x: -90, z: -36 }), color: "#82efa7" }]
+        : []),
+      ...(env.motors?.buses ?? []).map((b) => ({
+        x: b.x,
+        z: b.z,
+        color: "#7ac9ff",
+      })),
+    ]);
     renderer.render(env.scene, camera);
     dirty = false;
     rendered++;
@@ -325,7 +350,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         save();
         return;
       }
-      (dive(p) ?? feedAction(p) ?? befriend(p))?.run();
+      (feedAction(p) ?? befriend(p))?.run();
       refreshRide();
       save();
       return;

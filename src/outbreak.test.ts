@@ -188,3 +188,22 @@ test("siren rallies nearby infected and blisters burst once", () => {
   expect(g.rally).toBeGreaterThan(0);
   expect(b.hp).toBe(0);
 });
+test("a saved run preserves the boss identity, inventory and defenses", () => {
+  const g = outbreak(() => 0.5);
+  g.place(0, false);
+  g.ammo[7] = 9;
+  for (let i = 0; i < 2; i++) {
+    g.enemies.forEach((e) => (e.hp = 0));
+    g.step(0.02, 0, 0, false, 0, 0);
+  }
+  const other = outbreak();
+  expect(other.resume("bad")).toBeUndefined();
+  expect(other.resume(g.snapshot(0.2, 0))).toEqual({ yaw: 0.2, pitch: 0 });
+  expect(other.boss!.enemy).toBe(other.enemies[0]);
+  expect(other.ammo[7]).toBe(9);
+  expect(other.defenses).toHaveLength(1);
+});
+test("the first barricade has room across crate jitter extremes", () => {
+  for (const r of [0.01, 0.5, 0.99])
+    expect(outbreak(() => r).place(0, false)).toBe(true);
+});

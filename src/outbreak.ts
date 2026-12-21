@@ -214,7 +214,7 @@ export function outbreak(
   const crates = Array.from({ length: 124 }, (_, i) => {
     const n = i - 3;
     const x = i < 3 ? (i - 1) * 4 : ((n % 11) - 5) * 56;
-    const z = i < 3 ? -4 : (Math.floor(n / 11) - 5) * 56 + 20;
+    const z = i === 1 ? -6 : i < 3 ? -4 : (Math.floor(n / 11) - 5) * 56 + 20;
     return {
       x: x + (random() - 0.5) * (i < 3 ? 1.6 : 12),
       z: z + (random() - 0.5) * (i < 3 ? 2 : 29),
@@ -669,7 +669,8 @@ export function outbreak(
     if (sky.blood && !before.blood) {
       cue("horde", player.gun);
       if (!boss)
-        for (let i = 0; i < 180; i++) enemies.push(spawn(enemies.length, 2));
+        for (let i = 0; i < 180 && enemies.length < 780; i++)
+          enemies.push(spawn(enemies.length, 2));
     }
     if (sky.blood && before.phase < 96 && sky.phase >= 96) {
       if (!boss) {
@@ -837,7 +838,99 @@ export function outbreak(
     for (let i = defenses.length - 1; i >= 0; i--)
       if (defenses[i].hp <= 0) defenses.splice(i, 1);
   }
+  function snapshot(yaw: number, pitch: number) {
+    return JSON.stringify({
+      version: 1,
+      player,
+      enemies,
+      crates,
+      ammo,
+      primary,
+      defenses,
+      cars,
+      active: car ? cars.indexOf(car) : -1,
+      boss,
+      waveAge,
+      hordeStart,
+      rally,
+      yaw,
+      pitch,
+    });
+  }
+  function resume(raw: string | null) {
+    if (!raw) return;
+    try {
+      const a = JSON.parse(raw);
+      const valid = (q: Point) =>
+        Number.isFinite(q.x) &&
+        Number.isFinite(q.z) &&
+        Math.max(Math.abs(q.x), Math.abs(q.z)) <= edge;
+      const finite = (q: object) => Object.values(q).every(Number.isFinite);
+      if (
+        a.version !== 1 ||
+        !valid(a.player) ||
+        !finite(a.player) ||
+        a.player.hp <= 0 ||
+        !weapons[a.player.gun] ||
+        !Number.isInteger(a.primary) ||
+        a.primary < 0 ||
+        a.primary >= grenade ||
+        !Number.isFinite(a.yaw) ||
+        !Number.isFinite(a.pitch) ||
+        !Number.isFinite(a.waveAge) ||
+        !Number.isFinite(a.rally) ||
+        !Array.isArray(a.enemies) ||
+        !a.enemies.length ||
+        a.enemies.length > 815 ||
+        !a.enemies.every(
+          (e: (typeof enemies)[number]) =>
+            valid(e) && strains[e.kind] && Number.isFinite(e.hp),
+        ) ||
+        !Array.isArray(a.cars) ||
+        a.cars.length !== cars.length ||
+        !a.cars.every(
+          (c: (typeof cars)[number], i: number) =>
+            valid(c) && finite(c) && c.model === cars[i].model,
+        ) ||
+        !Array.isArray(a.crates) ||
+        a.crates.length !== crates.length ||
+        !a.crates.every(
+          (c: (typeof crates)[number]) =>
+            valid(c) &&
+            Number.isInteger(c.gun) &&
+            c.gun >= -2 &&
+            c.gun < weapons.length,
+        ) ||
+        !Array.isArray(a.defenses) ||
+        a.defenses.length > 24 ||
+        !a.defenses.every(valid) ||
+        !Array.isArray(a.ammo) ||
+        a.ammo.length !== weapons.length ||
+        !a.ammo.every(Number.isFinite) ||
+        (a.boss &&
+          (![0, 1, 2].includes(a.boss.variant) || !Number.isFinite(a.boss.max)))
+      )
+        return;
+      Object.assign(player, a.player);
+      primary = a.primary;
+      ammo.splice(0, ammo.length, ...a.ammo);
+      enemies.splice(0, enemies.length, ...a.enemies);
+      crates.splice(0, crates.length, ...a.crates);
+      defenses.splice(0, defenses.length, ...a.defenses);
+      cars.splice(0, cars.length, ...a.cars);
+      car = cars[a.active];
+      boss = a.boss ? { ...a.boss, enemy: enemies[0] } : undefined;
+      waveAge = a.waveAge;
+      hordeStart = a.hordeStart ?? Infinity;
+      rally = a.rally;
+      return { yaw: Number(a.yaw), pitch: Number(a.pitch) };
+    } catch {
+      return;
+    }
+  }
   return {
+    snapshot,
+    resume,
     defenses,
     place,
     depots,

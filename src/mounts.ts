@@ -3,6 +3,7 @@ import { safe } from "./navigation";
 import { clearOfHerd } from "./wildlife";
 import type { Block } from "./types";
 export function mountLabel(p: Pose, blocks: Block[]) {
+  if (p.depth !== undefined) return "";
   if (p.mount === "sky")
     return safe("earth", p.x, p.z, blocks) && clearOfHerd(p, p.x, p.z)
       ? "Land"

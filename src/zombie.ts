@@ -1,3 +1,4 @@
+import { journal } from "./journal";
 import { build } from "./vehicles";
 import { survivalAudio } from "./survival-audio";
 import * as T from "three";
@@ -23,6 +24,11 @@ export function mountZombie(host: HTMLDivElement) {
       if (sound) audio?.play(event, gun);
     }),
     p = game.player;
+  const log = journal(host);
+  let restored;
+  try {
+    restored = game.resume(localStorage.getItem("wb-run"));
+  } catch {}
   const renderer = new T.WebGLRenderer({ antialias: true });
   const canvas = renderer.domElement;
   host.appendChild(canvas);
@@ -107,8 +113,8 @@ export function mountZombie(host: HTMLDivElement) {
   const touch =
     matchMedia("(any-pointer: coarse)").matches || navigator.maxTouchPoints > 0;
   const keys = new Set<string>();
-  let yaw = 0,
-    pitch = 0,
+  let yaw = restored?.yaw ?? 0,
+    pitch = restored?.pitch ?? 0,
     fire = false,
     paused = true,
     clock = 0,
@@ -140,6 +146,29 @@ export function mountZombie(host: HTMLDivElement) {
     },
     { signal },
   );
+  let began = false,
+    discard = false,
+    saved = 0;
+  function saveRun() {
+    if (!began || discard) return;
+    try {
+      if (p.hp) localStorage.setItem("wb-run", game.snapshot(yaw, pitch));
+      else localStorage.removeItem("wb-run");
+    } catch {}
+  }
+  window.addEventListener("pagehide", saveRun, { signal });
+  get("#newRun").addEventListener(
+    "click",
+    () => {
+      if (!confirm("Discard this run and start again?")) return;
+      discard = true;
+      try {
+        localStorage.removeItem("wb-run");
+      } catch {}
+      location.reload();
+    },
+    { signal },
+  );
   function pause(value: boolean) {
     if (!value && sound && !audio && window.AudioContext) {
       try {
@@ -150,6 +179,10 @@ export function mountZombie(host: HTMLDivElement) {
     }
     audio?.pause(value || !sound);
     paused = value;
+    if (!paused) began = true;
+    if (paused) saveRun();
+    get("#newRun").hidden = !p.hp;
+    log.draw("zombie", p, yaw, !paused, () => []);
     get("#workbench").hidden = value;
     if (paused) bar.hidden = true;
     keys.clear();
@@ -539,6 +572,26 @@ export function mountZombie(host: HTMLDivElement) {
     if (game.rally > 0) status.textContent += " · SIREN";
     get("#aim").textContent = hit > 0 ? "✕" : "+";
     get("#aim").style.boxShadow = hurt > 0.67 ? "inset 0 0 100px #d32e19" : "";
+    if (!paused) {
+      if (p.kills >= 10) log.unlock(0);
+      if (game.defenses.length) log.unlock(1);
+      if (p.wave > 1) log.unlock(2);
+      if (p.moons) log.unlock(3);
+    }
+    log.draw("zombie", p, yaw, !paused, () => [
+      ...game.enemies
+        .filter((e) => e.hp > 0)
+        .map((e) => ({ x: e.x, z: e.z, color: "#ff6154" })),
+      ...game.crates
+        .filter((c) => !c.used)
+        .map((c) => ({
+          x: c.x,
+          z: c.z,
+          color: c.gun < 0 ? "#ffdf9c" : "#82efa7",
+        })),
+      ...game.cars.map((c) => ({ x: c.x, z: c.z, color: "#7ac9ff" })),
+      ...game.defenses.map((c) => ({ x: c.x, z: c.z, color: "#ffffff" })),
+    ]);
     renderer.render(scene, camera);
   }
   function dispose(mesh: T.Mesh) {
@@ -550,7 +603,8 @@ export function mountZombie(host: HTMLDivElement) {
   }
   resize();
   draw();
-  start.textContent = "Enter district";
+  start.textContent = restored ? "Resume wave " + p.wave : "Enter district";
+  get("#newRun").hidden = !restored;
   start.removeAttribute("disabled");
   window.addEventListener(
     "resize",
@@ -570,6 +624,10 @@ export function mountZombie(host: HTMLDivElement) {
       dt -= s;
     }
     draw();
+    if (clock - saved > 3) {
+      saveRun();
+      saved = clock;
+    }
     if (!p.hp) pause(true);
   });
   return () => {

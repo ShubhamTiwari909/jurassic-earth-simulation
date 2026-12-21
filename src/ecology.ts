@@ -207,7 +207,8 @@ export function ecology(scene: T.Scene) {
       o.visible = d < 85;
       if (!o.visible) return;
       o.position.set(a.x, height("earth", a.x, a.z), a.z);
-      o.rotation.y = Math.atan2(a.x - p.x, a.z - p.z);
+      o.rotation.y =
+        Math.atan2(a.x - p.x, a.z - p.z) + (p.bond?.trust === 3 ? 0 : 0.8);
       companion.animate(
         p.time,
         d > 3.2 && !p.bond?.stay && p.bond?.trust === 3,

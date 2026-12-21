@@ -30,13 +30,31 @@ Start at River bend or Conservatory and walk straight ahead about 32 m through t
 
 Future Civilization spans 10 km east to west and 8 km north to south. Open the travel menu and pick **West express · GT**, **East express · SUV**, **North express · Volt** or **South express · Cruiser**. Press E or tap Drive. The vehicle faces inward along a four-lane route. Intersections remain open. Parks, lower western blocks, eastern glass towers and the southern skyline surround the original downtown.
 
+### Jurassic field guide
+
+Open the map with **M** or **☰** after entering the world. Tap the on-screen actions or use the keys below.
+
+- **Amber prairie** • Approach Fern, the green dinosaur, and offer shoots with **E** three times. Wait three seconds between offerings. Once trusted, **E** toggles follow and stay. **R** mounts or dismounts. Watch for predators chasing small herds here, at Sunlit basin and at High fern downs.
+- **High fern downs** • Press **R** near the pterosaur. Steer with the mouse or arrows and move with WASD or the stick. The mount follows the terrain automatically. **R** lands over clear ground.
+- **Blue Reach** • Press **E** to dive. Swim with the movement controls, look up or down to change depth, then press **E** to return to the bank.
+
+### Dead Streets survival guide
+
+- Each cycle lasts two minutes of simulation time. Nightfall speeds up the infected. Every seventh night brings a Blood Moon. Survive the invasion and midnight Titan until dawn for full health and five rockets.
+- Pink Sirens rally nearby enemies, cyan Pouncers sprint and lime Blisters explode. Wounded bosses can summon reinforcements.
+- Look southwest of spawn for a car. Use **E** to enter or exit when stopped, WASD or the stick to drive, and Space or Brake to stop. Speed helps clear infected but impacts reduce hull integrity.
+- Enter gold-striped warehouses from the north or south. Gold crates give eight scrap, restore up to 25 health and service the closest vehicle. They refill after 90 seconds. Side aisles have explosives.
+- Aim toward clear ground. **B** spends two scrap on a barricade. **T** spends three on a single-use proximity trap. Infected can break barricades. Build up to 24 defenses at a time.
+- The north-up minimap marks enemies red, weapons green, supplies gold, cars blue and defenses white. In exploration, look for gold landmarks, the green companion and blue traffic.
+- The pause menu tracks ten achievements across all three modes. Dead Streets saves a living run to local browser storage every three seconds and on pause or page exit. Death ends the run. Achievements survive death and new runs. In-flight projectiles, short effects and vehicle velocity reset on resume.
+
 Dead Streets starts with 240 zombies and adds 60 each wave up to 600, plus the tougher pack. The remaining count is shown beside kills. Toggle **Sound** on the start or pause menu. Headphones help locate nearby growls.
 
 ## New places and controls
 
 | Mode | Where to go | What to try |
 |---|---|---|
-| Zombie mode | Choose **Zombie mode** or open `?world=zombie` | Click or hold Space to fire. Aim with the mouse or arrows. Press E near green cases to swap weapons and at red crosses to heal. On touch, swipe to aim and hold Fire. Regular guns have unlimited ammunition, including the SMG and heavy repeater. Grenades are left of spawn and rockets are right. Each pickup adds five uses and restocks after 15 seconds. Press Q or tap Cycle to switch. Watch for tougher hordes with red armbands after three kills or 18 seconds per wave. Defeat the boss to unlock the next wave. Dodge Iron Maw’s charge, retreat beyond the Spore Queen’s pulse and keep your distance from a wounded Ravager. Reload starts a new run. |
+| Zombie mode | Choose **Zombie mode** or open `?world=zombie` | Click or hold Space to fire. Aim with the mouse or arrows. Press E near green cases to swap weapons and at red crosses to heal. On touch, swipe to aim and hold Fire. Regular guns have unlimited ammunition, including the SMG and heavy repeater. Grenades are left of spawn and rockets are right. Each pickup adds five uses and restocks after 15 seconds. Press Q or tap Cycle to switch. Watch for tougher hordes with red armbands after three kills or 18 seconds per wave. Defeat the boss to unlock the next wave. Dodge Iron Maw’s charge, retreat beyond the Spore Queen’s pulse and keep your distance from a wounded Ravager. Reload offers Resume. Choose New run from the pause menu to start over. |
 | Jurassic Earth | **Feeding bank** | Face the river herd and press E or tap Feed dinosaur. Explore **Amber prairie**, **Sunlit basin** and **High fern downs** from the menu. |
 | Future Civilization | **Solstice GT**, **Atlas SUV**, **Volt sport bike** or **Coast cruiser** | E enters or exits a stopped vehicle. W accelerates, S brakes then reverses, A/D steer and Space brakes. On touch, steer and accelerate with the stick and hold Brake to stop. NPC cars, bikes and buses share the streets. Signals cycle through green, amber and red. Watch for flashing amber indicators. Drivers yield on turns, check gaps before changing lanes on expressways and take local detours around blocked streets. Drive on any clear flat ground. A GT and a bike are parked just east and west of the conservatory, with more pairs throughout the city. |
 | Future Civilization | **Skyline Tower** | Press E or tap the express lift to reach the 260 m observation deck. Walk around the rooftop. Return to the dark landing on its north edge to ride down. |
