@@ -82,3 +82,20 @@ Chromium software WebGL at 1024 × 600, high detail, standalone file served over
 | Aurora Hall lookout | 54 | 183,330 |
 
 The standalone build is 967,438 bytes. A clean archive of 5d82819 installed from the npm cache, passed TypeScript checking and produced both the Next.js build and an identical standalone file. The 390 × 844 touch scenario uses Chromium emulation. Physical phone and GPU timings remain unmeasured.
+
+## Building visitors and exhibits
+
+Chromium with SwiftShader, 1024 × 600, high quality, standalone HTML over HTTP. Each static view starts at 12 seconds of city time before outer tiles finish streaming. Counts are rendered work for that viewpoint. They do not predict device frame rates. Small aquarium models use lower polygon counts than large planets, and flat rings replace three-dimensional torus meshes on the western wall. The same aquarium lobby view went from 314,990 to 207,662 triangles at 45 draw calls.
+
+| View | Draw calls | Triangles |
+|---|---:|---:|
+| Aquarium entrance | 55 | 328,304 |
+| Coral reef | 45 | 207,662 |
+| Moon jellies | 43 | 207,648 |
+| Planet hall, west exhibits | 56 | 205,760 |
+| Telescope deck | 60 | 206,542 |
+| Vessel gallery | 57 | 245,276 |
+| Bicycle showroom | 43 | 140,280 |
+| Repair stands | 41 | 140,256 |
+
+The 980,615-byte standalone HTML reproduced exactly after installing dependencies from the npm cache in an archive of 0d34e78. That checkout also passed TypeScript checking and the Next.js production build. Hardware GPU and physical phone measurements remain open.

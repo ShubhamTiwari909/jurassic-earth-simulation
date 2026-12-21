@@ -57,7 +57,7 @@ Read [current status](docs/CURRENT_PROGRESS.md), [limitations](docs/KNOWN_ISSUES
 
 ## Ride a glass elevator
 
-Open **Future Civilization**, press **M** or tap **☰** and choose a landmark marked **4F**, **5F** or **6F**. For the longest ride, choose **Aurora Hall**. Walk through the main entrance and straight into the lift at the back. If the doors are closed, approach them and press **E** or tap **Call elevator**. Wait for both doors to open.
+Open **Future Civilization**, press **M** or tap **☰** and choose a landmark marked **3F**, **4F**, **5F** or **6F**. For the longest ride, choose **Aurora Hall**. Walk through the main entrance and straight into the lift at the back. If the doors are closed, approach them and press **E** or tap **Call elevator**. Wait for both doors to open.
 
 Inside, press a number key or tap a destination on the panel. The current floor is highlighted. You can turn and look around during the ride. Once the doors open, back out with **S** or the joystick, or turn around and walk forward. If you refresh mid-ride, the lift resumes from the saved height. Loose objects stay outside the cabin.
 
@@ -68,8 +68,20 @@ Inside, press a number key or tap a destination on the panel. The current floor 
 | [Aurora Hall](docs/views/aurora.jpg) | 6 | Foyer, record shop, sound studio, sky café, winter garden, lookout |
 | Canopy House | 5 | Plant market, nursery, research lab, reading room, palm court |
 | North Exchange | 4 | Concourse, bookshop, workroom, city lounge |
+| [Lumen Observatory](docs/views/planet.jpg) | 3 | Planet hall, lunar mission, telescope deck |
+| [Coral Aquarium](docs/views/reefHall.jpg) | 3 | Coral reef, kelp forest, moon jellies |
+| [Ochre Ceramics](docs/views/clay.jpg) | 3 | Vessel gallery, pottery wheels, kiln workshop |
+| [Switchback Cycles](docs/views/bikes.jpg) | 3 | Showroom, wheel building, repair stands |
 
-All five towers have stairs on the right as you enter. At each upper landing, turn left, then follow the glass partition back toward the front windows to start the next flight. To descend, approach the stairs from the back of the building.
+All nine towers have stairs on the right as you enter. At each upper landing, turn left, then follow the glass partition back toward the front windows to start the next flight. To descend, approach the stairs from the back of the building.
+
+## Follow a visitor
+
+Choose [**Coral Aquarium**](docs/views/reef-visit.jpg). Follow the visitor with the round backpack through the front door. Stop by the first tank to watch them board the lift at the back. They visit an upper floor, browse and take the lift back to the street. A second visitor stays on the ground floor during each visit.
+
+If the message **Lift held** appears, step inside to choose a floor or back away to let the passenger depart. When you travel together, your floor choice takes priority. The car waits for a pedestrian to clear the doorway. After a trip you requested, the lift stays available to you for eight seconds before it accepts another pedestrian request. Refreshing preserves the active visit.
+
+![A visitor boarding the aquarium lift](docs/views/boarding.jpg)
 
 ## Two-storey buildings
 
@@ -95,6 +107,6 @@ In Jurassic Earth, choose **Herd meadow** for a broad view or **River watch** fo
 
 Walk beside the conservatory pools or use the lift at **Transit exchange**. Nearby people now have solid bodies. You can stop at a queue, slide around someone or wait for them to move. Pressing into a counter stops your stride. Leave a little room to brake when hurrying. Pedestrians on the elevated platform do not block people below.
 
-Press **Space** or tap **Jump** on city streets and station platforms. Try landing on a low bench, then walking off the edge. Jumping is disabled in the twelve multi-floor buildings and on board the train.
+Press **Space** or tap **Jump** on city streets and station platforms. Try landing on a low bench, then walking off the edge. Jumping is disabled in the sixteen multi-floor buildings and on board the train.
 
 Cannon-es 0.20.0 handles city movement and collisions with two 3D physics steps per 60 Hz simulation tick. The city streams nearby physical objects as you walk. Most towers remain exterior shells. Jurassic Earth retains its terrain and herd solver. Reload restores your location and clock. Nearby people resume from their schedules with room for the visitor.
