@@ -26,3 +26,40 @@ test("drive, brake, park and switch to a bike", async ({ page }) => {
     await expect(page.locator("#gauge")).toBeHidden();
   }
 });
+test("take the extra GT beside the conservatory across unmarked ground and reload", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("wb-city"))
+      localStorage.setItem(
+        "wb-city",
+        JSON.stringify({
+          version: 1,
+          p: { time: 0, x: 19, z: 0.2, yaw: 0, pitch: 0 },
+        }),
+      );
+  });
+  await page.goto("/?world=city&quality=low");
+  await page.locator("#go").click({ timeout: 60000 });
+  await expect(page.locator("#ride")).toContainText("Drive Solstice GT");
+  await page.keyboard.press("e");
+  await page.keyboard.down("w");
+  await page.waitForFunction(
+    () => (window as any).diagnostics().z < -10,
+    undefined,
+    { timeout: 30000 },
+  );
+  await page.keyboard.up("w");
+  await page.keyboard.press("m");
+  const read = () => page.evaluate(() => (window as any).diagnostics());
+  const before = await read();
+  expect(before.vehicleBay).toBeGreaterThan(3);
+  await page.reload();
+  await page.waitForFunction(() => !!(window as any).diagnostics);
+  expect(await read()).toMatchObject({
+    vehicle: 0,
+    vehicleBay: before.vehicleBay,
+    z: before.z,
+    x: 19,
+  });
+});

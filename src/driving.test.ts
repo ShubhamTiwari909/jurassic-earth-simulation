@@ -1,5 +1,13 @@
 import { expect, it } from "vitest";
-import { drive, home, models, motion, obstructed } from "./driving";
+import {
+  bays,
+  cameraDistance,
+  drive,
+  home,
+  models,
+  motion,
+  obstructed,
+} from "./driving";
 import { restore } from "./navigation";
 it.each(models)(
   "accelerates, steers, brakes, reverses and saves $name",
@@ -18,14 +26,14 @@ it.each(models)(
     expect(v.speed).toBeLessThan(0);
   },
 );
-it("sweeps against thin obstacles at speed and protects the plaza", () => {
+it("sweeps against thin obstacles at speed and protects the portal", () => {
   const p = home(0),
     v = { ...motion(), speed: 56 };
   for (let j = 0; j < 10; j++)
     drive(p, 0, v, 1, 0, false, 0, 1 / 60, [{ x: p.x, z: 60, w: 6, d: 0.05 }]);
   expect(p.z).toBeGreaterThan(62.27);
   expect(v.speed).toBe(0);
-  expect(obstructed({ x: 0, z: 0, yaw: 0 }, 1, [])).toBe(true);
+  expect(obstructed({ x: 0, z: -32, yaw: 0 }, 1, [])).toBe(true);
 });
 it("extends stopping distance on wet roads", () => {
   function stop(rain: number) {
@@ -35,4 +43,46 @@ it("extends stopping distance on wet roads", () => {
     return p.z;
   }
   expect(stop(1)).toBeLessThan(stop(0));
+});
+it.each(models)(
+  "drives $name off the avenue and across open ground",
+  (model) => {
+    const i = models.indexOf(model);
+    const p = { x: 100, z: 150, yaw: -Math.PI / 2 },
+      v = motion();
+    for (let j = 0; j < 180; j++) drive(p, i, v, 1, 0, false, 0, 1 / 60, []);
+    expect(p.x).toBeGreaterThan(115);
+    expect(obstructed({ ...p, x: 999 }, i, [])).toBe(true);
+  },
+);
+it("keeps extra vehicles clear of generated city fixtures", async () => {
+  const { create } = await import("./city");
+  const { Scene } = await import("three");
+  const city = create(new Scene());
+  const transit = (await import("./transit")).create(new Scene());
+  const overlaps = [];
+  for (let x = -950; x < 1000; x += 100)
+    for (let z = -950; z < 1000; z += 100) {
+      const tile = city.tile(x, z, true);
+      const track = transit.tile(x, z, true);
+      tile.blocks.push(...track.blocks);
+      track.dispose();
+      for (const bay of bays) {
+        if (Math.abs(bay.x - x) > 55 || Math.abs(bay.z - z) > 55) continue;
+        if (obstructed(bay, bay.model, tile.blocks)) overlaps.push(bay);
+      }
+      tile.dispose();
+    }
+  city.dispose();
+  transit.dispose();
+  expect(overlaps).toEqual([]);
+});
+it("preserves extra parking identities and pulls the camera forward at walls", () => {
+  const bay = 25,
+    { x, z, yaw, model } = bays[bay];
+  const p = { x, z, yaw, vehicle: model, vehicleBay: bay, time: 4, pitch: 0 };
+  expect(restore("city", JSON.stringify({ version: 1, p }))).toEqual(p);
+  expect(
+    cameraDistance({ x: 0, z: 0, yaw: 0 }, 7, [{ x: 0, z: 4, w: 6, d: 1 }]),
+  ).toBeCloseTo(3.15);
 });

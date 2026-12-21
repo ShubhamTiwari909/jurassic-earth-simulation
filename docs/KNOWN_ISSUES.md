@@ -14,5 +14,5 @@
 ## Expansion
 
 - Dead Streets has a separate session, simplified exterior geometry, grid pursuit and ray-based shots. A new run shuffles supplies. It has no network multiplayer or persistent loadout.
-- City vehicles use road-constrained steering, tire grip and force limits. Collision bounds approximate vehicles. Driving has no suspension, rollover simulation or crash damage. Reload restores a driven vehicle at rest. Other parking positions and bus schedules are temporary.
+- City vehicles use steering on open city ground, tire grip and force limits. Collision bounds approximate vehicles. Driving has no suspension, rollover simulation or crash damage. Reload restores a driven vehicle at rest. Other parking positions and bus schedules are temporary.
 - The tower's express lift serves the street and roof only. Distant blocks in the elevated view share the street layout and use simplified architecture. Switching to this view may briefly stall on the first ride.

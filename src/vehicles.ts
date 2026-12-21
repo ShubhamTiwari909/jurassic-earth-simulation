@@ -1,7 +1,8 @@
+import { venues } from "./venues";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { parts } from "./parts";
-import { bounds, drive, home, models, motion } from "./driving";
+import { bays, bounds, drive, models, motion } from "./driving";
 import { safe, type Pose } from "./navigation";
 import type { Block } from "./types";
 import { pedestrians } from "./transit";
@@ -184,8 +185,10 @@ function build(index: number) {
   return { root, body, wheels, rider: body.getObjectByName("rider") };
 }
 export function motorPool(scene: T.Scene) {
-  const locations = models.map((_, i) => home(i)),
-    cars = models.map((_, i) => build(i));
+  const locations = bays.map((q) => ({ ...q }));
+  // Reuse the nearest visible vehicles instead of building hundreds of rigs.
+  const cars: ReturnType<typeof build>[][] = models.map(() => []);
+  const interiors = venues.map(({ x, z }) => ({ x, z, w: 21, d: 19.6 }));
   const buses = Array.from({ length: 8 }, (_, i) => ({
     mesh: build(4),
     x: 118 - (i % 4) * 480,
@@ -194,20 +197,31 @@ export function motorPool(scene: T.Scene) {
     w: 10,
     d: 2.6,
   }));
-  for (const m of [...cars, ...buses.map((b) => b.mesh)]) scene.add(m.root);
+  for (const b of buses) scene.add(b.mesh.root);
   const v = motion();
   let active: number | undefined;
   let parking: Block[] = [];
-  function park() {
-    parking = locations.flatMap((p, i) => (active === i ? [] : [bounds(p, i)]));
+  let anchorX = Infinity,
+    anchorZ = Infinity;
+  let nearby: number[] = [];
+  function park(x: number, z: number) {
+    anchorX = x;
+    anchorZ = z;
+    parking = [];
+    nearby = [];
+    locations.forEach((q, i) => {
+      if (i === active || Math.abs(q.x - x) > 125 || Math.abs(q.z - z) > 125)
+        return;
+      nearby.push(i);
+      parking.push(bounds(q, q.model));
+    });
   }
-  park();
   function sync(p: Pose) {
-    active = p.vehicle;
+    active = p.vehicleBay ?? p.vehicle;
     Object.assign(v, motion());
     if (active !== undefined)
       Object.assign(locations[active], { x: p.x, z: p.z, yaw: p.yaw });
-    park();
+    park(p.x, p.z);
   }
   function action(p: Pose, blocks: Block[]) {
     if (
@@ -217,14 +231,29 @@ export function motorPool(scene: T.Scene) {
     )
       return;
     if (p.vehicle === undefined) {
-      const i = locations.findIndex(
-        (q) => Math.hypot(q.x - p.x, q.z - p.z) < 4.2,
-      );
+      let i = -1,
+        range = 4.2;
+      for (const j of nearby) {
+        const q = locations[j],
+          dist = Math.hypot(q.x - p.x, q.z - p.z);
+        if (dist < range) {
+          range = dist;
+          i = j;
+        }
+      }
       if (i < 0) return;
+      const { model, x, z, yaw } = locations[i];
       return {
-        label: "Drive " + models[i].name,
+        label: "Drive " + models[model].name,
         run() {
-          Object.assign(p, locations[i], { pitch: 0, vehicle: i });
+          Object.assign(p, {
+            x,
+            z,
+            yaw,
+            pitch: 0,
+            vehicle: model,
+            vehicleBay: i,
+          });
           sync(p);
         },
       };
@@ -244,6 +273,7 @@ export function motorPool(scene: T.Scene) {
           label: "Exit vehicle",
           run() {
             delete p.vehicle;
+            delete p.vehicleBay;
             Object.assign(p, { x, z, pitch: 0 });
             sync(p);
           },
@@ -259,6 +289,8 @@ export function motorPool(scene: T.Scene) {
     rain: number,
     blocks: Block[],
   ) {
+    if (Math.abs(p.x - anchorX) > 25 || Math.abs(p.z - anchorZ) > 25)
+      park(p.x, p.z);
     for (const b of buses) {
       const dx = b.sign * dt * 10;
       const occupied = (q: { x: number; z: number }) =>
@@ -280,18 +312,30 @@ export function motorPool(scene: T.Scene) {
     );
     nearest.push(
       ...buses,
+      ...interiors,
       ...pedestrians(p.time, p.x, p.z, 8)
         .filter((a) => a.deck === undefined)
         .map((a) => ({ x: a.x, z: a.z, w: 0.75, d: 0.75 })),
     );
     drive(p, p.vehicle, v, throttle, turn, brake, rain, dt, nearest);
-    Object.assign(locations[p.vehicle], { x: p.x, z: p.z, yaw: p.yaw });
+    Object.assign(locations[active!], { x: p.x, z: p.z, yaw: p.yaw });
   }
   function update(x: number, z: number) {
-    cars.forEach(({ root, body, wheels, rider }, i) => {
+    const used = models.map(() => 0);
+    for (const pool of cars) for (const rig of pool) rig.root.visible = false;
+    const ids = active === undefined ? nearby : [active, ...nearby];
+    for (const i of ids) {
       const a = locations[i],
         driving = active === i;
-      root.visible = Math.hypot(a.x - x, a.z - z) < 220;
+      if (!driving && Math.hypot(a.x - x, a.z - z) > 98) continue;
+      const pool = cars[a.model],
+        slot = used[a.model]++;
+      if (slot === pool.length) {
+        pool.push(build(a.model));
+        scene.add(pool[slot].root);
+      }
+      const { root, body, wheels, rider } = pool[slot];
+      root.visible = true;
       root.position.set(a.x, 0, a.z);
       root.rotation.y = a.yaw;
       if (rider) rider.visible = driving;
@@ -302,7 +346,7 @@ export function motorPool(scene: T.Scene) {
         w.rotation.y = driving && w.position.z < 0 ? v.steer : 0;
         w.rotation.x = driving ? v.spin : 0;
       });
-    });
+    }
     for (const b of buses) {
       const root = b.mesh.root;
       root.visible = Math.hypot(b.x - x, b.z - z) < 245;
@@ -324,12 +368,11 @@ export function motorPool(scene: T.Scene) {
     recall(name: string) {
       const i = models.findIndex((m) => m.name === name);
       if (i >= 0) {
-        locations[i] = home(i);
-        park();
+        locations[i] = { ...bays[i] };
       }
     },
     dispose() {
-      for (const { root } of [...cars, ...buses.map((b) => b.mesh)]) {
+      for (const { root } of [...cars.flat(), ...buses.map((b) => b.mesh)]) {
         root.removeFromParent();
         root.traverse((m) => {
           if (m instanceof T.Mesh) {

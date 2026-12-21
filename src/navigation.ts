@@ -1,6 +1,6 @@
 import type { VisitState } from "./visits";
 import { validExpress, type Express } from "./lookout";
-import { garages, obstructed, models } from "./driving";
+import { bays, garages, obstructed, models } from "./driving";
 import { validLift, type LiftState } from "./lift-state";
 import { venues, type Venue } from "./venues";
 import { validItems, type Items } from "./storey";
@@ -64,6 +64,7 @@ export type Pose = ReturnType<typeof initial> & {
   visit?: VisitState;
   items?: Items;
   vehicle?: number;
+  vehicleBay?: number;
   express?: Express;
   delays?: number[];
   meal?: import("./wildlife").Meal;
@@ -78,6 +79,10 @@ export function restore(id: Id, data: string | null): Pose {
       p.time >= 0 &&
       p.time < 1e9 &&
       (p.express === undefined || (id === "city" && validExpress(p))) &&
+      (p.vehicleBay === undefined ||
+        (Number.isInteger(p.vehicleBay) &&
+          p.vehicle !== undefined &&
+          bays[p.vehicleBay]?.model === p.vehicle)) &&
       (p.vehicle === undefined ||
         (id === "city" &&
           Number.isInteger(p.vehicle) &&

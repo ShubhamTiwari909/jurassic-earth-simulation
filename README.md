@@ -30,9 +30,9 @@ Start at River bend or Conservatory and walk straight ahead about 32 m through t
 
 | Mode | Where to go | What to try |
 |---|---|---|
-| Zombie mode | Choose **Zombie mode** or open `?world=zombie` | Click or hold Space to fire. Aim with the mouse or arrows. Press E near green cases to swap weapons and at red crosses to heal. On touch, swipe to aim and hold Fire. Every weapon has unlimited ammunition. Reload starts a new run. |
+| Zombie mode | Choose **Zombie mode** or open `?world=zombie` | Click or hold Space to fire. Aim with the mouse or arrows. Press E near green cases to swap weapons and at red crosses to heal. On touch, swipe to aim and hold Fire. Every weapon has unlimited ammunition. Watch for tougher hordes with red armbands after three kills or 18 seconds per wave. Reload starts a new run. |
 | Jurassic Earth | **Feeding bank** | Face the river herd and press E or tap Feed dinosaur. Explore **Amber prairie**, **Sunlit basin** and **High fern downs** from the menu. |
-| Future Civilization | **Solstice GT**, **Atlas SUV**, **Volt sport bike** or **Coast cruiser** | E enters or exits a stopped vehicle. W accelerates, S brakes then reverses, A/D steer and Space brakes. On touch, steer and accelerate with the stick and hold Brake to stop. Buses run as background traffic. |
+| Future Civilization | **Solstice GT**, **Atlas SUV**, **Volt sport bike** or **Coast cruiser** | E enters or exits a stopped vehicle. W accelerates, S brakes then reverses, A/D steer and Space brakes. On touch, steer and accelerate with the stick and hold Brake to stop. Buses run as background traffic. Drive on any clear flat ground. A GT and a bike are parked just east and west of the conservatory, with more pairs throughout the city. |
 | Future Civilization | **Skyline Tower** | Press E or tap the express lift to reach the 260 m observation deck. Walk around the rooftop. Return to the dark landing on its north edge to ride down. |
 
 [Dead Streets](docs/views/dead-streets.jpg) · [Feeding bank](docs/views/feeding-bank.jpg) · [Solstice GT](docs/views/solstice.jpg) · [Volt](docs/views/volt.jpg) · [Skyline Tower by day](docs/views/skyline.jpg) · [At night](docs/views/skyline-night.jpg) · [Mobile view](docs/views/skyline-mobile.jpg)

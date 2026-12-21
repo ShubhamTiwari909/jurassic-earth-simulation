@@ -74,25 +74,58 @@ export function bounds(p: Driver, i: number): Block {
     h: i === 1 ? 1.8 : 1.4,
   };
 }
-export function road(x: number, z: number) {
-  // The central garden, arch and station concourses remain pedestrian-only.
-  return (
-    Math.max(Math.abs(x), Math.abs(z)) < 999.7 &&
-    (Math.abs(x) > 23 || Math.abs(z) > 50) &&
-    Math.min(
-      Math.abs(x - Math.round(x / 100) * 100),
-      Math.abs(z - Math.round(z / 100) * 100),
-    ) <= 7.65
-  );
+// Stable bay indices keep an occupied vehicle distinct from others of
+// the same model after reload. First four retain the original saves.
+export const bays = models.map((_, model) => ({ ...home(model), model }));
+for (let row = -9; row <= 9; row++) {
+  for (let col = -10; col < 10; col++) {
+    const x = col * 100 + 50,
+      z = row * 100 + (row === 1 ? -6 : 6);
+    const variant = (row + col) & 1;
+    bays.push(
+      { x: x - 5, z, yaw: Math.PI / 2, model: variant },
+      { x: x + 5, z, yaw: -Math.PI / 2, model: 2 + variant },
+    );
+  }
+}
+bays.push(
+  { x: 19, z: -3, yaw: 0, model: 0 },
+  { x: -19, z: -3, yaw: 0, model: 2 },
+);
+export function cameraDistance(p: Driver, back: number, blocks: Block[]) {
+  const s = Math.sin(p.yaw),
+    c = Math.cos(p.yaw);
+  for (const b of blocks) {
+    if ((b.h ?? 5.1) + (b.base ?? 0) < 1.6 || (b.base ?? 0) > 3.7) continue;
+    const x = b.x - p.x,
+      z = b.z - p.z;
+    if (
+      Math.abs(x) > back + b.w / 2 + 0.35 ||
+      Math.abs(z) > back + b.d / 2 + 0.35
+    )
+      continue;
+    const dx = s || 1e-10,
+      dz = c || 1e-10;
+    const rx = (b.w / 2 + 0.35) / Math.abs(dx),
+      rz = (b.d / 2 + 0.35) / Math.abs(dz);
+    const near = Math.max(0, x / dx - rx, z / dz - rz);
+    if (near < Math.min(back, x / dx + rx, z / dz + rz)) back = near;
+  }
+  return back;
 }
 export function obstructed(p: Driver, i: number, blocks: Block[]) {
   const { w, d } = models[i],
     s = Math.sin(p.yaw),
     c = Math.cos(p.yaw);
-  for (const a of [-w / 2, w / 2])
-    for (const b of [-d / 2, d / 2])
-      if (!road(p.x + c * a + s * b, p.z - s * a + c * b)) return true;
   const broad = bounds(p, i);
+  if (
+    Math.abs(p.x) + broad.w / 2 >= 999.7 ||
+    Math.abs(p.z) + broad.d / 2 >= 999.7
+  )
+    return true;
+  // Keep the pedestrian portal clear for arrivals and safe saves.
+  if (Math.abs(p.x) < 3 + broad.w / 2 && Math.abs(p.z + 32) < 3 + broad.d / 2)
+    return true;
   return blocks.some((b) => {
     const x = b.x - p.x,
       z = b.z - p.z;

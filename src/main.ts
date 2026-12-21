@@ -1,5 +1,5 @@
 import { altitude, moveLookout, lookoutAction } from "./lookout";
-import { models } from "./driving";
+import { cameraDistance, models } from "./driving";
 import { level } from "./storey";
 import { feedAction, muzzle, yieldToVisitor } from "./wildlife";
 import { moveDeck, platformHeight, transitAction } from "./journey";
@@ -159,13 +159,14 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       "YXZ",
     );
     if (p.vehicle !== undefined) {
-      const back = p.vehicle < 2 ? 7.5 : 5.4;
+      const desired = p.vehicle < 2 ? 7.5 : 5.4;
+      const back = cameraDistance(p, desired, env.blocks);
       camera.position.set(
         p.x + Math.sin(p.yaw) * back,
         p.vehicle < 2 ? 3.55 : 2.7,
         p.z + Math.cos(p.yaw) * back,
       );
-      camera.rotation.set(-0.26, p.yaw, 0, "YXZ");
+      camera.rotation.set(-0.26 - (1 - back / desired) * 0.68, p.yaw, 0, "YXZ");
     }
     renderer.render(env.scene, camera);
     dirty = false;

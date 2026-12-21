@@ -144,3 +144,8 @@ All 14 production Chromium scenarios passed in 6.6 minutes. The clean build also
 
 ## Horde encounters
 Each wave gains one compact group of 8 to 15 infected after three kills or 18 seconds. Red armbands mark members with 60% extra health. The HUD counts survivors. Original articulated Three.js models use rounded body volumes, facial features and a reaching gait. They remain stylized. Three outbreak tests, production build and Chromium firing scenario passed. Inspected the updated street view.
+
+## Open city driving
+Cars and bikes can leave roads on flat city ground. The city limits, pedestrian portal, buildings and obstacles still block them. The chase camera retracts near walls. The original four vehicles are joined by 380 pairs around town and one pair beside the conservatory. Only nearby models are drawn and reused. Saved rides retain the occupied bay ID. No new assets or dependencies.
+
+123 unit tests passed, including checks of all 766 spawn positions against generated city and transit geometry. TypeScript, production and offline builds passed. Chromium verified driving, switching to a motorcycle, world travel, and taking a new GT across the plaza and reloading. Inspected the paired vehicles and plaza view.
