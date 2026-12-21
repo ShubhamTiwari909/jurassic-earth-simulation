@@ -97,3 +97,7 @@ If time runs short, preserve both footprints, reliable walking, one polished loc
 ## Starter prompt for the cloud coding session
 
 > Read Worlds-Beyond-Cloud-Plan.md as the current project scope. Inspect the repository and implement Day 1 first. Produce a runnable browser simulation with both full-size worlds, direct entry, first-person movement and deterministic terrain. Test the bounds and capture previews where supported. Continue in sprint order while capacity permits. Keep the build working at each checkpoint and record evidence, limitations and the next task. Keep the project limited to Jurassic Earth and Future Civilization.
+
+## Requested expansion
+
+Keep both exploration worlds and the arch routes intact. A separate third mode, Dead Streets, adds combat only in its own quarantine district. The requested follow-up work adds feeding and clearings, city driving and a panoramic lookout.

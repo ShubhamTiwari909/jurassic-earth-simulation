@@ -453,3 +453,54 @@ canvas,
     font-size: 18px;
   }
 }
+#tabs {
+  max-width: 100%;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+#tabs #zombie {
+  color: #ffb495;
+}
+#outbreak {
+  --gold: #ffad77;
+}
+#outbreak main {
+  background: linear-gradient(90deg, #170e0be8, #24170e44);
+}
+#outbreak section {
+  max-width: 480px;
+  line-height: 1.55;
+  margin-top: 5vh;
+}
+#outbreak .leave {
+  margin-left: 18px;
+  text-decoration: underline;
+}
+#outbreak aside {
+  background: #130f0edb;
+  border-radius: 32px;
+  padding-right: 14px;
+}
+#aim:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  font-size: 25px;
+  text-shadow: 0 1px 3px #000;
+}
+#shoot {
+  position: fixed;
+  z-index: 2;
+  bottom: 98px;
+  right: 6vw;
+  background: #873215c9;
+  border: 1px solid var(--gold);
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  touch-action: none;
+  user-select: none;
+}

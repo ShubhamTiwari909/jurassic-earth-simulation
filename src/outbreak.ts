@@ -1,0 +1,263 @@
+// The quarantine district uses a one-metre flow field shared by every pursuer.
+export const edge = 336;
+const width = edge * 2 + 1;
+type Point = { x: number; z: number };
+export type Ruin = Point & { w: number; d: number; h: number };
+export const weapons = [
+  { name: "Pistol", damage: 42, interval: 0.26, pellets: 1, color: 0xcdd4c9 },
+  { name: "Carbine", damage: 32, interval: 0.105, pellets: 1, color: 0x72d5d1 },
+  {
+    name: "Scattergun",
+    damage: 25,
+    interval: 0.75,
+    pellets: 8,
+    color: 0xffab52,
+  },
+  {
+    name: "Marksman",
+    damage: 190,
+    interval: 0.86,
+    pellets: 1,
+    color: 0xa4c771,
+  },
+];
+export const strains = [
+  { name: "Drifter", speed: 0.86, hp: 80, height: 1.82, coat: 0x495e66 },
+  { name: "Warden", speed: 0.52, hp: 180, height: 2.25, coat: 0x85362a },
+  { name: "Hazmat", speed: 1.13, hp: 64, height: 1.72, coat: 0xd5a63a },
+];
+const index = (x: number, z: number) =>
+  Math.round(x) + edge + (Math.round(z) + edge) * width;
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+export function district() {
+  const ruins: Ruin[] = [];
+  for (let i = -6; i < 6; i++)
+    for (let j = -6; j < 6; j++) {
+      const x = i * 56 + 28,
+        z = j * 56 + 28;
+      if ((i + j + 12) % 5 === 1) continue; // plazas
+      ruins.push({
+        x,
+        z,
+        w: 38,
+        d: 38,
+        h: 12 + 4 * ((i * 7 + j * 3 + 120) % 12),
+      });
+    }
+  for (let i = -5; i <= 5; i++)
+    for (let j = -5; j <= 5; j++) {
+      const x = i * 56,
+        z = j * 56;
+      ruins.push(
+        { x: x + 5, z: z - 14, w: 2, d: 5, h: 1.5 },
+        { x: x - 16, z: z - 4, w: 6, d: 1, h: 1.2 },
+      );
+    }
+  return ruins;
+}
+export function outbreak(random = Math.random) {
+  const walls = district(),
+    player = { x: 0, z: 0, hp: 100, gun: 0, kills: 0, wave: 1 };
+  const blocked = new Uint8Array(width * width),
+    next = new Int32Array(width * width),
+    queue = new Int32Array(width * width);
+  for (const b of walls)
+    for (let x = Math.floor(b.x - b.w / 2); x <= Math.ceil(b.x + b.w / 2); x++)
+      for (
+        let z = Math.floor(b.z - b.d / 2);
+        z <= Math.ceil(b.z + b.d / 2);
+        z++
+      )
+        blocked[index(x, z)] = 1;
+  const clear = (x: number, z: number) =>
+    Math.max(Math.abs(x), Math.abs(z)) < edge - 1 && !blocked[index(x, z)];
+  function move(p: Point, dx: number, dz: number) {
+    if (clear(p.x + dx, p.z)) p.x += dx;
+    if (clear(p.x, p.z + dz)) p.z += dz;
+  }
+  let goal = -1;
+  function paths() {
+    const target = index(player.x, player.z);
+    if (goal === target) return;
+    goal = target;
+    next.fill(-1);
+    queue[0] = next[goal] = goal;
+    let end = 1;
+    for (let i = 0; i < end; i++) {
+      const k = queue[i];
+      for (const n of [k - 1, k + 1, k - width, k + width]) {
+        if (
+          Math.abs((n % width) - (goal % width)) > 103 ||
+          Math.abs(n - goal) > width * 104 ||
+          next[n] !== -1 ||
+          blocked[n] ||
+          n % width === 0 ||
+          n % width === width - 1
+        )
+          continue;
+        next[n] = k;
+        queue[end++] = n;
+      }
+    }
+  }
+  const offset = Math.floor(random() * 3);
+  const crates = Array.from({ length: 124 }, (_, i) => {
+    const n = i - 3;
+    const x = i < 3 ? (i - 1) * 4 : ((n % 11) - 5) * 56;
+    const z = i < 3 ? -4 : (Math.floor(n / 11) - 5) * 56 + 20;
+    return {
+      x: x + (random() - 0.5) * (i < 3 ? 1.6 : 12),
+      z: z + (random() - 0.5) * (i < 3 ? 2 : 29),
+      gun:
+        i < 3
+          ? 1 + ((i + offset) % 3)
+          : i % 4 === 0
+            ? -1
+            : 1 + Math.floor(random() * 3),
+      used: false,
+    };
+  });
+  function spawn(i: number, wave: number) {
+    const kind = i % 3;
+    if (wave === 1 && i === 0)
+      return { x: 0, z: -10, kind, hp: strains[kind].hp };
+    for (let tries = 0; ; tries++) {
+      const a = random() * Math.PI * 2,
+        r = tries < 100 ? 13 + random() * 36 : 12;
+      const x = player.x + Math.sin(a) * r,
+        z = player.z + Math.cos(a) * r;
+      if (clear(x, z)) return { x, z, kind, hp: strains[kind].hp };
+      if (tries === 120) return { x: 0, z: -10, kind, hp: strains[kind].hp };
+    }
+  }
+  const enemies = Array.from({ length: 9 }, (_, i) => spawn(i, 1));
+  let cooldown = 0,
+    hurt = 0,
+    flash = 0,
+    hit = 0;
+  const nearby = () =>
+    crates.find(
+      (c) =>
+        !c.used &&
+        distance(player, c) < 2.35 &&
+        (c.gun < 0 ? player.hp < 100 : c.gun !== player.gun),
+    );
+  function use() {
+    const c = nearby();
+    if (!c) return;
+    if (c.gun === -1) {
+      player.hp = Math.min(100, player.hp + 40);
+      c.used = true;
+    } else [player.gun, c.gun] = [c.gun, player.gun];
+  }
+  // Clip the aim ray against full building and wreck bounds before resolving hits.
+  function shoot(yaw: number, pitch: number) {
+    const gun = weapons[player.gun];
+    if (cooldown > 0) return;
+    cooldown = gun.interval;
+    flash = 0.082;
+    for (let i = 0; i < gun.pellets; i++) {
+      const a = yaw + (i ? random() * 0.14 - 0.07 : 0);
+      const slope = Math.tan(pitch + (i ? random() * 0.11 - 0.055 : 0));
+      const dx = -Math.sin(a) || 1e-10,
+        dz = -Math.cos(a) || 1e-10;
+      let nearest = 145;
+      for (const b of walls) {
+        const tx = (b.x - player.x) / dx,
+          tz = (b.z - player.z) / dz,
+          rx = Math.abs(b.w / dx / 2),
+          rz = Math.abs(b.d / dz / 2);
+        const t = Math.max(tx - rx, tz - rz, 0);
+        if (t <= Math.min(tx + rx, tz + rz) && 1.55 + slope * t <= b.h)
+          nearest = Math.min(t, nearest);
+      }
+      let victim;
+      for (const e of enemies) {
+        const x = e.x - player.x,
+          z = e.z - player.z,
+          t = x * dx + z * dz,
+          h = 1.55 + slope * t;
+        if (
+          e.hp > 0 &&
+          t > 0 &&
+          t < nearest &&
+          Math.abs(x * dz - z * dx) < (e.kind === 1 ? 0.56 : 0.39) &&
+          h > 0 &&
+          h < strains[e.kind].height
+        ) {
+          nearest = t;
+          victim = e;
+        }
+      }
+      if (victim) {
+        victim.hp -= gun.damage;
+        hit = 0.14;
+        if (victim.hp <= 0) player.kills++;
+      }
+    }
+  }
+  function step(
+    dt: number,
+    dx: number,
+    dz: number,
+    fire: boolean,
+    yaw: number,
+    pitch: number,
+  ) {
+    if (!player.hp) return;
+    move(player, dx * dt, dz * dt);
+    cooldown -= dt;
+    hurt -= dt;
+    flash -= dt;
+    hit -= dt;
+    if (fire) shoot(yaw, pitch);
+    if (!enemies.some((e) => e.hp > 0)) {
+      player.wave++;
+      enemies.splice(
+        0,
+        enemies.length,
+        ...Array.from({ length: Math.min(30, 6 + player.wave * 3) }, (_, i) =>
+          spawn(i, player.wave),
+        ),
+      );
+    }
+    paths();
+    for (const e of enemies) {
+      if (e.hp <= 0) continue;
+      const d = distance(e, player);
+      if (d < 1.2) {
+        if (hurt <= 0) {
+          player.hp = Math.max(0, player.hp - (e.kind === 1 ? 22 : 12));
+          hurt = 0.95;
+        }
+        continue;
+      }
+      if (d > 98) {
+        Object.assign(e, spawn(e.kind, 2));
+        continue;
+      }
+      const n = next[index(e.x, e.z)];
+      const x = (d < 2 ? player.x : (n % width) - edge) - e.x,
+        z = (d < 2 ? player.z : Math.floor(n / width) - edge) - e.z;
+      const s = (strains[e.kind].speed * dt) / Math.max(0.01, Math.hypot(x, z));
+      move(e, x * s, z * s);
+      for (const other of enemies) {
+        if (other === e || other.hp <= 0) continue;
+        const r = distance(e, other);
+        if (r < 0.88)
+          move(e, (e.x - other.x) * dt * 2, (e.z - other.z) * dt * 2);
+      }
+    }
+  }
+  return {
+    walls,
+    player,
+    enemies,
+    crates,
+    nearby,
+    use,
+    step,
+    clear,
+    effects: () => ({ hurt, hit, flash }),
+  };
+}

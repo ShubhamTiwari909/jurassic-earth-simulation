@@ -113,3 +113,9 @@ The city now uses local A* detours for nearby street walkers and building visito
 All 106 Vitest checks passed. The tests cover all 50 floors, a stationary player, a moved crate, an outdoor barricade, a sealed route, clearance on corners, yielding on a narrow flight, passing beside a rail and reloading partway up and down. TypeScript checking, the Next.js production build and standalone packaging passed. Two Chromium journeys verified the staircase and shared elevator in the standalone build. See KNOWN_ISSUES.md for the limits of local navigation and timetable-based transit.
 
 All 10 Playwright scenarios passed against the Next.js production server in Chromium, including staircase reload, shared elevators, emulated mobile controls, graphics recovery, the two-way passage and train travel. Physical device performance is unverified.
+
+## Dead Streets
+
+Use Zombie mode in the menu or `?world=zombie`. This independent 672 m square district resets on reload and leaves exploration saves alone. Three slow variants share a street navigation field. Survive escalating waves with a pistol, scattergun, carbine or marksman weapon, all with unlimited ammunition. Use E near a green case to swap or near a red cross to heal. Hold click or Space to shoot. Touch uses stick, swipe and Fire.
+
+Original procedural Three.js scenery, characters and props. No new dependencies or external assets. Simplified ray and obstacle bounds, exterior streets only, no persistent score or multiplayer. Checked TypeScript, production and offline builds, unit coverage of pursuit, cover and weapon swapping, and Chromium shooting and pause. Inspected the street and weapon view at 900 × 500.

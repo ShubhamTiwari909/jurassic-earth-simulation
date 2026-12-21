@@ -7,6 +7,80 @@ import { worlds } from "./navigation";
 import type { mount } from "./main";
 
 export default function Explorer() {
+  const [zombie, setZombie] = useState(false);
+  useEffect(() => {
+    setZombie(new URLSearchParams(location.search).get("world") === "zombie");
+  }, []);
+  return zombie ? <Zombie /> : <Expedition />;
+}
+function Zombie() {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let cancelled = false,
+      dispose: (() => void) | undefined;
+    import("./zombie")
+      .then(({ mountZombie }) => {
+        if (!cancelled) dispose = mountZombie(host.current!);
+      })
+      .catch(() => {
+        if (!cancelled)
+          host.current!.querySelector("small")!.textContent =
+            "WebGL 2 unavailable";
+      });
+    return () => {
+      cancelled = true;
+      dispose?.();
+    };
+  }, []);
+  return (
+    <div id="outbreak" ref={host}>
+      <main>
+        <header>WORLDS BEYOND　 /　 SURVIVAL</header>
+        <section>
+          <small>QUARANTINE DISTRICT　 07</small>
+          <h1>
+            Dead
+            <br />
+            <i>Streets</i>
+          </h1>
+          <p>
+            Survive the waves. Find weapons on green crates and health at red
+            crosses.
+          </p>
+          <p>
+            WASD to move · Mouse or arrows to aim · Click or Space to shoot · E
+            to swap · Esc for menu
+          </p>
+          <p>On touch, use the stick, swipe to aim and hold Fire.</p>
+          <button id="go" disabled>
+            Preparing district…
+          </button>
+          <button
+            className="leave"
+            onClick={() => (location.search = "?world=earth")}
+          >
+            Back to exploration
+          </button>
+        </section>
+      </main>
+      <aside hidden>
+        <button id="menu" aria-label="Pause survival">
+          ☰
+        </button>
+        <span id="vitals" />
+      </aside>
+      <div id="aim" hidden />
+      <div id="walk" hidden>
+        <div />
+      </div>
+      <button id="ride" hidden />
+      <button id="shoot" hidden>
+        Fire
+      </button>
+    </div>
+  );
+}
+function Expedition() {
   const [store] = useState(createUI);
   const {
     id,
@@ -24,6 +98,7 @@ export default function Explorer() {
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<ReturnType<typeof mount> | null>(null);
   useEffect(() => {
+    if (new URLSearchParams(location.search).get("world") === "zombie") return;
     let cancelled = false;
     import("./main")
       .then(({ mount }) => {
@@ -92,6 +167,12 @@ export default function Explorer() {
                 {worlds[i].name}
               </button>
             ))}
+            <button
+              id="zombie"
+              onClick={() => (location.search = "?world=zombie")}
+            >
+              Zombie mode
+            </button>
           </div>
           {started && ready && (
             <div id="map">
