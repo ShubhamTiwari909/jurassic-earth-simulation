@@ -287,7 +287,7 @@ export function create(scene: Scene): World {
       for (let i = 0; i < 12; i++) {
         const across = i >= 7,
           span = across ? 78 : 43;
-        const phase = (t * (1.15 + i * 0.019) + i * 11 + 13) % (2 * (span + 6));
+        const phase = (t * (1.15 + i * 0.019) + i * 11 + 17) % (2 * (span + 6));
         const back = phase >= span + 6,
           u = phase % (span + 6);
         const along = (back ? -1 : 1) * (Math.min(u, span) - span / 2);

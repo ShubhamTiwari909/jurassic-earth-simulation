@@ -1,1 +1,25 @@
-{"name":"worlds-beyond","private":true,"type":"module","scripts":{"dev":"vite","build":"tsc && vite build","check":"tsc","test":"vitest run","smoke":"playwright test","preview":"vite preview"},"dependencies":{"three":"0.180.0"},"devDependencies":{"@playwright/test":"1.66.1","@types/node":"26.6.12","@types/three":"0.180.0","prettier":"3.10.3","typescript":"5.9.3","vite":"7.3.8","vitest":"3.2.7"}}
+{
+  "name": "worlds-beyond",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "check": "tsc",
+    "test": "vitest run src",
+    "smoke": "playwright test",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "@types/three": "0.180.0",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "3.2.7"
+  }
+}

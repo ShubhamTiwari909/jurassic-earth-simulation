@@ -1,31 +1,81 @@
-import {height,river} from './geo'
-import type {Id,Block} from './types'
-export const worlds={
- earth:{name:'Jurassic Earth',extent:1500,exit:'city',places:{'River bend':[0,0],'Fern passage':[0,-25],'Conifer uplands':[-950,-850],'Floodplain':[950,-650],'Basalt overlook':[850,950],'Mist gorge':[river(800)-14,800],'River crossing':[river(60)-9,60]}},
- city:{name:'Future Civilization',extent:1000,exit:'earth',places:{'Conservatory':[0,0],'Garden passage':[0,-25],'Transit exchange':[0,-89],'Residential terraces':[-600,-600],'Energy waterfront':[700,650],'Civic gardens':[-700,650]}}
-} as const
-export function cell(id:Id,x:number){
- const end=worlds[id].extent/100
- return Math.min(end-1,Math.max(-end,Math.floor(x/100)))
+import { height, river } from "./geo";
+import type { Id, Block } from "./types";
+export const worlds = {
+  earth: {
+    name: "Jurassic Earth",
+    extent: 1500,
+    exit: "city",
+    places: {
+      "River bend": [0, 0],
+      "Fern passage": [0, -25],
+      "Conifer uplands": [-950, -850],
+      Floodplain: [950, -650],
+      "Basalt overlook": [850, 950],
+      "Mist gorge": [river(800) - 14, 800],
+      "River crossing": [river(60) - 9, 60],
+    },
+  },
+  city: {
+    name: "Future Civilization",
+    extent: 1000,
+    exit: "earth",
+    places: {
+      Conservatory: [0, 0],
+      "Garden passage": [0, -25],
+      "Transit exchange": [0, -89],
+      "Residential terraces": [-600, -600],
+      "Energy waterfront": [700, 650],
+      "Civic gardens": [-700, 650],
+    },
+  },
+} as const;
+export function cell(id: Id, x: number) {
+  const end = worlds[id].extent / 100;
+  return Math.min(end - 1, Math.max(-end, Math.floor(x / 100)));
 }
-export const initial=()=>({x:0,z:0,yaw:0,pitch:0,time:0})
-export type Pose=ReturnType<typeof initial>
-export function restore(id:Id,data:string|null):Pose{
- try{
- const {version,p}=JSON.parse(data||'{}')
- if(version===1&&Object.keys(initial()).every(k=>Number.isFinite(p[k]))&&Math.abs(p.pitch)<=1.5&&p.time>=0&&p.time<1e9&&safe(id,p.x,p.z,[])&&Math.hypot(p.x,p.z+32)>3)return p
- }catch{}
- return initial()
+export const initial = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0 });
+export type Pose = ReturnType<typeof initial>;
+export function restore(id: Id, data: string | null): Pose {
+  try {
+    const { version, p } = JSON.parse(data || "{}");
+    if (
+      version === 1 &&
+      Object.keys(initial()).every((k) => Number.isFinite(p[k])) &&
+      Math.abs(p.pitch) <= 1.5 &&
+      p.time >= 0 &&
+      p.time < 1e9 &&
+      safe(id, p.x, p.z, []) &&
+      Math.hypot(p.x, p.z + 32) > 3
+    )
+      return p;
+  } catch {}
+  return initial();
 }
-export function safe(id:Id,x:number,z:number,blocks:Block[]){
- if(Math.max(Math.abs(x),Math.abs(z))>worlds[id].extent-.36||height(id,x,z)<.04&&id==='earth')return false
- return !blocks.some(b=>Math.hypot(Math.max(0,Math.abs(x-b.x)-b.w/2),Math.max(0,Math.abs(z-b.z)-b.d/2))<.35)
+export function safe(id: Id, x: number, z: number, blocks: Block[]) {
+  if (
+    Math.max(Math.abs(x), Math.abs(z)) > worlds[id].extent - 0.36 ||
+    (height(id, x, z) < 0.04 && id === "earth")
+  )
+    return false;
+  return !blocks.some(
+    (b) =>
+      Math.hypot(
+        Math.max(0, Math.abs(x - b.x) - b.w / 2),
+        Math.max(0, Math.abs(z - b.z) - b.d / 2),
+      ) < 0.35,
+  );
 }
-export function move(id:Id,p:Pose,dx:number,dz:number,blocks:Block[]){
- for(const k of ['x','z'] as const){
- const step=k==='x'?dx:dz
- if(!step)continue
- const x=p.x+(k==='x'?step:0),z=p.z+(k==='z'?step:0)
- if(safe(id,x,z,blocks)&&Math.abs(height(id,x,z)-height(id,p.x,p.z))<Math.abs(step)*1.15+.003)p[k]+=step
- }
+export function move(id: Id, p: Pose, dx: number, dz: number, blocks: Block[]) {
+  for (const k of ["x", "z"] as const) {
+    const step = k === "x" ? dx : dz;
+    if (!step) continue;
+    const x = p.x + (k === "x" ? step : 0),
+      z = p.z + (k === "z" ? step : 0);
+    if (
+      safe(id, x, z, blocks) &&
+      Math.abs(height(id, x, z) - height(id, p.x, p.z)) <
+        Math.abs(step) * 1.15 + 0.003
+    )
+      p[k] += step;
+  }
 }

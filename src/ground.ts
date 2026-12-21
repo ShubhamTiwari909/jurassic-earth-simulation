@@ -86,7 +86,7 @@ export function ground(id: Id): World & { group: T.Group } {
   const map = surface(id);
   const material = new T.MeshStandardMaterial({
     map,
-    bumpMap: map,
+    bumpMap: city ? null : map,
     bumpScale: city ? 0.006 : 0.014,
     vertexColors: !city,
     color: city ? 0xdedcce : 0xffffff,
@@ -158,7 +158,7 @@ export function ground(id: Id): World & { group: T.Group } {
     group,
     tile(x, z, near) {
       const group = new T.Group();
-      const mesh = patch(x, z, 100, city ? 1 : near ? 80 : 40);
+      const mesh = patch(x, z, 100, city ? (near ? 80 : 12) : near ? 80 : 40);
       group.add(mesh);
       return {
         group,
