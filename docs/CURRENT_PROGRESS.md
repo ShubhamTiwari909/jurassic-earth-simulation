@@ -125,3 +125,9 @@ Original procedural Three.js scenery, characters and props. No new dependencies 
 Travel to Feeding bank to land south of the first animal, or approach a muzzle within 12 m. Tap Feed dinosaur or use E. A five-second offering animates the shoots, neck and jaw and holds just that animal's route. The meal clock survives browser saves. Amber prairie, Sunlit basin and High fern downs are open fern clearings in the existing terrain. The clearings remove trees and blocking rocks, retaining the natural grades.
 
 Original procedural meshes and animation, no third-party assets added. Checked 12 navigation and wildlife tests, production build, offline bundle and the Chromium feeding scenario. Inspected the bite and the view across Amber prairie. Feeding is repeatable with no inventory requirements. Only the river herd accepts food.
+
+## Motor streets
+
+The city menu recalls Solstice GT, Atlas SUV, Volt sport bike and Coast cruiser to their bays. Use E to drive and to leave once stopped. Use W/S for power and reverse, A/D to steer and Space to brake. Touch controls reuse the stick with a separate brake button. Refresh restores an occupied vehicle at rest. Parked locations are session-only. Eight ambient buses cross two east–west streets.
+
+The fixed-step bicycle model includes wheelbase, limited steering rate, power, drag, rolling resistance, wet grip, braking and lateral acceleration. Oriented vehicle bounds use substeps and refine contacts against nearby blocks. The model is road-bound, with no suspension, crash damage or rollovers. Buses use simple lane following. Original Three.js models, existing Three.js and cannon-es dependencies, no new assets. Checked production and offline builds, TypeScript, 13 driving and navigation tests and a Chromium drive, brake, exit and motorcycle switch. Inspected four rendered street views. The thin-wall test exposed a residual speed after impact. Refining the final contact resolved it.

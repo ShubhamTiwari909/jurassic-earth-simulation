@@ -504,3 +504,42 @@ canvas,
   touch-action: none;
   user-select: none;
 }
+#gauge {
+  position: fixed;
+  z-index: 2;
+  top: 18px;
+  right: 18px;
+  min-width: 150px;
+  font-variant-numeric: tabular-nums;
+  background: #10202ad9;
+  box-shadow: 0 4px 18px #0003;
+  color: #e4f7ff;
+  border-left: 3px solid #76ffe3;
+  border-radius: 4px 18px 18px 4px;
+  padding: 9px 18px;
+}
+#gauge strong {
+  font-size: 32px;
+}
+#gauge small {
+  display: block;
+  letter-spacing: 1px;
+}
+#gauge small:before {
+  display: none;
+}
+@media (max-width: 550px) {
+  #gauge {
+    top: 65px;
+    right: 10px;
+    padding: 7px 10px;
+    min-width: auto;
+  }
+  #gauge strong {
+    font-size: 22px;
+  }
+  body:has(#gauge:not([hidden])) output {
+    top: 38%;
+    font-size: 11px;
+  }
+}

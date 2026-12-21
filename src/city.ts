@@ -239,6 +239,40 @@ export function create(scene: T.Scene): World {
           );
         }
       }
+      // One owner per street segment. Leave the conservatory plaza unpaved.
+      for (const vertical of [false, true]) {
+        const axis = (vertical ? cx : cz) - 50,
+          along = vertical ? cz : cx;
+        if (!axis && abs(along) === 50) continue;
+        function stripe(
+          offset: number,
+          at: number,
+          width: number,
+          length: number,
+          color: number,
+          y: number,
+        ) {
+          put(
+            "box",
+            color,
+            vertical ? axis + offset : along + at,
+            y,
+            vertical ? along + at : axis + offset,
+            vertical ? width : length,
+            0.012,
+            vertical ? length : width,
+          );
+        }
+        stripe(0, 0, 15, 100, 0x505b62, vertical ? 0.013 : 0.015);
+        for (const side of [-1, 1]) {
+          stripe(side * 7.12, 0, 0.12, 84, 0xd3e0d9, 0.027);
+          if (near)
+            for (let j = -3; j <= 3; j++)
+              stripe(j * 1.81, side * 40, 1.05, 3.7, 0xb1b9b8, 0.029);
+        }
+        for (let j = -4; j <= 4; j++)
+          stripe(0, j * 8, 0.14, 3.5, 0xf5c86f, 0.027);
+      }
       const conservatory = abs(cx) === 50 && abs(cz) === 50;
       // Stable layout across LOD changes
       const lots = [];

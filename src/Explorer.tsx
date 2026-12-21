@@ -292,6 +292,11 @@ function Expedition() {
         </section>
       )}
       <button id="ride" hidden />
+      <div id="gauge" hidden>
+        <strong />
+        <span />
+        <small />
+      </div>
       <output />
       <div id="veil" />
     </div>

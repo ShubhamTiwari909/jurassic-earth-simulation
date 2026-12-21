@@ -1,3 +1,4 @@
+import { motorPool } from "./vehicles";
 import { CityPhysics } from "./physics";
 import { clearOfHerd } from "./wildlife";
 import * as T from "three";
@@ -16,6 +17,7 @@ export function runtime(id: Id) {
     land = ground(id),
     air = sky(scene, id);
   scene.add(land.group);
+  const motors = id === "city" ? motorPool(scene) : undefined;
   const physics = id === "city" ? new CityPhysics(scene) : undefined;
   const layers = [
     land,
@@ -127,12 +129,25 @@ export function runtime(id: Id) {
           for (const tile of chunk.tiles) blocks.push(...tile.blocks);
     }
   }
+  let parked: Block[] | undefined,
+    source: Block[] | undefined,
+    combined: Block[] = [];
+  function obstacles() {
+    if (!motors) return blocks;
+    if (source !== blocks || parked !== motors.parking) {
+      parked = motors.parking;
+      source = blocks;
+      combined = blocks.concat(parked);
+    }
+    return combined;
+  }
   return {
     scene,
+    motors,
     physics,
     stream,
     get blocks() {
-      return blocks;
+      return obstacles();
     },
     get rain() {
       return air.rain;
@@ -141,21 +156,22 @@ export function runtime(id: Id) {
       return loaded.size;
     },
     land(p: Pose, low = false) {
+      motors?.sync(p);
       stream(p.x, p.z, low);
       if (p.deck !== undefined || p.elevation !== undefined)
-        return physics?.reset(p, blocks);
+        return physics?.reset(p, obstacles());
       for (let r = 0; r < 14; r++)
         for (let a = 0; a < 12; a++) {
           const x = p.x + r * Math.cos(a * 0.524),
             z = p.z + r * Math.sin(a * 0.524);
           if (
-            safe(id, x, z, blocks, p.streetY) &&
+            safe(id, x, z, obstacles(), p.streetY) &&
             (id !== "earth" || clearOfHerd(p, x, z))
           ) {
             p.x = x;
             p.z = z;
             stream(x, z, low);
-            physics?.reset(p, blocks);
+            physics?.reset(p, obstacles());
             return;
           }
         }
@@ -176,10 +192,12 @@ export function runtime(id: Id) {
           tile.setLow?.(low);
         }
       }
+      motors?.update(x, z);
       air.update(t, x, z);
       for (const l of layers) l.update(t, x, z, delays, meal);
     },
     dispose() {
+      motors?.dispose();
       physics?.dispose();
       for (const { tiles } of loaded.values())
         for (const tile of tiles) tile.dispose();

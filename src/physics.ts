@@ -58,6 +58,35 @@ export class CityPhysics {
   private fixtures: C.Body[] = [];
   private street: Rect[] = [];
   private blocks: Block[] = [];
+  private traffic = new Map<Block, C.Body>();
+  trackBuses(p: Pose, buses: Block[]) {
+    for (const b of buses) {
+      let body = this.traffic.get(b);
+      if (
+        Math.hypot(b.x - p.x, b.z - p.z) > 32 ||
+        p.deck !== undefined ||
+        this.interior
+      ) {
+        if (body) {
+          this.world.removeBody(body);
+          this.traffic.delete(b);
+        }
+        continue;
+      }
+      if (!body) {
+        body = new C.Body({
+          type: C.Body.KINEMATIC,
+          shape: new C.Box(new C.Vec3(b.w / 2, 1.6, b.d / 2)),
+          collisionFilterGroup: 4,
+          collisionFilterMask: 3,
+        });
+        this.world.addBody(body);
+        this.traffic.set(b, body);
+      }
+      body.position.set(b.x, 1.6, b.z);
+      body.aabbNeedsUpdate = true;
+    }
+  }
   private anchorX = Infinity;
   private anchorZ = Infinity;
   private time = -1;
@@ -163,6 +192,7 @@ export class CityPhysics {
     ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     this.world.addBody(ground);
     this.grounded = true;
+    this.traffic.clear();
     this.agents.clear();
     this.fixtures = [];
     this.anchorX = Infinity;

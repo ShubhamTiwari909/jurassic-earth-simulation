@@ -1,0 +1,344 @@
+import * as T from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { parts } from "./parts";
+import { bounds, drive, home, models, motion } from "./driving";
+import { safe, type Pose } from "./navigation";
+import type { Block } from "./types";
+import { pedestrians } from "./transit";
+
+function build(index: number) {
+  const root = new T.Group(),
+    body = new T.Group();
+  root.add(body);
+  const bus = index === 4,
+    bike = index === 2 || index === 3,
+    suv = index === 1;
+  const paint = bus ? 0x118381 : models[index].paint;
+  const glass = 0x1c3544,
+    dark = 0x1c2025,
+    chrome = 0xc1d4d9;
+  const { box, finish } = parts(body),
+    lights = parts(body, true);
+  function rounded(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    r: number,
+    color: number,
+  ) {
+    const mesh = new T.Mesh(
+      new RoundedBoxGeometry(w, h, d, 2, r),
+      new T.MeshStandardMaterial({ color, metalness: 0.32, roughness: 0.34 }),
+    );
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    body.add(mesh);
+    return mesh;
+  }
+  const wheels: T.Group[] = [];
+  const axles = bus ? 6.1 : models[index].base;
+  for (const end of [-1, 1]) {
+    for (const side of bike ? [0] : [-1, 1]) {
+      const wheel = new T.Group();
+      body.add(wheel);
+      wheels.push(wheel);
+      const r = bus ? 0.52 : 0.35;
+      wheel.position.set(
+        side * (bus ? 1.1 : suv ? 0.91 : 0.85),
+        r + 0.025,
+        (end * axles) / 2,
+      );
+      const tire = new T.Mesh(
+        new T.CylinderGeometry(r, r, bus ? 0.36 : bike ? 0.19 : 0.26, 24),
+        new T.MeshStandardMaterial({ color: dark }),
+      );
+      tire.rotation.z = Math.PI / 2;
+      wheel.add(tire);
+      const spokes = parts(wheel);
+      for (let j = 0; j < 5; j++)
+        spokes.box(
+          0,
+          0,
+          0,
+          bus ? 0.37 : bike ? 0.2 : 0.27,
+          0.044,
+          1.45 * r,
+          chrome,
+          (j * Math.PI) / 5,
+        );
+      spokes.box(0, 0, 0, bus ? 0.4 : 0.29, 0.15, 0.15, 0x727d82);
+      spokes.finish();
+    }
+  }
+  if (bus) {
+    rounded(0, 1.7, 0, 2.5, 2.75, 10, 0.22, 0xe5eee6);
+    box(0, 1.99, 0, 2.52, 1.22, 10.02, glass);
+    box(0, 0.83, 0, 2.54, 0.67, 10.03, paint);
+    for (let z = -4; z <= 4; z++) box(0, 2, z, 2.55, 1.26, 0.082, dark);
+    box(0, 3.17, 0, 1.85, 0.22, 5, chrome);
+    box(0, 2.74, -5.01, 1.86, 0.25, 0.05, dark);
+    for (let i = 0; i < 8; i++)
+      lights.box(i * 0.12 - 0.44, 2.74, -5.04, 0.08, 0.105, 0.025, 0xffbc43);
+    for (const s of [-1, 1]) {
+      lights.box(0.88 * s, 0.82, -5.04, 0.42, 0.15, 0.05, 0xfffdd9);
+      lights.box(0.88 * s, 0.82, 5.04, 0.42, 0.15, 0.05, 0xff5344);
+    }
+  } else if (bike) {
+    const cruiser = index === 3;
+    rounded(0, 0.63, 0, 0.4, 0.48, 0.9, 0.15, dark);
+    rounded(0, 0.91, -0.23, 0.48, 0.38, 0.67, 0.17, paint);
+    rounded(0, 0.87, 0.4, 0.47, 0.17, 0.65, 0.06, dark);
+    box(0, 0.74, 0.7, 0.41, 0.15, 0.53, paint, -0.13);
+    box(0, 1.11, -0.55, 0.81, 0.055, 0.073, chrome);
+    box(0, 1, -0.69, 0.31, 0.29, 0.17, paint);
+    lights.box(0, 1, -0.79, 0.25, 0.134, 0.03, 0xffffcf);
+    lights.box(0, 0.74, 0.98, 0.32, 0.07, 0.048, 0xff3122);
+    for (const s of [-1, 1]) {
+      box(0.142 * s, 0.79, -axles / 2 + 0.1, 0.054, 0.95, 0.056, chrome, 0.25);
+      box(0.145 * s, 0.41, 0.45, 0.08, 0.111, 0.83, dark);
+      box(0.264 * s, 0.45, 0.52, 0.114, 0.114, 0.96, chrome, -0.15);
+    }
+    const rider = new T.Group();
+    body.add(rider);
+    rider.name = "rider";
+    const suit = parts(rider);
+    suit.box(
+      0,
+      1.29,
+      cruiser ? 0.12 : 0,
+      0.5,
+      0.65,
+      0.34,
+      0x263545,
+      cruiser ? -0.14 : -0.47,
+    );
+    for (const s of [-1, 1]) {
+      suit.box(0.235 * s, 0.9, 0.066, 0.17, 0.19, 0.48, 0x334966, -0.46);
+      suit.box(0.235 * s, 0.61, -0.06, 0.16, 0.49, 0.17, dark, -0.28);
+      suit.box(s * 0.28, 1.306, -0.27, 0.155, 0.148, 0.66, dark, -0.56);
+    }
+    suit.box(0, 1.76, -0.15, 0.375, 0.4, 0.4, 0xeeeeda, -0.17);
+    suit.box(0, 1.76, -0.29, 0.38, 0.13, 0.21, glass);
+    suit.finish();
+    rider.visible = false;
+  } else {
+    const { w, d } = models[index],
+      h = suv ? 1.1 : 0.91;
+    rounded(0, 0.64, 0, w, h - 0.21, d, 0.19, paint);
+    rounded(
+      0,
+      h + 0.19,
+      0.16,
+      w - 0.16,
+      suv ? 0.91 : 0.69,
+      suv ? 3.23 : 2.72,
+      0.31,
+      glass,
+    );
+    rounded(
+      0,
+      h + (suv ? 0.617 : 0.506),
+      0.22,
+      w - 0.36,
+      0.102,
+      suv ? 2.87 : 1.84,
+      0.05,
+      paint,
+    );
+    box(0, 0.33, 0, w * 0.98, 0.166, d - 0.04, dark);
+    box(0, 0.59, -d / 2, 1.2, 0.214, 0.044, dark);
+    box(0, 0.63, d / 2, 0.59, 0.15, 0.033, chrome);
+    for (const s of [-1, 1]) {
+      const x = (s * w) / 2;
+      box(0.92 * x, h + 0.212, 0.38, 0.06, suv ? 0.81 : 0.59, 0.107, dark);
+      box(x, h + 0.14, -0.86, 0.22, 0.14, 0.22, paint);
+      for (const z of [0, 0.97]) box(x, 0.83, z, 0.024, 0.035, 0.19, chrome);
+      lights.box(0.69 * x, 0.78, -d / 2, 0.47, 0.085, 0.04, 0xfaffff);
+      lights.box(0.64 * x, 0.802, d / 2, 0.584, 0.094, 0.04, 0xff382a);
+      box(0.62 * x, 0.3, d / 2, 0.21, 0.117, 0.081, chrome);
+      if (suv) box(0.7 * x, h + 0.719, 0.22, 0.074, 0.079, 2.63, chrome);
+      else box(0.59 * x, 1.044, 1.89, 0.073, 0.23, 0.096, dark);
+    }
+    if (!suv) box(0, 1.16, 1.89, 1.76, 0.07, 0.237, paint);
+  }
+  finish().castShadow = true;
+  lights.finish();
+  const shadow = new T.Mesh(
+    new T.PlaneGeometry(
+      bike ? 0.76 : bus ? 2.7 : 2,
+      bike ? 2.28 : bus ? 10 : 4.6,
+    ),
+    new T.MeshBasicMaterial({
+      color: 0x0a1520,
+      transparent: true,
+      opacity: 0.35,
+      depthWrite: false,
+    }),
+  );
+  shadow.position.y = 0.044;
+  shadow.rotation.x = -Math.PI / 2;
+  root.add(shadow);
+  return { root, body, wheels, rider: body.getObjectByName("rider") };
+}
+export function motorPool(scene: T.Scene) {
+  const locations = models.map((_, i) => home(i)),
+    cars = models.map((_, i) => build(i));
+  const buses = Array.from({ length: 8 }, (_, i) => ({
+    mesh: build(4),
+    x: 118 - (i % 4) * 480,
+    z: i < 4 ? 103 : 197,
+    sign: i < 4 ? 1 : -1,
+    w: 10,
+    d: 2.6,
+  }));
+  for (const m of [...cars, ...buses.map((b) => b.mesh)]) scene.add(m.root);
+  const v = motion();
+  let active: number | undefined;
+  let parking: Block[] = [];
+  function park() {
+    parking = locations.flatMap((p, i) => (active === i ? [] : [bounds(p, i)]));
+  }
+  park();
+  function sync(p: Pose) {
+    active = p.vehicle;
+    Object.assign(v, motion());
+    if (active !== undefined)
+      Object.assign(locations[active], { x: p.x, z: p.z, yaw: p.yaw });
+    park();
+  }
+  function action(p: Pose, blocks: Block[]) {
+    if (
+      p.deck !== undefined ||
+      p.elevation !== undefined ||
+      p.streetY !== undefined
+    )
+      return;
+    if (p.vehicle === undefined) {
+      const i = locations.findIndex(
+        (q) => Math.hypot(q.x - p.x, q.z - p.z) < 4.2,
+      );
+      if (i < 0) return;
+      return {
+        label: "Drive " + models[i].name,
+        run() {
+          Object.assign(p, locations[i], { pitch: 0, vehicle: i });
+          sync(p);
+        },
+      };
+    }
+    if (Math.abs(v.speed) > 0.35) return;
+    const b = bounds(p, p.vehicle);
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const x = p.x + dx * (b.w / 2 + 0.83),
+        z = p.z + dz * (b.d / 2 + 0.83);
+      if (safe("city", x, z, [...blocks, ...buses]))
+        return {
+          label: "Exit vehicle",
+          run() {
+            delete p.vehicle;
+            Object.assign(p, { x, z, pitch: 0 });
+            sync(p);
+          },
+        };
+    }
+  }
+  function step(
+    p: Pose,
+    dt: number,
+    throttle: number,
+    turn: number,
+    brake: boolean,
+    rain: number,
+    blocks: Block[],
+  ) {
+    for (const b of buses) {
+      const dx = b.sign * dt * 10;
+      const occupied = (q: { x: number; z: number }) =>
+        Math.abs(q.z - b.z) < 3 &&
+        Math.abs(q.x - b.x) < 9 &&
+        (q.x - b.x) * b.sign > 0;
+      if (
+        !occupied(p) &&
+        !parking.some(occupied) &&
+        !buses.some((q) => q !== b && occupied(q))
+      )
+        b.x += dx;
+      if (b.x * b.sign > 1007) b.x = -1007 * b.sign;
+    }
+    if (p.vehicle === undefined) return;
+    const nearest = blocks.filter(
+      (b) =>
+        Math.abs(p.x - b.x) < b.w / 2 + 6 && Math.abs(p.z - b.z) < b.d / 2 + 6,
+    );
+    nearest.push(
+      ...buses,
+      ...pedestrians(p.time, p.x, p.z, 8)
+        .filter((a) => a.deck === undefined)
+        .map((a) => ({ x: a.x, z: a.z, w: 0.75, d: 0.75 })),
+    );
+    drive(p, p.vehicle, v, throttle, turn, brake, rain, dt, nearest);
+    Object.assign(locations[p.vehicle], { x: p.x, z: p.z, yaw: p.yaw });
+  }
+  function update(x: number, z: number) {
+    cars.forEach(({ root, body, wheels, rider }, i) => {
+      const a = locations[i],
+        driving = active === i;
+      root.visible = Math.hypot(a.x - x, a.z - z) < 220;
+      root.position.set(a.x, 0, a.z);
+      root.rotation.y = a.yaw;
+      if (rider) rider.visible = driving;
+      body.rotation.z = driving ? v.lean : 0;
+      body.rotation.x = driving ? 0.006 * v.acceleration : 0;
+      wheels.forEach((w) => {
+        w.rotation.order = "YXZ";
+        w.rotation.y = driving && w.position.z < 0 ? v.steer : 0;
+        w.rotation.x = driving ? v.spin : 0;
+      });
+    });
+    for (const b of buses) {
+      const root = b.mesh.root;
+      root.visible = Math.hypot(b.x - x, b.z - z) < 245;
+      root.position.set(b.x, 0, b.z);
+      root.rotation.y = (-b.sign * Math.PI) / 2;
+      for (const w of b.mesh.wheels) w.rotation.x = (-b.x * b.sign) / 0.52;
+    }
+  }
+  return {
+    v,
+    buses,
+    get parking() {
+      return parking;
+    },
+    action,
+    sync,
+    step,
+    update,
+    recall(name: string) {
+      const i = models.findIndex((m) => m.name === name);
+      if (i >= 0) {
+        locations[i] = home(i);
+        park();
+      }
+    },
+    dispose() {
+      for (const { root } of [...cars, ...buses.map((b) => b.mesh)]) {
+        root.removeFromParent();
+        root.traverse((m) => {
+          if (m instanceof T.Mesh) {
+            m.geometry.dispose();
+            m.material.dispose();
+            if (m instanceof T.InstancedMesh) m.dispose();
+          }
+        });
+      }
+    },
+  };
+}

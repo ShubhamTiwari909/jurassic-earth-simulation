@@ -1,3 +1,4 @@
+import { models } from "./driving";
 import { level } from "./storey";
 import { feedAction, muzzle, yieldToVisitor } from "./wildlife";
 import { moveDeck, platformHeight, transitAction } from "./journey";
@@ -36,6 +37,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     clock = host.querySelector("aside span")!;
   const ride = host.querySelector<HTMLButtonElement>("#ride")!;
   const jump = host.querySelector<HTMLButtonElement>("#jump")!;
+  const gauge = host.querySelector<HTMLElement>("#gauge")!;
+  let handBrake = false;
   const params = new URLSearchParams(location.search);
   const touch =
     matchMedia("(any-pointer: coarse)").matches || navigator.maxTouchPoints > 0;
@@ -85,13 +88,14 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     canvas,
     signal,
     (dx, dy) => {
-      if (!playing || busy) return;
+      if (!playing || busy || p.vehicle !== undefined) return;
       p.yaw -= dx * 0.005;
       p.pitch = clamp(p.pitch - dy * 0.005);
     },
   );
   function release() {
     env?.physics?.stop();
+    handBrake = false;
     keys.clear();
     controls.reset();
   }
@@ -151,6 +155,15 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       0,
       "YXZ",
     );
+    if (p.vehicle !== undefined) {
+      const back = p.vehicle < 2 ? 7.5 : 5.4;
+      camera.position.set(
+        p.x + Math.sin(p.yaw) * back,
+        p.vehicle < 2 ? 3.55 : 2.7,
+        p.z + Math.cos(p.yaw) * back,
+      );
+      camera.rotation.set(-0.26, p.yaw, 0, "YXZ");
+    }
     renderer.render(env.scene, camera);
     dirty = false;
     rendered++;
@@ -265,6 +278,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         "Crossing interrupted. Resume and walk forward to retry.";
     }
   }
+  function cityAction() {
+    return (
+      env.physics?.interior?.action(p) ??
+      env.motors?.action(p, env.blocks) ??
+      transitAction(p)
+    );
+  }
   function interact() {
     if (!playing || busy || lost) return;
     if (id === "earth") {
@@ -273,7 +293,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       save();
       return;
     }
-    const action = env.physics?.interior?.action(p) ?? transitAction(p);
+    const action = cityAction();
     if (!action) return;
     action.run();
     if (env.physics?.interior) {
@@ -308,7 +328,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       playing && id === "earth"
         ? feedAction(p)
         : playing && id === "city"
-          ? (env?.physics?.interior?.action(p) ?? transitAction(p))
+          ? cityAction()
           : undefined;
     jump.hidden =
       !touch ||
@@ -316,13 +336,39 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       id !== "city" ||
       !!env?.physics?.interior ||
       p.deck === "train";
+    const driving = p.vehicle !== undefined;
+    gauge.hidden = !playing || !driving;
+    if (playing && p.vehicle !== undefined) {
+      const velocity = env.motors!.v.speed;
+      gauge.querySelector("strong")!.textContent = String(
+        Math.round(Math.abs(velocity) * 3.6),
+      );
+      gauge.querySelector("span")!.textContent =
+        " km/h  ·  " + (velocity < -0.01 ? "R" : velocity > 0.01 ? "D" : "P");
+      gauge.querySelector("small")!.textContent = models[p.vehicle].name;
+    }
+    jump.textContent = driving ? "Brake" : "Jump";
     ride.hidden = !action;
     const label = action ? (touch ? "" : "E · ") + action.label : "";
     if (ride.textContent !== label) ride.textContent = label;
   }
   function hop() {
-    if (playing && !busy && !lost) env.physics?.jump();
+    if (playing && !busy && !lost && p.vehicle === undefined)
+      env.physics?.jump();
   }
+  jump.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (p.vehicle !== undefined) {
+        jump.setPointerCapture(e.pointerId);
+        handBrake = true;
+      }
+    },
+    { signal },
+  );
+  jump.addEventListener("lostpointercapture", () => (handBrake = false), {
+    signal,
+  });
   jump.addEventListener("click", hop, { signal });
   ride.addEventListener("click", interact, { signal });
   canvas.onclick = lock;
@@ -345,7 +391,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       }
       if (e.code === "Space" && playing) {
         e.preventDefault();
-        if (!e.repeat) hop();
+        if (p.vehicle !== undefined) keys.add(e.code);
+        else if (!e.repeat) hop();
         return;
       }
       if (e.code === "KeyE" && !e.repeat) {
@@ -390,6 +437,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       if (
         playing &&
         !busy &&
+        p.vehicle === undefined &&
         (document.pointerLockElement || e.buttons === 1)
       ) {
         p.yaw -= e.movementX * 0.002;
@@ -402,6 +450,19 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   function step(dt: number) {
     if (id === "earth") yieldToVisitor(p, dt);
     p.time += dt;
+    if (env.motors) {
+      env.motors.step(
+        p,
+        dt,
+        key("KeyW") - key("KeyS") + controls.movement.forward,
+        key("KeyD") - key("KeyA") + controls.movement.right,
+        handBrake || keys.has("Space"),
+        env.rain,
+        env.blocks,
+      );
+      if (p.vehicle !== undefined) return;
+      env.physics?.trackBuses(p, env.motors.buses);
+    }
     p.yaw += (key("ArrowLeft") - key("ArrowRight")) * dt * 1.6;
     p.pitch = clamp(p.pitch + (key("ArrowUp") - key("ArrowDown")) * dt);
     const f = key("KeyW") - key("KeyS") + controls.movement.forward,
@@ -488,6 +549,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           p.time - p.meal.start < 3.6
             ? "Offering fern shoots…"
             : "The dinosaur ate your offering";
+      if (p.vehicle !== undefined && Math.abs(env.motors!.v.speed) < 0.35)
+        msg.textContent = touch
+          ? "Stick to steer and accelerate · Hold Brake to stop"
+          : "W / S · Accelerate / reverse    A / D · Steer    Space · Brake";
       if (p.deck === 0 || p.deck === 1)
         msg.textContent =
           Math.abs(p.x - (p.deck === 0 ? 0 : 500)) >= 9
@@ -543,6 +608,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       rendered,
       cells: env.cells,
       feet: y,
+      velocity: env.motors?.v.speed,
       pedestrians: env.physics?.snapshot(),
       guests: env.physics?.guests,
       ...renderer.info.memory,
@@ -613,7 +679,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       }
     },
     travel(name: string, x: number, z: number) {
-      const view = views[name];
+      env.motors?.recall(name);
+      const view =
+        views[name] ??
+        (models.some((m) => m.name === name) ? [-0.18, 0.74] : undefined);
       if (name === "Feeding bank") {
         const target = muzzle(0, p);
         x = target.x;
