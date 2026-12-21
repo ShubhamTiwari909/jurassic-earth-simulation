@@ -141,3 +141,6 @@ At altitude, the nearest nine cells keep their street models. The other 391 use 
 Verified TypeScript and 116 unit tests. A separate clean install from the staged files passed the production build and reproduced the offline HTML byte for byte. Checked the offline lift, rooftop reload and return in Chromium. Mobile Chromium emulation at 390 × 844 also verified firing, driving the SUV, braking, exiting and riding the tower both ways. Physical iOS and Android performance is still unverified.
 
 All 14 production Chromium scenarios passed in 6.6 minutes. The clean build also passed the driving and lookout scenarios after the final panorama and landmark ordering changes.
+
+## Horde encounters
+Each wave gains one compact group of 8 to 15 infected after three kills or 18 seconds. Red armbands mark members with 60% extra health. The HUD counts survivors. Original articulated Three.js models use rounded body volumes, facial features and a reaching gait. They remain stylized. Three outbreak tests, production build and Chromium firing scenario passed. Inspected the updated street view.

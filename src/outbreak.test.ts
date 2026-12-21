@@ -26,3 +26,19 @@ test("ruins block both movement and gunfire", () => {
   expect(g.player.z).toBeGreaterThan(wall.z + 19);
   expect(e.hp).toBe(80);
 });
+test("a single tougher pack reinforces each wave from a clear street", () => {
+  const g = outbreak(() => 0.5);
+  g.enemies.slice(0, 3).forEach((e) => (e.hp = 0));
+  const tick = () => g.step(0.02, 0, 0, false, 0, 0);
+  tick();
+  tick();
+  const pack = g.enemies.slice(g.hordeStart);
+  expect(pack).toHaveLength(8);
+  expect(
+    pack.every((e) => g.clear(e.x, e.z) && e.hp > g.enemies[3 + e.kind].hp),
+  ).toBe(true);
+  g.enemies.forEach((e) => (e.hp = 0));
+  tick();
+  expect(g.player.wave).toBe(2);
+  expect(g.hordeStart).toBe(Infinity);
+});

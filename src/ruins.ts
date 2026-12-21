@@ -171,35 +171,141 @@ export function ruins(scene: T.Scene, walls: Ruin[]) {
       });
   }
 }
-export function infected(kind: number) {
+export function infected(kind: number, member: boolean) {
   const root = new T.Group(),
-    { box, finish } = parts(root),
-    { coat, height } = strains[kind];
-  const skin = kind === 2 ? 0x272923 : 0x879272;
-  root.scale.set(kind === 1 ? 1.38 : 1, height / 1.82, 1);
-  box(0, 1.09, 0, 0.6, 0.78, 0.36, coat, 0.18);
-  box(0, 1.36, 0.04, 0.67, 0.18, 0.4, coat);
-  box(0, 1.59, 0.17, 0.42, 0.42, 0.42, skin, 0.18, -0.12);
-  box(0, 1.77, 0.13, 0.44, 0.12, 0.46, kind === 2 ? coat : 0x332c26);
-  box(0, 1.49, 0.385, 0.25, 0.09, 0.05, 0x441b12);
-  box(-0.11, 1.05, 0.192, 0.13, 0.39, 0.04, 0x532923, 0.22, 0.2);
-  const eyes = parts(root, true);
-  for (const s of [-1, 1]) {
-    eyes.box(0.103 * s, 1.64, 0.39, 0.082, 0.045, 0.04, 0xff7336);
-    box(0.36 * s, 1.24, 0.31, 0.18, 0.21, 0.75, coat, s * 0.27);
-    box(0.36 * s, 1.24 - s * 0.105, 0.76, 0.155, 0.18, 0.34, skin, s * 0.3);
+    { height, coat } = strains[kind];
+  const scale = height / 1.82;
+  root.scale.set(scale * (kind === 1 ? 1.28 : 1), scale, scale);
+  const skin = [0x929879, 0x858875, 0xaaa17b][kind],
+    dark = 0x25252a,
+    bruise = 0x602e27;
+  const shape = new T.SphereGeometry(1, 10, 7);
+  const material = new T.MeshStandardMaterial({ roughness: 0.94 });
+  // Each joint carries a batch of overlapping anatomical volumes.
+  function joint(parent: T.Group, x: number, y: number, z: number) {
+    const pivot = new T.Group();
+    parent.add(pivot);
+    pivot.position.set(x, y, z);
+    const pieces: { matrix: T.Matrix4; color: T.Color }[] = [];
+    function form(
+      color: number,
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+      h: number,
+      d: number,
+      tilt = 0,
+      roll = 0,
+    ) {
+      const o = new T.Object3D();
+      o.position.set(x, y, z);
+      o.scale.set(w, h, d);
+      o.rotation.set(tilt, 0, roll);
+      o.updateMatrix();
+      pieces.push({ matrix: o.matrix, color: new T.Color(color) });
+    }
+    function finish() {
+      const mesh = new T.InstancedMesh(shape, material, pieces.length);
+      pieces.forEach((p, i) => {
+        mesh.setMatrixAt(i, p.matrix);
+        mesh.setColorAt(i, p.color);
+      });
+      pivot.add(mesh);
+      return pivot;
+    }
+    return { form, finish, pivot };
   }
-  eyes.finish();
-  finish();
-  const legs = [-1, 1].map((s) => {
-    const leg = parts(root);
-    leg.box(0, -0.34, 0, 0.225, 0.74, 0.25, 0x2b3437);
-    leg.box(0, -0.69, 0.055, 0.24, 0.14, 0.37, 0x1c1d1e);
-    const mesh = leg.finish();
-    mesh.position.set(s * 0.15, 0.77, 0);
-    return mesh;
+  const torso = joint(root, 0, 0.87, 0),
+    b = torso.form;
+  b(dark, 0, 0.025, 0, 0.207, 0.153, 0.145);
+  b(coat, 0, 0.24, 0, 0.197, 0.299, 0.145);
+  b(coat, 0, 0.453, 0.045, 0.267, 0.211, 0.163, 0.24);
+  b(skin, 0, 0.643, 0.104, 0.084, 0.155, 0.086, 0.46);
+  for (let i = 0; i < 9; i++)
+    b(
+      i % 2 ? bruise : 0x392c27,
+      0.087 + 0.045 * Math.cos(i * 3),
+      0.48 - i * 0.036,
+      0.202 - i * 0.008,
+      0.038,
+      0.055,
+      0.019,
+      0.14,
+      i,
+    );
+  const head = joint(torso.pivot, 0, 0.743, 0.177),
+    f = head.form;
+  f(skin, 0, 0.015, 0, 0.136, 0.173, 0.146);
+  f(skin, 0, -0.074, 0.047, 0.111, 0.109, 0.105);
+  f(0x311d19, 0, -0.107, 0.14, 0.072, 0.043, 0.021);
+  f(skin, 0, -0.151, 0.108, 0.078, 0.041, 0.058);
+  f(0x717456, 0, -0.04, 0.157, 0.025, 0.048, 0.031);
+  f(kind === 2 ? coat : 0x33312b, 0, 0.096, -0.038, 0.146, 0.106, 0.146);
+  for (let i = -2; i <= 2; i++)
+    f(0xdac49d, i * 0.019, -0.09, 0.16, 0.009, 0.012, 0.006);
+  const limbs = [-1, 1].map((s) => {
+    f(0x38312b, s * 0.057, 0.006, 0.13, 0.051, 0.037, 0.024);
+    f(0xffce75, s * 0.057, 0.002, 0.152, 0.022, 0.014, 0.01);
+    f(0x606248, s * 0.058, 0.038, 0.129, 0.067, 0.021, 0.035, 0, s * 0.23);
+    f(skin, s * 0.132, -0.023, 0, 0.026, 0.047, 0.021);
+    if (kind === 2) f(coat, s * 0.126, 0.025, -0.044, 0.052, 0.17, 0.148);
+    if (kind === 1) b(dark, 0.217 * s, 0.51, 0, 0.124, 0.111, 0.168);
+    const arm = joint(torso.pivot, 0.247 * s, 0.462, 0.043);
+    arm.form(coat, 0, -0.132, 0, 0.092, 0.229, 0.099);
+    if (member) arm.form(0xdf4123, 0, -0.187, 0, 0.096, 0.054, 0.099);
+    arm.form(skin, 0, -0.443, 0.071, 0.062, 0.196, 0.065, -0.39);
+    arm.form(skin, 0, -0.621, 0.13, 0.056, 0.084, 0.041);
+    for (let i = -2; i <= 2; i++)
+      arm.form(
+        skin,
+        i * 0.022,
+        -0.701,
+        0.152,
+        0.011,
+        0.062,
+        0.014,
+        -0.41,
+        i * 0.06,
+      );
+    const leg = joint(root, 0.115 * s, 0.87, 0);
+    leg.form(dark, 0, -0.207, 0.023, 0.107, 0.282, 0.117, -0.12);
+    leg.form(
+      kind === 2 ? coat : 0x354047,
+      0,
+      -0.606,
+      0.021,
+      0.082,
+      0.261,
+      0.089,
+      0.12,
+    );
+    leg.form(0x241f1c, 0, -0.795, 0.049, 0.091, 0.086, 0.169);
+    return { arm: arm.finish(), leg: leg.finish(), s };
   });
-  return { root, legs };
+  head.finish();
+  torso.finish();
+  function animate(t: number, reach: boolean) {
+    const stride = Math.sin(t) * (reach ? 0.05 : 0.34);
+    root.rotation.z = Math.cos(t * 0.5) * 0.047;
+    torso.pivot.rotation.set(0.13 + 0.05 * Math.sin(t), stride * 0.33, 0.06);
+    head.pivot.rotation.set(
+      -0.13 + 0.08 * Math.sin(t * 0.73),
+      Math.sin(t * 0.64) * 0.13,
+      -0.16,
+    );
+    for (const { arm, leg, s } of limbs) {
+      leg.rotation.x = s * stride;
+      leg.position.y =
+        0.87 - 0.04 * Math.abs(stride) + 0.041 * Math.max(0, s * Math.cos(t));
+      arm.rotation.set(
+        (reach ? -1.52 : -1.02) + s * (stride * 0.64 + 0.27),
+        0,
+        s * 0.12,
+      );
+    }
+  }
+  return { root, animate, member };
 }
 export function weapon(parent: T.Object3D, i: number) {
   const { box, finish } = parts(parent),

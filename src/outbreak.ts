@@ -131,6 +131,39 @@ export function outbreak(random = Math.random) {
     }
   }
   const enemies = Array.from({ length: 9 }, (_, i) => spawn(i, 1));
+  let waveAge = 0,
+    hordeStart = Infinity;
+  // Reinforcements arrive together on a clear street, even if the player
+  // avoids fighting. Keep the same rotating strain order as normal waves.
+  function reinforce() {
+    hordeStart = enemies.length;
+    const count = Math.min(15, 6 + player.wave * 2);
+    const start = random() * Math.PI * 2;
+    for (let j = 0; j < 24; j++) {
+      const a = start + (j * Math.PI) / 12;
+      const x = Math.round(player.x + Math.sin(a) * 17),
+        z = Math.round(player.z + Math.cos(a) * 17);
+      if (!clear(x, z)) continue;
+      const spots = [];
+      for (let r = 0; r <= 4; r++)
+        for (let i = -r; i <= r; i++)
+          for (let k = -r; k <= r; k++) {
+            if (
+              Math.max(Math.abs(i), Math.abs(k)) !== r ||
+              !clear(x + i, z + k)
+            )
+              continue;
+            spots.push({ x: x + i, z: z + k });
+          }
+      if (spots.length < count) continue;
+      for (const spot of spots.slice(0, count)) {
+        const kind = enemies.length % 3;
+        enemies.push({ ...spot, kind, hp: Math.ceil(strains[kind].hp * 1.6) });
+      }
+      return;
+    }
+    hordeStart = Infinity;
+  }
   let cooldown = 0,
     hurt = 0,
     flash = 0,
@@ -211,8 +244,16 @@ export function outbreak(random = Math.random) {
     flash -= dt;
     hit -= dt;
     if (fire) shoot(yaw, pitch);
+    waveAge += dt;
+    if (
+      hordeStart === Infinity &&
+      (waveAge >= 18 || enemies.filter((e) => e.hp <= 0).length >= 3)
+    )
+      reinforce();
     if (!enemies.some((e) => e.hp > 0)) {
       player.wave++;
+      waveAge = 0;
+      hordeStart = Infinity;
       enemies.splice(
         0,
         enemies.length,
@@ -233,7 +274,9 @@ export function outbreak(random = Math.random) {
         continue;
       }
       if (d > 98) {
-        Object.assign(e, spawn(e.kind, 2));
+        const replacement = spawn(e.kind, 2);
+        e.x = replacement.x;
+        e.z = replacement.z;
         continue;
       }
       const n = next[index(e.x, e.z)];
@@ -258,6 +301,9 @@ export function outbreak(random = Math.random) {
     use,
     step,
     clear,
+    get hordeStart() {
+      return hordeStart;
+    },
     effects: () => ({ hurt, hit, flash }),
   };
 }

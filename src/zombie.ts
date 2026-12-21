@@ -189,18 +189,29 @@ export function mountZombie(host: HTMLDivElement) {
     guns.forEach((g, i) => (g.visible = p.gun === i));
     spark.visible = flash > 0;
     spark.position.set(0, 0.03, -[0.38, 0.64, 0.76, 0.88][p.gun]);
+    let horde = 0;
+    actors.forEach((actor) => (actor.root.visible = false));
     game.enemies.forEach((e, i) => {
+      if (e.hp <= 0) return;
+      const member = i >= game.hordeStart;
+      if (member) horde++;
+      if (actors[i] && actors[i].member !== member) {
+        actors[i].root.removeFromParent();
+        actors[i].root.traverse((o) => {
+          if (o instanceof T.Mesh) dispose(o);
+        });
+        delete actors[i];
+      }
       if (!actors[i]) {
-        actors[i] = infected(e.kind);
+        actors[i] = infected(e.kind, member);
         scene.add(actors[i].root);
       }
-      const { root, legs } = actors[i],
+      const { root, animate } = actors[i],
         t = clock * 4 + i * 3;
       root.visible = e.hp > 0;
       root.position.set(e.x, 0, e.z);
       root.rotation.y = Math.atan2(p.x - e.x, p.z - e.z);
-      root.rotation.z = Math.cos(t * 0.5) * 0.064;
-      legs[0].rotation.x = -(legs[1].rotation.x = Math.sin(t) * 0.39);
+      animate(t, Math.hypot(p.x - e.x, p.z - e.z) < 1.8);
     });
     game.crates.forEach((c, i) => {
       const a = caches[i];
@@ -233,7 +244,8 @@ export function mountZombie(host: HTMLDivElement) {
       p.wave +
       "  /  " +
       p.kills +
-      " kills";
+      " kills" +
+      (horde ? " · HORDE " + horde : "");
     get("#aim").textContent = hit > 0 ? "✕" : "+";
     get("#aim").style.boxShadow = hurt > 0.67 ? "inset 0 0 100px #d32e19" : "";
     renderer.render(scene, camera);
