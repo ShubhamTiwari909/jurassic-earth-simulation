@@ -1,4 +1,4 @@
-import { drive, motion, bounds } from "./driving";
+import { drive, motion, bounds, models } from "./driving";
 // The quarantine district uses a one-metre flow field shared by every pursuer.
 export const edge = 336;
 const width = edge * 2 + 1;
@@ -299,6 +299,7 @@ export function outbreak(
       max,
       name,
       variant,
+      rammed: false,
       summoned: false,
       age: 0,
       warning: "",
@@ -431,13 +432,55 @@ export function outbreak(
   let car: (typeof cars)[number] | undefined;
   const engine = motion();
   const parked = () => cars.find((a) => distance(a, player) < 3.5);
+  // Use the same rotated footprint for both door clearance and walking.
+  function walkable(x: number, z: number) {
+    return (
+      clear(x, z) &&
+      !cars.some((a) => {
+        const dx = x - a.x,
+          dz = z - a.z;
+        if (Math.abs(dx) > 4 || Math.abs(dz) > 4) return false;
+        const c = Math.cos(a.yaw),
+          s = Math.sin(a.yaw),
+          { w, d } = models[a.model];
+        return (
+          Math.abs(dx * c - dz * s) < w / 2 + 0.28 &&
+          Math.abs(dx * s + dz * c) < d / 2 + 0.28
+        );
+      })
+    );
+  }
+  function exitPoint(a: (typeof cars)[number]) {
+    const c = Math.cos(a.yaw),
+      s = Math.sin(a.yaw);
+    for (const [side, end] of [
+      [2, 0],
+      [-2, 0],
+      [2, 1],
+      [-2, 1],
+      [2, -1],
+      [-2, -1],
+      [0, 3.1],
+      [0, -3.1],
+    ]) {
+      const x = a.x + side * c + end * s,
+        z = a.z - side * s + end * c;
+      if (walkable(x, z)) return { x, z };
+    }
+  }
   function motorAction() {
-    if (car) return Math.abs(engine.speed) < 0.5 ? "Exit car" : "Brake to exit";
+    if (car)
+      return Math.abs(engine.speed) > 0.5
+        ? "Brake to exit"
+        : exitPoint(car)
+          ? "Exit car"
+          : "Exit blocked";
     if (!nearby() && parked()) return "Drive car";
   }
   function steer(dt: number, gas: number, turn: number, brake: boolean) {
     if (!car) return;
-    const speed = Math.abs(engine.speed);
+    const speed = Math.abs(engine.speed),
+      { x, z } = car;
     drive(
       car,
       car.model,
@@ -463,10 +506,12 @@ export function outbreak(
     );
     car.fuel = Math.max(
       0,
-      car.fuel - dt * (speed * 0.055 + Math.abs(gas) * 0.24),
+      car.fuel -
+        Math.hypot(car.x - x, car.z - z) *
+          (0.055 + Math.min(1, Math.abs(gas)) * 0.015),
     );
     if (speed > 4 && !engine.speed) {
-      car.hull = Math.max(0, car.hull - Math.round(speed * 2));
+      car.hull = Math.max(0, car.hull - Math.min(25, Math.round(speed * 2)));
       cue("hurt", 0);
     }
     player.x = car.x;
@@ -475,15 +520,10 @@ export function outbreak(
   function use() {
     if (car) {
       if (Math.abs(engine.speed) > 0.5) return;
-      for (const sign of [1, -1]) {
-        const x = car.x + sign * 2 * Math.cos(car.yaw),
-          z = car.z - sign * 2 * Math.sin(car.yaw);
-        if (clear(x, z)) {
-          player.x = x;
-          player.z = z;
-          car = undefined;
-          break;
-        }
+      const spot = exitPoint(car);
+      if (spot) {
+        Object.assign(player, spot);
+        car = undefined;
       }
       return;
     }
@@ -722,20 +762,8 @@ export function outbreak(
       cue("victory", player.gun);
     }
     if (!car) {
-      const old = { x: player.x, z: player.z };
-      move(player, dx * dt, dz * dt);
-      if (
-        cars.some((a) => {
-          if (Math.abs(a.x - player.x) > 4 || Math.abs(a.z - player.z) > 4)
-            return false;
-          const q = bounds(a, a.model);
-          return (
-            Math.abs(a.x - player.x) < q.w / 2 + 0.2 &&
-            Math.abs(a.z - player.z) < q.d / 2 + 0.2
-          );
-        })
-      )
-        Object.assign(player, old);
+      if (walkable(player.x + dx * dt, player.z)) player.x += dx * dt;
+      if (walkable(player.x, player.z + dz * dt)) player.z += dz * dt;
     }
     rally -= dt;
     cooldown -= dt;
@@ -817,9 +845,16 @@ export function outbreak(
         }
         continue;
       }
+      // Require separation before another impact, even across save/reload.
+      if (boss?.enemy === e && d > 3) boss.rammed = false;
       if (car && d < 2.4) {
         if (Math.abs(engine.speed) > 4 && car.hull > 0) {
-          damage(e, 240);
+          if (boss?.enemy === e) {
+            if (boss.rammed) continue;
+            boss.rammed = true;
+            damage(e, Math.min(150, Math.round(Math.abs(engine.speed) * 6)));
+            engine.speed *= 0.55;
+          } else damage(e, 240);
           car.hull = Math.max(0, car.hull - 1);
           engine.speed *= 0.97;
         } else if (hurt <= 0) {

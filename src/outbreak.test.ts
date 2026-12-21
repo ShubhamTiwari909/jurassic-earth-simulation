@@ -253,3 +253,51 @@ test("seven-car saves gain new bays without losing the active vehicle or coverin
   expect(next.cars).toEqual(g.cars);
   expect(next.car).toEqual(g.car);
 });
+test("a boss takes only one speed-limited hit until the car separates", () => {
+  const g = outbreak(() => 0.5);
+  Object.assign(g.player, { x: -3, z: 9 });
+  g.use();
+  const tick = () => g.step(0.02, 0, 0, false, 0, 0);
+  for (let i = 0; i < 2; i++) {
+    g.enemies.forEach((e) => (e.hp = 0));
+    tick();
+  }
+  const b = g.boss!;
+  Object.assign(b.enemy, { x: g.player.x, z: g.player.z - 2 });
+  g.engine.speed = 55;
+  for (let i = 0; i < 20; i++) tick();
+  expect(b.enemy.hp).toBe(b.max - 150);
+  b.enemy.z -= 4;
+  tick();
+  b.enemy.z = g.player.z - 2;
+  tick();
+  expect(b.enemy.hp).toBeLessThan(b.max - 150);
+});
+test("a high-speed collision and stalled throttle preserve fuel and leave the car usable", () => {
+  const g = outbreak(() => 0.5);
+  Object.assign(g.player, { x: -3, z: 9 });
+  g.use();
+  g.car!.z = -331;
+  g.engine.speed = 60;
+  for (let i = 0; i < 100; i++) g.steer(0.02, 1, 0, false);
+  expect(g.engine.speed).toBe(0);
+  expect(g.car!.fuel).toBeGreaterThan(99.9);
+  expect(g.car!.hull).toBe(75);
+  g.steer(0.02, -1, 0, false);
+  expect(g.engine.speed).toBeLessThan(0);
+});
+test.each([Math.PI / 4, -Math.PI / 4, (Math.PI * 3) / 4])(
+  "walk away from a damaged car at yaw %f",
+  (yaw) => {
+    const g = outbreak(() => 0.5);
+    Object.assign(g.player, { x: -3, z: 9 });
+    g.use();
+    Object.assign(g.car!, { yaw, hull: 0 });
+    g.use();
+    expect(g.car).toBeUndefined();
+    const { x, z } = g.player;
+    for (let i = 0; i < 10; i++)
+      g.step(0.02, 3 * Math.cos(yaw), -3 * Math.sin(yaw), false, yaw, 0);
+    expect(Math.hypot(g.player.x - x, g.player.z - z)).toBeCloseTo(0.6);
+  },
+);

@@ -32,3 +32,33 @@ test("collect rockets, shoot and cycle back", async ({ page }) => {
   await page.keyboard.press("q");
   await expect(hud).toContainText("Pistol");
 });
+
+import { outbreak } from "../src/outbreak";
+test("WASD moves the survivor after leaving an angled wreck", async ({
+  page,
+}) => {
+  const g = outbreak(() => 0.5);
+  Object.assign(g.player, { x: -3, z: 9 });
+  g.use();
+  Object.assign(g.car!, { yaw: Math.PI / 4, hull: 0 });
+  g.steer(0.02, 0, 0, false);
+  const { x, z } = g.car!;
+  await page.addInitScript(
+    (raw) => localStorage.setItem("wb-run", raw),
+    g.snapshot(Math.PI / 4, 0),
+  );
+  await page.goto("/?world=zombie");
+  await page.locator("#go").click({ timeout: 60000 });
+  await expect(page.locator("#ride")).toContainText("Exit car");
+  await page.keyboard.press("e");
+  await expect(page.locator("#vitals")).toContainText("Pistol");
+  await page.keyboard.down("d");
+  await expect(page.locator("#ride")).toBeHidden({ timeout: 20000 });
+  await page.keyboard.up("d");
+  await page.keyboard.press("m");
+  await expect(page.locator("#go")).toHaveText("Resume");
+  const pos = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("wb-run")!).player,
+  );
+  expect(Math.hypot(pos.x - x, pos.z - z)).toBeGreaterThan(3.5);
+});

@@ -228,3 +228,9 @@ Fifteen named animals across four ground mount types have independent saved trus
 The new Three.js models, animation and canvas silhouettes are original procedural artwork. No new assets, licenses or dependencies. TypeScript, all 156 unit tests, the Next.js production build and offline packaging passed. Inspected River bend, Sunlit basin and flight in Chromium with software WebGL. Physical mobile hardware remains untested.
 
 Three targeted Chromium checks passed covering Fern, flight, diving, herd feeding and the new Stegosaurus ride. The Ember check passed on rerun after removing an extra Resume click because reload already restores active play.
+
+### Dead Streets vehicle collisions
+
+A boss now takes up to 150 damage per ram and needs over 3 m separation before a second hit. Fuel tracks actual distance. A stopped car consumes no fuel and a single obstacle strike costs at most 25 hull points. Walking and eight potential exit locations use the same rotated car footprint. If every exit is obstructed, the prompt reports a blocked exit.
+
+All 161 unit tests passed, including prolonged boss contact, a 60 m/s collision with sustained throttle and exits at three angles. Three production Chromium tests passed, including exiting an angled wreck and walking beyond interaction range with the D key. TypeScript and production and offline builds passed. Inspected the district on foot in software WebGL. No new artwork or dependencies. The reported instant loss of fuel was not reproduced independently of hull damage.
