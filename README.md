@@ -1,9 +1,11 @@
 # Worlds Beyond
 
-Explore two interpretive environments in a desktop WebGL 2 browser. No server-side data, accounts, external assets or API keys are required.
+Explore two interpretive environments in a WebGL 2 browser. No server-side data, accounts, external assets or API keys are required.
 
 ![Jurassic Earth](docs/views/river-bend.jpg)
 ![Future Civilization](docs/views/conservatory.jpg)
+
+![Arc City Library](docs/views/library.jpg)
 
 ## Run
 
@@ -20,7 +22,17 @@ Use the address Next.js prints (port 3000 by default). In Cloud, request a priva
 
 Select a world and press **Enter world**. Walk with WASD, hold Shift for a brisk walk and look with the mouse or arrow keys. Click to recapture the mouse, or drag if capture is unavailable. Escape or M opens the menu. Sound starts muted. Turn it on from the menu.
 
-Start at River bend or Conservatory and walk straight ahead about 32 m through the arch. Turn around at the other end to come back. For a shortcut, press M and choose Fern passage or Garden passage. The menu offers direct world selection and landmark jumps. River crossing is a shallow gravel ford. Each world's position and clock save locally. Reset world returns only the selected world to morning at its starting point.
+On touch devices, use the lower-left joystick to walk. Push it fully to hurry and drag elsewhere to look, including while moving. Tap ☰ to pause. Touch devices start on Low graphics. Test on your target phone before relying on frame rate or memory usage.
+
+Start at River bend or Conservatory and walk straight ahead about 32 m through the arch. Turn around at the other end to come back. For a shortcut, press M and choose Fern passage or Garden passage. The menu offers direct world selection and landmark jumps. River crossing is a shallow gravel ford. In Future Civilization, select City library and walk forward beneath the sign. The reading room is open at ground level.
+
+## Saved visits
+
+Your browser saves the active world, coordinates, viewing direction and clock automatically every 1.5 seconds while playing and on travel, pause, backgrounding or exit. Refresh resumes an active walk. Click the scene to capture the mouse again. A paused visit stays paused. Reopening the site offers Resume. Each world keeps its own save. The arch has a small safety zone where saves move to the path outside the trigger.
+
+Open the menu with M, Escape or ☰. **Reset position** restores the starting view in the selected world and keeps its clock. **Reset world** also returns that world to morning. Neither resets the other world.
+
+Saves live in localStorage for the current browser profile and site address. Changing the host, port, device or browser can make a different save appear. Clearing site data removes saves. If storage is blocked, the menu indicates session-only play.
 
 ## Verify and package
 

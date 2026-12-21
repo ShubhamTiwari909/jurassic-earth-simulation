@@ -1,5 +1,5 @@
 # Next task
 
-Make walking-route validation reproducible with generated collision blocks. Start at River bend, route through the gravel ford at z=60 to Floodplain, then repeat from Conservatory to Transit exchange. Use near-tile geometry, the same 0.35 m radius, height function and movement increments as navigation.ts. Check across cell boundaries and save the first unreachable coordinate. Add regression tests for both routes and fix any blocked crossings without changing world bounds.
+Verify the production build on a physical iOS Safari phone and Android Chrome phone. Record model, operating system, WebGL 2 support, rendered buffer dimensions and frame timings. Check two-finger movement, rotating while walking, pause, reset, reload, backgrounding, audio activation and a return through the arch. Capture a hardware GPU profile before changing detail defaults. The existing Chromium emulation test is tests/mobile.pw.ts.
 
-Then benchmark sustained walking on a desktop GPU, profile main-thread generation and move terrain sampling into a worker if stalls persist. Upgrade waterfall surfaces, limbs, gait and crowd avoidance before expanding interiors.
+Continue with a 30-minute walking and memory soak, then investigate GPU context loss and main-thread generation stalls. Further art work includes visitor and herd avoidance, facade variation and improved station access. Preserve the three collision-aware routes in src/routes.test.ts and the safe entrance to the reading room.

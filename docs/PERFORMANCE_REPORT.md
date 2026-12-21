@@ -13,3 +13,14 @@ Before low-detail leaf meshes, city and Earth p95 were 317 and 667 ms with 26441
 During 20 round trips on commit 4837187, repeated city landings retained 13 geometries and 2 textures, Earth 19 and 4. These Three.js counters cover rendered resources at arrival. They do not measure heap leaks or VRAM. A final clean one-trip smoke test reproduced those counts. No 30-minute soak.
 
 Production JS 544.41 kB (145.68 kB gzip), CSS 2.31 kB (1.06 kB gzip), HTML 1.70 kB (0.80 kB gzip). The standalone build requested only the HTML in the local server log.
+
+## Next.js architecture and mobile checkpoint
+
+Sampled production Next.js on port 3000 via SAMPLES=22 node scripts/profile.mjs. Chromium SwiftShader, 1280 × 720 viewport, low mode 832 × 468 drawing buffer. Each scene had 27 cells when the sample ended. Figures include startup streaming.
+
+| Scene | Entry ms | Median ms | p95 ms | Draw calls | Triangles |
+|---|---:|---:|---:|---:|---:|
+| City | 1684 | 333 | 383 | 67 | 228064 |
+| Earth | 1880 | 567 | 583 | 101 | 318288 |
+
+Software rendering still misses the targets, and these results cannot establish phone or GPU speed. A separate production 20-round-trip run took 1.5 minutes using controlled frame stepping. Every city arrival showed 13 rendered geometries and 2 textures. Jurassic arrivals showed 23 and 5 respectively. This is a resource-count check, not a heap or VRAM measurement. The final clean build repeated a single round trip and separately exercised failure recovery. Touch tests emulated 390 × 844 and 844 × 390 in Chromium.

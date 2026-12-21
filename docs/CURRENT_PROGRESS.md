@@ -35,3 +35,7 @@ Added browser-session metadata to the existing per-world saves, automatic active
 ## Runtime improvements
 
 Replaced 17 individual arch draws with a shared instance batch. Keep outgoing terrain detail while replacements load and reject distant collision boxes before checking corners. Audio now follows scheduled train positions and rain. Type checks, 15 unit and route tests and both production journeys passed. Added safe retreat when a destination fails and a dedicated fault-injection test for the next full run.
+
+## Release verification
+
+A fresh Git archive of 0eacccb passed npm ci, type checking, 15 tests, Next.js production build, standalone packaging and three Playwright browser journeys on an alternate test port. The journeys cover desktop exploration, phone gestures and rotation, both worlds after reload, reset, and a simulated texture failure followed by safe retry. A separate 20-round-trip production run passed before the recovery adjustment. Standalone HTML was exercised over HTTP. See PERFORMANCE_REPORT.md for measured software performance and NEXT_TASK.md for physical device testing. No public deployment.
