@@ -329,3 +329,28 @@ canvas,
     width: auto;
   }
 }
+#ride {
+  position: fixed;
+  z-index: 2;
+  bottom: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 88vw;
+  border-radius: 32px;
+  padding: 14px 22px;
+  font-weight: 600;
+  color: #12221e;
+  background: var(--gold);
+  box-shadow: 0 3px 20px #10171344;
+}
+@media (any-pointer: coarse) {
+  #ride {
+    bottom: max(32px, env(safe-area-inset-bottom));
+    right: 4vw;
+    left: auto;
+    transform: none;
+    max-width: 53vw;
+    font-size: 13px;
+  }
+}

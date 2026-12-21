@@ -1,3 +1,4 @@
+import { moveDeck, platformHeight, transitAction } from "./journey";
 import { lastVisit, persist } from "./progress";
 import { touchControls } from "./controls";
 import type { createUI } from "./ui";
@@ -14,6 +15,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   const msg = host.querySelector("output")!,
     veil = host.querySelector<HTMLElement>("#veil")!,
     clock = host.querySelector("aside span")!;
+  const ride = host.querySelector<HTMLButtonElement>("#ride")!;
   const params = new URLSearchParams(location.search);
   const touch =
     matchMedia("(any-pointer: coarse)").matches || navigator.maxTouchPoints > 0;
@@ -46,7 +48,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     reduced = matchMedia("(prefers-reduced-motion:reduce)").matches,
     sound = false;
   let audio: ReturnType<typeof ambience> | undefined;
-  let p = initial(),
+  let p: Pose = initial(),
     env: ReturnType<typeof runtime>,
     y = 0,
     vy = 0,
@@ -143,7 +145,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       id = i;
       p = target;
       env.land(p, low);
-      y = height(id, p.x, p.z);
+      y = p.deck === undefined ? height(id, p.x, p.z) : platformHeight;
       vy = speed = 0;
       release();
       draw();
@@ -164,11 +166,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     }
   }
   function menu() {
+    refreshRide();
     ui.setState({ id, started, playing, sound, reduced, low, ready: !lost });
   }
   function pause() {
     if (busy) return;
     playing = false;
+    ride.hidden = true;
     locked = false;
     release();
     document.exitPointerLock?.();
@@ -221,13 +225,32 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       p.z = -27;
       p.yaw = 0;
       p.pitch = 0;
-      y = height(id, p.x, p.z);
+      y = p.deck === undefined ? height(id, p.x, p.z) : platformHeight;
       speed = vy = 0;
       pause();
       msg.textContent =
         "Crossing interrupted. Resume and walk forward to retry.";
     }
   }
+  function interact() {
+    if (!playing || busy || id !== "city" || lost) return;
+    const action = transitAction(p);
+    if (!action) return;
+    action.run();
+    release();
+    y = p.deck === undefined ? 0 : platformHeight;
+    vy = speed = 0;
+    env.stream(p.x, p.z, low);
+    save();
+    refreshRide();
+  }
+  function refreshRide() {
+    const action = playing && id === "city" ? transitAction(p) : undefined;
+    ride.hidden = !action;
+    const label = action ? (touch ? "" : "E · ") + action.label : "";
+    if (ride.textContent !== label) ride.textContent = label;
+  }
+  ride.addEventListener("click", interact, { signal });
   canvas.onclick = lock;
   let locked = false;
   document.addEventListener(
@@ -242,6 +265,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   window.addEventListener(
     "keydown",
     (e) => {
+      if (e.code === "KeyE" && !e.repeat) {
+        interact();
+        return;
+      }
       if ((e.code === "Escape" || e.code === "KeyM") && playing) pause();
       else if (playing && !busy) keys.add(e.code);
     },
@@ -310,6 +337,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     const d = (dt * speed) / (len || 1),
       c = Math.cos(p.yaw),
       s = Math.sin(p.yaw);
+    if (p.deck !== undefined) {
+      moveDeck(p, d * (r * c - f * s), d * (-r * s - f * c), dt);
+      if (p.deck === "train") speed = 0;
+      phase += speed * dt * 4;
+      return;
+    }
     move(id, p, d * (r * c - f * s), d * (-r * s - f * c), env.blocks);
     phase += speed * dt * 4;
     vy -= 9.81 * dt;
@@ -355,6 +388,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
             " · " +
             (dest === "city" ? "Future" : "Late Jurassic")
           : "";
+      refreshRide();
+      if (p.deck === 0 || p.deck === 1)
+        msg.textContent =
+          Math.abs(p.x - (p.deck === 0 ? 0 : 500)) >= 9
+            ? "Walk to the center to board"
+            : "Walk to either end for the street lift";
       const minutes = (480 + Math.floor(p.time * 1.2)) % 1440;
       clock.textContent =
         worlds[id].name +
@@ -460,9 +499,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
                     ? 0.16
                     : 0,
           yaw:
-            name === "Mist gorge" || name === "River crossing"
-              ? -Math.PI / 2
-              : 0,
+            name === "North Terminal"
+              ? Math.PI
+              : name === "Mist gorge" || name === "River crossing"
+                ? -Math.PI / 2
+                : 0,
         })
       )
         play();

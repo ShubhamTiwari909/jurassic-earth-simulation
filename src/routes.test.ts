@@ -40,13 +40,14 @@ function walk(id: Id, start: Point, route: Point[]) {
     expect(safe(id, p.x, p.z, env.blocks)).toBe(true);
     let loaded: Block[] = [],
       nearby: Block[] = [];
-    let refresh = 0;
+    let refresh = 0, peak = 0;
     for (const [x, z] of route) {
       const dx = x - p.x,
         dz = z - p.z,
         length = Math.hypot(dx, dz);
       for (let i = 0; i < Math.ceil(length / step); i++) {
         env.stream(p.x, p.z);
+        peak = Math.max(peak, env.cells);
         visited.add([cell(id, p.x), cell(id, p.z)].join());
         // Refresh on every streaming change or after at most 3 m of travel.
         // A 4 m margin covers the full sweep including the 0.35 m radius.
@@ -80,17 +81,18 @@ function walk(id: Id, start: Point, route: Point[]) {
       expect(p.x).toBeCloseTo(x, 6);
       expect(p.z).toBeCloseTo(z, 6);
     }
+    expect(peak).toBeLessThanOrEqual(49);
     expect(visited.size).toBeGreaterThan(1);
   } finally {
     env.dispose();
   }
 }
 
-it("walks from River bend over the gravel ford to Floodplain", () => {
+it("walks from River bend over the gravel ford to Floodplain and back", () => {
   const places = worlds.earth.places;
   // Fixed waypoints keep procedural regressions reproducible. The eastward
   // leg along z=60 spans both banks without jumping or changing heading.
-  walk("earth", places["River bend"], [
+  const route: Point[] = [
     [13, 38],
     [12, 58],
     places["River crossing"],
@@ -124,6 +126,11 @@ it("walks from River bend over the gravel ford to Floodplain", () => {
     [928, -607],
     [961, -630],
     places.Floodplain,
+  ];
+  walk("earth", places["River bend"], [
+    ...route,
+    ...route.slice(0, -1).reverse(),
+    places["River bend"],
   ]);
 }, 20000);
 
@@ -164,3 +171,7 @@ it("reclaims the outer ring on low quality and keeps collision coverage", () => 
     env.dispose();
   }
 });
+
+it("walks three kilometres along the city avenue", () => {
+  walk("city", [0, 0], [[750, 0], [-750, 0], [0, 0]]);
+}, 20000);

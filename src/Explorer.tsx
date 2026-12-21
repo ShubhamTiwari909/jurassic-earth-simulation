@@ -171,6 +171,7 @@ export default function Explorer() {
       <div id="walk" aria-label="Walk" hidden={!playing || !touch}>
         <div />
       </div>
+      <button id="ride" hidden />
       <output />
       <div id="veil" />
     </div>

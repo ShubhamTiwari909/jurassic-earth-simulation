@@ -26,6 +26,10 @@ On touch devices, use the lower-left joystick to walk. Push it fully to hurry an
 
 Start at River bend or Conservatory and walk straight ahead about 32 m through the arch. Turn around at the other end to come back. For a shortcut, press M and choose Fern passage or Garden passage. The menu offers direct world selection and landmark jumps. River crossing is a shallow gravel ford. In Future Civilization, select City library and walk forward beneath the sign. The reading room is open at ground level.
 
+## Ride the elevated train
+
+In Future Civilization, choose **Transit exchange** or **North Terminal** from the menu. Press **E** or tap the action button to take the lift. Stay near the platform center to wait or fast-forward to boarding. Board when the doors open. Look around during the ride, then exit when the doors open at the next stop. You can also skip the trip after departure. Fast-forward and skip advance the city clock. Walk toward either end of the platform to take the street lift. Refreshing remembers your platform or carriage.
+
 ## Saved visits
 
 Your browser saves the active world, coordinates, viewing direction and clock automatically every 1.5 seconds while playing and on travel, pause, backgrounding or exit. Refresh resumes an active walk. Click the scene to capture the mouse again. A paused visit stays paused. Reopening the site offers Resume. Each world keeps its own save. The arch has a small safety zone where saves move to the path outside the trigger.

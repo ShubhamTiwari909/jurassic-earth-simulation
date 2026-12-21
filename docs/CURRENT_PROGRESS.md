@@ -6,7 +6,7 @@ Navigation checkpoint — fixed city pavement clipping and pointer-lock loss dur
 
 Packaging checkpoint — 20 return trips passed on 4837187. Added waterfall spray, segmented walkway inlays, title framing, standalone HTML packaging and a software profile. All landmarks opened in the standalone document served over HTTP. Low profile now reduces leaf geometry without removing trunk collisions. See PERFORMANCE_REPORT.md.
 
-## Latest verified checkpoint
+## Original packaging checkpoint
 
 | Area | Status |
 |---|---|
@@ -43,3 +43,9 @@ A fresh Git archive of 0eacccb passed npm ci, type checking, 15 tests, Next.js p
 ## Rendering lifecycle
 
 Low quality retains up to 25 tiles. Quiescent menus stop redrawing, hidden tabs suspend audio and simulation, and WebGL loss cancels in-flight travel. The restored renderer redraws the saved pose before enabling resume. Type checks, 16 unit tests, production build and the existing three browser journeys passed. The new context-loss test passed after narrowing its alert query to exclude the Next.js announcer.
+
+## Elevated rail and recovery
+
+Both Future Civilization stations now support instant lifts, walking along the platform, timed boarding, first-person rides, arrival, fast-forward and reload aboard. See [boarding](views/platform.jpg) and [carriage](views/car.jpg). The train position follows the same schedule as the exterior model. Low quality limits streaming to 25 cells. Idle menus stop drawing, hidden tabs suspend audio and a restored graphics context returns to a paused visit.
+
+TypeScript, 19 Vitest checks, the Next.js production build, standalone packaging and five production Chromium scenarios passed. The standalone file served over HTTP passed the rail scenario as well. The extended routes are accelerated collision checks. Physical phone, hardware frame timing, listening and sustained memory checks remain open.

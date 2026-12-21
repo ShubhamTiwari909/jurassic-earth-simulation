@@ -7,7 +7,7 @@ All scene geometry, image maps, shader effects, sounds, icon and interface are o
 | ground.ts, geo.ts | Height fields and 512² RGBA tile maps | Interpretive terrain |
 | earth.ts, sky.ts | Procedural leaf atlas, rocks, water, spray and 256² cloud noise | Repeated plant families and stylized cascades |
 | herd.ts | Four deforming sauropods, 256² skin | Placeholder anatomy and poses |
-| city.ts, architecture.ts, facade.ts, transit.ts | Glasshouse, towers, vegetation, rail cars, people, library furnishings and canvas signs | Simulated reflections and interior depth, modeled library and placeholder figures |
+| city.ts, architecture.ts, facade.ts, transit.ts | Glasshouse, towers, vegetation, rail cars with seats and poles, platform rails, people, library furnishings and canvas signs | Simulated reflections and interior depth, modeled library and placeholder figures |
 | audio.ts | Six-second noise buffer and oscillators | Synthetic ambience |
 
 Three.js 0.180.0 from npm is MIT licensed. Its license is included in the standalone HTML and in THIRD_PARTY_NOTICES.txt. Tool dependencies and integrity hashes are pinned in package-lock.json. Future models need source, author, redistribution terms, attribution, units, polygon and texture budgets here before inclusion. Screenshots under views are direct Chromium renders.

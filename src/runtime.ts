@@ -138,6 +138,7 @@ export function runtime(id: Id) {
     },
     land(p: Pose, low = false) {
       stream(p.x, p.z, low);
+      if (p.deck !== undefined) return;
       for (let r = 0; r < 14; r++)
         for (let a = 0; a < 12; a++) {
           const x = p.x + r * Math.cos(a * 0.524),

@@ -33,8 +33,8 @@ export function track(d: number) {
   return p;
 }
 const dwell = 12,
-  travel = 74,
-  period = dwell + travel;
+  travel = 74;
+export const period = dwell + travel;
 export function schedule(t: number) {
   const segment = Math.floor(t / period) % 2,
     local = t % period;
@@ -286,6 +286,11 @@ export function create(scene: Scene): World {
       add(fixed, dark, x + d, 6.6, fascia, 0.09, 3.45, 0.09);
     add(fixed, dark, x, 4.5, fascia, 6.6, 1, 0.24);
     signBoard(x, fascia, sign);
+    for (const end of [-1, 1]) {
+      add(fixed, dark, x + end * 19.4, 10.5, platform, 0.1, 0.11, 5.8);
+      for (let n = -2; n <= 2; n++)
+        add(fixed, dark, x + end * 19.4, 9.95, platform + n, 0.09, 1.1, 0.09);
+    }
     for (const offset of [-14, 14]) {
       const cx = x + offset;
       add(fixed, dark, cx, 4.35, platform, 3, 8.7, 3);
@@ -521,7 +526,17 @@ export function create(scene: Scene): World {
           car(sky, sign * 5.22, 10, 0, 0.06, 0.1, 2.65);
           for (const side of [-1, 1]) {
             car(concrete, sign * 3, 9.85, side * 1.45, 4.1, 0.9, 0.1);
-            car(0x183748, sign * 3, 11.1, side * 1.45, 4.1, 1.6, 0.12);
+            if (offset !== 0)
+              car(0x183748, sign * 3, 11.1, side * 1.45, 4.1, 1.6, 0.12);
+            else {
+              // The centre car has open sightlines between frame members.
+              car(dark, sign * 3, 11.72, side * 1.45, 4.1, 0.22, 0.12);
+              car(0xfff0c9, sign * 3, 11.77, side * 0.99, 3.94, 0.055, 0.11);
+              car(0x167975, sign * 3, 9.83, side * 1.03, 3.56, 0.18, 0.54);
+              car(dark, sign * 3, 9.58, side * 1.03, 3.48, 0.35, 0.44);
+              car(gold, sign * 1.2, 10.6, side * 0.95, 0.05, 2.43, 0.05);
+              car(dark, sign * 4.4, 11.14, side * 1.44, 0.09, 1.6, 0.14);
+            }
             car(sky, sign * 3, 10.35, side * 1.525, 4.1, 0.08, 0.06);
             for (const pane of [2.33, 3.66])
               car(

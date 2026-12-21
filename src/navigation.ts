@@ -1,3 +1,4 @@
+import { validDeck, type Deck } from "./journey";
 import { height, river } from "./geo";
 import type { Id, Block } from "./types";
 export const worlds = {
@@ -28,6 +29,7 @@ export const worlds = {
       "Civic gardens": [-700, 650],
       "City library": [33, -12],
       "Reading room": [33, -24],
+      "North Terminal": [500, -611],
     },
   },
 } as const;
@@ -36,7 +38,7 @@ export function cell(id: Id, x: number) {
   return Math.min(end - 1, Math.max(-end, Math.floor(x / 100)));
 }
 export const initial = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0 });
-export type Pose = ReturnType<typeof initial>;
+export type Pose = ReturnType<typeof initial> & { deck?: Deck };
 export function restore(id: Id, data: string | null): Pose {
   try {
     const { version, p } = JSON.parse(data || "{}");
@@ -47,6 +49,7 @@ export function restore(id: Id, data: string | null): Pose {
       p.time >= 0 &&
       p.time < 1e9 &&
       safe(id, p.x, p.z, []) &&
+      (p.deck === undefined || (id === "city" && validDeck(p))) &&
       Math.hypot(p.x, p.z + 32) > 3
     )
       return p;

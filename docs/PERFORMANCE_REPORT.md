@@ -24,3 +24,7 @@ Sampled production Next.js on port 3000 via SAMPLES=22 node scripts/profile.mjs.
 | Earth | 1880 | 567 | 583 | 101 | 318288 |
 
 Software rendering still misses the targets, and these results cannot establish phone or GPU speed. A separate production 20-round-trip run took 1.5 minutes using controlled frame stepping. Every city arrival showed 13 rendered geometries and 2 textures. Jurassic arrivals showed 23 and 5 respectively. This is a resource-count check, not a heap or VRAM measurement. The final clean build repeated a single round trip and separately exercised failure recovery. Touch tests emulated 390 × 844 and 844 × 390 in Chromium.
+
+## Extended navigation checks
+
+Vitest walked the River bend to Floodplain route in both directions in 2.30 seconds and a 3 km city avenue route in 0.46 seconds. Each step covers at most 0.025 m. The city route represents 33 minutes and 20 seconds at 1.5 m/s. Both stayed within 49 streamed cells. These accelerated checks exercise world generation and walking collisions. They do not measure GPU performance or long-term memory retention. Low quality now uses up to 25 cells per world. The browser suite also checks idle rendering and simulated WebGL context loss.
