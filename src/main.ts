@@ -1,3 +1,4 @@
+import { railAction, regionalTrain, lines } from "./regional";
 import { expressStops } from "./metro";
 import { altitude, moveLookout, lookoutAction } from "./lookout";
 import { cameraDistance, models } from "./driving";
@@ -147,6 +148,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   function draw() {
     const time = p.time + (started ? 0 : preview);
     env.update(time, p.x, p.z, low, p.delays, p.meal, altitude(p.express));
+    if (p.rail !== undefined) y = lines[p.rail].y;
     if (p.express) y = altitude(p.express);
     camera.position.set(
       p.x,
@@ -285,6 +287,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   }
   function cityAction() {
     if (p.express) return lookoutAction(p);
+    const regional = railAction(p);
+    if (regional) return regional;
     return (
       lookoutAction(p) ??
       env.physics?.interior?.action(p) ??
@@ -349,6 +353,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       id !== "city" ||
       !!env?.physics?.interior ||
       !!p.express ||
+      p.rail !== undefined ||
       p.deck === "train";
     const driving = p.vehicle !== undefined;
     gauge.hidden = !playing || !driving;
@@ -506,6 +511,14 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       if (!p.express) env.physics?.reset(p, env.blocks);
       return;
     }
+    if (p.rail !== undefined) {
+      const q = regionalTrain(p.rail, p.time);
+      p.x = q.x;
+      p.z = q.z;
+      y = lines[p.rail].y;
+      speed = 0;
+      return;
+    }
     if (p.deck === "train") {
       moveDeck(p, 0, 0, dt);
       speed = 0;
@@ -581,6 +594,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
               ((Math.round((p.yaw * 4) / Math.PI) % 8) + 8) % 8
             ] +
             " · Lift on north edge";
+      if (p.rail !== undefined) {
+        const t = regionalTrain(p.rail, p.time);
+        msg.textContent =
+          lines[p.rail].name + " · Next stop " + (t.from + t.dir + 1);
+      }
       if (p.deck === 0 || p.deck === 1)
         msg.textContent =
           Math.abs(p.x - (p.deck === 0 ? 0 : 500)) >= 9

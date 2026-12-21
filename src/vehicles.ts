@@ -1,3 +1,4 @@
+import { fleet, advanceFleet } from "./fleet";
 import { expressStops } from "./metro";
 import { venues } from "./venues";
 import * as T from "three";
@@ -197,15 +198,8 @@ export function motorPool(scene: T.Scene) {
   // Reuse the nearest visible vehicles instead of building hundreds of rigs.
   const cars: ReturnType<typeof build>[][] = models.map(() => []);
   const interiors = venues.map(({ x, z }) => ({ x, z, w: 21, d: 19.6 }));
-  const buses = Array.from({ length: 8 }, (_, i) => ({
-    mesh: build(4),
-    x: 118 - (i % 4) * 480,
-    z: i < 4 ? 103 : 197,
-    sign: i < 4 ? 1 : -1,
-    w: 10,
-    d: 2.6,
-  }));
-  for (const b of buses) scene.add(b.mesh.root);
+  const buses = fleet(),
+    busModels: ReturnType<typeof build>[] = [];
   const v = motion();
   let active: number | undefined;
   let parking: Block[] = [];
@@ -299,20 +293,7 @@ export function motorPool(scene: T.Scene) {
   ) {
     if (Math.abs(p.x - anchorX) > 25 || Math.abs(p.z - anchorZ) > 25)
       park(p.x, p.z);
-    for (const b of buses) {
-      const dx = b.sign * dt * 10;
-      const occupied = (q: { x: number; z: number }) =>
-        Math.abs(q.z - b.z) < 3 &&
-        Math.abs(q.x - b.x) < 9 &&
-        (q.x - b.x) * b.sign > 0;
-      if (
-        !occupied(p) &&
-        !parking.some(occupied) &&
-        !buses.some((q) => q !== b && occupied(q))
-      )
-        b.x += dx;
-      if (b.x * b.sign > 1007) b.x = -1007 * b.sign;
-    }
+    advanceFleet(buses, p, dt, parking);
     if (p.vehicle === undefined) return;
     const nearest = blocks.filter(
       (b) =>
@@ -355,13 +336,27 @@ export function motorPool(scene: T.Scene) {
         w.rotation.x = driving ? v.spin : 0;
       });
     }
+    let count = 0;
     for (const b of buses) {
-      const root = b.mesh.root;
-      root.visible = Math.hypot(b.x - x, b.z - z) < 245;
+      if (Math.hypot(b.x - x, b.z - z) > 260) continue;
+      if (count === busModels.length) {
+        const rig = build(4);
+        scene.add(rig.root);
+        busModels.push(rig);
+      }
+      const { root, wheels } = busModels[count++];
+      root.visible = true;
       root.position.set(b.x, 0, b.z);
-      root.rotation.y = (-b.sign * Math.PI) / 2;
-      for (const w of b.mesh.wheels) w.rotation.x = (-b.x * b.sign) / 0.52;
+      root.rotation.y = b.vertical
+        ? b.sign > 0
+          ? Math.PI
+          : 0
+        : (-b.sign * Math.PI) / 2;
+      for (const w of wheels)
+        w.rotation.x = (-(b.vertical ? b.z : b.x) * b.sign) / 0.52;
     }
+    for (let j = count; j < busModels.length; j++)
+      busModels[j].root.visible = false;
   }
   return {
     v,
@@ -384,7 +379,7 @@ export function motorPool(scene: T.Scene) {
       }
     },
     dispose() {
-      for (const { root } of [...cars.flat(), ...buses.map((b) => b.mesh)]) {
+      for (const { root } of [...cars.flat(), ...busModels]) {
         root.removeFromParent();
         root.traverse((m) => {
           if (m instanceof T.Mesh) {

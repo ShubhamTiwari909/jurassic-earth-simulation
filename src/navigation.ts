@@ -1,3 +1,4 @@
+import { regionalPlaces, validRail } from "./regional";
 import { cityBounds, expressPlaces } from "./metro";
 import type { VisitState } from "./visits";
 import { validExpress, type Express } from "./lookout";
@@ -39,6 +40,7 @@ export const worlds = {
       "Skyline Tower": [133, 118],
       ...garages,
       ...expressPlaces,
+      ...regionalPlaces,
       "Residential terraces": [-600, -600],
       "Energy waterfront": [700, 650],
       "Civic gardens": [-700, 650],
@@ -60,6 +62,7 @@ export function cell(id: Id, x: number, axis: "x" | "z" = "x") {
 export const initial = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0 });
 export type Pose = ReturnType<typeof initial> & {
   deck?: Deck;
+  rail?: number;
   elevation?: number;
   streetY?: number;
   lift?: LiftState;
@@ -80,6 +83,7 @@ export function restore(id: Id, data: string | null): Pose {
       Math.abs(p.pitch) <= 1.5 &&
       p.time >= 0 &&
       p.time < 1e9 &&
+      (p.rail === undefined || (id === "city" && validRail(p))) &&
       (p.express === undefined || (id === "city" && validExpress(p))) &&
       (p.vehicleBay === undefined ||
         (Number.isInteger(p.vehicleBay) &&

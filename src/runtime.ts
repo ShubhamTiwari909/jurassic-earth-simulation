@@ -1,3 +1,4 @@
+import { regional } from "./regional";
 import { towerX, carZ, roof } from "./lookout";
 import { motorPool } from "./vehicles";
 import { CityPhysics } from "./physics";
@@ -24,7 +25,7 @@ export function runtime(id: Id) {
     land,
     ...(id === "earth"
       ? [forest(scene), herd(scene)]
-      : [city(scene), transit(scene, physics)]),
+      : [city(scene), transit(scene, physics), regional(scene)]),
   ];
   const platform = motors
     ? new T.Mesh(
@@ -173,7 +174,12 @@ export function runtime(id: Id) {
     land(p: Pose, low = false) {
       motors?.sync(p);
       stream(p.x, p.z, low);
-      if (p.express || p.deck !== undefined || p.elevation !== undefined)
+      if (
+        p.rail !== undefined ||
+        p.express ||
+        p.deck !== undefined ||
+        p.elevation !== undefined
+      )
         return physics?.reset(p, obstacles());
       for (let r = 0; r < 14; r++)
         for (let a = 0; a < 12; a++) {
