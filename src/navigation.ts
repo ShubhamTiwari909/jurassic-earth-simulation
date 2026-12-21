@@ -49,6 +49,7 @@ export const initial = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0 });
 export type Pose = ReturnType<typeof initial> & {
   deck?: Deck;
   elevation?: number;
+  streetY?: number;
   items?: Items;
   delays?: number[];
 };
@@ -68,6 +69,13 @@ export function restore(id: Id, data: string | null): Pose {
           p.delays.every(
             (v: number) => Number.isFinite(v) && v >= 0 && v <= p.time,
           ))) &&
+      (p.streetY === undefined ||
+        (id === "city" &&
+          p.deck === undefined &&
+          p.elevation === undefined &&
+          Number.isFinite(p.streetY) &&
+          p.streetY >= 0 &&
+          p.streetY < 4)) &&
       (p.elevation === undefined ||
         (id === "city" &&
           p.deck === undefined &&
@@ -81,13 +89,18 @@ export function restore(id: Id, data: string | null): Pose {
   } catch {}
   return initial();
 }
-export function safe(id: Id, x: number, z: number, blocks: Block[]) {
+export function safe(id: Id, x: number, z: number, blocks: Block[], feet = 0) {
   if (
     Math.max(Math.abs(x), Math.abs(z)) > worlds[id].extent - 0.36 ||
     (height(id, x, z) < 0.04 && id === "earth")
   )
     return false;
   for (const b of blocks) {
+    if (
+      (b.base ?? 0) > feet + 1.8 ||
+      (b.base ?? 0) + (b.h ?? 5.1) <= feet + 0.002
+    )
+      continue;
     const dx = Math.abs(x - b.x) - b.w / 2;
     if (dx >= 0.35) continue;
     const dz = Math.abs(z - b.z) - b.d / 2;

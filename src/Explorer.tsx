@@ -139,7 +139,8 @@ export default function Explorer() {
           ) : (
             <span>
               W A S D &nbsp; Move　 /　 Mouse or arrows &nbsp; Look　 /　 Shift
-              &nbsp; Brisk walk　 /　 Esc &nbsp; Menu
+              &nbsp; Brisk walk {id === "city" && " / Space · Jump "}　 /　 Esc
+              &nbsp; Menu
             </span>
           )}
           <button
@@ -171,6 +172,9 @@ export default function Explorer() {
       <div id="walk" aria-label="Walk" hidden={!playing || !touch}>
         <div />
       </div>
+      <button id="jump" hidden>
+        Jump
+      </button>
       <button id="ride" hidden />
       <output />
       <div id="veil" />

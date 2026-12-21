@@ -33,6 +33,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     veil = host.querySelector<HTMLElement>("#veil")!,
     clock = host.querySelector("aside span")!;
   const ride = host.querySelector<HTMLButtonElement>("#ride")!;
+  const jump = host.querySelector<HTMLButtonElement>("#jump")!;
   const params = new URLSearchParams(location.search);
   const touch =
     matchMedia("(any-pointer: coarse)").matches || navigator.maxTouchPoints > 0;
@@ -165,7 +166,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       env.land(p, low);
       y =
         p.deck === undefined
-          ? (p.elevation ?? height(id, p.x, p.z))
+          ? (p.elevation ?? p.streetY ?? height(id, p.x, p.z))
           : platformHeight;
       vy = speed = 0;
       release();
@@ -254,7 +255,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       p.pitch = 0;
       y =
         p.deck === undefined
-          ? (p.elevation ?? height(id, p.x, p.z))
+          ? (p.elevation ?? p.streetY ?? height(id, p.x, p.z))
           : platformHeight;
       speed = vy = 0;
       pause();
@@ -284,10 +285,20 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       playing && id === "city"
         ? (env?.physics?.interior?.action(p) ?? transitAction(p))
         : undefined;
+    jump.hidden =
+      !touch ||
+      !playing ||
+      id !== "city" ||
+      !!env?.physics?.interior ||
+      p.deck === "train";
     ride.hidden = !action;
     const label = action ? (touch ? "" : "E · ") + action.label : "";
     if (ride.textContent !== label) ride.textContent = label;
   }
+  function hop() {
+    if (playing && !busy && !lost) env.physics?.jump();
+  }
+  jump.addEventListener("click", hop, { signal });
   ride.addEventListener("click", interact, { signal });
   canvas.onclick = lock;
   let locked = false;
@@ -303,6 +314,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   window.addEventListener(
     "keydown",
     (e) => {
+      if (e.code === "Space" && playing) {
+        e.preventDefault();
+        if (!e.repeat) hop();
+        return;
+      }
       if (e.code === "KeyE" && !e.repeat) {
         interact();
         return;
@@ -389,18 +405,17 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     else move(id, p, dx, dz, env.blocks);
     speed = Math.hypot(p.x - x, p.z - z) / dt;
     phase += speed * dt * 4;
-    if (p.deck !== undefined) return;
-    if (p.elevation !== undefined) {
-      y = p.elevation;
-      vy = 0;
-      return;
-    }
-    vy -= 9.81 * dt;
-    y += vy * dt;
-    const floor = height(id, p.x, p.z);
-    if (y <= floor) {
-      y = floor;
-      vy = 0;
+    if (env.physics) {
+      y = p.elevation ?? env.physics.feet;
+      if (p.deck !== undefined || env.physics.interior) return;
+    } else {
+      vy -= 9.81 * dt;
+      y += vy * dt;
+      const floor = height(id, p.x, p.z);
+      if (y <= floor) {
+        y = floor;
+        vy = 0;
+      }
     }
     if (Math.abs(p.x) < 1.9 && Math.abs(p.z + 32) < 0.65) void cross();
   }
@@ -472,6 +487,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       lost,
       rendered,
       cells: env.cells,
+      feet: y,
       pedestrians: env.physics?.snapshot(),
       ...renderer.info.memory,
       calls: renderer.info.render.calls,

@@ -146,3 +146,49 @@ it("streams three kilometres of city walking with the live physics world", () =>
     env.dispose();
   }
 }, 20000);
+
+it("lands on a low seat, holds its height and falls after walking off", () => {
+  const { p, sim, advance } = visit({ x: 50, z: 50 }, [
+    { x: 52.5, z: 50, w: 3, d: 4, h: 0.58 },
+  ]);
+  sim.jump();
+  advance(3.8, 0, 16);
+  sim.jump(); // no air jump
+  advance(3.8, 0, 24);
+  advance(0, 0, 60);
+  expect(p.x).toBeGreaterThan(51.5);
+  expect(sim.feet).toBeCloseTo(0.58, 2);
+  expect(p.streetY).toBeCloseTo(0.58, 2);
+  sim.reset(p, [{ x: 52.5, z: 50, w: 3, d: 4, h: 0.58 }]);
+  advance(3.8, 0, 85);
+  expect(sim.feet).toBeCloseTo(0, 2);
+  expect(p.streetY).toBeUndefined();
+});
+it("stops the head under an overhang with a walkable gap below it", () => {
+  const blocks = [{ x: 50, z: 50, w: 4, d: 4, h: 0.1, base: 2.1 }];
+  const { sim, advance } = visit({ x: 50, z: 50 }, blocks);
+  expect(safe("city", 50, 50, blocks)).toBe(true);
+  sim.jump();
+  let high = 0;
+  for (let i = 0; i < 70; i++) {
+    advance(0, 0);
+    high = Math.max(high, sim.feet);
+  }
+  expect(high).toBeCloseTo(0.3, 1);
+  expect(sim.feet).toBeCloseTo(0, 2);
+});
+it.each([0, 1] as const)(
+  "jumps on station %i and lands on the raised deck",
+  (deck) => {
+    const { sim, advance } = visit({
+      deck,
+      x: deck ? 505 : 5,
+      z: deck ? -604 : -96,
+    });
+    sim.jump();
+    advance(0, 0, 23);
+    expect(sim.feet).toBeCloseTo(10.14, 1);
+    advance(0, 0, 45);
+    expect(sim.feet).toBeCloseTo(9.4, 2);
+  },
+);

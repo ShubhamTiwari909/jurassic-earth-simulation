@@ -287,7 +287,7 @@ export function create(
           side * 0.79,
         );
       }
-      blocks.push({ x: p.x, z: p.y, w: 1.3, d: 1.3 });
+      blocks.push({ x: p.x, z: p.y, w: 1.3, d: 1.3, h: 8 });
     }
   }
   for (const [x, z, sign] of [
@@ -433,7 +433,7 @@ export function create(
           0.15,
           0.23,
         );
-      blocks.push({ x: cx, z: platform, w: 3.1, d: 3.34 });
+      blocks.push({ x: cx, z: platform, w: 3.1, d: 3.34, h: 8.6 });
     }
   }
   const train = batch(240),

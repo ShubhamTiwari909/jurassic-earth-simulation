@@ -58,7 +58,14 @@ export type Put = (
   yaw?: number,
   roll?: number,
 ) => void;
-export type Block = (x: number, z: number, w: number, d: number) => void;
+export type Block = (
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  h?: number,
+  base?: number,
+) => void;
 type Lot = {
   x: number;
   z: number;
@@ -282,7 +289,7 @@ export function library(put: Put, block: Block) {
     kind = "box",
   ) {
     part(c, x, h / 2, z, w, h, d, kind);
-    block(X + x, Z + z, w, d);
+    block(X + x, Z + z, w, d, h);
   }
   const width = 26;
   // Limestone podium and projecting copper fascia.
@@ -374,7 +381,7 @@ export function library(put: Put, block: Block) {
     for (let j = 0; j < 6; j++)
       part(bronze, s * (1.84 + j * 2.08), 2.3, -9.34, 0.08, 4.6, 0.2);
     for (const z of [-5, 3]) {
-      block(X + s * 5, Z + z, 3.6, 1.32);
+      block(X + s * 5, Z + z, 3.6, 1.32, 0.85);
       for (const leg of [-1, 1]) {
         part(steel, s * 5 + leg * 1.42, 0.38, z, 0.12, 0.72, 1.05);
         part(0xdac29b, s * 5 + leg * 0.93, 0.846, z, 0.44, 0.035, 0.29);

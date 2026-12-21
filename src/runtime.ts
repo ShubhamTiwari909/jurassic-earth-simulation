@@ -149,7 +149,7 @@ export function runtime(id: Id) {
           const x = p.x + r * Math.cos(a * 0.524),
             z = p.z + r * Math.sin(a * 0.524);
           if (
-            safe(id, x, z, blocks) &&
+            safe(id, x, z, blocks, p.streetY) &&
             (id !== "earth" || clearOfHerd(p, x, z))
           ) {
             p.x = x;

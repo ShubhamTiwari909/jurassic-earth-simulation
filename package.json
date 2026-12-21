@@ -15,7 +15,6 @@
   "dependencies": {
     "cannon-es": "0.20.0",
     "next": "16.5.3",
-    "planck": "1.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.180.0",

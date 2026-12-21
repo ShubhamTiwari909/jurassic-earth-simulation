@@ -177,8 +177,15 @@ export function create(scene: T.Scene): World {
         dummy.updateMatrix();
         batches.get(kind)!.push([dummy.matrix.clone(), new T.Color(color)]);
       }
-      function block(x: number, z: number, w: number, d: number) {
-        blocks.push({ x, z, w, d });
+      function block(
+        x: number,
+        z: number,
+        w: number,
+        d: number,
+        h = 5.1,
+        base = 0,
+      ) {
+        blocks.push({ x, z, w, d, h, base });
       }
       function palm(x: number, y: number, z: number, h: number) {
         put("round", 0x765337, x, y + h / 2, z, h * 0.052, h, h * 0.052);
@@ -232,7 +239,8 @@ export function create(scene: T.Scene): World {
             // Linked tidal basins and radial photovoltaic shades.
             put("box", ceramic, x, 0.19, z, 32, 0.38, 34);
             put("box", 0x2195a3, x, 0.4, z, 31, 0.065, 33);
-            block(x, z, 32, 34);
+            block(x, z, 32, 34, 0.44);
+            block(x, z, 1.2, 1.2, 12);
             const height = 12 + rand() * 5;
             put("round", trim, x, height / 2, z, 1.2, height, 1.2);
             for (let j = 0; j < 18; j++) {
@@ -299,7 +307,8 @@ export function create(scene: T.Scene): World {
                 (abs(x - 33) < 16 && abs(z + 33) < 16)
               )
                 continue;
-              block(x, z, 3, 3);
+              block(x, z, 3, 3, 0.78);
+              block(x, z, 0.32, 0.32, 5);
               put("round", ceramic, x, 0.39, z, 3, 0.78, 3);
               put("plant", 0x7a9f30, x, 0.82, z, 3.1, 0.64, 3.1);
               palm(x, 0.75, z, 3 + rand() * 3);
@@ -309,7 +318,7 @@ export function create(scene: T.Scene): World {
           put("box", trim, cx + s * 42, 0.01, cz, 0.32, 0.02, 99);
           put("box", ceramic, cx + s * 36, 0.25, cz, 1, 0.5, 6);
           put("box", copper, cx + s * 36, 0.54, cz, 1, 0.09, 6);
-          block(cx + s * 36, cz, 1, 6);
+          block(cx + s * 36, cz, 1, 6, 0.585);
         }
       }
       if (conservatory) {
@@ -390,9 +399,11 @@ export function create(scene: T.Scene): World {
         }
         put("box", ceramic, a * 10, 0.15, b * 13.4, 8.9, 0.3, 16.3);
         put("box", 0x289c9b, a * 10, 0.31, b * 13.4, 8.45, 0.05, 15.85);
-        block(a * 10, b * 13.4, 8.9, 16.3);
+        block(a * 10, b * 13.4, 8.9, 16.3, 0.34);
         for (const z of [8.5, 14, 19]) {
           const x = a * (8.2 + rand() * 2);
+          block(x, b * z, 5, 4.6, 1.3);
+          block(x, b * z, 0.42, 0.42, 5);
           put("round", ceramic, x, 0.56, b * z, 5, 0.65, 4.6);
           put("round", copper, x, 0.75, b * z, 5.04, 0.11, 4.64);
           put("plant", 0x417438, x, 0.96, b * z, 4.94, 0.98, 4.58);

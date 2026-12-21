@@ -1,7 +1,8 @@
 import { Interior } from "./interior";
 import { building } from "./storey";
 import type { Scene } from "three";
-import { World, type Body, Circle, Box } from "planck";
+import * as C from "cannon-es";
+import { platformHeight } from "./journey";
 import { pedestrians, type Pedestrian } from "./transit";
 import { safe, type Pose } from "./navigation";
 import type { Block } from "./types";
@@ -11,10 +12,9 @@ const visitorRadius = 0.35,
   activeRange = 24;
 const visitorBit = 1,
   crowdBit = 2;
-type Agent = { body: Body; pose: Pedestrian };
+type Agent = { body: C.Body; pose: Pedestrian };
 
-// Streets and platforms map scene (X,Z) to Planck (X,Y) in meters.
-// Entering a west plaza building hands movement to a local 3D world.
+// Outdoor bodies use absolute city coordinates. Interiors have local origins.
 export class CityPhysics {
   interior?: Interior;
   constructor(private scene?: Scene) {}
@@ -22,44 +22,56 @@ export class CityPhysics {
     this.interior?.dispose();
     this.interior = undefined;
   }
-  private world = new World();
-  private visitor!: Body;
+  private world!: C.World;
+  private visitor!: C.Body;
   private agents = new Map<number, Agent>();
-  private fixtures: Body[] = [];
+  private fixtures: C.Body[] = [];
   private blocks: Block[] = [];
   private anchorX = Infinity;
   private anchorZ = Infinity;
   private time = -1;
   deck: Pose["deck"];
 
-  private circle(x: number, z: number, visitor = false) {
-    const radius = visitor ? visitorRadius : personRadius;
-    const body = this.world.createDynamicBody({
-      position: { x, y: z },
+  private grounded = true;
+  get feet() {
+    return this.visitor.position.y;
+  }
+  jump() {
+    if (!this.grounded || this.interior || this.deck === "train") return;
+    this.grounded = false;
+    this.visitor.velocity.y = 3.85;
+  }
+  private character(x: number, z: number, visitor = false) {
+    const r = visitor ? visitorRadius : personRadius;
+    const b = new C.Body({
+      mass: 72,
       fixedRotation: true,
-      bullet: visitor,
-      allowSleep: false,
+      linearDamping: 0,
+      position: new C.Vec3(x, this.deck === undefined ? 0 : platformHeight, z),
+      material: new C.Material({ friction: 0, restitution: 0 }),
+      collisionFilterGroup: visitor ? visitorBit : crowdBit,
     });
-    body.createFixture(new Circle(radius), {
-      density: 72 / (Math.PI * radius * radius),
-      friction: 0,
-      restitution: 0,
-      filterCategoryBits: visitor ? visitorBit : crowdBit,
-    });
-    return body;
+    for (const y of [r, 0.9, 1.8 - r])
+      b.addShape(new C.Sphere(r), new C.Vec3(0, y, 0));
+    this.world.addBody(b);
+    return b;
   }
   private wall(
     x: number,
     z: number,
     w: number,
     d: number,
+    h: number,
+    base = 0,
     mask = visitorBit | crowdBit,
   ) {
-    const body = this.world.createBody({ position: { x, y: z } });
-    body.createFixture(new Box(w / 2, d / 2), {
-      friction: 0,
-      filterMaskBits: mask,
+    const body = new C.Body({
+      shape: new C.Box(new C.Vec3(w / 2, h / 2, d / 2)),
+      position: new C.Vec3(x, base + h / 2, z),
+      collisionFilterGroup: 4,
+      collisionFilterMask: mask,
     });
+    this.world.addBody(body);
     this.fixtures.push(body);
   }
   // Rebuild the nearby broad phase only after streaming or a long walk.
@@ -69,43 +81,59 @@ export class CityPhysics {
       Math.hypot(p.x - this.anchorX, p.z - this.anchorZ) < 8
     )
       return;
-    for (const body of this.fixtures) this.world.destroyBody(body);
+    for (const body of this.fixtures) this.world.removeBody(body);
     this.fixtures = [];
     this.anchorX = p.x;
     this.anchorZ = p.z;
     this.blocks = blocks;
-    if (p.deck === undefined) {
-      for (const b of blocks)
-        if (
-          Math.abs(p.x - b.x) < 36 + b.w / 2 &&
-          Math.abs(p.z - b.z) < 36 + b.d / 2
-        )
-          this.wall(b.x, b.z, b.w, b.d);
-    } else if (p.deck !== "train") {
-      const x = p.deck ? 500 : 0,
-        z = p.deck ? -604.6 : -95.4;
+
+    for (const b of blocks)
+      if (
+        Math.abs(p.x - b.x) < 36 + b.w / 2 &&
+        Math.abs(p.z - b.z) < 36 + b.d / 2
+      )
+        this.wall(b.x, b.z, b.w, b.d, b.h ?? 5.1, b.base);
+    for (const [x, z, sign] of [
+      [0, -95.4, 1],
+      [500, -604.6, -1],
+    ]) {
+      if (Math.abs(p.x - x) > 60 || Math.abs(p.z - z) > 40) continue;
+      this.wall(x, z, 39, 5.8, 0.8, platformHeight - 0.8);
+      // Temporary support for scheduled travelers crossing the train sill.
+      this.wall(x, z - sign * 4, 39, 2.8, 0.8, platformHeight - 0.8, crowdBit);
       for (const side of [-1, 1]) {
-        this.wall(x + side * 19.85, z, 1, 7);
-        // Travelers can cross the track-side line to board.
+        this.wall(x + side * 19.85, z, 1, 7, 1.32, platformHeight);
         this.wall(
           x,
           z + side * 3.15,
           40,
           1,
-          side === (p.deck ? 1 : -1) ? visitorBit : visitorBit | crowdBit,
+          1.32,
+          platformHeight,
+          side === -sign ? visitorBit : visitorBit | crowdBit,
         );
       }
     }
   }
   reset(p: Pose, blocks: Block[]) {
     this.dispose();
-    this.world = new World();
+    this.world = new C.World({ gravity: new C.Vec3(0, -9.81, 0) });
+    this.world.broadphase = new C.SAPBroadphase(this.world);
+    this.world.defaultContactMaterial.friction = 0;
+    const ground = new C.Body({
+      shape: new C.Plane(),
+      collisionFilterGroup: 4,
+      collisionFilterMask: 3,
+    });
+    ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+    this.world.addBody(ground);
+    this.grounded = true;
     this.agents.clear();
     this.fixtures = [];
     this.anchorX = Infinity;
     this.deck = p.deck;
     this.time = p.time;
-    this.visitor = this.circle(p.x, p.z, true);
+    this.visitor = this.character(p.x, p.z, true);
     if (p.deck === "train") return;
     const center = p.deck === undefined ? building(p.x, p.z) : undefined;
     if (center !== undefined) {
@@ -113,12 +141,16 @@ export class CityPhysics {
       return;
     }
     delete p.elevation;
+    if (p.streetY !== undefined && p.deck === undefined) {
+      this.visitor.position.y = p.streetY;
+      this.grounded = false;
+    } else delete p.streetY;
     this.scenery(p, blocks);
     this.sync(p);
   }
   stop() {
     this.interior?.stop();
-    if (this.visitor) this.visitor.setLinearVelocity({ x: 0, y: 0 });
+    if (this.visitor) this.visitor.velocity.x = this.visitor.velocity.z = 0;
   }
   pose(id: number, time: number) {
     if (this.time === time) return this.agents.get(id)?.pose;
@@ -146,7 +178,7 @@ export class CityPhysics {
       for (const { pose } of this.agents.values())
         if (Math.hypot(x - pose.x, z - pose.z) < 2 * personRadius + 0.02)
           clear = false;
-      if (clear) return { body: this.circle(x, z), pose: { ...goal, x, z } };
+      if (clear) return { body: this.character(x, z), pose: { ...goal, x, z } };
     }
   }
   private sync(p: Pose) {
@@ -155,7 +187,7 @@ export class CityPhysics {
     );
     for (const [id, a] of this.agents)
       if (!goals.some((g) => g.id === id)) {
-        this.world.destroyBody(a.body);
+        this.world.removeBody(a.body);
         this.agents.delete(id);
       }
     for (const g of goals)
@@ -177,17 +209,20 @@ export class CityPhysics {
     const goals = this.sync(p);
     // Approach desired velocity rather than snapping direction. Decelerate
     // faster on release and plant the feet when stopped, even in a crowd.
-    const v = this.visitor.getLinearVelocity();
+    const v = this.visitor.velocity;
     const ax = dx / dt - v.x,
-      az = dz / dt - v.y;
+      az = dz / dt - v.z;
     const amount = Math.min(
       1,
       ((dx || dz ? 14 : 20) * dt) / (Math.hypot(ax, az) || 1),
     );
     const vx = v.x + ax * amount,
-      vz = v.y + az * amount;
-    this.visitor.setType(Math.hypot(vx, vz) < 0.0001 ? "static" : "dynamic");
-    this.visitor.setLinearVelocity({ x: vx, y: vz });
+      vz = v.z + az * amount;
+
+    const planted =
+      Math.hypot(vx, vz) < 0.0001 && this.grounded && Math.abs(v.y) < 0.01;
+    this.visitor.type = planted ? C.Body.KINEMATIC : C.Body.DYNAMIC;
+    v.set(planted ? 0 : vx, planted ? 0 : v.y, planted ? 0 : vz);
     for (const g of goals) {
       const agent = this.agents.get(g.id);
       if (!agent) continue;
@@ -197,27 +232,39 @@ export class CityPhysics {
       // Track the scheduled route with a bounded correction. A person held
       // up by a contact walks back to the route instead of teleporting.
       const stationary = g.speed === 0 && Math.hypot(ex, ez) < 0.015;
-      body.setType(stationary ? "static" : "dynamic");
-      if (stationary) continue;
+      body.type = stationary ? C.Body.KINEMATIC : C.Body.DYNAMIC;
+      if (stationary) {
+        body.velocity.setZero();
+        continue;
+      }
       const ux = g.speed * Math.cos(g.yaw) + 3 * ex,
         uz = -g.speed * Math.sin(g.yaw) + 3 * ez;
       const k = Math.min(1, 1.95 / (Math.hypot(ux, uz) || 1));
-      body.setLinearVelocity({ x: ux * k, y: uz * k });
+      body.velocity.set(ux * k, body.velocity.y, uz * k);
     }
-    this.world.step(dt, 8, 6);
-    const pos = this.visitor.getPosition();
-    p.x = Math.max(-999.64, Math.min(999.64, pos.x));
-    p.z = Math.max(-999.64, Math.min(999.64, pos.y));
-    if (p.x !== pos.x || p.z !== pos.y)
-      this.visitor.setTransform({ x: p.x, y: p.z }, 0);
+
+    for (let i = 0; i < 2; i++) this.world.step(dt / 2);
+    const pos = this.visitor.position;
+    this.grounded =
+      planted ||
+      this.world.contacts.some(
+        (c) =>
+          (c.bi === this.visitor && c.ni.y < -0.65) ||
+          (c.bj === this.visitor && c.ni.y > 0.65),
+      );
+    p.x = pos.x = Math.max(-999.64, Math.min(999.64, pos.x));
+    p.z = pos.z = Math.max(-999.64, Math.min(999.64, pos.z));
+    if (p.deck === undefined && pos.y > 0.001) p.streetY = pos.y;
+    else delete p.streetY;
     if (p.deck === undefined && building(p.x, p.z) !== undefined) {
+      delete p.streetY;
       this.reset(p, blocks);
       return;
     }
     for (const { body, pose } of this.agents.values()) {
-      const q = body.getPosition(),
+      const q = body.position,
         mx = q.x - pose.x,
-        mz = q.y - pose.z;
+        mz = q.z - pose.z;
       const distance = Math.hypot(mx, mz);
       pose.speed = distance / dt;
       pose.phase += (distance * 2 * Math.PI) / 1.41;
@@ -229,7 +276,7 @@ export class CityPhysics {
         );
       }
       pose.x = q.x;
-      pose.z = q.y;
+      pose.z = q.z;
     }
   }
 }

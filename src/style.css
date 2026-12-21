@@ -354,3 +354,17 @@ canvas,
     font-size: 13px;
   }
 }
+
+#jump {
+  position: fixed;
+  z-index: 2;
+  bottom: max(95px, calc(env(safe-area-inset-bottom) + 66px));
+  right: 4vw;
+  padding: 14px 18px;
+  border: 1px solid #fff6;
+  border-radius: 32px;
+  background: #102321b8;
+  color: white;
+  font-size: 14px;
+  touch-action: none;
+}
