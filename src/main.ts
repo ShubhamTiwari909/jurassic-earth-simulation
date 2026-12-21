@@ -1,3 +1,4 @@
+import { expressStops } from "./metro";
 import { altitude, moveLookout, lookoutAction } from "./lookout";
 import { cameraDistance, models } from "./driving";
 import { level } from "./storey";
@@ -707,8 +708,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     },
     travel(name: string, x: number, z: number) {
       env.motors?.recall(name);
+      const express = expressStops.find((q) => q.name === name);
       const view =
         views[name] ??
+        (express ? [-0.18, express.yaw] : undefined) ??
         (models.some((m) => m.name === name) ? [-0.18, 0.74] : undefined);
       if (name === "Feeding bank") {
         const target = muzzle(0, p);

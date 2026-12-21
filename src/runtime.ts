@@ -90,7 +90,7 @@ export function runtime(id: Id) {
     // Low draws centers within 185 m. A third ring starts at 250 m.
     const radius = low ? 2 : 3;
     const i = cell(id, x),
-      j = cell(id, z),
+      j = cell(id, z, "z"),
       address = [i, j, radius].join();
     let dirty = false;
     if (address !== last) {
@@ -101,7 +101,11 @@ export function runtime(id: Id) {
         for (let b = j - radius; b <= j + radius; b++) {
           const X = a * 100 + 50,
             Z = b * 100 + 50;
-          if (Math.max(Math.abs(X), Math.abs(Z)) > worlds[id].extent) continue;
+          if (
+            Math.abs(X) > worlds[id].extent.x ||
+            Math.abs(Z) > worlds[id].extent.z
+          )
+            continue;
           const near = Math.max(Math.abs(a - i), Math.abs(b - j)) <= 1,
             key = [a, b].join();
           want.add(key);

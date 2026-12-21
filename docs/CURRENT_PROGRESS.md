@@ -152,3 +152,11 @@ Cars and bikes can leave roads on flat city ground. The city limits, pedestrian 
 
 ## Dead Streets sound and crowd expansion
 Waves start at 240 active pursuers and increase by 60 to 600 plus the red-armband pack. Local neighbor lists limit separation checks. A shared instanced mesh handles distant figures and full rigs are pooled near the player. The start and pause menus have a sound switch. Original Web Audio synthesis covers directional growls, ambience, pickups, hits, shots, injury and reinforcement warnings. No new downloads. Production build, four simulation tests and Chromium toggle, fire and pause checks passed. Inspected the opening street view. Listening quality and phone performance need device testing.
+
+## 80 km² streamed city
+
+The outer limits are now ±5,000 m east–west and ±4,000 m north–south. The city streams up to 25 local cells on Low or 49 on High with separate distant silhouettes. Four expressway starts offer cars and motorcycles, and outer districts add paired parking, parks and regional tower profiles. The old downtown coordinates and bay indices remain intact. The original train loop and bus routes stay downtown. The new scenery uses original procedural geometry with existing materials and dependencies.
+
+Inspected the east and west express stops and north motorcycle view. TypeScript, production and offline builds passed. Chromium covered cars, motorcycles, off-road travel, reloading beyond the old limits and the observation deck. The runtime route test sampled 9.9 km of the east–west expressway every 25 m. A separate Chromium Web Audio meter detected output during survival play and a suspended context on pause.
+
+All 125 tests passed cleanly with one Vitest worker after a parallel run reported a worker timeout.

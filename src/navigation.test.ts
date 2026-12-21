@@ -5,19 +5,20 @@ import { ground } from "./ground";
 import { Mesh } from "three";
 for (const id of ["earth", "city"] as const) {
   const w = worlds[id],
-    n = w.extent;
+    n = w.extent.x,
+    m = w.extent.z;
   it(id + " covers every address including the upper edge", () => {
     const cells = new Set();
     for (let x = -n; x <= n; x += 100)
-      for (let z = -n; z <= n; z += 100) {
+      for (let z = -m; z <= m; z += 100) {
         const a = cell(id, x),
-          b = cell(id, z);
+          b = cell(id, z, "z");
         expect(a).toBeLessThan(n / 100);
-        expect(b).toBeGreaterThanOrEqual(-n / 100);
+        expect(b).toBeGreaterThanOrEqual(-m / 100);
         cells.add(a + "," + b);
         expect(height(id, x, z)).toBe(height(id, x, z));
       }
-    expect(cells.size).toBe(id === "earth" ? 900 : 400);
+    expect(cells.size).toBe(id === "earth" ? 900 : 8000);
     expect(cell(id, -0.001)).toBe(-1);
     expect(worlds[w.exit].exit).toBe(id);
   });

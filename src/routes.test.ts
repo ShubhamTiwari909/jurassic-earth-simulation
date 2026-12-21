@@ -49,7 +49,7 @@ function walk(id: Id, start: Point, route: Point[]) {
       for (let i = 0; i < Math.ceil(length / step); i++) {
         env.stream(p.x, p.z);
         peak = Math.max(peak, env.cells);
-        visited.add([cell(id, p.x), cell(id, p.z)].join());
+        visited.add([cell(id, p.x), cell(id, p.z, "z")].join());
         // Refresh on every streaming change or after at most 3 m of travel.
         // A 4 m margin covers the full sweep including the 0.35 m radius.
         if (loaded !== env.blocks || refresh === 0) {
@@ -243,3 +243,21 @@ it("stops a long motion at glazing, passes the open doors and stops at furniture
     env.dispose();
   }
 });
+
+it("streams the ten-kilometre expressway without retaining the whole map", async () => {
+  const { obstructed } = await import("./driving");
+  const env = runtime("city");
+  try {
+    for (let x = -4950; x < 5000; x += 25) {
+      env.stream(x, 1603, true);
+      expect(env.cells).toBeLessThanOrEqual(25);
+      expect(obstructed({ x, z: 1603, yaw: -Math.PI / 2 }, 0, env.blocks)).toBe(
+        false,
+      );
+    }
+    expect(env.blocks.some((b) => b.x > 4900)).toBe(true);
+    expect(env.blocks.some((b) => b.x < -1000)).toBe(false);
+  } finally {
+    env.dispose();
+  }
+}, 30000);

@@ -1,8 +1,16 @@
+import { expressStops } from "./metro";
 import { venues } from "./venues";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { parts } from "./parts";
-import { bays, bounds, drive, models, motion } from "./driving";
+import {
+  firstExpressBay,
+  bays,
+  bounds,
+  drive,
+  models,
+  motion,
+} from "./driving";
 import { safe, type Pose } from "./navigation";
 import type { Block } from "./types";
 import { pedestrians } from "./transit";
@@ -366,7 +374,11 @@ export function motorPool(scene: T.Scene) {
     step,
     update,
     recall(name: string) {
-      const i = models.findIndex((m) => m.name === name);
+      const stop = expressStops.findIndex((q) => q.name === name);
+      const i =
+        stop < 0
+          ? models.findIndex((m) => m.name === name)
+          : firstExpressBay + stop;
       if (i >= 0) {
         locations[i] = { ...bays[i] };
       }

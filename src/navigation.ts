@@ -1,3 +1,4 @@
+import { cityBounds, expressPlaces } from "./metro";
 import type { VisitState } from "./visits";
 import { validExpress, type Express } from "./lookout";
 import { bays, garages, obstructed, models } from "./driving";
@@ -11,7 +12,7 @@ import type { Id, Block } from "./types";
 export const worlds = {
   earth: {
     name: "Jurassic Earth",
-    extent: 1500,
+    extent: { x: 1500, z: 1500 },
     exit: "city",
     places: {
       "River bend": [0, 0],
@@ -29,7 +30,7 @@ export const worlds = {
   },
   city: {
     name: "Future Civilization",
-    extent: 1000,
+    extent: cityBounds,
     exit: "earth",
     places: {
       Conservatory: [0, 0],
@@ -37,6 +38,7 @@ export const worlds = {
       "Transit exchange": [0, -89],
       "Skyline Tower": [133, 118],
       ...garages,
+      ...expressPlaces,
       "Residential terraces": [-600, -600],
       "Energy waterfront": [700, 650],
       "Civic gardens": [-700, 650],
@@ -51,8 +53,8 @@ export const worlds = {
     },
   },
 } as const;
-export function cell(id: Id, x: number) {
-  const end = worlds[id].extent / 100;
+export function cell(id: Id, x: number, axis: "x" | "z" = "x") {
+  const end = worlds[id].extent[axis] / 100;
   return Math.min(end - 1, Math.max(-end, Math.floor(x / 100)));
 }
 export const initial = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0 });
@@ -133,7 +135,8 @@ export function restore(id: Id, data: string | null): Pose {
 }
 export function safe(id: Id, x: number, z: number, blocks: Block[], feet = 0) {
   if (
-    Math.max(Math.abs(x), Math.abs(z)) > worlds[id].extent - 0.36 ||
+    Math.abs(x) > worlds[id].extent.x - 0.36 ||
+    Math.abs(z) > worlds[id].extent.z - 0.36 ||
     (height(id, x, z) < 0.04 && id === "earth")
   )
     return false;

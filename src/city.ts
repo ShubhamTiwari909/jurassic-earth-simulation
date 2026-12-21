@@ -1,3 +1,4 @@
+import { cityBounds, isExpress } from "./metro";
 import { spire, towerX, towerZ, roof } from "./lookout";
 import { highrise } from "./highrise";
 import { venues } from "./venues";
@@ -35,7 +36,27 @@ function layout(cx: number, cz: number) {
         hue: abs(cx + 600) === 50 && abs(cz + 600) === 50 ? 0.8 : rand(),
       });
     }
-  return { lots, rand };
+  const outer = Math.max(abs(cx), abs(cz)) > 1000;
+  const park = outer && rand() < 0.13;
+  if (outer)
+    for (const lot of lots) {
+      if (cx < -1000) {
+        lot.h = 19 + lot.h * 0.32;
+        lot.circular = false;
+        lot.hue = 0.84;
+      } else if (cx > 1000) {
+        lot.circular = true;
+        lot.hue = 0.18;
+        lot.h *= 1.18;
+      } else if (cz < 0) {
+        lot.h = 22 + lot.h * 0.48;
+        lot.hue = 0.51;
+      } else {
+        lot.h *= 1.27;
+        lot.circular = false;
+      }
+    }
+  return { lots, rand, park };
 }
 function bladeGeometry(compact = false) {
   const g = new T.PlaneGeometry(1, 1, compact ? 1 : 2, compact ? 3 : 8);
@@ -123,6 +144,8 @@ export function create(scene: T.Scene): World {
       new T.TorusKnotGeometry(0.56, 0.17, 128, 12),
       new T.MeshStandardMaterial({ roughness: 0.31, metalness: 0.32 }),
     ],
+    freeway: [new T.PlaneGeometry(), librarySign("EXPRESS   /   E — W")],
+    northway: [new T.PlaneGeometry(), librarySign("EXPRESS   /   N — S")],
     skylineSign: [new T.PlaneGeometry(), librarySign("SKYLINE   /   260 M")],
     sign: [new T.PlaneGeometry(), sign],
     round: [round, solid],
@@ -192,8 +215,22 @@ export function create(scene: T.Scene): World {
       if (!batches.has(kind)) batches.set(kind, []);
       batches.get(kind)!.push([dummy.matrix.clone(), new T.Color(color)]);
     }
-    // Water beyond the perimeter gives an elevated view a continuous horizon.
-    add("box", 0x337f9e, 0, -2, 0, 4600, 1, 4600);
+    // Distant silhouettes beyond downtown, limited by the sky dome.
+    for (let cx = -1850; cx <= 2050; cx += 100)
+      for (let cz = -1850; cz <= 2050; cz += 100) {
+        if (
+          (abs(cx) < 1000 && abs(cz) < 1000) ||
+          Math.hypot(cx - towerX, cz - towerZ) > 1910
+        )
+          continue;
+        const { lots, park } = layout(cx, cz);
+        if (park) {
+          add("box", 0x658450, cx, 0.1, cz, 70, 0.1, 70);
+          continue;
+        }
+        for (const l of lots)
+          add("wall", 0x547381, l.x, l.h / 2, l.z, l.w, l.h, l.d);
+      }
     for (let cx = -950; cx < 1000; cx += 100)
       for (let cz = -950; cz < 1000; cz += 100) {
         if (abs(cx - 150) <= 100 && abs(cz - 150) <= 100) continue;
@@ -304,8 +341,16 @@ export function create(scene: T.Scene): World {
       lastX = a;
       lastZ = b;
       let n = 0;
-      for (let i = -10; i < 10; i++)
-        for (let j = -10; j < 10; j++) {
+      for (
+        let i = Math.max(-cityBounds.x / 100, a - 7);
+        i <= Math.min(cityBounds.x / 100 - 1, a + 7);
+        i++
+      )
+        for (
+          let j = Math.max(-cityBounds.z / 100, b - 7);
+          j <= Math.min(cityBounds.z / 100 - 1, b + 7);
+          j++
+        ) {
           if (
             Math.max(abs(i - a), abs(j - b)) <= 3 ||
             Math.hypot(i - a, j - b) > 7
@@ -342,7 +387,7 @@ export function create(scene: T.Scene): World {
       const group = new T.Group(),
         blocks: Block[] = [];
       const batches = new Map<string, [T.Matrix4, T.Color][]>();
-      const { lots, rand } = layout(cx, cz);
+      const { lots, rand, park } = layout(cx, cz);
       function put(
         kind: string,
         color: number,
@@ -414,10 +459,56 @@ export function create(scene: T.Scene): World {
             vertical ? length : width,
           );
         }
-        stripe(0, 0, 15, 100, 0x505b62, vertical ? 0.013 : 0.015);
+        const express = isExpress(vertical, axis);
+        if (express) {
+          for (const side of [-1, 1]) {
+            stripe(side * 9.58, 0, 0.18, 98, 0xffc16e, 0.028);
+            for (let k = -4; k <= 4; k++)
+              stripe(side * 4.7, k * 10, 0.13, 5, 0xebede7, 0.029);
+          }
+          if ((along - 50) % 500 === 0) {
+            const x = vertical ? axis : along,
+              z = vertical ? along : axis;
+            for (const side of [-1, 1]) {
+              const px = x + (vertical ? side * 10.7 : 0),
+                pz = z + (vertical ? 0 : side * 10.7);
+              put("box", trim, px, 3.8, pz, 0.32, 7.6, 0.32);
+              block(px, pz, 0.32, 0.32, 7.6);
+              put(
+                vertical ? "northway" : "freeway",
+                0xffffff,
+                x + (vertical ? 0 : 0.25 * side),
+                6.6,
+                z + (vertical ? 0.25 * side : 0),
+                12,
+                1.65,
+                1,
+                vertical ? (side === 1 ? 0 : PI) : (side * PI) / 2,
+              );
+            }
+            put(
+              "box",
+              trim,
+              x,
+              7.5,
+              z,
+              vertical ? 22 : 0.4,
+              0.34,
+              vertical ? 0.4 : 22,
+            );
+          }
+        }
+        stripe(
+          0,
+          0,
+          express ? 20 : 15,
+          100,
+          0x505b62,
+          vertical ? 0.013 : 0.015,
+        );
         for (const side of [-1, 1]) {
-          stripe(side * 7.12, 0, 0.12, 84, 0xd3e0d9, 0.027);
-          if (near)
+          if (!express) stripe(side * 7.12, 0, 0.12, 84, 0xd3e0d9, 0.027);
+          if (near && !express)
             for (let j = -3; j <= 3; j++)
               stripe(j * 1.81, side * 40, 1.05, 3.7, 0xb1b9b8, 0.029);
         }
@@ -425,88 +516,101 @@ export function create(scene: T.Scene): World {
           stripe(0, j * 8, 0.14, 3.5, 0xf5c86f, 0.027);
       }
       const conservatory = abs(cx) === 50 && abs(cz) === 50;
-      for (const lot of lots) {
-        const { x, z } = lot;
-        if (x === towerX && z === towerZ) {
-          spire(put, block);
-          continue;
-        }
-        if (x === 33 && z === -33) {
-          library(put, block);
-          continue;
-        }
-        const venue = venues.find((v) => v.x === x && v.z === z);
-        if (venue) {
-          if ("floors" in venue)
-            highrise(venue, near, put, (x, y, z, w, h, d) => {
-              if (y - h / 2 < 2.8 && y + h / 2 > 0.1)
-                block(venue.x + x, venue.z + z, w, d, h, y - h / 2);
-            });
-          else publicTower(venue, near, put, block);
-          continue;
-        }
-        if (conservatory && abs(z) < 40) continue;
-        if (cz === 650 && abs(abs(x) - 700) < 38) {
-          if (x > 0) {
-            // Linked tidal basins and radial photovoltaic shades.
-            put("box", ceramic, x, 0.19, z, 32, 0.38, 34);
-            put("box", 0x2195a3, x, 0.4, z, 31, 0.065, 33);
-            block(x, z, 32, 34, 0.44);
-            block(x, z, 1.2, 1.2, 12);
-            const height = 12 + rand() * 5;
-            put("round", trim, x, height / 2, z, 1.2, height, 1.2);
-            for (let j = 0; j < 18; j++) {
-              const r = (PI * j) / 9,
-                roll = 0.16 + 0.19 * cos(3 * r);
-              const px = x + 7 * cos(r),
-                pz = z - 7 * sin(r);
-              put("box", ceramic, px, height, pz, 13.5, 0.42, 2.45, r, roll);
-              put(
-                "box",
-                0x256e92,
-                px,
-                height + 0.25,
-                pz,
-                13.2,
-                0.15,
-                2.35,
-                r,
-                roll,
-              );
-              put(
-                "light",
-                cyan,
-                px,
-                height - 0.23,
-                pz,
-                13.2,
-                0.06,
-                0.09,
-                r,
-                roll,
-              );
-            }
-          } else {
-            // Open garden pavilions with circular roof lanterns.
-            put("round", ceramic, x, 9, z, 29, 0.7, 29);
-            put("round", trim, x, 8.55, z, 27, 0.3, 27);
-            put("round", copper, x, 8.3, z, 22, 0.2, 22);
-            put("round", ceramic, x, 8.16, z, 21, 0.17, 21);
-            for (let j = 0; j < 8; j++) {
-              const r = (PI * (j + 0.5)) / 4,
-                px = x + 10 * cos(r),
-                pz = z + 10 * sin(r);
-              put("round", ceramic, px, 4, pz, 0.75, 8.3, 0.75);
-              put("round", trim, px, 0.4, pz, 4, 0.8, 4);
-              put("plant", 0x438042, px, 1, pz, 4, 1.85, 4);
-              block(px, pz, 4, 4);
-              if (near) palm(px + cos(r), 1, pz + sin(r), 4 + 1.4 * rand());
-            }
+      if (park) {
+        for (const { x, z } of lots) {
+          put("box", 0x739756, x, 0.014, z, 29, 0.028, 29);
+          for (let k = 0; k < 5; k++) {
+            const px = x + rand() * 22 - 11,
+              pz = z + rand() * 22 - 11,
+              h = 4 + rand() * 5;
+            block(px, pz, 0.61, 0.61, h);
+            put("round", 0x665036, px, h / 2, pz, 0.61, h, 0.61);
+            put("plant", k % 2 ? 0x53804a : 0x859e41, px, h, pz, 6, 5, 6);
           }
-          continue;
         }
-        towerLot(lot, near, put, block);
-      }
+      } else
+        for (const lot of lots) {
+          const { x, z } = lot;
+          if (x === towerX && z === towerZ) {
+            spire(put, block);
+            continue;
+          }
+          if (x === 33 && z === -33) {
+            library(put, block);
+            continue;
+          }
+          const venue = venues.find((v) => v.x === x && v.z === z);
+          if (venue) {
+            if ("floors" in venue)
+              highrise(venue, near, put, (x, y, z, w, h, d) => {
+                if (y - h / 2 < 2.8 && y + h / 2 > 0.1)
+                  block(venue.x + x, venue.z + z, w, d, h, y - h / 2);
+              });
+            else publicTower(venue, near, put, block);
+            continue;
+          }
+          if (conservatory && abs(z) < 40) continue;
+          if (cz === 650 && abs(abs(x) - 700) < 38) {
+            if (x > 0) {
+              // Linked tidal basins and radial photovoltaic shades.
+              put("box", ceramic, x, 0.19, z, 32, 0.38, 34);
+              put("box", 0x2195a3, x, 0.4, z, 31, 0.065, 33);
+              block(x, z, 32, 34, 0.44);
+              block(x, z, 1.2, 1.2, 12);
+              const height = 12 + rand() * 5;
+              put("round", trim, x, height / 2, z, 1.2, height, 1.2);
+              for (let j = 0; j < 18; j++) {
+                const r = (PI * j) / 9,
+                  roll = 0.16 + 0.19 * cos(3 * r);
+                const px = x + 7 * cos(r),
+                  pz = z - 7 * sin(r);
+                put("box", ceramic, px, height, pz, 13.5, 0.42, 2.45, r, roll);
+                put(
+                  "box",
+                  0x256e92,
+                  px,
+                  height + 0.25,
+                  pz,
+                  13.2,
+                  0.15,
+                  2.35,
+                  r,
+                  roll,
+                );
+                put(
+                  "light",
+                  cyan,
+                  px,
+                  height - 0.23,
+                  pz,
+                  13.2,
+                  0.06,
+                  0.09,
+                  r,
+                  roll,
+                );
+              }
+            } else {
+              // Open garden pavilions with circular roof lanterns.
+              put("round", ceramic, x, 9, z, 29, 0.7, 29);
+              put("round", trim, x, 8.55, z, 27, 0.3, 27);
+              put("round", copper, x, 8.3, z, 22, 0.2, 22);
+              put("round", ceramic, x, 8.16, z, 21, 0.17, 21);
+              for (let j = 0; j < 8; j++) {
+                const r = (PI * (j + 0.5)) / 4,
+                  px = x + 10 * cos(r),
+                  pz = z + 10 * sin(r);
+                put("round", ceramic, px, 4, pz, 0.75, 8.3, 0.75);
+                put("round", trim, px, 0.4, pz, 4, 0.8, 4);
+                put("plant", 0x438042, px, 1, pz, 4, 1.85, 4);
+                block(px, pz, 4, 4);
+                if (near) palm(px + cos(r), 1, pz + sin(r), 4 + 1.4 * rand());
+              }
+            }
+            continue;
+          }
+          towerLot(lot, near, put, block);
+        }
       if (near) {
         for (const s of [-1, 1]) {
           for (const k of [-29, -11, 11, 29]) {

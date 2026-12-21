@@ -193,7 +193,7 @@ it.each([0, 1] as const)(
   },
 );
 
-it("supports a jump onto a generated bench in each of the 400 city cells", async () => {
+it("supports a jump onto a generated bench in each of the original 400 downtown cells", async () => {
   const { create } = await import("./city");
   const { Scene } = await import("three");
   const city = create(new Scene());

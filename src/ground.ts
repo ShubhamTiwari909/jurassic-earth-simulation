@@ -1,3 +1,4 @@
+import { cityBounds } from "./metro";
 import * as T from "three";
 import type { Id, World } from "./types";
 import { hash, noise, height, ramp, river } from "./geo";
@@ -152,13 +153,20 @@ export function ground(id: Id): World & { group: T.Group } {
     return mesh;
   }
   const group = new T.Group();
-  const horizon = patch(0, 0, city ? 2000 : 3000, city ? 1 : 240, true);
+  const horizon = patch(
+    0,
+    0,
+    city ? cityBounds.x * 2 : 3000,
+    city ? 1 : 240,
+    true,
+  );
+  if (city) horizon.scale.z = cityBounds.z / cityBounds.x;
   group.add(horizon);
   return {
     group,
     tile(x, z, near) {
       const group = new T.Group();
-      const mesh = patch(x, z, 100, city ? (near ? 80 : 12) : near ? 80 : 40);
+      const mesh = patch(x, z, 100, city ? 1 : near ? 80 : 40);
       group.add(mesh);
       return {
         group,

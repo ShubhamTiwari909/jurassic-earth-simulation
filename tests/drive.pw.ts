@@ -63,3 +63,39 @@ test("take the extra GT beside the conservatory across unmarked ground and reloa
     x: 19,
   });
 });
+test("drive and reload in the outer districts beyond the original map", async ({
+  page,
+}) => {
+  await page.goto("/?world=city&quality=low");
+  await page.locator("#go").click({ timeout: 60000 });
+  const info = () => page.evaluate(() => (window as any).diagnostics());
+  for (const [name, key, dir] of [
+    ["West express · GT", "x", 1],
+    ["North express · Volt", "z", 1],
+  ] as const) {
+    await page.keyboard.press("m");
+    await page.getByRole("button", { name, exact: true }).click();
+    const arrival = await info();
+    expect(arrival[key]).toBeLessThan(-3500);
+    await expect(page.locator("#ride")).toContainText("Drive");
+    await page.keyboard.press("e");
+    await page.keyboard.down("w");
+    await expect
+      .poll(async () => ((await info())[key] - arrival[key]) * dir, {
+        timeout: 40000,
+      })
+      .toBeGreaterThan(15);
+    await page.keyboard.up("w");
+    await page.keyboard.press("m");
+    const parked = await info();
+    expect(parked.cells).toBeLessThanOrEqual(25);
+    await page.reload();
+    await page.waitForFunction(() => !!(window as any).diagnostics);
+    expect(await info()).toMatchObject({
+      vehicle: parked.vehicle,
+      x: parked.x,
+      z: parked.z,
+    });
+    await page.locator("#go").click();
+  }
+});

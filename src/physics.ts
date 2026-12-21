@@ -1,3 +1,4 @@
+import { cityBounds } from "./metro";
 import { clear, rect, route, type Rect, type Point } from "./pathfinding";
 import { avoid } from "./walkways";
 import { nearby, visitsAt, Visitors } from "./visits";
@@ -383,8 +384,14 @@ export class CityPhysics {
           (c.bi === this.visitor && c.ni.y < -0.65) ||
           (c.bj === this.visitor && c.ni.y > 0.65),
       );
-    p.x = pos.x = Math.max(-999.64, Math.min(999.64, pos.x));
-    p.z = pos.z = Math.max(-999.64, Math.min(999.64, pos.z));
+    p.x = pos.x = Math.max(
+      -cityBounds.x + 0.36,
+      Math.min(cityBounds.x - 0.36, pos.x),
+    );
+    p.z = pos.z = Math.max(
+      -cityBounds.z + 0.36,
+      Math.min(cityBounds.z - 0.36, pos.z),
+    );
     if (p.deck === undefined && pos.y > 0.001) p.streetY = pos.y;
     else delete p.streetY;
     if (p.deck === undefined && building(p.x, p.z) !== undefined) {

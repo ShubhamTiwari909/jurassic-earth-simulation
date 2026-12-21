@@ -1,3 +1,4 @@
+import { cityBounds, expressStops, isExpress } from "./metro";
 import type { Block } from "./types";
 
 export const models = [
@@ -92,6 +93,21 @@ bays.push(
   { x: 19, z: -3, yaw: 0, model: 0 },
   { x: -19, z: -3, yaw: 0, model: 2 },
 );
+// Append new bays so old browser saves retain their indices.
+export const firstExpressBay = bays.length;
+for (const { x, z, yaw, model } of expressStops)
+  bays.push({ x, z, yaw, model });
+for (let z = -cityBounds.z + 200; z < cityBounds.z; z += 200) {
+  if (isExpress(false, z)) continue;
+  for (let x = -cityBounds.x + 50; x < cityBounds.x; x += 200) {
+    if (Math.abs(x) < 1000 && Math.abs(z) < 1000) continue;
+    const variant = Math.abs(Math.floor(x / 200) + z / 200) % 2;
+    bays.push(
+      { x: x - 5, z: z + 6, yaw: Math.PI / 2, model: variant },
+      { x: x + 5, z: z + 6, yaw: -Math.PI / 2, model: variant + 2 },
+    );
+  }
+}
 export function cameraDistance(p: Driver, back: number, blocks: Block[]) {
   const s = Math.sin(p.yaw),
     c = Math.cos(p.yaw);
@@ -119,8 +135,8 @@ export function obstructed(p: Driver, i: number, blocks: Block[]) {
     c = Math.cos(p.yaw);
   const broad = bounds(p, i);
   if (
-    Math.abs(p.x) + broad.w / 2 >= 999.7 ||
-    Math.abs(p.z) + broad.d / 2 >= 999.7
+    Math.abs(p.x) + broad.w / 2 >= cityBounds.x - 0.3 ||
+    Math.abs(p.z) + broad.d / 2 >= cityBounds.z - 0.3
   )
     return true;
   // Keep the pedestrian portal clear for arrivals and safe saves.

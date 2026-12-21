@@ -52,7 +52,7 @@ it.each(models)(
       v = motion();
     for (let j = 0; j < 180; j++) drive(p, i, v, 1, 0, false, 0, 1 / 60, []);
     expect(p.x).toBeGreaterThan(115);
-    expect(obstructed({ ...p, x: 999 }, i, [])).toBe(true);
+    expect(obstructed({ ...p, x: 4999 }, i, [])).toBe(true);
   },
 );
 it("keeps extra vehicles clear of generated city fixtures", async () => {

@@ -101,3 +101,7 @@ If time runs short, preserve both footprints, reliable walking, one polished loc
 ## Requested expansion
 
 Keep both exploration worlds and the arch routes intact. A separate third mode, Dead Streets, adds combat only in its own quarantine district. The requested follow-up work adds feeding and clearings, city driving and a panoramic lookout.
+
+## City expansion amendment
+
+The requested twentyfold increase supersedes the original 2 × 2 km city limit. The 10 × 8 km city has 8,000 streamable cells, keeping downtown at the original coordinates. Jurassic Earth remains 3 × 3 km. The survival district runs separately.

@@ -26,6 +26,12 @@ On touch devices, use the lower-left joystick to walk. Push it fully to hurry an
 
 Start at River bend or Conservatory and walk straight ahead about 32 m through the arch. Turn around at the other end to come back. For a shortcut, press M and choose Fern passage or Garden passage. The menu offers direct world selection and landmark jumps. River crossing is a shallow gravel ford. In Future Civilization, select City library and walk forward beneath the sign. The reading room is open at ground level.
 
+## City expressways and survival audio
+
+Future Civilization spans 10 km east to west and 8 km north to south. Open the travel menu and pick **West express · GT**, **East express · SUV**, **North express · Volt** or **South express · Cruiser**. Press E or tap Drive. The vehicle faces inward along a four-lane route. Intersections remain open. Parks, lower western blocks, eastern glass towers and the southern skyline surround the original downtown.
+
+Dead Streets starts with 240 zombies and adds 60 each wave up to 600, plus the tougher pack. The remaining count is shown beside kills. Toggle **Sound** on the start or pause menu. Headphones help locate nearby growls.
+
 ## New places and controls
 
 | Mode | Where to go | What to try |
