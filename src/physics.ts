@@ -1,3 +1,6 @@
+import { Interior } from "./interior";
+import { building } from "./storey";
+import type { Scene } from "three";
 import { World, type Body, Circle, Box } from "planck";
 import { pedestrians, type Pedestrian } from "./transit";
 import { safe, type Pose } from "./navigation";
@@ -10,9 +13,15 @@ const visitorBit = 1,
   crowdBit = 2;
 type Agent = { body: Body; pose: Pedestrian };
 
-// City walking takes place on horizontal surfaces. Map scene (X,Z) to
-// Planck (X,Y) in meters. Only the visitor's current floor has contacts.
+// Streets and platforms map scene (X,Z) to Planck (X,Y) in meters.
+// Entering a west plaza building hands movement to a local 3D world.
 export class CityPhysics {
+  interior?: Interior;
+  constructor(private scene?: Scene) {}
+  dispose() {
+    this.interior?.dispose();
+    this.interior = undefined;
+  }
   private world = new World();
   private visitor!: Body;
   private agents = new Map<number, Agent>();
@@ -89,6 +98,7 @@ export class CityPhysics {
     }
   }
   reset(p: Pose, blocks: Block[]) {
+    this.dispose();
     this.world = new World();
     this.agents.clear();
     this.fixtures = [];
@@ -97,10 +107,17 @@ export class CityPhysics {
     this.time = p.time;
     this.visitor = this.circle(p.x, p.z, true);
     if (p.deck === "train") return;
+    const center = p.deck === undefined ? building(p.x, p.z) : undefined;
+    if (center !== undefined) {
+      this.interior = new Interior(center, p, this.scene);
+      return;
+    }
+    delete p.elevation;
     this.scenery(p, blocks);
     this.sync(p);
   }
   stop() {
+    this.interior?.stop();
     if (this.visitor) this.visitor.setLinearVelocity({ x: 0, y: 0 });
   }
   pose(id: number, time: number) {
@@ -150,6 +167,11 @@ export class CityPhysics {
   }
   step(p: Pose, dx: number, dz: number, dt: number, blocks: Block[]) {
     if (p.deck === "train") return;
+    if (this.interior) {
+      this.interior.step(p, dx, dz, dt);
+      if (building(p.x, p.z) === undefined) this.reset(p, blocks);
+      return;
+    }
     this.scenery(p, blocks);
     this.time = p.time;
     const goals = this.sync(p);
@@ -188,6 +210,10 @@ export class CityPhysics {
     p.z = Math.max(-999.64, Math.min(999.64, pos.y));
     if (p.x !== pos.x || p.z !== pos.y)
       this.visitor.setTransform({ x: p.x, y: p.z }, 0);
+    if (p.deck === undefined && building(p.x, p.z) !== undefined) {
+      this.reset(p, blocks);
+      return;
+    }
     for (const { body, pose } of this.agents.values()) {
       const q = body.getPosition(),
         mx = q.x - pose.x,

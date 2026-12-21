@@ -1,3 +1,4 @@
+import { validHeight, validItems, type Items } from "./storey";
 import { clearOfHerd, herd } from "./wildlife";
 import { validDeck, type Deck } from "./journey";
 import { height, river } from "./geo";
@@ -35,6 +36,8 @@ export const worlds = {
       "North Terminal": [500, -611],
       "Sol Café": [-33, -12],
       "Tide Gallery": [-67, -12],
+      "Sol stairs": [-23.58, -24.8],
+      "Tide stairs": [-57.58, -24.8],
     },
   },
 } as const;
@@ -45,6 +48,8 @@ export function cell(id: Id, x: number) {
 export const initial = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0 });
 export type Pose = ReturnType<typeof initial> & {
   deck?: Deck;
+  elevation?: number;
+  items?: Items;
   delays?: number[];
 };
 export function restore(id: Id, data: string | null): Pose {
@@ -63,6 +68,11 @@ export function restore(id: Id, data: string | null): Pose {
           p.delays.every(
             (v: number) => Number.isFinite(v) && v >= 0 && v <= p.time,
           ))) &&
+      (p.elevation === undefined ||
+        (id === "city" &&
+          p.deck === undefined &&
+          validHeight(p.x, p.z, p.elevation))) &&
+      (p.items === undefined || (id === "city" && validItems(p.items))) &&
       safe(id, p.x, p.z, []) &&
       (p.deck === undefined || (id === "city" && validDeck(p))) &&
       Math.hypot(p.x, p.z + 32) > 3

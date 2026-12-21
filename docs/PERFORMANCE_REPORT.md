@@ -36,3 +36,16 @@ Chromium software WebGL, 1024 × 600 high detail, first static frames from the s
 ## City physics
 
 Vitest streamed 3 km of city streets using the live Planck.js world at a simulated 3.8 m/s. The test took 1.67 seconds and stayed within 49 cells. A separate 172-second simulated station cycle checked contact spacing, queue counts and a stationary camera. Neither is a real-time GPU benchmark. The standalone HTML with Planck and notices is 1,058,199 bytes. Software WebGL screenshots at 1024 × 600 recorded 38 draws and 245,474 triangles on the platform, and 57 draws and 301,338 triangles in the conservatory, before the full outer ring streamed in.
+
+## Walkable upper floors and pedestrian detail
+
+Standalone HTML served over HTTP, Chromium software WebGL, 1024 × 600, high detail. These are individual frames before all surrounding cells finished streaming. The counts depend on the viewpoint. Hardware frame rates and physical phone performance remain unmeasured.
+
+| View | Draw calls | Triangles |
+|---|---:|---:|
+| Foot of Sol stairs | 47 | 242,046 |
+| Sol Lounge | 58 | 238,266 |
+| Tide Studio | 61 | 277,200 |
+| Conservatory promenade | 61 | 365,658 |
+
+The standalone file including Cannon-es and license notices measures 1,156,702 bytes. One building at a time runs the interior physics simulation at 120 Hz. Extra pedestrian detail is limited to visitors within 16 m of the camera.

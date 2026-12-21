@@ -16,6 +16,8 @@ const views: Record<string, [number, number]> = {
   "City library": [0.27, 0],
   "Sol Café": [0.27, 0],
   "Tide Gallery": [0.27, 0],
+  "Sol stairs": [0.34, 0],
+  "Tide stairs": [0.34, 0],
   "Reading room": [0.15, 0],
   "North Terminal": [0, Math.PI],
   "Mist gorge": [0.16, -Math.PI / 2],
@@ -161,7 +163,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       id = i;
       p = target;
       env.land(p, low);
-      y = p.deck === undefined ? height(id, p.x, p.z) : platformHeight;
+      y =
+        p.deck === undefined
+          ? (p.elevation ?? height(id, p.x, p.z))
+          : platformHeight;
       vy = speed = 0;
       release();
       draw();
@@ -234,6 +239,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       ...initial(),
       time: destination.time,
       delays: destination.delays,
+      items: destination.items,
       z: -27,
       yaw: Math.PI,
     });
@@ -246,7 +252,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       p.z = -27;
       p.yaw = 0;
       p.pitch = 0;
-      y = p.deck === undefined ? height(id, p.x, p.z) : platformHeight;
+      y =
+        p.deck === undefined
+          ? (p.elevation ?? height(id, p.x, p.z))
+          : platformHeight;
       speed = vy = 0;
       pause();
       msg.textContent =
@@ -255,9 +264,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   }
   function interact() {
     if (!playing || busy || id !== "city" || lost) return;
-    const action = transitAction(p);
+    const action = env.physics?.interior?.action(p) ?? transitAction(p);
     if (!action) return;
     action.run();
+    if (env.physics?.interior) {
+      refreshRide();
+      return;
+    }
     release();
     y = p.deck === undefined ? 0 : platformHeight;
     vy = speed = 0;
@@ -267,7 +280,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     refreshRide();
   }
   function refreshRide() {
-    const action = playing && id === "city" ? transitAction(p) : undefined;
+    const action =
+      playing && id === "city"
+        ? (env?.physics?.interior?.action(p) ?? transitAction(p))
+        : undefined;
     ride.hidden = !action;
     const label = action ? (touch ? "" : "E · ") + action.label : "";
     if (ride.textContent !== label) ride.textContent = label;
@@ -374,6 +390,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     speed = Math.hypot(p.x - x, p.z - z) / dt;
     phase += speed * dt * 4;
     if (p.deck !== undefined) return;
+    if (p.elevation !== undefined) {
+      y = p.elevation;
+      vy = 0;
+      return;
+    }
     vy -= 9.81 * dt;
     y += vy * dt;
     const floor = height(id, p.x, p.z);
@@ -423,6 +444,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           Math.abs(p.x - (p.deck === 0 ? 0 : 500)) >= 9
             ? "Walk to the center to board"
             : "Walk to either end for the street lift";
+      const room = env.physics?.interior;
+      if (room && p.elevation !== undefined) {
+        if (p.elevation < 0.15 && p.z > -26 && Math.abs(p.x - room.center) < 3)
+          msg.textContent = "Upper floor · stairs on the right";
+        else if (p.elevation > 5 && p.x - room.center > 8 && p.z < -37)
+          msg.textContent = "Level 2 · turn left";
+      }
       const minutes = (480 + Math.floor(p.time * 1.2)) % 1440;
       clock.textContent =
         worlds[id].name +
@@ -518,6 +546,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           ...initial(),
           time: p.time,
           delays: p.delays,
+          items: p.items,
           x,
           z,
           pitch: view?.[0] ?? 0,
@@ -527,7 +556,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         play();
     },
     resetPosition() {
-      change(id, { ...initial(), time: p.time, delays: p.delays });
+      change(id, {
+        ...initial(),
+        time: p.time,
+        delays: p.delays,
+        items: p.items,
+      });
     },
     reset() {
       change(id, initial());

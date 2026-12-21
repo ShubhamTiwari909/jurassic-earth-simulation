@@ -74,6 +74,14 @@ export function create(scene: T.Scene): World {
     box: [box, solid],
     interior: [box, readingRoomMaterial()],
     lobby: [box, lobbyMaterial()],
+    lounge: [
+      new T.PlaneGeometry(),
+      librarySign("02    /    S O L    L O U N G E"),
+    ],
+    studio: [
+      new T.PlaneGeometry(),
+      librarySign("02    /    T I D E    S T U D I O"),
+    ],
     coffee: [new T.PlaneGeometry(), librarySign("S O L   /   C A F É")],
     gallery: [
       new T.PlaneGeometry(),

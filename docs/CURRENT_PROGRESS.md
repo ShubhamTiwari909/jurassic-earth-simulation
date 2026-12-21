@@ -69,3 +69,13 @@ Planck.js now resolves nearby body contacts in the [conservatory](views/walkers.
 The first café check found that the solver settled by about 1.4 nanometers during sustained input. The test now compares positions to seven decimal places and lets the visitor brake before turning. The platform scenario attempts to walk through a waiting traveler, measures the separation, reloads, boards and checks arrival at North Terminal.
 
 TypeScript, 34 Vitest checks, the production Next.js build, standalone packaging and all six production Chromium scenarios passed. The standalone file served over HTTP also passed the queue and train test. Physical mobile hardware remains unverified.
+
+## Two floors in the west plaza
+
+Take the [illuminated stairs](views/stairs.jpg) from Sol Café to [Sol Lounge](views/lounge.jpg), or climb from Tide Gallery to [Tide Studio](views/studio.jpg). Each flight rises 5.1 m over 30 steps. You can pause halfway up, reload and continue walking. During testing we adjusted the transition to the landing, moved a plinth out of the path and corrected the lounge floor shading.
+
+Cannon-es simulates the visitor and [loose objects](views/objects.jpg) inside these two buildings. Walk into the ball, [carry a crate](views/carrying.jpg) or drop an object down the stairs. Each tread supports objects. The visitor follows the slope of the staircase for a steady camera. Browser saves retain the floor and object positions and orientations. Leaving the building pauses the objects and releases anything held.
+
+[Nearby pedestrians](views/pedestrians.jpg) have more varied hairstyles, clothing and backpacks. Elbows bend as the arms swing and the body moves slightly at rest. The extra facial and clothing details appear within 16 m.
+
+TypeScript, all 42 Vitest checks, the Next.js production build and seven production Chromium scenarios passed. The standalone build served over HTTP also passed the new stair, reload and carrying scenario. Physical phones remain untested.

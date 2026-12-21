@@ -12,3 +12,5 @@ Cloud install and startup instructions were saved as an unpublished draft. A fre
 For the west plaza, walk into Sol Café and try to walk through the counter. At Tide Gallery check the planter and adjacent glass before using the open center bay. In Jurassic Earth watch the two river fliers from River watch, then visit Herd meadow. Check that waiting on a herd route delays the approaching animal. See tests/doors.pw.ts and src/wildlife.test.ts.
 
 For city contacts, walk along the conservatory pool edge and then use the lift at Transit exchange. Back diagonally left toward the waiting passenger before boarding starts. Verify the stop, reload and try walking around them. tests/train.pw.ts covers contact and reload. src/physics.test.ts covers both platforms, ground separation, braking, sliding, crowds and 3 km of streaming with Planck.
+
+Choose Sol stairs, walk forward and refresh midway. Finish the climb, turn left and enter the lounge. Try pushing a ball and picking up and dropping a crate with E or the on-screen control. Repeat at Tide stairs and return to street level. See tests/floors.pw.ts and src/interior.test.ts for the automated journeys.

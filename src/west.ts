@@ -1,3 +1,4 @@
+import { storey } from "./storey";
 import * as T from "three";
 import { towerLot, type Put, type Block } from "./architecture";
 
@@ -7,16 +8,17 @@ export function lobbyMaterial() {
   const m = new T.MeshStandardMaterial({ roughness: 0.53 });
   m.onBeforeCompile = (s) => {
     s.vertexShader =
-      "varying vec3 lobby;\n" +
+      "varying vec3 lobby; varying float cafeRoom;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
  lobby=(instanceMatrix*vec4(position,1.)).xyz;
- lobby.x+=lobby.x < -50. ? 67. : 33.;
+ cafeRoom=step(-50.,lobby.x);
+ lobby.x+=mix(67.,33.,cafeRoom);
  lobby.z+=33.;`,
       );
     s.fragmentShader =
-      "varying vec3 lobby;\n" +
+      "varying vec3 lobby; varying float cafeRoom;\n" +
       s.fragmentShader.replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -25,12 +27,19 @@ export function lobbyMaterial() {
  float beam=exp(-.29*dot(base,base));
  float wall=exp(-.75*(10.-p.y))*(.5+.5*cos(1.6*lobby.x));
  float light=.24+.72*beam+.52*wall;
- if(lobby.y<.035){
+ if(lobby.y<.035 || abs(lobby.y-5.1)<.001){
  vec2 uv=lobby.xz/1.2;
  vec2 edge=abs(fract(uv)-.5);
  vec2 seams=smoothstep(vec2(.49)-fwidth(uv)*.35,vec2(.5),edge);
  float speck=fract(sin(dot(floor(uv*310.),vec2(41.,29.)))*218.3);
  float contact=smoothstep(.56,1.67,length(base))*smoothstep(0.,1.1,min(11.-p.x,10.-p.y));
+ if(lobby.y>5.){
+   vec2 gap=vec2(abs(abs(lobby.x+1.)-4.8),mix(abs(p.y-3.),abs(lobby.z-2.5),cafeRoom));
+   vec2 footprintSize=mix(vec2(1.16),vec2(1.8,1.9),cafeRoom);
+   float footprint=length(max(gap-footprintSize,vec2(0.)));
+   contact=smoothstep(0.,.68,footprint)*smoothstep(0.,1.2,min(11.-p.x,10.-p.y));
+   light+=.18+.4*exp(-.27*dot(gap,gap));
+ }
  diffuseColor.rgb*=(.94+.12*speck-.22*max(seams.x,seams.y))*(.48+.52*contact);
  }
  totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.76,.52)*light;`,
@@ -132,11 +141,15 @@ export function westTower(X: number, near: boolean, put: Put, block: Block) {
       part("lobby", accent, x, 2.55, 10.4, 0.13, 5.1, 0.62, 0.32 * s);
     }
   }
-  if (!near) return;
+  if (!near) {
+    part("wall", 0x59747d, 0, 7, 0, 22, 4, 20);
+    return;
+  }
+  storey(cafe, part);
   part("lobby", charcoal, 0, 4.5, 10, 22, 1.2, 0.23);
   part("lobby", brass, 0, 3.86, 10, 22, 0.1, 0.26);
-  part("lobby", cafe ? walnut : cream, 0, 5, 0, 22, 0.18, 20);
-  for (let i = -21; i <= 21; i++)
+
+  for (let i = -21; i <= 16; i++)
     part(
       "lobby",
       cafe ? 0xad7451 : 0xbdb6a0,

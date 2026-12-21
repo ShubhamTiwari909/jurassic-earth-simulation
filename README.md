@@ -57,7 +57,9 @@ Read [current status](docs/CURRENT_PROGRESS.md), [limitations](docs/KNOWN_ISSUES
 
 ## West plaza
 
-Choose **Sol Café** or **Tide Gallery** in Future Civilization and walk straight through the central doorway. Both open onto the avenue west of the conservatory. The glazed bays beside the doors are solid. Only the ground floors are accessible.
+Choose **Sol Café** or **Tide Gallery** in Future Civilization and walk straight through the central doorway. Both open onto the avenue west of the conservatory. The glazed bays beside the doors are solid. Turn right just inside the doors and follow the illuminated stairs to **Sol Lounge** or **Tide Studio**. You can also choose **Sol stairs** or **Tide stairs** from the landmark menu. Walk forward to climb, turn left at the landing and use the same stairs to return.
+
+Each floor has a striped crate and a ball. Walk into them to push them or face one from about two meters away and press **E** or tap **Pick up**. Press the same control to drop it. The objects stay in the building. Refresh remembers your floor and the objects’ positions. Held objects are released on reload. **Reset position** keeps your arrangement. **Reset world** clears it.
 
 ## Watch the wildlife
 
@@ -67,4 +69,4 @@ In Jurassic Earth, choose **Herd meadow** for a broad view or **River watch** fo
 
 Walk beside the conservatory pools or use the lift at **Transit exchange**. Nearby people now have solid bodies. You can stop at a queue, slide around someone or wait for them to move. Pressing into a counter stops your stride. Leave a little room to brake when hurrying. Pedestrians on the elevated platform do not block people below.
 
-The city uses Planck.js 1.5.1 on the horizontal plane of the street or platform. Jurassic Earth retains its terrain and herd solver. Both run at 60 simulation steps per second. Reload restores your location and clock. Nearby people resume from their schedules with room for the visitor.
+The city uses Planck.js 1.5.1 on the horizontal plane of the street or platform. Jurassic Earth retains its terrain and herd solver. The west plaza interiors use Cannon-es 0.20.0 with two 3D physics steps per 60 Hz simulation tick. Reload restores your location and clock. Nearby people resume from their schedules with room for the visitor.

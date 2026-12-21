@@ -86,7 +86,7 @@ export function towerLot(
   const edge = circular ? "round" : "box",
     wall = circular ? "spire" : "wall";
   const levels = roof > 65 ? 3 : roof > 36 ? 2 : 1;
-  let base = 6;
+  let base = openBase ? 9.8 : 6;
   for (let i = 0; i < levels; i++) {
     const top =
       i === levels - 1
@@ -180,9 +180,14 @@ export function towerLot(
   // Recessed retail plinth with a deep projecting canopy and load-bearing piers.
   const W = w - 2,
     D = d - 2;
+  if (openBase) {
+    put(edge, stone, x, 9.46, z, w + 2, 0.72, d + 2);
+    put(edge, steel, x, 9.05, z, w + 1.6, 0.19, d + 1.6);
+    return;
+  }
   put(edge, stone, x, 5.72, z, w + 2, 0.64, d + 2);
   put(edge, steel, x, 5.25, z, w + 1.6, 0.3, d + 1.6);
-  if (openBase) return;
+
   put(wall, 0x435968, x, 2.55, z, W, 5.1, D);
   if (!near) return;
   if (circular) {
