@@ -198,3 +198,6 @@ B spends two scrap on a barricade. T spends three on a trap. Tested solid placem
 
 ### Add Sirens, Pouncers, Blisters and boss reinforcements
 Pink Sirens rally nearby attackers. Cyan Pouncers sprint. Lime Blisters burst at close range. Wounded bosses summon four Pouncers. Tested rally and burst.
+
+### Simulate predator pursuit and herd flight in Jurassic clearings
+Three local groups graze, scatter, regroup and repopulate. Predators rest after a catch. New original procedural rigs. Hunt test passed.

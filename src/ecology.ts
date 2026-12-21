@@ -1,0 +1,208 @@
+import * as T from "three";
+import { clearings, height } from "./geo";
+
+type Point = { x: number; z: number };
+const range = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+function approach(a: Point, b: Point, s: number) {
+  const d = range(a, b) || 1;
+  a.x += ((b.x - a.x) * s) / d;
+  a.z += ((b.z - a.z) * s) / d;
+}
+export function territory(x: number, z: number) {
+  const center = { x, z: z - 10 },
+    hunter = { x: x - 20, z: z - 12 };
+  const herd = Array.from({ length: 5 }, (_, i) => ({
+    x: x + i * 2 - 4,
+    z: z - 12 + Math.sin(i * 3) * 4,
+    hidden: 0,
+    flee: false,
+  }));
+  let rest = 0;
+  function step(t: number, dt: number) {
+    rest -= dt;
+    const prey = herd
+      .filter((q) => q.hidden <= 0)
+      .sort((a, b) => range(a, hunter) - range(b, hunter))[0];
+    if (rest <= 0 && prey) {
+      approach(hunter, prey, dt * 5.1);
+      if (range(hunter, prey) < 1.2) {
+        prey.hidden = 35;
+        rest = 15;
+      }
+    } else approach(hunter, { x: center.x - 16, z: center.z + 6 }, dt * 1.1);
+    herd.forEach((a, i) => {
+      if (a.hidden > 0) {
+        a.hidden -= dt;
+        if (a.hidden <= 0) {
+          a.x = x + 18;
+          a.z = z - 8;
+        }
+        return;
+      }
+      a.flee = rest <= 0 && range(a, hunter) < 12;
+      if (a.flee) approach(a, hunter, -dt * 4);
+      else
+        approach(
+          a,
+          {
+            x: x + 13 * Math.sin(t * 0.08 + i),
+            z: center.z + 8 * Math.cos(t * 0.11 + i),
+          },
+          dt * 0.85,
+        );
+      for (const b of herd)
+        if (a !== b && range(a, b) < 2) approach(a, b, -dt * 2);
+      if (range(a, center) > 21) approach(a, center, dt * 5);
+    });
+  }
+  return {
+    herd,
+    hunter,
+    step,
+    get resting() {
+      return rest > 0;
+    },
+  };
+}
+
+// Local forward is -Z. Each thigh and shin swings around its own joint.
+export function runner(scene: T.Scene, hunter = false) {
+  const root = new T.Group();
+  scene.add(root);
+  const geo = new T.SphereGeometry(1, 12, 9);
+  const mats = new Map<number, T.MeshStandardMaterial>();
+  const hide = hunter ? 0x994927 : 0x66844b,
+    belly = 0xceac72,
+    dark = 0x2d251c;
+  function oval(
+    parent: T.Object3D,
+    color: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    tilt = 0,
+  ) {
+    if (!mats.has(color))
+      mats.set(color, new T.MeshStandardMaterial({ color }));
+    const o = new T.Mesh(geo, mats.get(color)!);
+    o.position.set(x, y, z);
+    o.scale.set(w, h, d);
+    o.rotation.x = tilt;
+    parent.add(o);
+    return o;
+  }
+  const trunk = new T.Group();
+  trunk.position.y = 1.22;
+  root.add(trunk);
+  oval(trunk, hide, 0, 0, 0, 0.43, 0.49, 1.02);
+  oval(trunk, belly, 0, -0.19, -0.12, 0.38, 0.33, 0.83);
+  const neck = new T.Group();
+  trunk.add(neck);
+  neck.position.set(0, 0.1, -0.57);
+  oval(neck, hide, 0, 0.32, -0.28, 0.22, 0.6, 0.27, -0.78);
+  oval(neck, hide, 0, 0.7, -0.78, 0.25, 0.22, hunter ? 0.54 : 0.34);
+  oval(neck, belly, 0, 0.6, -0.83, 0.22, 0.12, hunter ? 0.52 : 0.32);
+  for (let j = 0; j < 6; j++)
+    oval(
+      trunk,
+      dark,
+      0,
+      0.45 - Math.abs(j - 2) * 0.04,
+      j * 0.23 - 0.48,
+      0.22,
+      0.085,
+      0.055,
+    );
+  const tail = new T.Group();
+  trunk.add(tail);
+  tail.position.z = 0.63;
+  for (let j = 0; j < 6; j++)
+    oval(
+      tail,
+      j % 2 ? hide : 0x584932,
+      0,
+      0.04 * j,
+      j * 0.35,
+      0.27 - j * 0.04,
+      0.27 - j * 0.04,
+      0.55,
+      -0.1,
+    );
+  const legs = [-1, 1].map((s) => {
+    oval(neck, dark, s * 0.225, 0.75, -0.74, 0.04, 0.045, 0.05);
+    oval(trunk, hide, s * 0.31, -0.27, -0.65, 0.09, 0.31, 0.1, 0.6);
+    const thigh = new T.Group(),
+      shin = new T.Group();
+    root.add(thigh);
+    thigh.position.set(0.29 * s, 1.19, 0.18);
+    oval(thigh, hide, 0, -0.28, -0.1, 0.2, 0.43, 0.23, 0.3);
+    thigh.add(shin);
+    shin.position.set(0, -0.57, -0.19);
+    oval(shin, belly, 0, -0.27, 0.09, 0.083, 0.37, 0.1, -0.3);
+    oval(shin, dark, 0, -0.54, 0, 0.13, 0.085, 0.29);
+    return { s, thigh, shin };
+  });
+  root.scale.setScalar(hunter ? 1.24 : 0.78);
+  return {
+    root,
+    animate(t: number, running: boolean, grazing: boolean) {
+      const phase = t * (running ? 10 : 4);
+      trunk.position.y = 1.22 + 0.045 * Math.sin(phase * 2);
+      neck.rotation.x = grazing
+        ? -1.35 + 0.1 * Math.sin(t * 3)
+        : 0.05 * Math.sin(phase);
+      tail.rotation.y = 0.19 * Math.cos(phase);
+      for (const { s, thigh, shin } of legs) {
+        thigh.rotation.x = s * Math.sin(phase) * (running ? 0.68 : 0.24);
+        shin.rotation.x = -Math.max(0, s * Math.cos(phase)) * 0.55;
+      }
+    },
+    dispose() {
+      root.removeFromParent();
+      geo.dispose();
+      mats.forEach((m) => m.dispose());
+    },
+  };
+}
+export function ecology(scene: T.Scene) {
+  const sites = Object.values(clearings).map(([x, z]) => ({
+    x,
+    z,
+    pack: territory(x, z),
+    rigs: Array.from({ length: 6 }, (_, i) => runner(scene, !i)),
+  }));
+  let last = 0;
+  return {
+    update(t: number, x: number, z: number) {
+      const dt = Math.max(0, Math.min(t - last, 0.15));
+      last = t;
+      for (const site of sites) {
+        const { pack, rigs } = site;
+        const close = range(site, { x, z }) < 96;
+        if (close) pack.step(t, dt);
+        rigs.forEach((rig, i) => {
+          const a = pack.herd[i - 1],
+            p = a ?? pack.hunter;
+          const o = rig.root;
+          o.visible = close && !(a?.hidden > 0);
+          if (!o.visible) return;
+          const dx = o.position.x - p.x,
+            dz = o.position.z - p.z;
+          if (Math.hypot(dx, dz) > 0.0001) o.rotation.y = Math.atan2(dx, dz);
+          o.position.set(p.x, height("earth", p.x, p.z), p.z);
+          rig.animate(
+            t + i,
+            a ? a.flee : !pack.resting,
+            a ? !a.flee : pack.resting,
+          );
+        });
+      }
+    },
+    dispose() {
+      sites.forEach((s) => s.rigs.forEach((r) => r.dispose()));
+    },
+  };
+}

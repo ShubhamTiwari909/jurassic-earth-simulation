@@ -1,3 +1,4 @@
+import { ecology } from "./ecology";
 import { regional } from "./regional";
 import { towerX, carZ, roof } from "./lookout";
 import { motorPool } from "./vehicles";
@@ -19,6 +20,7 @@ export function runtime(id: Id) {
     land = ground(id),
     air = sky(scene, id);
   scene.add(land.group);
+  const wild = id === "earth" ? ecology(scene) : undefined;
   const motors = id === "city" ? motorPool(scene) : undefined;
   const physics = id === "city" ? new CityPhysics(scene) : undefined;
   const layers = [
@@ -218,6 +220,7 @@ export function runtime(id: Id) {
           tile.setLow?.(low);
         }
       }
+      wild?.update(t, x, z);
       motors?.update(x, z, t);
       air.update(t, x, z);
       if (altitude > 0 && scene.fog instanceof T.FogExp2)
@@ -231,6 +234,7 @@ export function runtime(id: Id) {
     dispose() {
       platform?.geometry.dispose();
       platform?.material.dispose();
+      wild?.dispose();
       motors?.dispose();
       physics?.dispose();
       for (const { tiles } of loaded.values())
