@@ -1,3 +1,4 @@
+import { clearOfHerd } from "./wildlife";
 import * as T from "three";
 import { create as forest } from "./earth";
 import { create as herd } from "./herd";
@@ -143,7 +144,10 @@ export function runtime(id: Id) {
         for (let a = 0; a < 12; a++) {
           const x = p.x + r * Math.cos(a * 0.524),
             z = p.z + r * Math.sin(a * 0.524);
-          if (safe(id, x, z, blocks)) {
+          if (
+            safe(id, x, z, blocks) &&
+            (id !== "earth" || clearOfHerd(p, x, z))
+          ) {
             p.x = x;
             p.z = z;
             stream(x, z, low);
@@ -152,7 +156,7 @@ export function runtime(id: Id) {
         }
       throw Error("No clear landing");
     },
-    update(t: number, x: number, z: number, low: boolean) {
+    update(t: number, x: number, z: number, low: boolean, delays?: number[]) {
       for (const { x: a, z: b, tiles } of loaded.values()) {
         const visible = !low || Math.hypot(a - x, b - z) < 185;
         for (const tile of tiles) {
@@ -161,7 +165,7 @@ export function runtime(id: Id) {
         }
       }
       air.update(t, x, z);
-      for (const l of layers) l.update(t, x, z);
+      for (const l of layers) l.update(t, x, z, delays);
     },
     dispose() {
       for (const { tiles } of loaded.values())

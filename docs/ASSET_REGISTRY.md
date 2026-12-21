@@ -13,3 +13,5 @@ All scene geometry, image maps, shader effects, sounds, icon and interface are o
 Three.js 0.180.0 from npm is MIT licensed. Its license is included in the standalone HTML and in THIRD_PARTY_NOTICES.txt. Tool dependencies and integrity hashes are pinned in package-lock.json. Future models need source, author, redistribution terms, attribution, units, polygon and texture budgets here before inclusion. Screenshots under views are direct Chromium renders.
 
 west.ts generates the original café and gallery fixtures, wall reliefs and two 1536 × 512 panoramic murals. City signs use 1024 × 128 canvas textures. Sculptures use Three.js torus knot geometry. No downloaded art.
+
+flight.ts builds two original stylized pterosaurs with animated membrane geometry. herd.ts also generates expanding water rings. These are interpretive procedural animals without an assigned species or external assets.

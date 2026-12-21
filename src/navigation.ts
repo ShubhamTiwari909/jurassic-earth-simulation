@@ -1,3 +1,4 @@
+import { clearOfHerd, herd } from "./wildlife";
 import { validDeck, type Deck } from "./journey";
 import { height, river } from "./geo";
 import type { Id, Block } from "./types";
@@ -14,6 +15,8 @@ export const worlds = {
       "Basalt overlook": [850, 950],
       "Mist gorge": [river(800) - 14, 800],
       "River crossing": [river(60) - 9, 60],
+      "River watch": [10, -5],
+      "Herd meadow": [-16, -5],
     },
   },
   city: {
@@ -40,7 +43,10 @@ export function cell(id: Id, x: number) {
   return Math.min(end - 1, Math.max(-end, Math.floor(x / 100)));
 }
 export const initial = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0 });
-export type Pose = ReturnType<typeof initial> & { deck?: Deck };
+export type Pose = ReturnType<typeof initial> & {
+  deck?: Deck;
+  delays?: number[];
+};
 export function restore(id: Id, data: string | null): Pose {
   try {
     const { version, p } = JSON.parse(data || "{}");
@@ -50,6 +56,13 @@ export function restore(id: Id, data: string | null): Pose {
       Math.abs(p.pitch) <= 1.5 &&
       p.time >= 0 &&
       p.time < 1e9 &&
+      (p.delays === undefined ||
+        (id === "earth" &&
+          Array.isArray(p.delays) &&
+          p.delays.length === herd.length &&
+          p.delays.every(
+            (v: number) => Number.isFinite(v) && v >= 0 && v <= p.time,
+          ))) &&
       safe(id, p.x, p.z, []) &&
       (p.deck === undefined || (id === "city" && validDeck(p))) &&
       Math.hypot(p.x, p.z + 32) > 3
@@ -85,6 +98,7 @@ export function move(id: Id, p: Pose, dx: number, dz: number, blocks: Block[]) {
         z = p.z + (k === "z" ? step : 0);
       if (
         safe(id, x, z, blocks) &&
+        (id !== "earth" || clearOfHerd(p, x, z)) &&
         Math.abs(height(id, x, z) - height(id, p.x, p.z)) <
           Math.abs(step) * 1.15 + 0.003
       )

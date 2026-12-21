@@ -8,3 +8,5 @@ Local Git branch work started from an empty repository. Read README.md and docs/
 4. Continue with NEXT_TASK.md. Record changes, limitations, test outcomes and any new assets. Preserve the two full world sizes.
 
 Cloud install and startup instructions were saved as an unpublished draft. A fresh published Cloud instance has not been tested. The server process is ephemeral.
+
+For the west plaza, walk into Sol Café and try to walk through the counter. At Tide Gallery check the planter and adjacent glass before using the open center bay. In Jurassic Earth watch the two river fliers from River watch, then visit Herd meadow. Check that waiting on a herd route delays the approaching animal. See tests/doors.pw.ts and src/wildlife.test.ts.

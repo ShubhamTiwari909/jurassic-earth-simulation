@@ -58,3 +58,7 @@ Read [current status](docs/CURRENT_PROGRESS.md), [limitations](docs/KNOWN_ISSUES
 ## West plaza
 
 Choose **Sol Café** or **Tide Gallery** in Future Civilization and walk straight through the central doorway. Both open onto the avenue west of the conservatory. The glazed bays beside the doors are solid. Only the ground floors are accessible.
+
+## Watch the wildlife
+
+In Jurassic Earth, choose **Herd meadow** for a broad view or **River watch** for the drinking site. Watch for two long-tailed pterosaurs over the river. Stand back to see the herd drink. Approaching a sauropod can interrupt feeding and slow its walk. Reset position keeps individual delays and Reset world clears them.

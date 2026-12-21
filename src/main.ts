@@ -1,3 +1,4 @@
+import { yieldToVisitor } from "./wildlife";
 import { moveDeck, platformHeight, transitAction } from "./journey";
 import { lastVisit, persist } from "./progress";
 import { touchControls } from "./controls";
@@ -8,6 +9,20 @@ import { height } from "./geo";
 import { initial, restore, move, worlds, type Pose } from "./navigation";
 import type { Id } from "./types";
 import { ambience } from "./audio";
+
+// Landmark cameras use pitch and yaw in radians. Unlisted stops face north.
+const views: Record<string, [number, number]> = {
+  "Transit exchange": [0.58, 0],
+  "City library": [0.27, 0],
+  "Sol Café": [0.27, 0],
+  "Tide Gallery": [0.27, 0],
+  "Reading room": [0.15, 0],
+  "North Terminal": [0, Math.PI],
+  "Mist gorge": [0.16, -Math.PI / 2],
+  "River crossing": [0, -Math.PI / 2],
+  "River watch": [0.04, 0.05],
+  "Herd meadow": [0.18, -0.74],
+};
 
 export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   const events = new AbortController();
@@ -109,7 +124,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     if (available !== ui.getState().storage)
       ui.setState({ storage: available });
   }
-  function read(i: Id) {
+  function read(i: Id): Pose {
     try {
       return restore(i, localStorage.getItem("wb-" + i));
     } catch {
@@ -118,7 +133,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   }
   function draw() {
     const time = p.time + (started ? 0 : preview);
-    env.update(time, p.x, p.z, low);
+    env.update(time, p.x, p.z, low, p.delays);
     camera.position.set(
       p.x,
       y + 1.68 + (reduced ? 0 : 0.024 * speed * Math.sin(phase)),
@@ -210,9 +225,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     veil.style.opacity = reduced ? "0" : "1";
     if (!reduced) await delay(270);
     if (signal.aborted || ticket !== revision) return;
+    const destination = read(next);
     const ok = change(next, {
       ...initial(),
-      time: read(next).time,
+      time: destination.time,
+      delays: destination.delays,
       z: -27,
       yaw: Math.PI,
     });
@@ -317,6 +334,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   );
   const key = (s: string) => Number(keys.has(s));
   function step(dt: number) {
+    if (id === "earth") yieldToVisitor(p, dt);
     p.time += dt;
     p.yaw += (key("ArrowLeft") - key("ArrowRight")) * dt * 1.6;
     p.pitch = clamp(p.pitch + (key("ArrowUp") - key("ArrowDown")) * dt);
@@ -482,34 +500,22 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       }
     },
     travel(name: string, x: number, z: number) {
+      const view = views[name];
       if (
         change(id, {
           ...initial(),
           time: p.time,
+          delays: p.delays,
           x,
           z,
-          pitch:
-            name === "Transit exchange"
-              ? 0.58
-              : ["City library", "Sol Café", "Tide Gallery"].includes(name)
-                ? 0.27
-                : name === "Reading room"
-                  ? 0.15
-                  : name === "Mist gorge"
-                    ? 0.16
-                    : 0,
-          yaw:
-            name === "North Terminal"
-              ? Math.PI
-              : name === "Mist gorge" || name === "River crossing"
-                ? -Math.PI / 2
-                : 0,
+          pitch: view?.[0] ?? 0,
+          yaw: view?.[1] ?? 0,
         })
       )
         play();
     },
     resetPosition() {
-      change(id, { ...initial(), time: p.time });
+      change(id, { ...initial(), time: p.time, delays: p.delays });
     },
     reset() {
       change(id, initial());

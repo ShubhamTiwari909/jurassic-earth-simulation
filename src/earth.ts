@@ -555,7 +555,7 @@ export function create(_scene: T.Scene): World {
       function clear(x: number, z: number) {
         return (
           (Math.abs(x) < 4 && z > -45 && z < 10) ||
-          (x > -37 && x < 9 && z > -44 && z < -12) ||
+          (x > -40 && x < 10 && z > -55 && z < -10) ||
           anchors.some(([a, b]) => Math.hypot(x - a, z - b) < 4)
         );
       }

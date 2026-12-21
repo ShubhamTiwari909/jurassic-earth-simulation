@@ -12,3 +12,7 @@ Next.js App Router serves the root page and metadata from src/app. The React cli
 - architecture.ts emits tower plinths, stepped stacks and library furnishings into cell batches. facade.ts approximates reflections and window interiors procedurally. The library itself has walkable physical geometry. Timed rain drives the sky and ambient mix. Stereo rail sound follows the train path.
 
 The optional city pose field `deck` selects a station platform or the train. Ground saves omit it. journey.ts uses the same path and timetable as transit.ts to constrain motion and validate restored coordinates. The rider turns with the track while retaining independent look input. The runtime skips street-level obstacle correction for validated elevated poses.
+
+west.ts replaces the solid base of two towers with an open doorway, glazing, opaque side and rear walls and interior fittings. Physical blockers are generated independently of materials, including transparent glass. Walking uses a 0.35 m radius with independent horizontal axis checks at most 0.1 m apart per axis. A fixed simulation tick is 1/60 s.
+
+wildlife.ts shares center, orientation and scale between herd.ts and the ground collision solver. A segment with rounded ends covers each torso and its legs. On approach the animal accumulates delay relative to world time. The optional validated delays array in wb-earth preserves the individual clocks across reload and passage. flight.ts uses the river centerline, banking on curves and varying wing stroke with climb rate.

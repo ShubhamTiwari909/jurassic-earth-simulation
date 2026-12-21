@@ -28,3 +28,7 @@ Software rendering still misses the targets, and these results cannot establish 
 ## Extended navigation checks
 
 Vitest walked the River bend to Floodplain route in both directions in 2.30 seconds and a 3 km city avenue route in 0.46 seconds. Each step covers at most 0.025 m. The city route represents 33 minutes and 20 seconds at 1.5 m/s. Both stayed within 49 streamed cells. These accelerated checks exercise world generation and walking collisions. They do not measure GPU performance or long-term memory retention. Low quality now uses up to 25 cells per world. The browser suite also checks idle rendering and simulated WebGL context loss.
+
+## Tower interiors and river wildlife
+
+Chromium software WebGL, 1024 × 600 high detail, first static frames from the standalone build. Sol Café entrance recorded 52 draws and 312,912 triangles, inside the café 42 draws and 245,836 triangles, and Tide Gallery 35 draws and 195,296 triangles. River watch recorded 83 draws and 535,089 triangles at 7.46 seconds. These are camera-specific snapshots before the full outer ring finishes streaming. They do not establish hardware frame rates.

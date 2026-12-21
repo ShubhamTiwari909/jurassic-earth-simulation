@@ -53,3 +53,11 @@ TypeScript, 19 Vitest checks, the Next.js production build, standalone packaging
 ## West plaza
 
 [Two tower bases](views/west.jpg) open onto the avenue. Walk forward from [Sol Café](views/sol.jpg) to visit the [coffee bar](views/cafe.jpg), or choose [Tide Gallery](views/tide.jpg) for the sculpture hall. Type checking and 22 tests passed, including visits from the conservatory and a long-step collision test for both storefronts and the library. Inspected Chromium renders of the standalone build. Added relief panels after the first review. Upper stories remain exterior models.
+
+## Wildlife and visitor collisions
+
+[Herd meadow](views/bend.jpg) and [River watch](views/pass.jpg) are new landing points. The four sauropods slow for visitors and react to nearby herd members. Their delays persist with the world clock. A [drinking animal](views/bank.jpg) creates spreading rings on the river. Two long-tailed pterosaurs bank, glide and climb over the channel. Torso and leg footprints block walking. Tails, necks, fliers and crowds have no rigid-body contacts.
+
+The first gallery browser route stopped at a street planter before reaching the window. The revised test verifies the planter, sidesteps and checks the glass. It also walks into the café, stops at the counter, reloads, walks out and visits both Jurassic viewpoints.
+
+Type checking, 26 unit and route checks, the Next.js production build, standalone packaging and all six production Chromium tests passed. The standalone file served locally over HTTP also passed the new doorway journey. Mobile checks use Chromium emulation.

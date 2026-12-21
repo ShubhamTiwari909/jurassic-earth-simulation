@@ -1,5 +1,7 @@
+import { fliers } from "./flight";
 import * as T from "three";
-import { height, river, hash } from "./geo";
+import { herd, route } from "./wildlife";
+import { height, hash } from "./geo";
 import type { World } from "./types";
 
 // Profiles run along the spine. Each ring carries its center and two radii.
@@ -61,7 +63,6 @@ function animal(
   index: number,
   z: number,
   size: number,
-  offset: number,
 ) {
   const root = new T.Group();
   root.scale.setScalar(size);
@@ -222,14 +223,28 @@ function animal(
     }
   }
 
-  let previous = -Infinity;
-  function update(seconds: number, x: number, visitorZ: number) {
+  // Ripples follow the lowered muzzle and dissipate during the swallow.
+  const ripples = new T.Mesh(
+    new T.RingGeometry(0.94, 1, 48),
+    new T.MeshBasicMaterial({
+      color: 0xbbdfcb,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  ripples.rotation.x = -Math.PI / 2;
+  root.add(ripples);
+  let previous = -Infinity,
+    previousDelay = 0;
+  function update(
+    seconds: number,
+    x: number,
+    visitorZ: number,
+    delay = 0,
+    groupAlert = 0,
+  ) {
     // Absolute time reconstructs a trip exactly after sleep, streaming, or reload.
-    const t = (seconds + offset) % 96;
-    const progress = ease(t / 32) - ease((t - 48) / 32);
-    const range = 16 + index * 1.5;
-    const bank = river(z) - 5.1 - size * 5.35;
-    const center = bank - (1 - progress) * range;
+    const { t, progress, range, center, yaw } = route(index, seconds - delay);
     const distance = Math.hypot(center - x, z - visitorZ);
     root.visible = distance < 175;
     if (
@@ -237,8 +252,10 @@ function animal(
       Math.abs(seconds - previous) < (distance > 60 ? 0.25 : 0.033)
     )
       return;
+    const pace = clamp(1 - (delay - previousDelay) / (seconds - previous));
+    previousDelay = delay;
     previous = seconds;
-    const yaw = Math.PI * (ease((t - 43) / 5) + ease((t - 91) / 5));
+
     const ground = land(center, z);
     root.position.set(center, ground, z);
     root.rotation.y = yaw;
@@ -253,7 +270,11 @@ function animal(
     const graze = ease((t - 76) / 5) * (1 - ease((t - 87) / 4));
     // Nearby visitors interrupt feeding. Turn the neck toward their side
     // while remaining inside the herd's lane.
-    const alert = ease((10 - distance) / 6);
+    const alert = Math.max(
+      ease(((size < 0.8 ? 13 : 10) - distance) / 6),
+      groupAlert,
+    );
+
     const low = (sip + graze) * (1 - alert);
     const walking =
       Math.sin(Math.PI * clamp(t / 32)) +
@@ -266,7 +287,7 @@ function animal(
     const step = tau * stride;
     const breath =
       0.048 * Math.sin(seconds * 1.7 + index) +
-      0.054 * walking * Math.cos(step * 2);
+      0.054 * pace * walking * Math.cos(step * 2);
     const back = 3.04 + breath - 0.31 * low;
     const sway = (a: number) => a * Math.sin(seconds * 0.85 + a * 4 + index);
     const look = (x - center) * Math.sin(yaw) + (visitorZ - z) * Math.cos(yaw);
@@ -289,6 +310,11 @@ function animal(
       0.055 * graze * (1 - alert) * (0.5 + 0.5 * Math.sin(seconds * 6));
     jaw.rotation.z = (jaw.position.y + 0.139) * 2;
     skull.position.set(hx, hy, hz);
+    const pulse = (seconds * 0.63 + index * 0.3) % 1;
+    ripples.visible = sip > 0.9 && low > 0.94;
+    ripples.position.set(hx + 0.43, 0.013 / size - ground / size, hz);
+    ripples.scale.setScalar(0.18 + pulse * 1.46);
+    ripples.material.opacity = 0.42 * (1 - pulse) * ease((low - 0.94) / 0.06);
     cursor = 0;
     sweep(
       [
@@ -366,7 +392,7 @@ function animal(
         const foot = T.MathUtils.lerp(from[0], to[0], ease(f));
         const width = T.MathUtils.lerp(from[1], to[1], ease(f));
         const lift = Math.sin(Math.PI * f) ** 2;
-        const y = floor(foot, width) + lift * 0.29;
+        const y = floor(foot, width) + lift * pace * 0.29;
         const joint = hip + (foot - hip) * 0.47 - end * (0.19 + 0.16 * lift);
         const bulk = front ? 0.86 : 1.07;
         sweep(
@@ -417,6 +443,8 @@ function animal(
     update,
     dispose() {
       root.removeFromParent();
+      ripples.geometry.dispose();
+      ripples.material.dispose();
       sphere.dispose();
       iris.dispose();
       horn.dispose();
@@ -427,19 +455,38 @@ function animal(
 }
 
 export function create(scene: T.Scene): World {
+  const flight = fliers(scene);
   const skin = skinMaterial(),
     eyes = new T.MeshStandardMaterial({ color: 0x241913, roughness: 0.18 });
-  const animals = [
-    [-14, 1, 10],
-    [-23, 0.89, 35],
-    [-35, 0.6, 17],
-    [-46, 1.23, 8],
-  ].map(([z, size, time], i) => animal(skin, eyes, i, z, size, time));
+  const animals = herd.map(({ z, size }, i) => animal(skin, eyes, i, z, size));
   animals.forEach((a) => scene.add(a.root));
   return {
     tile: () => ({ group: new T.Group(), blocks: [], dispose() {} }),
-    update: (t, x, z) => animals.forEach((a) => a.update(t, x, z)),
+    update(t, x, z, delays) {
+      flight.update(t, x, z);
+      // A startled neighbor interrupts feeding more gently than direct contact.
+      const poses = herd.map((_, i) => route(i, t - (delays?.[i] ?? 0)));
+      const vigilance = poses.map((a) =>
+        ease((8 - Math.hypot(a.center - x, a.z - z)) / 5),
+      );
+      animals.forEach((animal, i) => {
+        const a = poses[i];
+        let warning = 0;
+        for (const [j, b] of poses.entries())
+          if (i !== j) {
+            const proximity = ease(
+              (25 - Math.hypot(a.center - b.center, a.z - b.z)) / 15,
+            );
+            warning = Math.max(
+              warning,
+              proximity * vigilance[j] * (a.size < 0.8 ? 0.82 : 0.54),
+            );
+          }
+        animal.update(t, x, z, delays?.[i], warning);
+      });
+    },
     dispose() {
+      flight.dispose();
       animals.forEach((a) => a.dispose());
       skin.map?.dispose();
       skin.dispose();
