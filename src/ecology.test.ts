@@ -44,3 +44,14 @@ it("flies, refuses an obstructed landing and mounts a trusted dinosaur", () => {
   toggleMount(p, []);
   expect(p.mount).toBe("fern");
 });
+import { bank, dive, swim } from "./lagoon";
+it("dives, follows the channel, saves underwater and surfaces", () => {
+  const p: Pose = { ...initial(), x: bank[0], z: bank[1] };
+  dive(p)!.run();
+  p.pitch = -0.5;
+  swim(p, 0, -3, 1);
+  expect(p.depth).toBeGreaterThan(4);
+  expect(restore("earth", JSON.stringify({ version: 1, p }))).toEqual(p);
+  dive(p)!.run();
+  expect(p.depth).toBeUndefined();
+});

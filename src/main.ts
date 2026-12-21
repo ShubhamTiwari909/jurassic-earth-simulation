@@ -1,3 +1,4 @@
+import { dive, swim } from "./lagoon";
 import { toggleMount, mountLabel } from "./mounts";
 import { befriend, follow } from "./bond";
 import { railAction, regionalTrain, lines } from "./regional";
@@ -27,6 +28,7 @@ const views: Record<string, [number, number]> = {
   "Tide stairs": [0.34, 0],
   "Reading room": [0.15, 0],
   "North Terminal": [0, Math.PI],
+  "Blue Reach": [-0.27, -Math.PI / 2],
   "Mist gorge": [0.16, -Math.PI / 2],
   "River crossing": [0, -Math.PI / 2],
   "River watch": [0.04, 0.05],
@@ -152,6 +154,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     const time = p.time + (started ? 0 : preview);
     env.update(time, p.x, p.z, low, p.delays, p.meal, altitude(p.express));
     env.wild?.friend(p);
+    env.pool?.update(p);
     if (p.rail !== undefined) y = lines[p.rail].y;
     if (p.express) y = altitude(p.express);
     camera.position.set(
@@ -175,6 +178,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       );
       camera.rotation.set(-0.26 - (1 - back / desired) * 0.68, p.yaw, 0, "YXZ");
     }
+    if (p.depth !== undefined) camera.position.y = -p.depth;
     if (p.mount) {
       const sky = p.mount === "sky",
         back = sky ? 10 : 5;
@@ -314,7 +318,14 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     if (!playing || busy || lost) return;
     if (id === "earth") {
       if (p.mount) return;
-      (feedAction(p) ?? befriend(p))?.run();
+      if (dive(p)) {
+        dive(p)!.run();
+        y = height(id, p.x, p.z);
+        refreshRide();
+        save();
+        return;
+      }
+      (dive(p) ?? feedAction(p) ?? befriend(p))?.run();
       refreshRide();
       save();
       return;
@@ -358,7 +369,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     } else if (panel) ui.setState({ elevator: undefined });
     const action =
       playing && id === "earth" && !p.mount
-        ? (feedAction(p) ?? befriend(p))
+        ? (dive(p) ?? feedAction(p) ?? befriend(p))
         : playing && id === "city"
           ? cityAction()
           : undefined;
@@ -535,6 +546,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       z = p.z,
       dx = d * (r * c - f * s),
       dz = d * (-r * s - f * c);
+    if (p.depth !== undefined) {
+      swim(p, dx * 1.8, dz * 1.8, dt);
+      return;
+    }
     if (p.mount === "sky") {
       p.x = Math.max(-1498, Math.min(1498, p.x + dx));
       p.z = Math.max(-1498, Math.min(1498, p.z + dz));
@@ -613,6 +628,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
             (dest === "city" ? "Future" : "Late Jurassic")
           : "";
       refreshRide();
+      if (p.depth)
+        msg.textContent =
+          "Blue Reach · " + p.depth.toFixed(1) + " m · Look up or down to swim";
       if (id === "earth" && p.meal)
         msg.textContent =
           p.time - p.meal.start < 3.6

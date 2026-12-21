@@ -207,3 +207,6 @@ Offer shoots three times at three-second intervals to earn trust. E toggles stay
 
 ### Ride Fern and fly a pterosaur from High fern downs
 R or touch to mount and dismount. Flight tracks terrain at 45 m. Landing checks for clear ground. Reuses the procedural flier. Mount tests passed.
+
+### Dive into Blue Reach with swimming reptiles and fish
+E enters the 102 m submerged river reach and returns to shore. Look up or down to control depth. Original animated marine rigs, submerged vegetation and water fog. Tested swimming and saved dives.

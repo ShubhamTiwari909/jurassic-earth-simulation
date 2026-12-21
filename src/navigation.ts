@@ -24,6 +24,7 @@ export const worlds = {
       "Basalt overlook": [850, 950],
       "Mist gorge": [river(800) - 14, 800],
       "River crossing": [river(60) - 9, 60],
+      "Blue Reach": [river(-300) - 13, -300],
       "River watch": [10, -5],
       "Herd meadow": [-16, -5],
       "Feeding bank": [-2, -8.5],
@@ -62,6 +63,7 @@ export function cell(id: Id, x: number, axis: "x" | "z" = "x") {
 }
 export const initial = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0 });
 export type Pose = ReturnType<typeof initial> & {
+  depth?: number;
   bond?: Bond;
   mount?: "sky" | "fern";
   deck?: Deck;
@@ -82,6 +84,14 @@ export function restore(id: Id, data: string | null): Pose {
     const { version, p } = JSON.parse(data || "{}");
     if (
       version === 1 &&
+      (p.depth === undefined ||
+        (id === "earth" &&
+          !p.mount &&
+          Number.isFinite(p.depth) &&
+          p.depth >= 1 &&
+          p.depth <= 12 &&
+          Math.abs(p.z + 300) <= 51 &&
+          Math.abs(p.x - river(p.z)) <= 4.01)) &&
       (p.mount === undefined ||
         (id === "earth" &&
           (p.mount === "sky" ||
@@ -137,7 +147,9 @@ export function restore(id: Id, data: string | null): Pose {
           Number.isFinite(p.elevation) &&
           validLift(p))) &&
       (p.items === undefined || (id === "city" && validItems(p.items))) &&
-      safe(id, p.x, p.z, []) &&
+      (p.depth !== undefined ||
+        (p.mount === "sky" && Math.max(Math.abs(p.x), Math.abs(p.z)) <= 1499) ||
+        safe(id, p.x, p.z, [])) &&
       (p.deck === undefined || (id === "city" && validDeck(p))) &&
       Math.hypot(p.x, p.z + 32) > 3
     )

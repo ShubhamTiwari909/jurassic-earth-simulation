@@ -47,7 +47,8 @@ export function height(id: Id, x: number, z: number) {
   // Channel with a gravel bar above water, then mud and a low grassy floodplain
   const shelf = 2.4 * ramp(3, 16, bank) + 0.14 * ripple;
   const shore = mix(-1.1 + ford * 1.5, shelf, ramp(2, 9, bank));
-  if (bank < 16) return shore;
+  if (bank < 16)
+    return shore - 10 * ramp(70, 54, Math.abs(z + 300)) * ramp(9, 4, bank);
   const valley = ramp(16, 95, bank);
   const hills = noise(x / 46 + 12, z / 46);
   const crags = 1 - Math.abs(2 * noise(x / 123, z / 123) - 1);

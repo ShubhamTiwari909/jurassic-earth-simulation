@@ -1,3 +1,4 @@
+import { lagoon } from "./lagoon";
 import { ecology } from "./ecology";
 import { regional } from "./regional";
 import { towerX, carZ, roof } from "./lookout";
@@ -20,6 +21,7 @@ export function runtime(id: Id) {
     land = ground(id),
     air = sky(scene, id);
   scene.add(land.group);
+  const pool = id === "earth" ? lagoon(scene) : undefined;
   const wild = id === "earth" ? ecology(scene) : undefined;
   const motors = id === "city" ? motorPool(scene) : undefined;
   const physics = id === "city" ? new CityPhysics(scene) : undefined;
@@ -163,6 +165,7 @@ export function runtime(id: Id) {
     scene,
     motors,
     wild,
+    pool,
     physics,
     stream,
     get blocks() {
@@ -177,7 +180,7 @@ export function runtime(id: Id) {
     land(p: Pose, low = false) {
       motors?.sync(p);
       stream(p.x, p.z, low);
-      if (p.mount === "sky") return;
+      if (p.mount === "sky" || p.depth !== undefined) return;
       if (
         p.rail !== undefined ||
         p.express ||
@@ -236,6 +239,7 @@ export function runtime(id: Id) {
     dispose() {
       platform?.geometry.dispose();
       platform?.material.dispose();
+      pool?.dispose();
       wild?.dispose();
       motors?.dispose();
       physics?.dispose();
