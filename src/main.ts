@@ -13,6 +13,11 @@ const panel = $("main"),
   veil = $("#veil");
 const params = new URLSearchParams(location.search);
 const lowStart = params.get("quality") === "low";
+if (!document.createElement("canvas").getContext("webgl2")) {
+  panel.textContent =
+    "Worlds Beyond needs WebGL 2. Enable hardware acceleration or open this file in an up-to-date desktop browser.";
+  throw new Error("WebGL 2 unavailable");
+}
 const renderer = new T.WebGLRenderer({
   antialias: !lowStart,
   powerPreference: "high-performance",
@@ -92,7 +97,12 @@ function draw() {
     y + 1.68 + (reduced ? 0 : 0.024 * speed * Math.sin(phase)),
     p.z,
   );
-  camera.rotation.set(p.pitch, p.yaw, 0, "YXZ");
+  camera.rotation.set(
+    p.pitch,
+    p.yaw + (!started && id === "earth" && p.time === 0 ? 0.33 : 0),
+    0,
+    "YXZ",
+  );
   renderer.render(env.scene, camera);
 }
 function change(i: Id, target: Pose) {
@@ -183,6 +193,8 @@ function lock() {
   } catch {}
 }
 function play() {
+  if (!started) p.time += preview;
+  preview = 0;
   started = playing = true;
   panel.hidden = true;
   hud.hidden = false;
@@ -287,6 +299,8 @@ let last = performance.now(),
   saved = 0;
 const frames: number[] = [];
 function frame(now: number) {
+  // Keep the paused view inexpensive while allowing queued cells to fill.
+  if (!playing && now - last < (started || reduced ? 180 : 33)) return;
   const dt = Math.max(0, (now - last) / 1000);
   last = now;
   if (busy) return;

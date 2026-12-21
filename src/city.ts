@@ -6,8 +6,8 @@ const ceramic = 0xfff4da,
   copper = 0xd49459,
   cyan = 0x80fff0;
 const { sin, cos, PI, abs } = Math;
-function bladeGeometry() {
-  const g = new T.PlaneGeometry(1, 1, 2, 8);
+function bladeGeometry(compact = false) {
+  const g = new T.PlaneGeometry(1, 1, compact ? 1 : 2, compact ? 3 : 8);
   const p = g.attributes.position!;
   for (let i = 0; i < p.count; i++) {
     const a = p.getX(i),
@@ -78,7 +78,8 @@ export function create(scene: T.Scene): World {
   const box = new T.BoxGeometry();
   const round = new T.CylinderGeometry(0.5, 0.5, 1, 18);
   const shrub = new T.IcosahedronGeometry(0.5, 1);
-  const blade = bladeGeometry();
+  const blade = bladeGeometry(),
+    simple = bladeGeometry(true);
   const prototypes: Record<string, [T.BufferGeometry, T.Material]> = {
     box: [box, solid],
     round: [round, solid],
@@ -127,6 +128,7 @@ export function create(scene: T.Scene): World {
     dispose() {
       scene.remove(distant);
       far.dispose();
+      simple.dispose();
       for (const g of new Set(Object.values(prototypes).map(([g]) => g)))
         g.dispose();
       for (const m of new Set(Object.values(prototypes).map(([, m]) => m)))
@@ -384,8 +386,10 @@ export function create(scene: T.Scene): World {
         }
         put("glass", 0x85efff, a * 15, 1.5, b * 13.7, 0.05, 3, 16.6);
         block(a * 15, b * 13.7, 0.1, 16.6);
-        put("box", trim, a * 4.35, 0.018, b * 11, 0.25, 0.035, 22);
-        put("light", cyan, a * 4.35, 0.039, b * 11, 0.085, 0.012, 22);
+        for (let n = 1; n < 22; n += 2) {
+          put("box", trim, a * 4.35, 0.018, b * n, 0.25, 0.035, 2);
+          put("light", cyan, a * 4.35, 0.039, b * n, 0.085, 0.012, 1.94);
+        }
         put("box", ceramic, a * 10, 0.15, b * 13.4, 8.9, 0.3, 16.3);
         put("box", 0x289c9b, a * 10, 0.31, b * 13.4, 8.45, 0.05, 15.85);
         block(a * 10, b * 13.4, 8.9, 16.3);
@@ -426,6 +430,7 @@ export function create(scene: T.Scene): World {
         }
       }
       const meshes: T.InstancedMesh[] = [];
+      let leaves: T.InstancedMesh | undefined;
       for (const [kind, batch] of batches) {
         const [g, m] = prototypes[kind]!;
         const mesh = new T.InstancedMesh(g, m, batch.length);
@@ -433,6 +438,7 @@ export function create(scene: T.Scene): World {
           mesh.setMatrixAt(i, matrix);
           mesh.setColorAt(i, color);
         });
+        if (kind === "leaf") leaves = mesh;
         mesh.castShadow = near && kind !== "glass" && kind !== "light";
         mesh.receiveShadow = near;
         group.add(mesh);
@@ -441,6 +447,9 @@ export function create(scene: T.Scene): World {
       return {
         group,
         blocks,
+        setLow(low) {
+          if (leaves) leaves.geometry = low ? simple : blade;
+        },
         dispose() {
           for (const mesh of meshes) mesh.dispose();
         },

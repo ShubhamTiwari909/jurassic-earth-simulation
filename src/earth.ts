@@ -70,7 +70,10 @@ function leaves() {
   return map;
 }
 
-function plant(kind: "fern" | "conifer" | "distant" | "palm" | "rush") {
+function plant(
+  kind: "fern" | "conifer" | "distant" | "palm" | "rush",
+  compact = false,
+) {
   const pos: number[] = [],
     uv: number[] = [],
     rgb: number[] = [];
@@ -102,11 +105,11 @@ function plant(kind: "fern" | "conifer" | "distant" | "palm" | "rush") {
     }
   }
   if (pine) {
-    const tiers = far ? 4 : 11;
+    const tiers = far ? 4 : compact ? 6 : 11;
     for (let i = 0; i < tiers; i++) {
       const t = i / tiers,
         y = h * (0.26 + 0.74 * t);
-      const n = far ? 6 : 17;
+      const n = far ? 6 : compact ? 9 : 17;
       const d = (1 - t * 0.78) * 4 * (0.75 + r() * 0.55);
       for (let j = 0; j < n; j++) {
         const a = (j * tau) / n + i;
@@ -142,14 +145,14 @@ function plant(kind: "fern" | "conifer" | "distant" | "palm" | "rush") {
     }
   } else {
     const rush = kind === "rush";
-    for (let i = 0; i < (rush ? 11 : 13); i++) {
+    for (let i = 0; i < (compact ? 7 : rush ? 11 : 13); i++) {
       const a = i * 2.4,
         t = i / 14;
       const c = new T.Color(rush ? 0x8c9649 : 0x759c37).multiplyScalar(
         0.52 + t * 0.61 + r() * 0.35,
       );
       const l = (palm ? 3.6 : 1) * (0.8 + r() * 0.42);
-      const n = rush ? 1 : 3;
+      const n = rush || compact ? 1 : 3;
       function edge(k: number, s: number) {
         const u = k / n,
           d = l * u * (rush ? 0.4 : 1 - t * 0.42);
@@ -208,6 +211,10 @@ export function create(_scene: T.Scene): World {
   });
   const shapes = {
     fern: plant("fern"),
+    sparse: plant("fern", true),
+    short: plant("rush", true),
+    simple: plant("conifer", true),
+    frond: plant("palm", true),
     palm: plant("palm"),
     rush: plant("rush"),
     pine: plant("conifer"),
@@ -284,10 +291,34 @@ export function create(_scene: T.Scene): World {
         `
  #include <color_fragment>
  float ripple=sin(vViewPosition.y*4.-time*7.+sin(vViewPosition.x*9.));
+ float streak=sin(vViewPosition.x*67.+sin(vViewPosition.y*3.-time*11.)*.75);
+ diffuseColor.a*=.84+.16*streak;
  diffuseColor.rgb*=.85+.15*ripple;
  `,
       );
   };
+  const spray = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { time: clock },
+    vertexShader: `
+   uniform float time;
+   varying float opacity;
+   void main(){
+    float t=fract(position.y+time*.42);
+    vec3 p=vec3(position.x-t*2.,t*(2.8+position.x),position.z+sin(position.y*80.)*t);
+    vec4 mv=modelViewMatrix*vec4(p,1.);
+    opacity=.14*sin(t*3.14159);
+    gl_Position=projectionMatrix*mv;
+    gl_PointSize=min(96.,(400.+700.*t)/max(.1,-mv.z));
+   }`,
+    fragmentShader: `
+   varying float opacity;
+   void main(){
+    vec2 delta=gl_PointCoord-.5;
+    gl_FragColor=vec4(.83,.96,1.,opacity*(1.-smoothstep(.0,.25,dot(delta,delta))));
+   }`,
+  });
   const cascade = new T.CylinderGeometry(0.55, 1, 1, 10, 1, true);
 
   return {
@@ -298,6 +329,7 @@ export function create(_scene: T.Scene): World {
       for (const x of [
         ...Object.values(shapes),
         cascade,
+        spray,
         foliage,
         stone,
         water,
@@ -311,6 +343,8 @@ export function create(_scene: T.Scene): World {
         blocks: Block[] = [];
       const r = random(cx * 7951 + cz * 10861);
       const free: (() => void)[] = [];
+      const lod: Array<(low: boolean) => void> = [];
+      let compact = false;
       const obj = new T.Object3D();
       function batch(
         geo: T.BufferGeometry,
@@ -332,6 +366,26 @@ export function create(_scene: T.Scene): World {
           );
         }
         mesh.count = j;
+        if (material === foliage) {
+          const cheap =
+            geo === shapes.fern
+              ? shapes.sparse
+              : geo === shapes.rush
+                ? shapes.short
+                : geo === shapes.pine
+                  ? shapes.simple
+                  : geo === shapes.palm
+                    ? shapes.frond
+                    : geo;
+          lod.push((low) => {
+            mesh.geometry = low ? cheap : geo;
+            mesh.count =
+              low && (geo === shapes.fern || geo === shapes.rush)
+                ? Math.ceil(j * 0.48)
+                : j;
+            mesh.boundingSphere = null;
+          });
+        }
         if (j) {
           mesh.castShadow = near && geo !== shapes.rush && geo !== shapes.fern;
           mesh.receiveShadow = near;
@@ -454,6 +508,21 @@ export function create(_scene: T.Scene): World {
       for (const z of falls) {
         const x = river(z) + 4;
         if (Math.abs(cx - x) > 50 || z < cz - 50 || z >= cz + 50) continue;
+        const droplets = new T.BufferGeometry().setFromPoints(
+          Array.from(
+            { length: 145 },
+            (_, i) =>
+              new T.Vector3(
+                Math.sin(i * 42),
+                (i * 0.618) % 1,
+                3.1 * Math.cos(i * 2.4),
+              ),
+          ),
+        );
+        const plume = new T.Points(droplets, spray);
+        plume.position.set(x - 1, 0.1, z);
+        group.add(plume);
+        free.push(() => droplets.dispose());
         batch(shapes.rock, stone, 29, (i) => {
           const offset = (i % 9) - 4;
           const h = 7 + r() * 4 - Math.abs(offset) * 1.1;
@@ -482,6 +551,12 @@ export function create(_scene: T.Scene): World {
       return {
         group,
         blocks,
+        setLow(low) {
+          if (low !== compact) {
+            compact = low;
+            lod.forEach((fn) => fn(low));
+          }
+        },
         dispose() {
           free.forEach((f) => f());
         },

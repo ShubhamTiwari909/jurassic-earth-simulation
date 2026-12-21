@@ -8,7 +8,8 @@
     "check": "tsc",
     "test": "vitest run src",
     "smoke": "playwright test",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "offline": "npm run build && node scripts/offline.mjs"
   },
   "dependencies": {
     "three": "0.180.0"

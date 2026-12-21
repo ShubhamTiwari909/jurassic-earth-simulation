@@ -128,7 +128,10 @@ export function runtime(id: Id) {
         const [a, b] = key.split(",").map(Number);
         const visible =
           !low || Math.hypot(a * 100 + 50 - x, b * 100 + 50 - z) < 185;
-        for (const tile of tiles) tile.group.visible = visible;
+        for (const tile of tiles) {
+          tile.group.visible = visible;
+          tile.setLow?.(low);
+        }
       }
       air.update(t, x, z);
       for (const l of layers) l.update(t, x, z);

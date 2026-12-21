@@ -1,7 +1,12 @@
 import type { Group } from "three";
 export type Id = "earth" | "city";
 export type Block = { x: number; z: number; w: number; d: number }; // center and FULL width/depth
-export type Tile = { group: Group; blocks: Block[]; dispose: () => void };
+export type Tile = {
+  setLow?: (low: boolean) => void;
+  group: Group;
+  blocks: Block[];
+  dispose: () => void;
+};
 export type World = {
   tile: (x: number, z: number, near: boolean) => Tile;
   update: (seconds: number, x: number, z: number) => void;
