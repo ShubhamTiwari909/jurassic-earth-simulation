@@ -50,11 +50,11 @@ function Zombie() {
           </h1>
           <p>
             Survive the waves. Find weapons on green crates and health at red
-            crosses.
+            crosses. Each grenade or rocket pickup adds five shots.
           </p>
           <p>
             WASD to move · Mouse or arrows to aim · Click or Space to shoot · E
-            to swap · Esc for menu
+            to pick up · Q or tap Cycle to switch · Esc for menu
           </p>
           <p>On touch, use the stick, swipe to aim and hold Fire.</p>
           <button id="go" disabled>
@@ -73,6 +73,9 @@ function Zombie() {
           ☰
         </button>
         <span id="vitals" />
+        <button id="cycle" hidden>
+          Cycle
+        </button>
       </aside>
       <div id="aim" hidden />
       <div id="walk" hidden>

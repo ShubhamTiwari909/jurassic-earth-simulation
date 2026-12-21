@@ -166,3 +166,6 @@ Crosstown and Meridian run on separate elevated tracks across the 10 × 8 km cit
 
 ### Street traffic
 Cars, motorcycles with riders and buses stream around the player on straight, two-way routes across the grid. The central plaza axes stay clear. Traffic observes timed lights and brakes for nearby obstacles, pedestrians, crossings and queues. These drivers do not turn or plan detours around prolonged obstructions. Collision avoidance cannot guarantee against sudden player maneuvers.
+
+### Dead Streets arsenal
+Eight weapons include a rapid SMG, heavy repeater, timed bouncing grenades and impact rockets. Explosive crates restock after 15 seconds. Separate reserves stack in lots of five. Q or Cycle switches to available reserves and empty weapons return to the held firearm. Blasts check walls and distance and only damage infected.

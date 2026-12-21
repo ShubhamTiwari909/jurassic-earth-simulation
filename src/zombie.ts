@@ -1,7 +1,15 @@
 import { survivalAudio } from "./survival-audio";
 import * as T from "three";
 import { touchControls } from "./controls";
-import { outbreak, weapons, strains, waveSize } from "./outbreak";
+import {
+  outbreak,
+  weapons,
+  strains,
+  waveSize,
+  grenade,
+  rocket,
+  lengths,
+} from "./outbreak";
 import { ruins, infected, weapon } from "./ruins";
 import { parts } from "./parts";
 
@@ -30,6 +38,14 @@ export function mountZombie(host: HTMLDivElement) {
   const flare = parts(gun, true);
   flare.box(0, 0, 0, 0.112, 0.18, 0.14, 0xffd96e, 0, 0.6);
   const spark = flare.finish();
+  const effects = Array.from({ length: 8 }, () => {
+    const mesh = new T.Mesh(
+      new T.IcosahedronGeometry(1, 2),
+      new T.MeshBasicMaterial({ transparent: true, depthWrite: false }),
+    );
+    scene.add(mesh);
+    return mesh;
+  });
   const actors: ReturnType<typeof infected>[] = [];
   // Only the closest attackers need full skeletons. The rest share a draw.
   const crowd = new T.InstancedMesh(
@@ -128,6 +144,7 @@ export function mountZombie(host: HTMLDivElement) {
     { signal },
   );
   get("#menu").addEventListener("click", () => pause(true), { signal });
+  get("#cycle").addEventListener("click", game.cycle, { signal });
   action.addEventListener("click", game.use, { signal });
   window.addEventListener(
     "keydown",
@@ -136,6 +153,7 @@ export function mountZombie(host: HTMLDivElement) {
       if (e.code === "Escape" || e.code === "KeyM") pause(true);
       if (paused) return;
       keys.add(e.code);
+      if (e.code === "KeyQ" && !e.repeat) game.cycle();
       if (e.code === "KeyE" && !e.repeat) game.use();
     },
     { signal },
@@ -216,13 +234,33 @@ export function mountZombie(host: HTMLDivElement) {
     camera.rotation.set(pitch, yaw, 0, "YXZ");
     gun.position.set(
       Math.min(0.18, camera.aspect * 0.2),
-      -0.167,
+      p.gun === rocket ? -0.235 : -0.167,
       -0.44 + Math.max(0, flash),
     );
     gun.rotation.set(0.045 + Math.max(0, flash) * 1.4, 0.126, 0);
     guns.forEach((g, i) => (g.visible = p.gun === i));
     spark.visible = flash > 0;
-    spark.position.set(0, 0.03, -[0.38, 0.64, 0.76, 0.88][p.gun]);
+    spark.position.set(0, 0.03, -lengths[p.gun] - 0.08);
+    effects.forEach((mesh, i) => {
+      const shot = game.shots[i],
+        blast = game.blasts[i - game.shots.length],
+        a = shot ?? blast;
+      mesh.visible = !!a;
+      if (!a) return;
+      mesh.position.set(a.x, a.y, a.z);
+      mesh.scale.setScalar(
+        shot?.gun === grenade
+          ? 0.16
+          : shot
+            ? 0.21
+            : blast.radius * (1 - blast.life / 0.36),
+      );
+      mesh.material.color.setHex(
+        shot?.gun === grenade ? 0xc7ff54 : shot ? 0xffef81 : 0xff7619,
+      );
+      mesh.material.opacity = shot ? 1 : blast.life * 1.8;
+    });
+    get("#cycle").hidden = !game.ammo.some((n) => n > 0);
     let horde = 0,
       alive = 0,
       instances = 0,
@@ -335,13 +373,18 @@ export function mountZombie(host: HTMLDivElement) {
     if (near)
       action.textContent =
         (touch ? "" : "E · ") +
-        (near.gun < 0 ? "Heal" : "Take " + weapons[near.gun].name);
+        (near.gun < 0
+          ? "Heal"
+          : "Take " +
+            weapons[near.gun].name +
+            (near.gun >= grenade ? " +5" : ""));
     status.textContent =
       "♥ " +
       p.hp +
       "　 " +
       weapons[p.gun].name +
-      "  ∞　 Wave " +
+      (p.gun >= grenade ? " × " + game.ammo[p.gun] : "  ∞") +
+      "　 Wave " +
       p.wave +
       "  /  " +
       p.kills +

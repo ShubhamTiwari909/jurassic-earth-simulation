@@ -1,6 +1,13 @@
 import * as T from "three";
 import { parts } from "./parts";
-import { type Ruin, strains, weapons } from "./outbreak";
+import {
+  type Ruin,
+  strains,
+  weapons,
+  grenade,
+  rocket,
+  lengths,
+} from "./outbreak";
 
 export function ruins(scene: T.Scene, walls: Ruin[]) {
   scene.background = new T.Color(0xe7af86);
@@ -311,7 +318,26 @@ export function weapon(parent: T.Object3D, i: number) {
   const { box, finish } = parts(parent),
     accent = weapons[i].color,
     steel = 0x222b32;
-  const len = [0.3, 0.56, 0.68, 0.8][i];
+  const len = lengths[i];
+  if (i === grenade) {
+    box(0, 0, 0, 0.13, 0.17, 0.13, 0x374431);
+    for (let n = -1; n <= 1; n++)
+      box(0, n * 0.054, 0, 0.143, 0.041, 0.143, 0x667542);
+    box(0, 0.11, 0, 0.078, 0.052, 0.076, steel);
+    box(0.058, 0.15, 0, 0.17, 0.016, 0.03, accent, 0, -0.18);
+    return finish();
+  }
+  if (i === rocket) {
+    box(0, 0, -0.29, 0.19, 0.19, 1.01, 0x4c5641);
+    for (const z of [0.12, -0.52, -0.76])
+      box(0, 0, z, 0.22, 0.22, 0.064, steel);
+    box(0, 0.125, -0.3, 0.08, 0.13, 0.06, accent);
+    box(0, -0.155, 0, 0.09, 0.17, 0.11, steel);
+    box(0, 0, -0.68, 0.196, 0.196, 0.08, accent);
+    return finish();
+  }
+  if (i === 5) box(-0.07, -0.13, -0.1, 0.22, 0.18, 0.2, 0x38404a);
+  if (i === 4) box(0, 0.1, -0.09, 0.08, 0.05, 0.1, accent);
   box(0, 0, 0, 0.104, 0.12, 0.29, steel);
   box(0, 0.047, -0.02, 0.109, 0.036, 0.32, accent);
   box(0, -0.11, 0.075, 0.086, 0.19, 0.1, 0x453836, -0.16);

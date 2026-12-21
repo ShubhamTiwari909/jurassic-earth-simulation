@@ -20,7 +20,26 @@ export const weapons = [
     pellets: 1,
     color: 0xa4c771,
   },
+  { name: "SMG", damage: 22, interval: 0.065, pellets: 1, color: 0xbc93ff },
+  {
+    name: "Heavy repeater",
+    damage: 65,
+    interval: 0.16,
+    pellets: 1,
+    color: 0xff6659,
+  },
+  { name: "Grenade", damage: 320, interval: 0.85, pellets: 0, color: 0xb3ca58 },
+  {
+    name: "Rocket launcher",
+    damage: 480,
+    interval: 1.2,
+    pellets: 0,
+    color: 0xff822f,
+  },
 ];
+export const grenade = 6,
+  rocket = 7;
+export const lengths = [0.3, 0.56, 0.68, 0.8, 0.44, 0.72, 0.08, 0.81];
 export const strains = [
   { name: "Drifter", speed: 0.86, hp: 80, height: 1.82, coat: 0x495e66 },
   { name: "Warden", speed: 0.52, hp: 180, height: 2.25, coat: 0x85362a },
@@ -117,10 +136,27 @@ export function outbreak(
           ? 1 + ((i + offset) % 3)
           : i % 4 === 0
             ? -1
-            : 1 + Math.floor(random() * 3),
+            : 1 + Math.floor(random() * (weapons.length - 1)),
+      refill: 0,
       used: false,
     };
   });
+  for (const [gun, x, z] of [
+    [4, -4, 4],
+    [5, 4, 4],
+    [grenade, -6, 0],
+    [rocket, 6, 0],
+  ])
+    crates.push({ gun, x, z, used: false, refill: 0 });
+  const ammo = weapons.map(() => 0);
+  let primary = 0;
+  function cycle() {
+    const available = [primary, grenade, rocket].filter(
+      (i) => i < grenade || ammo[i] > 0,
+    );
+    player.gun =
+      available[(available.indexOf(player.gun) + 1) % available.length];
+  }
   function spawn(i: number, wave: number) {
     const kind = i % 3;
     if (wave === 1 && i === 0)
@@ -178,7 +214,9 @@ export function outbreak(
       (c) =>
         !c.used &&
         distance(player, c) < 2.35 &&
-        (c.gun < 0 ? player.hp < 100 : c.gun !== player.gun),
+        (c.gun < 0
+          ? player.hp < 100
+          : c.gun >= grenade || c.gun !== player.gun),
     );
   function use() {
     const c = nearby();
@@ -187,7 +225,107 @@ export function outbreak(
     if (c.gun === -1) {
       player.hp = Math.min(100, player.hp + 40);
       c.used = true;
-    } else [player.gun, c.gun] = [c.gun, player.gun];
+    } else if (c.gun >= grenade) {
+      player.gun = c.gun;
+      ammo[c.gun] += 5;
+      c.used = true;
+      c.refill = 15;
+    } else {
+      [primary, c.gun] = [c.gun, primary];
+      player.gun = primary;
+    }
+  }
+  type Projectile = Point & {
+    y: number;
+    vx: number;
+    vy: number;
+    vz: number;
+    gun: number;
+    life: number;
+  };
+  const shots: Projectile[] = [];
+  const blasts: (Point & { y: number; radius: number; life: number })[] = [];
+  function damage(e: (typeof enemies)[number], amount: number) {
+    e.hp -= amount;
+    if (hit <= 0) cue("hit", player.gun);
+    hit = 0.14;
+    if (e.hp <= 0) player.kills++;
+  }
+  function solid(x: number, y: number, z: number) {
+    return walls.some(
+      (b) =>
+        b.h >= y &&
+        Math.abs(b.x - x) <= b.w / 2 &&
+        Math.abs(b.z - z) <= b.d / 2,
+    );
+  }
+  function detonate(a: Projectile) {
+    const radius = a.gun === grenade ? 8 : 10;
+    blasts.push({ x: a.x, y: a.y, z: a.z, radius, life: 0.36 });
+    cue("blast", a.gun);
+    for (const e of enemies) {
+      const d = Math.hypot(distance(e, a), a.y - 1);
+      if (e.hp <= 0 || d >= radius) continue;
+      let hidden = false;
+      for (let i = 0.25; i < d; i += 0.4) {
+        const f = i / d;
+        if (
+          solid(
+            a.x + (e.x - a.x) * f,
+            a.y + (1 - a.y) * f,
+            a.z + (e.z - a.z) * f,
+          )
+        ) {
+          hidden = true;
+          break;
+        }
+      }
+      if (!hidden)
+        damage(e, Math.ceil(weapons[a.gun].damage * (1 - (0.75 * d) / radius)));
+    }
+  }
+  function projectiles(dt: number) {
+    for (let i = blasts.length - 1; i >= 0; i--)
+      if ((blasts[i].life -= dt) <= 0) blasts.splice(i, 1);
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const a = shots[i],
+        lob = a.gun === grenade;
+      // Substep fast shots so they cannot skip a thin barricade.
+      const steps = Math.ceil(dt * 160);
+      for (let n = 0; n < steps; n++) {
+        const t = dt / steps;
+        if (lob) a.vy -= 15 * t;
+        const x = a.x + a.vx * t,
+          y = a.y + a.vy * t,
+          z = a.z + a.vz * t;
+        a.life -= t;
+        if (y < 0.1 || solid(x, y, z)) {
+          if (!lob) a.life = 0;
+          else if (y < 0.1) {
+            a.vy = Math.abs(a.vy) * 0.34;
+            a.vx *= 0.68;
+            a.vz *= 0.68;
+            a.y = 0.1;
+          } else {
+            a.vx *= -0.35;
+            a.vz *= -0.35;
+          }
+        } else Object.assign(a, { x, y, z });
+        if (
+          !lob &&
+          enemies.some(
+            (e) =>
+              e.hp > 0 && distance(e, a) < 0.62 && a.y < strains[e.kind].height,
+          )
+        )
+          a.life = 0;
+        if (a.life <= 0) {
+          detonate(a);
+          shots.splice(i, 1);
+          break;
+        }
+      }
+    }
   }
   // Clip the aim ray against full building and wreck bounds before resolving hits.
   function shoot(yaw: number, pitch: number) {
@@ -195,6 +333,23 @@ export function outbreak(
     if (cooldown > 0) return;
     cue("shot", player.gun);
     cooldown = gun.interval;
+    if (player.gun >= grenade) {
+      const lob = player.gun === grenade,
+        speed = lob ? 15 : 48;
+      const horizontal = Math.cos(pitch) * speed;
+      shots.push({
+        x: player.x,
+        y: 1.55,
+        z: player.z,
+        vx: -Math.sin(yaw) * horizontal,
+        vz: -Math.cos(yaw) * horizontal,
+        vy: Math.sin(pitch) * speed + (lob ? 6 : 0),
+        life: lob ? 1.45 : 3,
+        gun: player.gun,
+      });
+      if (--ammo[player.gun] === 0) player.gun = primary;
+      return;
+    }
     flash = 0.082;
     for (let i = 0; i < gun.pellets; i++) {
       const a = yaw + (i ? random() * 0.14 - 0.07 : 0);
@@ -229,12 +384,7 @@ export function outbreak(
           victim = e;
         }
       }
-      if (victim) {
-        victim.hp -= gun.damage;
-        if (hit <= 0) cue("hit", player.gun);
-        hit = 0.14;
-        if (victim.hp <= 0) player.kills++;
-      }
+      if (victim) damage(victim, gun.damage);
     }
   }
   // Link each live actor to its one-metre cell for local separation.
@@ -265,6 +415,9 @@ export function outbreak(
     hurt -= dt;
     flash -= dt;
     hit -= dt;
+    for (const c of crates)
+      if (c.used && c.refill > 0 && (c.refill -= dt) <= 0) c.used = false;
+    projectiles(dt);
     if (fire) shoot(yaw, pitch);
     waveAge += dt;
     if (
@@ -327,6 +480,10 @@ export function outbreak(
   }
   return {
     walls,
+    ammo,
+    cycle,
+    shots,
+    blasts,
     player,
     enemies,
     crates,

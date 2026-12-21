@@ -52,3 +52,38 @@ test("hundreds pursue from wave one and emit combat cues", () => {
   g.step(0.02, 0, 0, false, 0, 0);
   expect(cues).toContain("horde");
 });
+test.each([6, 7])(
+  "pickup %i gives five, refills, stacks and returns to primary when empty",
+  (gun) => {
+    const g = outbreak(() => 0.5);
+    const c = g.crates.find((c) => c.gun === gun && c.z === 0)!;
+    Object.assign(g.player, { x: c.x, z: c.z });
+    g.use();
+    g.use();
+    expect(g.ammo[gun]).toBe(5);
+    g.step(0.01, 0, 0, true, 0, 0);
+    expect(g.shots).toHaveLength(1);
+    expect(g.ammo[gun]).toBe(4);
+    g.step(15, 0, 0, false, 0, 0);
+    g.use();
+    expect(g.ammo[gun]).toBe(9);
+    g.cycle();
+    expect(g.player.gun).toBe(0);
+    g.cycle();
+    g.ammo[gun] = 1;
+    g.step(0.02, 0, 0, true, 0, 0);
+    expect(g.player.gun).toBe(0);
+    expect(g.ammo[gun]).toBe(0);
+  },
+);
+test("a rocket hits a group and awards kills once", () => {
+  const g = outbreak(() => 0.5);
+  const c = g.crates.find((c) => c.gun === 7 && c.z === 0)!;
+  Object.assign(g.player, { x: c.x, z: 0 });
+  g.use();
+  for (const e of g.enemies.slice(0, 2)) Object.assign(e, { x: c.x, z: -6 });
+  g.step(0.02, 0, 0, true, 0, 0);
+  g.step(0.2, 0, 0, false, 0, 0);
+  expect(g.player.kills).toBe(2);
+  expect(g.blasts).toHaveLength(1);
+});
