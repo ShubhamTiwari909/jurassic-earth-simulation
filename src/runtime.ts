@@ -218,7 +218,7 @@ export function runtime(id: Id) {
           tile.setLow?.(low);
         }
       }
-      motors?.update(x, z);
+      motors?.update(x, z, t);
       air.update(t, x, z);
       if (altitude > 0 && scene.fog instanceof T.FogExp2)
         scene.fog.density *= 1 - 0.825 * Math.min(1, altitude / 155);

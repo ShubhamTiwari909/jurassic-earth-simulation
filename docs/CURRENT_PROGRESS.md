@@ -163,3 +163,6 @@ All 125 tests passed cleanly with one Vitest worker after a parallel run reporte
 
 ## Regional transit
 Crosstown and Meridian run on separate elevated tracks across the 10 × 8 km city. Each train shuttles every kilometre, dwelling eight seconds per stop. Use West, East, North or South rail or Central interchange from the map. Press E at the street lift to fast-forward and board, then exit at a stop or skip while moving. Transfers at Central require walking between the two lift entrances. The original downtown train remains available. NPC buses run in both directions on corridors across the city. Models are pooled by proximity. Original procedural assets, no new dependencies. Production build and 15 targeted tests passed.
+
+### Street traffic
+Cars, motorcycles with riders and buses stream around the player on straight, two-way routes across the grid. The central plaza axes stay clear. Traffic observes timed lights and brakes for nearby obstacles, pedestrians, crossings and queues. These drivers do not turn or plan detours around prolonged obstructions. Collision avoidance cannot guarantee against sudden player maneuvers.

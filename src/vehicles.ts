@@ -1,3 +1,4 @@
+import { signals } from "./signals";
 import { fleet, advanceFleet } from "./fleet";
 import { expressStops } from "./metro";
 import { venues } from "./venues";
@@ -198,8 +199,13 @@ export function motorPool(scene: T.Scene) {
   // Reuse the nearest visible vehicles instead of building hundreds of rigs.
   const cars: ReturnType<typeof build>[][] = models.map(() => []);
   const interiors = venues.map(({ x, z }) => ({ x, z, w: 21, d: 19.6 }));
-  const buses = fleet(),
-    busModels: ReturnType<typeof build>[] = [];
+  const lights = signals(scene);
+  let buses: ReturnType<typeof fleet> = [],
+    refresh = 0;
+  const busModels: ReturnType<typeof build>[][] = Array.from(
+    { length: 5 },
+    () => [],
+  );
   const v = motion();
   let active: number | undefined;
   let parking: Block[] = [];
@@ -207,6 +213,7 @@ export function motorPool(scene: T.Scene) {
     anchorZ = Infinity;
   let nearby: number[] = [];
   function park(x: number, z: number) {
+    buses = fleet(x, z, buses);
     anchorX = x;
     anchorZ = z;
     parking = [];
@@ -293,7 +300,28 @@ export function motorPool(scene: T.Scene) {
   ) {
     if (Math.abs(p.x - anchorX) > 25 || Math.abs(p.z - anchorZ) > 25)
       park(p.x, p.z);
-    advanceFleet(buses, p, dt, parking);
+    refresh -= dt;
+    if (refresh <= 0) {
+      refresh = 1;
+      buses = fleet(p.x, p.z, buses);
+    }
+    const people = pedestrians(p.time, p.x, p.z, 120)
+      .filter((a) => a.deck === undefined)
+      .map((a) => ({ x: a.x, z: a.z, w: 0.75, d: 0.75 }));
+    advanceFleet(
+      buses,
+      p.vehicle === undefined
+        ? {
+            x: p.x,
+            z: p.deck !== undefined || p.rail !== undefined ? Infinity : p.z,
+            w: 0.8,
+            d: 0.8,
+          }
+        : bounds(p, p.vehicle),
+      dt,
+      [...parking, ...people],
+      p.time,
+    );
     if (p.vehicle === undefined) return;
     const nearest = blocks.filter(
       (b) =>
@@ -309,7 +337,8 @@ export function motorPool(scene: T.Scene) {
     drive(p, p.vehicle, v, throttle, turn, brake, rain, dt, nearest);
     Object.assign(locations[active!], { x: p.x, z: p.z, yaw: p.yaw });
   }
-  function update(x: number, z: number) {
+  function update(x: number, z: number, t: number) {
+    lights.update(x, z, t);
     const used = models.map(() => 0);
     for (const pool of cars) for (const rig of pool) rig.root.visible = false;
     const ids = active === undefined ? nearby : [active, ...nearby];
@@ -336,15 +365,17 @@ export function motorPool(scene: T.Scene) {
         w.rotation.x = driving ? v.spin : 0;
       });
     }
-    let count = 0;
+    const count = busModels.map(() => 0);
     for (const b of buses) {
-      if (Math.hypot(b.x - x, b.z - z) > 260) continue;
-      if (count === busModels.length) {
-        const rig = build(4);
+      if (Math.hypot(b.x - x, b.z - z) > 125) continue;
+      const pool = busModels[b.model];
+      if (count[b.model] === pool.length) {
+        const rig = build(b.model);
+        if (rig.rider) rig.rider.visible = true;
         scene.add(rig.root);
-        busModels.push(rig);
+        pool.push(rig);
       }
-      const { root, wheels } = busModels[count++];
+      const { root, wheels } = pool[count[b.model]++];
       root.visible = true;
       root.position.set(b.x, 0, b.z);
       root.rotation.y = b.vertical
@@ -355,12 +386,15 @@ export function motorPool(scene: T.Scene) {
       for (const w of wheels)
         w.rotation.x = (-(b.vertical ? b.z : b.x) * b.sign) / 0.52;
     }
-    for (let j = count; j < busModels.length; j++)
-      busModels[j].root.visible = false;
+    busModels.forEach((pool, i) =>
+      pool.forEach((rig, j) => (rig.root.visible = j < count[i])),
+    );
   }
   return {
     v,
-    buses,
+    get buses() {
+      return buses;
+    },
     get parking() {
       return parking;
     },
@@ -379,7 +413,7 @@ export function motorPool(scene: T.Scene) {
       }
     },
     dispose() {
-      for (const { root } of [...cars.flat(), ...busModels]) {
+      for (const { root } of [...cars.flat(), ...busModels.flat(), lights]) {
         root.removeFromParent();
         root.traverse((m) => {
           if (m instanceof T.Mesh) {

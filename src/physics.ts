@@ -61,6 +61,11 @@ export class CityPhysics {
   private blocks: Block[] = [];
   private traffic = new Map<Block, C.Body>();
   trackBuses(p: Pose, buses: Block[]) {
+    for (const [b, body] of this.traffic)
+      if (!buses.includes(b)) {
+        this.world.removeBody(body);
+        this.traffic.delete(b);
+      }
     for (const b of buses) {
       let body = this.traffic.get(b);
       if (
@@ -77,14 +82,14 @@ export class CityPhysics {
       if (!body) {
         body = new C.Body({
           type: C.Body.KINEMATIC,
-          shape: new C.Box(new C.Vec3(b.w / 2, 1.6, b.d / 2)),
+          shape: new C.Box(new C.Vec3(b.w / 2, (b.h ?? 3.2) / 2, b.d / 2)),
           collisionFilterGroup: 4,
           collisionFilterMask: 3,
         });
         this.world.addBody(body);
         this.traffic.set(b, body);
       }
-      body.position.set(b.x, 1.6, b.z);
+      body.position.set(b.x, (b.h ?? 3.2) / 2, b.z);
       body.aabbNeedsUpdate = true;
     }
   }
