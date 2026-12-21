@@ -1,3 +1,4 @@
+import type { VisitState } from "./visits";
 import { validLift, type LiftState } from "./lift-state";
 import { venues, type Venue } from "./venues";
 import { validItems, type Items } from "./storey";
@@ -54,6 +55,7 @@ export type Pose = ReturnType<typeof initial> & {
   elevation?: number;
   streetY?: number;
   lift?: LiftState;
+  visit?: VisitState;
   items?: Items;
   delays?: number[];
 };

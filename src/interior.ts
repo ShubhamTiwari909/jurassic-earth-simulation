@@ -24,7 +24,7 @@ const fixed = 1,
 const radius = 0.35;
 const up = new C.Vec3(1, 0, 0);
 export class Interior {
-  private world = new C.World({
+  readonly world = new C.World({
     gravity: new C.Vec3(0, -9.81, 0),
     allowSleep: true,
   });

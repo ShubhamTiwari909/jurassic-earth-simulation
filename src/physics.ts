@@ -1,3 +1,4 @@
+import { nearby, visitsAt, Visitors } from "./visits";
 import { Interior } from "./interior";
 import { building } from "./venues";
 import type { Scene } from "three";
@@ -17,8 +18,30 @@ type Agent = { body: C.Body; pose: Pedestrian };
 // Outdoor bodies use absolute city coordinates. Interiors have local origins.
 export class CityPhysics {
   interior?: Interior;
+  private visitors?: Visitors;
+  get guests() {
+    return this.visitors?.snapshot() ?? [];
+  }
+  private approach(p: Pose) {
+    const v = nearby(p);
+    if (this.visitors?.venue === v) return;
+    this.visitors?.dispose();
+    this.visitors = undefined;
+    if (v) {
+      this.visitors = new Visitors(
+        v,
+        visitsAt(v, p),
+        this.world,
+        undefined,
+        this.scene,
+      );
+      this.visitors.sync(false);
+    } else delete p.visit;
+  }
   constructor(private scene?: Scene) {}
   dispose() {
+    this.visitors?.dispose();
+    this.visitors = undefined;
     this.interior?.dispose();
     this.interior = undefined;
   }
@@ -134,12 +157,22 @@ export class CityPhysics {
     this.deck = p.deck;
     this.time = p.time;
     this.visitor = this.character(p.x, p.z, true);
+    if (p.deck !== undefined || !nearby(p)) delete p.visit;
     if (p.deck === "train") return;
     const venue = p.deck === undefined ? building(p.x, p.z) : undefined;
     if (venue) {
       if (p.streetY !== undefined) p.elevation = p.streetY;
       delete p.streetY;
+      const state = visitsAt(venue, p);
+      if (state.lift) p.lift = state.lift;
       this.interior = new Interior(venue, p, this.scene, rise);
+      this.visitors = new Visitors(
+        venue,
+        state,
+        this.interior.world,
+        this.interior.lift,
+      );
+      this.visitors.sync(true);
       return;
     }
     delete p.lift;
@@ -151,6 +184,7 @@ export class CityPhysics {
     } else delete p.streetY;
     this.scenery(p, blocks);
     this.sync(p);
+    this.approach(p);
   }
   stop() {
     this.interior?.stop();
@@ -204,6 +238,7 @@ export class CityPhysics {
   step(p: Pose, dx: number, dz: number, dt: number, blocks: Block[]) {
     if (p.deck === "train") return;
     if (this.interior) {
+      this.visitors?.step(p, dt, true);
       this.interior.step(p, dx, dz, dt);
       if (building(p.x, p.z) === undefined) {
         if (p.elevation !== undefined && p.elevation > 0.001)
@@ -214,6 +249,8 @@ export class CityPhysics {
     }
     this.scenery(p, blocks);
     this.time = p.time;
+    this.approach(p);
+    this.visitors?.step(p, dt, false);
     const goals = this.sync(p);
     // Approach desired velocity rather than snapping direction. Decelerate
     // faster on release and plant the feet when stopped, even in a crowd.

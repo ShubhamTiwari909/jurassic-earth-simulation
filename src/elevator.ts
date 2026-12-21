@@ -14,10 +14,10 @@ export class Elevator {
   private state: LiftState;
   constructor(
     readonly tower: Tower,
-    p: Pose,
+    p: Pick<Pose, "lift">,
     group: T.Group,
-    world: C.World,
-    private rider: C.Body,
+    world?: C.World,
+    private rider = new C.Body(),
   ) {
     this.state = p.lift ?? { from: 0, to: 0, elapsed: 0 };
     p.lift = this.state;
@@ -82,7 +82,7 @@ export class Elevator {
       collisionFilterGroup: 1,
       collisionFilterMask: 2,
     });
-    world.addBody(this.platform);
+    world?.addBody(this.platform);
     for (let i = 0; i < tower.floors.length; i++) {
       this.doors.push(
         [-1, 1].map((sign) => {
@@ -102,7 +102,7 @@ export class Elevator {
         collisionFilterGroup: 1,
       });
       this.gates.push(gate);
-      world.addBody(gate);
+      world?.addBody(gate);
     }
     const batches = [false, true].map((lit) => {
       const list = parts.filter((p) => p.lit === lit);
@@ -147,6 +147,18 @@ export class Elevator {
     });
     this.updatePanels();
   }
+  // Passenger crossings reserve the sill until both feet clear the gate.
+  // A player's request made during that short interval takes priority.
+  private crossing = false;
+  private heldForPlayer = false;
+  interlock(crossing: boolean) {
+    this.crossing = crossing;
+    const to = this.state.pending;
+    if (to === undefined || crossing) return;
+    const q = this.rider.position;
+    delete this.state.pending;
+    if (Math.abs(q.x) > 1.85 || Math.abs(q.z - sill) > 0.48) this.send(to);
+  }
   get inside() {
     const q = this.rider.position;
     return q.z < sill - 0.49 && Math.abs(q.x) < 1.85;
@@ -155,7 +167,9 @@ export class Elevator {
     return this.state.to;
   }
   get busy() {
-    return this.state.from !== this.state.to;
+    return (
+      this.state.from !== this.state.to || this.state.pending !== undefined
+    );
   }
   get canChoose() {
     return this.inside && !this.busy;
@@ -164,6 +178,8 @@ export class Elevator {
     const q = this.rider.position,
       s = this.state;
     if (Math.abs(q.x) > 2.9 || q.z > -2.2) return "";
+    if (s.pending !== undefined)
+      return "Boarding · departing for " + (s.pending + 1) + "F";
     if (this.busy) {
       const passed = Math.round(travel(s).height / level) + 1;
       return (
@@ -178,11 +194,12 @@ export class Elevator {
       );
     }
     if (this.inside) return "";
+    if (this.heldForPlayer) return "Lift held · step in or move back";
     if (Math.abs(q.y - s.to * level) < 0.3)
       return q.z < sill ? "Step further inside" : "Lift open · walk inside";
     return "";
   }
-  private send(to: number) {
+  private send(to: number, guest = false) {
     if (
       this.busy ||
       to === this.floor ||
@@ -191,9 +208,29 @@ export class Elevator {
       to >= this.tower.floors.length
     )
       return;
+    this.heldForPlayer = false;
+    if (!guest) this.state.reserved = 8;
+    if (this.crossing) {
+      this.state.pending = to;
+      return;
+    }
     this.state.to = to;
     this.state.elapsed = 0;
     this.render();
+  }
+  dispatchGuest(to: number) {
+    if (this.crossing || this.state.reserved || this.inside) return;
+    const q = this.rider.position;
+    // Do not shut the doors on a player approaching this landing.
+    if (
+      Math.abs(q.x) < 2.75 &&
+      q.z < sill + 3.5 &&
+      Math.abs(q.y - this.floor * level) < 1.85
+    ) {
+      this.heldForPlayer = true;
+      return;
+    }
+    this.send(to, true);
   }
   choose(n: number) {
     if (this.canChoose) this.send(n);
@@ -217,9 +254,13 @@ export class Elevator {
   // The rider can turn freely while the doors are interlocked. During
   // travel the cabin constrains their position to the moving floor.
   advance(dt: number) {
-    if (!this.busy) return false;
-    const s = this.state,
-      riding = this.inside;
+    const s = this.state;
+    // Give the player time to step out, look around and board again.
+    if (s.from === s.to) {
+      if (s.reserved) s.reserved = Math.max(0, s.reserved - dt);
+      return false;
+    }
+    const riding = this.inside;
     s.elapsed += dt;
     if (s.elapsed >= duration(s) + 2 * doorTime) {
       s.from = s.to;

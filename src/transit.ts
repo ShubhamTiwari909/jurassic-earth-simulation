@@ -446,7 +446,7 @@ export function create(
   }
   const train = batch(240),
     // Extra face and clothing detail only on nearby figures.
-    people = batch(1152, true, new MeshStandardMaterial({ roughness: 0.83 }));
+    people = batch(1344, true, new MeshStandardMaterial({ roughness: 0.83 }));
   people.castShadow = true;
   function passenger(
     i: number,
@@ -769,6 +769,18 @@ export function create(
           }
         }
       }
+      for (const g of physics?.guests ?? [])
+        passenger(
+          g.id,
+          g.x,
+          g.y,
+          g.z,
+          g.yaw,
+          g.phase,
+          g.speed,
+          Math.hypot(g.x - x, g.z - z) < 16,
+          t,
+        );
       for (const target of pedestrians(t, x, z, 90, physics?.deck)) {
         const person = physics?.pose(target.id, t) ?? target;
         passenger(

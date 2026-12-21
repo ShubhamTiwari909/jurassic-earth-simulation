@@ -530,6 +530,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       cells: env.cells,
       feet: y,
       pedestrians: env.physics?.snapshot(),
+      guests: env.physics?.guests,
       ...renderer.info.memory,
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
