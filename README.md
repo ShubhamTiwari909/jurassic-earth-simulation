@@ -77,11 +77,19 @@ All nine towers have stairs on the right as you enter. At each upper landing, tu
 
 ## Follow a visitor
 
-Choose [**Coral Aquarium**](docs/views/reef-visit.jpg). Follow the visitor with the round backpack through the front door. Stop by the first tank to watch them board the lift at the back. They visit an upper floor, browse and take the lift back to the street. A second visitor stays on the ground floor during each visit.
+Choose [**Coral Aquarium**](docs/views/reef-visit.jpg). Follow the visitor with the round backpack through the front door. Stop by the first tank to watch them board the lift at the back. They visit an upper floor, browse and take the lift back to the street. A second visitor browses the lobby, takes the stairs and comes back down.
 
 If the message **Lift held** appears, step inside to choose a floor or back away to let the passenger depart. When you travel together, your floor choice takes priority. The car waits for a pedestrian to clear the doorway. After a trip you requested, the lift stays available to you for eight seconds before it accepts another pedestrian request. Refreshing preserves the active visit.
 
 ![A visitor boarding the aquarium lift](docs/views/boarding.jpg)
+
+## Watch pedestrians find their way
+
+Choose **Sol stairs** and step to the left of the staircase. Look toward the illuminated steps. One café visitor will walk over from the seating area, climb to the lounge and [come back downstairs](docs/views/returnwalk.jpg). You can refresh midway through the climb. Stand by one rail to let the visitor pass, or stand in the middle to see them give way. Leave room at both ends of the flight.
+
+![A pedestrian walking up to Sol Lounge](docs/views/stairwalk.jpg)
+
+Try dropping a crate across an open aisle. People look for a path around it. If every route is blocked they wait and try again. Visitors choose different viewing spots near displays and vary their pace and pauses. On the street, nearby walkers also take detours and rejoin their usual circuits.
 
 ## Two-storey buildings
 

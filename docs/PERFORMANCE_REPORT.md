@@ -99,3 +99,16 @@ Chromium with SwiftShader, 1024 × 600, high quality, standalone HTML over HTTP.
 | Repair stands | 41 | 140,256 |
 
 The 980,615-byte standalone HTML reproduced exactly after installing dependencies from the npm cache in an archive of 0d34e78. That checkout also passed TypeScript checking and the Next.js production build. Hardware GPU and physical phone measurements remain open.
+
+## Pedestrian routing and stair animation
+
+Chromium with SwiftShader, standalone HTML over HTTP, 1024 × 600 at high detail. Restored the same café visit at two points on a complete stair round trip. The camera remained at the foot of the stairs. The counts describe static views before outer streaming completed.
+
+| View | Draw calls | Triangles |
+|---|---:|---:|
+| Sol Café ascent | 41 | 278,562 |
+| Sol Café descent | 40 | 276,978 |
+
+The standalone document is 987,835 bytes, an increase of 7,220 bytes over the previous build. The route search runs on the CPU and adds no render batches. These counts do not measure sustained frame rate or pathfinding cost on a physical phone.
+
+A clean archive of 1f55422 installed with the cached npm dependencies and passed TypeScript checking and the production build. Its standalone HTML matched the workspace build byte for byte.
