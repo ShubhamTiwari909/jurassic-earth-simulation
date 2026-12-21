@@ -207,3 +207,49 @@ test("the first barricade has room across crate jitter extremes", () => {
   for (const r of [0.01, 0.5, 0.99])
     expect(outbreak(() => r).place(0, false)).toBe(true);
 });
+import { bounds, obstructed } from "./driving";
+test("all district intersections have accessible vehicles clear of wrecks and other cars", () => {
+  const g = outbreak(() => 0.5);
+  expect(g.cars).toHaveLength(170);
+  for (let x = -336; x <= 336; x += 56)
+    for (let z = -336; z <= 336; z += 56)
+      expect(g.cars.some((c) => Math.hypot(c.x - x, c.z - z) < 12)).toBe(true);
+  for (const c of g.cars) {
+    expect(
+      obstructed(
+        c,
+        c.model,
+        [
+          ...g.walls,
+          ...g.cars.filter((a) => a !== c).map((a) => bounds(a, a.model)),
+        ],
+        true,
+      ),
+    ).toBe(false);
+    const x = c.x + 2;
+    expect(g.clear(x, c.z)).toBe(true);
+    Object.assign(g.player, { x, z: c.z });
+    expect(g.motorAction()).toBe("Drive car");
+    g.use();
+    expect(g.car).toBe(c);
+    g.use();
+  }
+});
+test("seven-car saves gain new bays without losing the active vehicle or covering defenses", () => {
+  const g = outbreak(() => 0.5);
+  const old = JSON.parse(g.snapshot(0.4, 0));
+  old.version = 1;
+  old.cars.length = 7;
+  old.active = 2;
+  Object.assign(old.cars[2], { x: -10, z: -2, fuel: 28, hull: 62 });
+  Object.assign(old.player, { x: -10, z: -2 });
+  old.defenses.push({ x: -4, z: -10, w: 4, d: 0.6, h: 1, trap: false, hp: 65 });
+  expect(g.resume(JSON.stringify(old))).toBeDefined();
+  expect(g.car).toEqual(old.cars[2]);
+  expect(g.cars).toHaveLength(169);
+  expect(g.cars.some((c) => c.x === -4 && c.z === -10)).toBe(false);
+  const next = outbreak();
+  expect(next.resume(g.snapshot(0, 0))).toBeDefined();
+  expect(next.cars).toEqual(g.cars);
+  expect(next.car).toEqual(g.car);
+});

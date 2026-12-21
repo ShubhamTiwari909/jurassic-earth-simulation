@@ -403,6 +403,31 @@ export function outbreak(
     fuel: 100,
     hull: 100,
   }));
+  // Preserve the original indices so a saved driver stays in the same car.
+  const legacyCount = cars.length;
+  for (let x = -edge; x <= edge; x += 56) {
+    for (let z = -edge; z <= edge; z += 56) {
+      if (z === 0 && x !== 0 && Math.abs(x) <= 168) continue;
+      const west = x === -edge,
+        north = z === -edge;
+      cars.push({
+        x: x + (west ? 4 : -4),
+        z: z + (north ? 10 : west ? -7 : -10),
+        yaw: north ? Math.PI : 0,
+        model: Math.abs((x + z) / 56) % 2,
+        fuel: 100,
+        hull: 100,
+      });
+    }
+  }
+  // Keep randomized supply drops away from the original southern bays.
+  for (const c of crates)
+    if (
+      c.z >= 5.5 &&
+      c.z < 14 &&
+      cars.slice(0, legacyCount).some((a) => Math.abs(a.x - c.x) < 3)
+    )
+      c.z = 16;
   let car: (typeof cars)[number] | undefined;
   const engine = motion();
   const parked = () => cars.find((a) => distance(a, player) < 3.5);
@@ -425,7 +450,14 @@ export function outbreak(
       [
         ...walls,
         ...defenses.filter((b) => !b.trap),
-        ...cars.filter((a) => a !== car).map((a) => bounds(a, a.model)),
+        ...cars
+          .filter(
+            (a) =>
+              a !== car &&
+              Math.abs(a.x - player.x) < 12 &&
+              Math.abs(a.z - player.z) < 12,
+          )
+          .map((a) => bounds(a, a.model)),
       ],
       true,
     );
@@ -694,6 +726,8 @@ export function outbreak(
       move(player, dx * dt, dz * dt);
       if (
         cars.some((a) => {
+          if (Math.abs(a.x - player.x) > 4 || Math.abs(a.z - player.z) > 4)
+            return false;
           const q = bounds(a, a.model);
           return (
             Math.abs(a.x - player.x) < q.w / 2 + 0.2 &&
@@ -840,7 +874,7 @@ export function outbreak(
   }
   function snapshot(yaw: number, pitch: number) {
     return JSON.stringify({
-      version: 1,
+      version: 2,
       player,
       enemies,
       crates,
@@ -867,7 +901,7 @@ export function outbreak(
         Math.max(Math.abs(q.x), Math.abs(q.z)) <= edge;
       const finite = (q: object) => Object.values(q).every(Number.isFinite);
       if (
-        a.version !== 1 ||
+        (a.version !== 1 && a.version !== 2) ||
         !valid(a.player) ||
         !finite(a.player) ||
         a.player.hp <= 0 ||
@@ -887,10 +921,19 @@ export function outbreak(
             valid(e) && strains[e.kind] && Number.isFinite(e.hp),
         ) ||
         !Array.isArray(a.cars) ||
-        a.cars.length !== cars.length ||
+        (a.version === 1
+          ? a.cars.length !== legacyCount
+          : a.cars.length < legacyCount || a.cars.length > cars.length) ||
+        !Number.isInteger(a.active) ||
+        a.active < -1 ||
+        a.active >= a.cars.length ||
         !a.cars.every(
           (c: (typeof cars)[number], i: number) =>
-            valid(c) && finite(c) && c.model === cars[i].model,
+            valid(c) &&
+            finite(c) &&
+            (i < legacyCount
+              ? c.model === cars[i].model
+              : c.model === 0 || c.model === 1),
         ) ||
         !Array.isArray(a.crates) ||
         a.crates.length !== crates.length ||
@@ -917,6 +960,25 @@ export function outbreak(
       enemies.splice(0, enemies.length, ...a.enemies);
       crates.splice(0, crates.length, ...a.crates);
       defenses.splice(0, defenses.length, ...a.defenses);
+      if (a.version === 1) {
+        // Skip occupied bays on upgrade. Never move the player or their builds.
+        const occupied = [
+          ...defenses,
+          ...a.cars.map((c: (typeof cars)[number]) => bounds(c, c.model)),
+          ...crates.map((c) => ({ ...c, w: 1, d: 1 })),
+          { ...player, w: 1, d: 1 },
+        ];
+        for (const bay of cars.slice(legacyCount)) {
+          if (
+            !occupied.some(
+              (q) =>
+                Math.abs(q.x - bay.x) < q.w / 2 + 1.5 &&
+                Math.abs(q.z - bay.z) < q.d / 2 + 3,
+            )
+          )
+            a.cars.push(bay);
+        }
+      }
       cars.splice(0, cars.length, ...a.cars);
       car = cars[a.active];
       boss = a.boss ? { ...a.boss, enemy: enemies[0] } : undefined;

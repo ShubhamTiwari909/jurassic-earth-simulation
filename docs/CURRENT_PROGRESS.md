@@ -215,3 +215,8 @@ E enters the 102 m submerged river reach and returns to shore. Look up or down t
 Living runs save locally every three simulation seconds, on pause and on page exit. Ten achievements persist across worlds and new runs. A north-up minimap shows nearby threats, vehicles, supplies, defenses and exploration landmarks. Updated the center cache placement after browser testing found that its position could overlap the first wall.
 
 152 unit tests passed. Six production Chromium checks passed covering taming, riding, flight, diving and underwater reload, survival saves, feeding, shooting, rockets and emulated mobile navigation. Type checking, the Next.js build and offline bundling passed. Inspected rendered views of Fern, the pterosaur, Blue Reach and Dead Streets. Physical mobile hardware and extended play balancing remain unverified. All additions are procedural, with no new dependencies.
+
+### Dead Streets vehicle coverage
+New runs have 170 cars, covering all 169 intersections within 12 m. Seven-car saves retain the active vehicle and skip occupied new bays. Models are pooled within 115 m. Original canvas car icons use blue for available vehicles and gray for empty or disabled ones. Markers near the center and rim are offset slightly for readability. No new assets or dependencies.
+
+All 154 unit tests passed, along with type checking and both production and offline builds. Inspected the minimap and entered the new car at (-4, -10) in Chromium. The sound toggle check failed during concurrent browser testing. All three targeted browser checks passed on an isolated rerun.

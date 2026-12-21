@@ -42,10 +42,10 @@ Open the map with **M** or **☰** after entering the world. Tap the on-screen a
 
 - Each cycle lasts two minutes of simulation time. Nightfall speeds up the infected. Every seventh night brings a Blood Moon. Survive the invasion and midnight Titan until dawn for full health and five rockets.
 - Pink Sirens rally nearby enemies, cyan Pouncers sprint and lime Blisters explode. Wounded bosses can summon reinforcements.
-- Look southwest of spawn for a car. Use **E** to enter or exit when stopped, WASD or the stick to drive, and Space or Brake to stop. Speed helps clear infected but impacts reduce hull integrity.
+- Follow the blue car icons. At spawn, one car is 10 m ahead and 4 m left. Another is 9 m behind and 5 m left. Fresh runs have 170 vehicles, with one within 12 m of every street intersection. Use **E** to enter or exit when stopped, WASD or the stick to drive, and Space or Brake to stop. Speed helps clear infected but impacts reduce hull integrity.
 - Enter gold-striped warehouses from the north or south. Gold crates give eight scrap, restore up to 25 health and service the closest vehicle. They refill after 90 seconds. Side aisles have explosives.
 - Aim toward clear ground. **B** spends two scrap on a barricade. **T** spends three on a single-use proximity trap. Infected can break barricades. Build up to 24 defenses at a time.
-- The north-up minimap marks enemies red, weapons green, supplies gold, cars blue and defenses white. In exploration, look for gold landmarks, the green companion and blue traffic.
+- The north-up minimap marks enemies red, weapons green, supplies gold, cars with blue icons and defenses white. Gray car icons need fuel or repairs. In exploration, look for gold landmarks, the green companion and blue traffic.
 - The pause menu tracks ten achievements across all three modes. Dead Streets saves a living run to local browser storage every three seconds and on pause or page exit. Death ends the run. Achievements survive death and new runs. In-flight projectiles, short effects and vehicle velocity reset on resume.
 
 Dead Streets starts with 240 zombies and adds 60 each wave up to 600, plus the tougher pack. The remaining count is shown beside kills. Toggle **Sound** on the start or pause menu. Headphones help locate nearby growls.

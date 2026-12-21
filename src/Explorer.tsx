@@ -60,8 +60,8 @@ function Zombie() {
           </p>
           <p>On touch, use the stick, swipe to aim and hold Fire.</p>
           <p>
-            Gold depots supply scrap. B builds a wall, T sets a trap. Find cars
-            south of spawn. Every seventh night brings a Blood Moon.
+            Gold depots supply scrap. B builds a wall, T sets a trap. Follow car
+            icons on the minimap. Every seventh night brings a Blood Moon.
           </p>
           <button id="newRun" hidden>
             New run

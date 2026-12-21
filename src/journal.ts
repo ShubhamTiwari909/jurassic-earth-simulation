@@ -1,7 +1,48 @@
 import { river } from "./geo";
 import type { Id } from "./types";
 type Point = { x: number; z: number };
-type Pin = Point & { color: string };
+type Pin = Point & { color: string; car?: boolean };
+
+function carIcon(
+  ctx: CanvasRenderingContext2D,
+  q: Pin,
+  p: Point,
+  scale: number,
+) {
+  const dx = (q.x - p.x) * scale,
+    dz = (q.z - p.z) * scale,
+    d = Math.hypot(dx, dz);
+  if (d > 100 || !d) return;
+  // Keep the silhouette clear of both the player arrow and the circular crop.
+  const r = Math.max(31, Math.min(80, d));
+  ctx.save();
+  ctx.translate(100 + (dx * r) / d, 100 + (dz * r) / d);
+  ctx.fillStyle = "#071721";
+  ctx.beginPath();
+  ctx.arc(0, 0, 19, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = q.color;
+  ctx.beginPath();
+  ctx.moveTo(-14, 7);
+  ctx.lineTo(-14, -2);
+  ctx.lineTo(-10, -5);
+  ctx.lineTo(-7, -12);
+  ctx.lineTo(7, -12);
+  ctx.lineTo(10, -5);
+  ctx.lineTo(14, -2);
+  ctx.lineTo(14, 7);
+  ctx.fill();
+  for (const x of [-12, 6]) ctx.fillRect(x, 6, 6, 5);
+  ctx.fillStyle = "#092031";
+  ctx.beginPath();
+  ctx.moveTo(-7, -4);
+  ctx.lineTo(-5, -9);
+  ctx.lineTo(5, -9);
+  ctx.lineTo(7, -4);
+  ctx.fill();
+  for (const x of [-11, 6]) ctx.fillRect(x, 0, 5, 4);
+  ctx.restore();
+}
 const achievements = [
   "Ten down",
   "Fortified",
@@ -65,7 +106,7 @@ export function journal(host: HTMLElement) {
       next = now + 160;
       ctx.fillStyle = "#102425";
       ctx.fillRect(0, 0, 200, 200);
-      const scale = id === "city" ? 0.76 : id === "earth" ? 1.15 : 2;
+      const scale = id === "city" ? 0.76 : id === "earth" ? 1.15 : 1.75;
       ctx.save();
       ctx.translate(100, 100);
       ctx.scale(scale, scale);
@@ -91,7 +132,9 @@ export function journal(host: HTMLElement) {
         }
         ctx.stroke();
       }
-      for (const q of pins()) {
+      const marks = pins();
+      for (const q of marks) {
+        if (q.car) continue;
         if (Math.hypot(q.x - p.x, q.z - p.z) * scale > 96) continue;
         ctx.fillStyle = q.color;
         ctx.beginPath();
@@ -105,6 +148,7 @@ export function journal(host: HTMLElement) {
         ctx.fill();
       }
       ctx.restore();
+      for (const q of marks) if (q.car) carIcon(ctx, q, p, scale);
       ctx.fillStyle = "#ffdf9c";
       ctx.font = "bold 21px Arial";
       ctx.fillText("N", 92, 23);

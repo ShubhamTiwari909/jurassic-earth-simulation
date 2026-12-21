@@ -52,11 +52,7 @@ export function mountZombie(host: HTMLDivElement) {
   );
   fort.frustumCulled = false;
   scene.add(fort);
-  const rigs = game.cars.map((a) => {
-    const rig = build(a.model);
-    scene.add(rig.root);
-    return rig;
-  });
+  const rigs: ReturnType<typeof build>[][] = [[], []];
   const gun = new T.Group();
   camera.add(gun);
   const guns = weapons.map((_, i) => weapon(gun, i));
@@ -314,12 +310,25 @@ export function mountZombie(host: HTMLDivElement) {
     moon.visible = sky.night;
     moon.material.color.setHex(sky.blood ? 0xff3522 : 0xffedbd);
     moon.position.set(p.x + 12, 42, p.z - 125);
-    game.cars.forEach((a, i) => {
-      const rig = rigs[i];
+    const usedCars = [0, 0];
+    for (const a of game.cars) {
+      if (Math.hypot(a.x - p.x, a.z - p.z) > 115) continue;
+      const pool = rigs[a.model],
+        slot = usedCars[a.model]++;
+      if (pool.length === slot) {
+        pool.push(build(a.model));
+        scene.add(pool[slot].root);
+      }
+      const rig = pool[slot];
+      rig.root.visible = true;
       rig.root.position.set(a.x, 0, a.z);
       rig.root.rotation.y = a.yaw;
-      if (a === game.car)
-        for (const w of rig.wheels) w.rotation.x = game.engine.spin;
+      for (const w of rig.wheels)
+        w.rotation.x = a === game.car ? game.engine.spin : 0;
+    }
+    rigs.forEach((pool, i) => {
+      for (let n = usedCars[i]; n < pool.length; n++)
+        pool[n].root.visible = false;
     });
     gun.visible = !game.car;
     shoot.textContent = game.car ? "Brake" : "Fire";
@@ -589,7 +598,19 @@ export function mountZombie(host: HTMLDivElement) {
           z: c.z,
           color: c.gun < 0 ? "#ffdf9c" : "#82efa7",
         })),
-      ...game.cars.map((c) => ({ x: c.x, z: c.z, color: "#7ac9ff" })),
+      ...game.cars
+        .filter(
+          (c) =>
+            c !== game.car &&
+            Math.abs(c.x - p.x) < 60 &&
+            Math.abs(c.z - p.z) < 60,
+        )
+        .map((c) => ({
+          x: c.x,
+          z: c.z,
+          color: c.hull && c.fuel ? "#83dcff" : "#aaa",
+          car: true,
+        })),
       ...game.defenses.map((c) => ({ x: c.x, z: c.z, color: "#ffffff" })),
     ]);
     renderer.render(scene, camera);
