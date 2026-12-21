@@ -146,3 +146,21 @@ it("walks from the conservatory through the public library doors and returns", (
     places.Conservatory,
   ]);
 });
+
+it("reclaims the outer ring on low quality and keeps collision coverage", () => {
+  const env = runtime("city");
+  try {
+    const load = (low: boolean) => {
+      for (let i = 0; i < 50; i++) env.stream(0, 0, low);
+      return env.cells;
+    };
+    expect(load(false)).toBe(49);
+    const blocks = env.blocks;
+    expect(load(true)).toBe(25);
+    expect(env.blocks).toEqual(blocks);
+    expect(load(false)).toBe(49);
+    expect(env.blocks).toEqual(blocks);
+  } finally {
+    env.dispose();
+  }
+});

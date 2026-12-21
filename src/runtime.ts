@@ -70,17 +70,19 @@ export function runtime(id: Id) {
   let blocks = fixed,
     last = "",
     pending: { key: string; x: number; z: number; near: boolean }[] = [];
-  function stream(x: number, z: number) {
+  function stream(x: number, z: number, low = false) {
+    // Low draws centers within 185 m. A third ring starts at 250 m.
+    const radius = low ? 2 : 3;
     const i = cell(id, x),
       j = cell(id, z),
-      address = i + "," + j;
+      address = [i, j, radius].join();
     let dirty = false;
     if (address !== last) {
       last = address;
       const want = new Set<string>();
       pending = [];
-      for (let a = i - 3; a <= i + 3; a++)
-        for (let b = j - 3; b <= j + 3; b++) {
+      for (let a = i - radius; a <= i + radius; a++)
+        for (let b = j - radius; b <= j + radius; b++) {
           const X = a * 100 + 50,
             Z = b * 100 + 50;
           if (Math.max(Math.abs(X), Math.abs(Z)) > worlds[id].extent) continue;
@@ -134,8 +136,8 @@ export function runtime(id: Id) {
     get cells() {
       return loaded.size;
     },
-    land(p: Pose) {
-      stream(p.x, p.z);
+    land(p: Pose, low = false) {
+      stream(p.x, p.z, low);
       for (let r = 0; r < 14; r++)
         for (let a = 0; a < 12; a++) {
           const x = p.x + r * Math.cos(a * 0.524),
@@ -143,7 +145,7 @@ export function runtime(id: Id) {
           if (safe(id, x, z, blocks)) {
             p.x = x;
             p.z = z;
-            stream(x, z);
+            stream(x, z, low);
             return;
           }
         }

@@ -55,7 +55,11 @@ export default function Explorer() {
             />
           </svg>
           WORLDS BEYOND{" "}
-          <button id="audio" onClick={() => engine.current?.toggleAudio()}>
+          <button
+            id="audio"
+            disabled={!ready}
+            onClick={() => engine.current?.toggleAudio()}
+          >
             Sound {sound ? "on" : "off"}
           </button>
         </header>
@@ -87,7 +91,7 @@ export default function Explorer() {
               </button>
             ))}
           </div>
-          {started && (
+          {started && ready && (
             <div id="map">
               {Object.entries(worlds[id].places).map(([name, [x, z]]) => (
                 <button
@@ -138,10 +142,18 @@ export default function Explorer() {
               &nbsp; Brisk walk　 /　 Esc &nbsp; Menu
             </span>
           )}
-          <button id="quality" onClick={() => engine.current?.quality()}>
+          <button
+            id="quality"
+            disabled={!ready}
+            onClick={() => engine.current?.quality()}
+          >
             {low ? "Low" : "High"}
           </button>
-          <button id="motion" onClick={() => engine.current?.motion()}>
+          <button
+            id="motion"
+            disabled={!ready}
+            onClick={() => engine.current?.motion()}
+          >
             {reduced ? "Reduced motion" : "Full motion"}
           </button>
         </footer>

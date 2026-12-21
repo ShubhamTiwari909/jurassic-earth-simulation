@@ -53,6 +53,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     speed = 0,
     phase = 0,
     preview = 0;
+  let lost = false,
+    revision = 0,
+    dirty = true,
+    rendered = 0;
   const keys = new Set<string>();
   const controls = touchControls(
     host.querySelector<HTMLElement>("#walk")!,
@@ -82,13 +86,14 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     if (distance >= 11 || staging || stageFailed) return;
     try {
       staging = runtime(worlds[id].exit);
-      staging.stream(0, -27);
+      staging.stream(0, -27, low);
     } catch {
       cancelStage();
       stageFailed = true;
     } // The crossing can still retry synchronously.
   }
   function resize() {
+    dirty = true;
     renderer.setPixelRatio(low ? 0.65 : Math.min(1.5, devicePixelRatio));
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
@@ -124,8 +129,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       "YXZ",
     );
     renderer.render(env.scene, camera);
+    dirty = false;
+    rendered++;
   }
   function change(i: Id, target: Pose) {
+    if (lost) return false;
     const old = { env, id, p, y };
     try {
       if (!env || id !== i) {
@@ -134,7 +142,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       } else cancelStage();
       id = i;
       p = target;
-      env.land(p);
+      env.land(p, low);
       y = height(id, p.x, p.z);
       vy = speed = 0;
       release();
@@ -150,13 +158,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       id = old.id;
       p = old.p;
       y = old.y;
-      if (env) env.stream(p.x, p.z);
+      if (env) env.stream(p.x, p.z, low);
       msg.textContent = "Landing unavailable. Choose another location.";
       return false;
     }
   }
   function menu() {
-    ui.setState({ id, started, playing, sound, reduced, low, ready: true });
+    ui.setState({ id, started, playing, sound, reduced, low, ready: !lost });
   }
   function pause() {
     if (busy) return;
@@ -165,6 +173,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     release();
     document.exitPointerLock?.();
 
+    dirty = true;
     msg.textContent = "";
     save();
     menu();
@@ -176,9 +185,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     } catch {}
   }
   function play() {
+    if (lost) return;
     if (!started) p.time += preview;
     preview = 0;
     started = playing = true;
+    last = performance.now();
+    elapsed = 0;
     menu();
     msg.textContent = "";
     save();
@@ -186,13 +198,14 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   }
   const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
   async function cross() {
+    const ticket = ++revision;
     busy = true;
     release();
     const next = worlds[id].exit;
     save();
     veil.style.opacity = reduced ? "0" : "1";
     if (!reduced) await delay(270);
-    if (signal.aborted) return;
+    if (signal.aborted || ticket !== revision) return;
     const ok = change(next, {
       ...initial(),
       time: read(next).time,
@@ -250,6 +263,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       if (document.hidden) {
         release();
         save();
+        audio?.suspend();
+      } else {
+        last = performance.now();
+        elapsed = 0;
+        dirty = true;
+        if (sound && !lost) audio?.resume();
       }
     },
     { signal },
@@ -307,8 +326,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     saved = 0;
   const frames: number[] = [];
   function frame(now: number) {
-    // Keep the paused view inexpensive while allowing queued cells to fill.
-    if (!playing && now - last < (started || reduced ? 180 : 33)) return;
+    // An unchanged menu needs no scene updates, streaming or GPU work.
+    if (lost || document.hidden) return;
+    if (!playing && !dirty && (started || reduced || now - last < 33)) return;
     const dt = Math.max(0, (now - last) / 1000);
     last = now;
     if (busy) return;
@@ -343,7 +363,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         ":" +
         String(minutes % 60).padStart(2, "0");
     } else if (!started && !reduced) preview += dt;
-    env.stream(p.x, p.z);
+    env.stream(p.x, p.z, low);
     draw();
     audio?.update(id, p.x, p.z, p.yaw, sound, env.rain, p.time);
   }
@@ -353,6 +373,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       ...p,
       playing,
       busy,
+      lost,
+      rendered,
       cells: env.cells,
       ...renderer.info.memory,
       calls: renderer.info.render.calls,
@@ -364,14 +386,53 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     renderer.setAnimationLoop(frame);
   else
     ui.setState({ error: "This scene could not load. Reload to try again." });
-  canvas.addEventListener("webglcontextlost", (e) => {
-    e.preventDefault();
-    pause();
-    msg.textContent = "Graphics interrupted. Waiting for WebGL…";
-  });
-  canvas.addEventListener("webglcontextrestored", () => {
-    msg.textContent = "Graphics restored. Resume when ready.";
-  });
+  canvas.addEventListener(
+    "webglcontextlost",
+    (e) => {
+      e.preventDefault();
+      lost = true;
+      ++revision;
+      if (busy) {
+        p.x = 0;
+        p.z = -27;
+        p.yaw = 0;
+        p.pitch = 0;
+        y = height(id, 0, -27);
+        speed = vy = 0;
+      }
+      busy = false;
+      veil.style.opacity = "0";
+      cancelStage();
+      audio?.suspend();
+      pause();
+      ui.setState({
+        error: "Graphics interrupted. Waiting for WebGL to recover…",
+      });
+    },
+    { signal },
+  );
+  canvas.addEventListener(
+    "webglcontextrestored",
+    () => {
+      // Three rebuilds its renderer before this handler. Re-upload from CPU assets.
+      lost = false;
+      try {
+        resize();
+        draw();
+        ui.setState({ error: "" });
+        menu();
+        msg.textContent = "Graphics restored. Resume when ready.";
+        if (sound && !document.hidden) audio?.resume();
+      } catch {
+        lost = true;
+        ui.setState({
+          error:
+            "Graphics could not restart. Reload to recover your last saved position.",
+        });
+      }
+    },
+    { signal },
+  );
   return {
     play,
     pause,
@@ -420,11 +481,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       menu();
     },
     motion() {
+      dirty = true;
       reduced = !reduced;
       menu();
     },
     toggleAudio() {
       audio ??= ambience();
+      dirty = true;
       sound = !sound;
       menu();
     },

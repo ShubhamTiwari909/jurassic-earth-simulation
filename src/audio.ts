@@ -95,5 +95,10 @@ export function ambience() {
       next = now + 2 + Math.random() * 6;
     }
   };
-  return { update, dispose: () => ctx.close() };
+  return {
+    update,
+    suspend: () => ctx.suspend(),
+    resume: () => ctx.resume(),
+    dispose: () => ctx.close(),
+  };
 }

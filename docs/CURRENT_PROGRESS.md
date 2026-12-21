@@ -39,3 +39,7 @@ Replaced 17 individual arch draws with a shared instance batch. Keep outgoing te
 ## Release verification
 
 A fresh Git archive of 0eacccb passed npm ci, type checking, 15 tests, Next.js production build, standalone packaging and three Playwright browser journeys on an alternate test port. The journeys cover desktop exploration, phone gestures and rotation, both worlds after reload, reset, and a simulated texture failure followed by safe retry. A separate 20-round-trip production run passed before the recovery adjustment. Standalone HTML was exercised over HTTP. See PERFORMANCE_REPORT.md for measured software performance and NEXT_TASK.md for physical device testing. No public deployment.
+
+## Rendering lifecycle
+
+Low quality retains up to 25 tiles. Quiescent menus stop redrawing, hidden tabs suspend audio and simulation, and WebGL loss cancels in-flight travel. The restored renderer redraws the saved pose before enabling resume. Type checks, 16 unit tests, production build and the existing three browser journeys passed. The new context-loss test passed after narrowing its alert query to exclude the Next.js announcer.
