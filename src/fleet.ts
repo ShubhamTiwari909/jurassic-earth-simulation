@@ -1,13 +1,22 @@
+import {
+  type Maneuver,
+  corner,
+  enterTurn,
+  changeLane,
+  moveAlong,
+  planExit,
+} from "./maneuvers";
 import { cityBounds } from "./metro";
 import { models } from "./driving";
 import type { Block } from "./types";
-export type RoadUser = Block & {
-  vertical: boolean;
-  sign: number;
-  model: number;
-  speed: number;
-  axis: number;
-};
+export type RoadUser = Block &
+  Maneuver & {
+    vertical: boolean;
+    sign: number;
+    model: number;
+    speed: number;
+    axis: number;
+  };
 // Keep a clearance interval after amber for vehicles committed to the junction.
 export function signal(t: number, vertical: boolean) {
   const phase = (t + (vertical ? 0 : 15)) % 30;
@@ -93,7 +102,12 @@ export function advanceFleet(
   obstacles: Block[],
   time: number,
 ) {
+  const hazards = [p, ...obstacles];
   for (const b of vehicles) {
+    if (b.turn) {
+      corner(b, dt, vehicles, hazards);
+      continue;
+    }
     const key = b.vertical ? "z" : "x",
       side = b.vertical ? "x" : "z",
       length = b.vertical ? "d" : "w",
@@ -101,11 +115,19 @@ export function advanceFleet(
     const nose = b[length] / 2;
     let gap = Infinity;
     const ahead = 100 - ((((b[key] * b.sign) % 100) + 100) % 100);
+    const cross = Math.round((b[key] + b.sign * ahead) / 100) * 100;
+    changeLane(b, ahead, vehicles, hazards);
+    const out =
+      ahead <= 39 && ahead >= 9.999
+        ? planExit(b, cross, time, vehicles, hazards)
+        : 0;
     const light = signal(time, b.vertical);
     const line = ahead - 10 - nose;
     if (
       line >= -0.001 &&
-      (light === "red" || (light === "amber" && line > (b.speed * b.speed) / 9))
+      ((b.plan?.cross === cross && b.plan.hold) ||
+        light === "red" ||
+        (light === "amber" && line > (b.speed * b.speed) / 9))
     )
       gap = line;
     function check(q: Block) {
@@ -117,7 +139,35 @@ export function advanceFleet(
     check(p);
     for (const q of obstacles) check(q);
     for (const q of vehicles) {
+      if (q === b || Math.abs(q.x - b.x) > 65 || Math.abs(q.z - b.z) > 65)
+        continue;
       check(q);
+      if (line >= -0.001 && ahead < 35) {
+        // Yield to a committed turn and to approaching through traffic on left turns.
+        const committed =
+          q.vertical === b.vertical &&
+          q.axis === b.axis &&
+          q.sign !== b.sign &&
+          (q[key] - cross) * b.sign > 0 &&
+          (q[key] - cross) * b.sign < 10 + q[length] / 2 - 0.001;
+        const inside =
+          Math.abs(q[side] - b.axis) < 9.95 && Math.abs(q[key] - cross) < 9.95;
+        const opposing =
+          out === (b.vertical ? b.sign : -b.sign) &&
+          q.vertical === b.vertical &&
+          q.axis === b.axis &&
+          q.sign !== b.sign;
+        const approach = (q[key] - cross) * b.sign;
+        if (
+          ((inside || committed) &&
+            (out || q.turn || (q.plan?.out && q.plan.cross === cross))) ||
+          (opposing &&
+            approach > 0 &&
+            approach < Math.max(12, q.speed * 3.2) &&
+            !q.plan?.out)
+        )
+          gap = Math.min(gap, line);
+      }
       if (
         q.vertical !== b.vertical &&
         line >= -0.001 &&
@@ -128,9 +178,17 @@ export function advanceFleet(
         gap = Math.min(gap, line);
     }
     gap = Math.max(0, gap);
-    const target = Math.min(b.model === 4 ? 10 : 13, Math.sqrt(8 * gap));
+    const target = Math.min(
+      out ? Math.sqrt(29 + 7 * Math.max(0, ahead - 10)) : Infinity,
+      b.model === 4 ? 10 : 13,
+      Math.sqrt(8 * gap),
+    );
     b.speed += Math.max(-6 * dt, Math.min(2.7 * dt, target - b.speed));
-    b[key] += b.sign * Math.min(gap, b.speed * dt);
+    const travel = Math.min(gap, b.speed * dt);
+    if (out && ahead - 10 <= travel) {
+      moveAlong(b, ahead - 10);
+      enterTurn(b, cross, out);
+    } else moveAlong(b, travel);
     if (b[key] * b.sign > cityBounds[key] + 8)
       b[key] = -b.sign * (cityBounds[key] + 8);
   }

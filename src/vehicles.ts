@@ -1,6 +1,7 @@
+import { heading } from "./maneuvers";
 import { signals } from "./signals";
 import { fleet, advanceFleet } from "./fleet";
-import { expressStops } from "./metro";
+import { expressStops, isExpress } from "./metro";
 import { venues } from "./venues";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -176,7 +177,23 @@ function build(index: number) {
     if (!suv) box(0, 1.16, 1.89, 1.76, 0.07, 0.237, paint);
   }
   finish().castShadow = true;
-  lights.finish();
+  const indicators = [-1, 1].map((side) => {
+    const blink = parts(body, true);
+    const x = side * (bus ? 1.12 : bike ? 0.205 : models[index].w * 0.43);
+    for (const end of [-1, 1])
+      blink.box(
+        x,
+        bike ? 0.84 : 0.8,
+        end * (bus ? 5.08 : bike ? 0.98 : models[index].d / 2 + 0.04),
+        bike ? 0.095 : 0.18,
+        0.115,
+        0.065,
+        0xffad15,
+      );
+    const lamp = blink.finish();
+    lamp.visible = false;
+    return lamp;
+  });
   const shadow = new T.Mesh(
     new T.PlaneGeometry(
       bike ? 0.76 : bus ? 2.7 : 2,
@@ -192,7 +209,13 @@ function build(index: number) {
   shadow.position.y = 0.044;
   shadow.rotation.x = -Math.PI / 2;
   root.add(shadow);
-  return { root, body, wheels, rider: body.getObjectByName("rider") };
+  return {
+    root,
+    body,
+    wheels,
+    indicators,
+    rider: body.getObjectByName("rider"),
+  };
 }
 export function motorPool(scene: T.Scene) {
   const locations = bays.map((q) => ({ ...q }));
@@ -289,6 +312,26 @@ export function motorPool(scene: T.Scene) {
         };
     }
   }
+  let lastBlocks: Block[] | undefined;
+  let roadBlocks: Block[] = [];
+  // The streamed collision list includes parked vehicles. Cache the subset
+  // intersecting street level and skip rooftops, elevated tracks and lots.
+  function streetObstacles(blocks: Block[]) {
+    if (lastBlocks !== blocks) {
+      lastBlocks = blocks;
+      roadBlocks = blocks.filter((b) => {
+        if ((b.base ?? 0) > 3.2 || (b.base ?? 0) + (b.h ?? 5.1) < 0.15)
+          return false;
+        const x = Math.round(b.x / 100) * 100,
+          z = Math.round(b.z / 100) * 100;
+        return (
+          Math.abs(b.x - x) < b.w / 2 + (isExpress(true, x) ? 9.5 : 7.5) ||
+          Math.abs(b.z - z) < b.d / 2 + (isExpress(false, z) ? 9.5 : 7.5)
+        );
+      });
+    }
+    return roadBlocks;
+  }
   function step(
     p: Pose,
     dt: number,
@@ -319,7 +362,7 @@ export function motorPool(scene: T.Scene) {
           }
         : bounds(p, p.vehicle),
       dt,
-      [...parking, ...people],
+      [...streetObstacles(blocks), ...people],
       p.time,
     );
     if (p.vehicle === undefined) return;
@@ -375,16 +418,29 @@ export function motorPool(scene: T.Scene) {
         scene.add(rig.root);
         pool.push(rig);
       }
-      const { root, wheels } = pool[count[b.model]++];
+      const { root, wheels, indicators } = pool[count[b.model]++];
+      const out = b.turn?.out ?? b.plan?.out;
+      const direction = b.merge
+        ? b.outer
+          ? -1
+          : 1
+        : out
+          ? (b.vertical ? -1 : 1) * out * b.sign
+          : 0;
+      indicators.forEach(
+        (m, i) => (m.visible = t % 0.8 < 0.4 && direction === 2 * i - 1),
+      );
       root.visible = true;
       root.position.set(b.x, 0, b.z);
-      root.rotation.y = b.vertical
-        ? b.sign > 0
-          ? Math.PI
-          : 0
-        : (-b.sign * Math.PI) / 2;
-      for (const w of wheels)
-        w.rotation.x = (-(b.vertical ? b.z : b.x) * b.sign) / 0.52;
+      root.rotation.y = b.yaw ?? heading(b);
+      for (const w of wheels) {
+        w.rotation.order = "YXZ";
+        w.rotation.y =
+          w.position.z < 0 && b.turn
+            ? (b.vertical ? 1 : -1) * b.sign * b.turn.out * 0.3
+            : 0;
+        w.rotation.x = -(b.distance ?? 0) / (b.model === 4 ? 0.52 : 0.34);
+      }
     }
     busModels.forEach((pool, i) =>
       pool.forEach((rig, j) => (rig.root.visible = j < count[i])),

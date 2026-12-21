@@ -1,3 +1,5 @@
+import { heading } from "./maneuvers";
+import type { RoadUser } from "./fleet";
 import { cityBounds } from "./metro";
 import { clear, rect, route, type Rect, type Point } from "./pathfinding";
 import { avoid } from "./walkways";
@@ -59,8 +61,8 @@ export class CityPhysics {
   private fixtures: C.Body[] = [];
   private street: Rect[] = [];
   private blocks: Block[] = [];
-  private traffic = new Map<Block, C.Body>();
-  trackBuses(p: Pose, buses: Block[]) {
+  private traffic = new Map<RoadUser, C.Body>();
+  trackBuses(p: Pose, buses: RoadUser[]) {
     for (const [b, body] of this.traffic)
       if (!buses.includes(b)) {
         this.world.removeBody(body);
@@ -82,13 +84,23 @@ export class CityPhysics {
       if (!body) {
         body = new C.Body({
           type: C.Body.KINEMATIC,
-          shape: new C.Box(new C.Vec3(b.w / 2, (b.h ?? 3.2) / 2, b.d / 2)),
+          shape: new C.Box(
+            new C.Vec3(
+              (b.turn?.w ?? b[b.vertical ? "w" : "d"]) / 2,
+              (b.h ?? 3.2) / 2,
+              (b.turn?.d ?? b[b.vertical ? "d" : "w"]) / 2,
+            ),
+          ),
           collisionFilterGroup: 4,
           collisionFilterMask: 3,
         });
         this.world.addBody(body);
         this.traffic.set(b, body);
       }
+      body.quaternion.setFromAxisAngle(
+        new C.Vec3(0, 1, 0),
+        b.yaw ?? heading(b),
+      );
       body.position.set(b.x, (b.h ?? 3.2) / 2, b.z);
       body.aabbNeedsUpdate = true;
     }

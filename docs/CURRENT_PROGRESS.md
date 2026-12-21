@@ -174,3 +174,12 @@ Eight weapons include a rapid SMG, heavy repeater, timed bouncing grenades and i
 The final kill in each reinforced wave summons a boss. Iron Maw charges, Spore Queen pulses after a warning and Ravager speeds up as it loses health. Their base rigs and attack types rotate every three waves. Later encounters vary in tint, timing and rank, gaining 200 HP per wave. A health meter and warning text remain visible during the fight. Killing the boss unlocks the next wave.
 
 All 134 Vitest checks passed. The Next.js production and offline builds passed. Chromium covered regional transit, driving, shooting, explosive pickups and switching. A separate test scene skipped to the first boss for visual inspection.
+
+### Junctions, lane changes and local detours
+Cars and motorcycles choose straight, left or right at junctions. They slow for curved exits, signal and yield to conflicting traffic. Buses normally follow their corridors but can divert around closures. Vehicles use oriented Cannon boxes near walkers. Expressway cars and bikes check both ends of the adjacent lane before merging over 18 m. Ordinary roads retain one lane per direction.
+
+Drivers check exits for nearby fixed obstacles, parked vehicles, walkers, the player and stopped queues. If the through road is blocked they try a parallel street and recheck each turn on the way back. Drivers wait when every exit is blocked. This is local planning within streamed streets. Drivers already trapped mid-block on a narrow street wait for clearance. There is no global route planner or guaranteed collision prevention against abrupt incursions.
+
+Three 180-second simulations at 20 Hz near (200, 200), (2400, 1600) and (-700, -400) with a stationary vehicle recorded 481 turn starts and 42 distinct merging vehicles. No NPC pairs overlapped by more than 1 cm on both horizontal axes in those samples. Inspected a rendered right turn in Chromium. The indicators use original procedural geometry. No third-party assets or dependencies added.
+
+All 141 Vitest tests passed, along with type checking, production and offline builds, and four production Chromium driving and regional rail checks.
