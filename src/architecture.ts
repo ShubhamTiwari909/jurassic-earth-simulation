@@ -197,6 +197,7 @@ export function towerLot(
 
   put(wall, 0x435968, x, 2.55, z, W, 5.1, D);
   if (!near) return;
+  block(x, z, w + 1.6, d + 1.6, 0.9, 5.1);
   if (circular) {
     for (let i = 0; i < 12; i++) {
       const a = (i * Math.PI) / 6,
@@ -257,6 +258,7 @@ export function towerLot(
           0.055,
         );
       }
+      block(x, z + sign * (D / 2 + 1), 6.8, 2.36, 0.24, 3.53);
       put("box", bronze, x, 3.65, z + sign * (D / 2 + 1), 6.8, 0.24, 2.36);
       put("light", light, x, 3.52, z + sign * (D / 2 + 1.93), 6, 0.04, 0.07);
     }
@@ -331,6 +333,7 @@ export function library(put: Put, block: Block) {
   part(light, 0, 4.15, -9.9, 0.06, 2.5, 0.04, "light");
   part(light, 0, 4.15, -9.9, 1.78, 0.06, 0.04, "light");
   part(steel, 0, 8.1, 0, 28, 0.65, 24);
+  block(X, Z, 28, 24, 0.65, 7.775);
   part(stone, 0, 8.58, 0, 28.6, 0.44, 24.6);
   part(bronze, 0, 7.86, 0, 28.2, 0.22, 24.2);
   solid(0x72503a, 0, -10.8, width, 7.9, 0.4);
@@ -390,6 +393,7 @@ export function library(put: Put, block: Block) {
       part(bronze, s * 5, 0.68, z, 3.52, 0.09, 1.1);
       part(oak, s * 5, 0.77, z, 3.6, 0.1, 1.32);
       part(light, s * 5, 2.8, z, 3, 0.11, 0.12, "light");
+      block(X + s * 5, Z + z, 3, 0.12, 0.11, 2.745);
       for (const t of [-1, 1]) {
         part(steel, s * 5 + t, 5.18, z, 0.025, 4.72, 0.025);
         solid(0x334340, s * 5, z + t * 1.21, 3, 0.31, 0.45);

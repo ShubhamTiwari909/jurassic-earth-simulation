@@ -1,3 +1,4 @@
+import { venues, type Venue } from "./venues";
 import { validHeight, validItems, type Items } from "./storey";
 import { clearOfHerd, herd } from "./wildlife";
 import { validDeck, type Deck } from "./journey";
@@ -34,8 +35,9 @@ export const worlds = {
       "City library": [33, -12],
       "Reading room": [33, -24],
       "North Terminal": [500, -611],
-      "Sol Café": [-33, -12],
-      "Tide Gallery": [-67, -12],
+      ...(Object.fromEntries(
+        venues.map((v) => [v.name, [v.x, v.z + 21] as const]),
+      ) as Record<Venue["name"], readonly [number, number]>),
       "Sol stairs": [-23.58, -24.8],
       "Tide stairs": [-57.58, -24.8],
     },

@@ -461,10 +461,18 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
             : "Walk to either end for the street lift";
       const room = env.physics?.interior;
       if (room && p.elevation !== undefined) {
-        if (p.elevation < 0.15 && p.z > -26 && Math.abs(p.x - room.center) < 3)
+        if (
+          p.elevation < 0.15 &&
+          p.z > room.venue.z + 7 &&
+          Math.abs(p.x - room.venue.x) < 3
+        )
           msg.textContent = "Upper floor · stairs on the right";
-        else if (p.elevation > 5 && p.x - room.center > 8 && p.z < -37)
-          msg.textContent = "Level 2 · turn left";
+        else if (
+          p.elevation > 5 &&
+          p.x - room.venue.x > 8 &&
+          p.z < room.venue.z - 4
+        )
+          msg.textContent = room.venue.upper + " · turn left";
       }
       const minutes = (480 + Math.floor(p.time * 1.2)) % 1440;
       clock.textContent =

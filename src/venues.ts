@@ -1,0 +1,87 @@
+// Keys for the original pair preserve saved prop layouts from version 1.
+export const venues = [
+  {
+    key: "-33",
+    x: -33,
+    z: -33,
+    name: "Sol Café",
+    upper: "Sol Lounge",
+    use: "cafe",
+    color: 0x99633b,
+    height: 56,
+    warm: true,
+  },
+  {
+    key: "-67",
+    x: -67,
+    z: -33,
+    name: "Tide Gallery",
+    upper: "Tide Studio",
+    use: "art",
+    color: 0x285d64,
+    height: 97,
+    warm: false,
+  },
+  {
+    key: "folio",
+    x: 67,
+    z: -33,
+    name: "Folio Books",
+    upper: "Reading loft",
+    use: "books",
+    color: 0x793535,
+    height: 44,
+    warm: true,
+  },
+  {
+    key: "cedar",
+    x: -633,
+    z: -633,
+    name: "Cedar House",
+    upper: "Guest suites",
+    use: "hotel",
+    color: 0x266252,
+    height: 34,
+    warm: true,
+  },
+  {
+    key: "fern",
+    x: -733,
+    z: 567,
+    name: "Fern Market",
+    upper: "Plant nursery",
+    use: "garden",
+    color: 0x456438,
+    height: 41,
+    warm: false,
+  },
+  {
+    key: "atlas",
+    x: 733,
+    z: 567,
+    name: "Atlas Works",
+    upper: "Model workshop",
+    use: "design",
+    color: 0x245684,
+    height: 68,
+    warm: false,
+  },
+  {
+    key: "echo",
+    x: 533,
+    z: -633,
+    name: "Echo Records",
+    upper: "Listening room",
+    use: "music",
+    color: 0x713444,
+    height: 80,
+    warm: true,
+  },
+] as const;
+export type Venue = (typeof venues)[number];
+
+export function building(x: number, z: number) {
+  return venues.find(
+    (v) => Math.abs(x - v.x) < 10.53 && z - v.z >= -9.85 && z - v.z <= 9.75,
+  );
+}

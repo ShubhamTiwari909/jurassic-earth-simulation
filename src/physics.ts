@@ -1,5 +1,5 @@
 import { Interior } from "./interior";
-import { building } from "./storey";
+import { building } from "./venues";
 import type { Scene } from "three";
 import * as C from "cannon-es";
 import { platformHeight } from "./journey";
@@ -115,7 +115,7 @@ export class CityPhysics {
       }
     }
   }
-  reset(p: Pose, blocks: Block[]) {
+  reset(p: Pose, blocks: Block[], rise = 0) {
     this.dispose();
     this.world = new C.World({ gravity: new C.Vec3(0, -9.81, 0) });
     this.world.broadphase = new C.SAPBroadphase(this.world);
@@ -135,14 +135,17 @@ export class CityPhysics {
     this.time = p.time;
     this.visitor = this.character(p.x, p.z, true);
     if (p.deck === "train") return;
-    const center = p.deck === undefined ? building(p.x, p.z) : undefined;
-    if (center !== undefined) {
-      this.interior = new Interior(center, p, this.scene);
+    const venue = p.deck === undefined ? building(p.x, p.z) : undefined;
+    if (venue) {
+      if (p.streetY !== undefined) p.elevation = p.streetY;
+      delete p.streetY;
+      this.interior = new Interior(venue, p, this.scene, rise);
       return;
     }
     delete p.elevation;
     if (p.streetY !== undefined && p.deck === undefined) {
       this.visitor.position.y = p.streetY;
+      this.visitor.velocity.y = rise;
       this.grounded = false;
     } else delete p.streetY;
     this.scenery(p, blocks);
@@ -201,7 +204,11 @@ export class CityPhysics {
     if (p.deck === "train") return;
     if (this.interior) {
       this.interior.step(p, dx, dz, dt);
-      if (building(p.x, p.z) === undefined) this.reset(p, blocks);
+      if (building(p.x, p.z) === undefined) {
+        if (p.elevation !== undefined && p.elevation > 0.001)
+          p.streetY = p.elevation;
+        this.reset(p, blocks, this.interior.rise);
+      }
       return;
     }
     this.scenery(p, blocks);
@@ -257,8 +264,7 @@ export class CityPhysics {
     if (p.deck === undefined && pos.y > 0.001) p.streetY = pos.y;
     else delete p.streetY;
     if (p.deck === undefined && building(p.x, p.z) !== undefined) {
-      delete p.streetY;
-      this.reset(p, blocks);
+      this.reset(p, blocks, v.y);
       return;
     }
     for (const { body, pose } of this.agents.values()) {

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { createUI } from "./ui";
+import { venues } from "./venues";
 import { worlds } from "./navigation";
 import type { mount } from "./main";
 
@@ -93,14 +94,23 @@ export default function Explorer() {
           </div>
           {started && ready && (
             <div id="map">
-              {Object.entries(worlds[id].places).map(([name, [x, z]]) => (
-                <button
-                  key={name}
-                  onClick={() => engine.current?.travel(name, x, z)}
-                >
-                  {name}
-                </button>
-              ))}
+              {Object.entries(worlds[id].places).map(([name, [x, z]]) => {
+                const venue = venues.find((v) => v.name === name);
+                return (
+                  <button
+                    key={name}
+                    title={venue && "Upstairs · " + venue.upper}
+                    onClick={() => engine.current?.travel(name, x, z)}
+                  >
+                    {name}
+                    {venue && (
+                      <span className="floors" aria-hidden="true">
+                        2F
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
               <div id="progress">
                 <span role="status">
                   {storage

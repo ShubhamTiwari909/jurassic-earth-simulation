@@ -433,6 +433,14 @@ export function create(
           0.15,
           0.23,
         );
+      blocks.push({
+        x: cx,
+        z: platform + sign * 1.9,
+        w: 4.1,
+        d: 1.8,
+        h: 0.24,
+        base: 2.93,
+      });
       blocks.push({ x: cx, z: platform, w: 3.1, d: 3.34, h: 8.6 });
     }
   }

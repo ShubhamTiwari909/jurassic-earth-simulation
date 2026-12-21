@@ -1,24 +1,27 @@
+import { venues, type Venue } from "./venues";
+import { furnish } from "./furnish";
 import { storey } from "./storey";
 import * as T from "three";
 import { towerLot, type Put, type Block } from "./architecture";
 
 // Baked-in pools under the pendants and a honed stone floor. One material
-// for both rooms so the fittings don't need individual dynamic lights.
+// for all the rooms so the fittings don't need individual dynamic lights.
 export function lobbyMaterial() {
   const m = new T.MeshStandardMaterial({ roughness: 0.53 });
   m.onBeforeCompile = (s) => {
     s.vertexShader =
-      "varying vec3 lobby; varying float cafeRoom;\n" +
+      "varying vec3 lobby; varying float cafeRoom; varying float original;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
  lobby=(instanceMatrix*vec4(position,1.)).xyz;
- cafeRoom=step(-50.,lobby.x);
- lobby.x+=mix(67.,33.,cafeRoom);
- lobby.z+=33.;`,
+ vec2 origin=vec2(0.);
+ cafeRoom=0.; original=0.;
+ ${venues.map((v) => `if(all(lessThan(abs(lobby.xz-vec2(${v.x}.,${v.z}.)),vec2(16.)))){origin=vec2(${v.x}.,${v.z}.);cafeRoom=${v.warm ? 1 : 0}.; original=${v.use === "cafe" || v.use === "art" ? 1 : 0}.;}`).join("\n")}
+ lobby.xz-=origin;`,
       );
     s.fragmentShader =
-      "varying vec3 lobby; varying float cafeRoom;\n" +
+      "varying vec3 lobby; varying float cafeRoom; varying float original;\n" +
       s.fragmentShader.replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -33,7 +36,7 @@ export function lobbyMaterial() {
  vec2 seams=smoothstep(vec2(.49)-fwidth(uv)*.35,vec2(.5),edge);
  float speck=fract(sin(dot(floor(uv*310.),vec2(41.,29.)))*218.3);
  float contact=smoothstep(.56,1.67,length(base))*smoothstep(0.,1.1,min(11.-p.x,10.-p.y));
- if(lobby.y>5.){
+ if(original<.5){contact=smoothstep(0.,1.2,min(11.-p.x,10.-p.y));light+=.19;}else if(lobby.y>5.){
    vec2 gap=vec2(abs(abs(lobby.x+1.)-4.8),mix(abs(p.y-3.),abs(lobby.z-2.5),cafeRoom));
    vec2 footprintSize=mix(vec2(1.16),vec2(1.8,1.9),cafeRoom);
    float footprint=length(max(gap-footprintSize,vec2(0.)));
@@ -48,8 +51,9 @@ export function lobbyMaterial() {
   return m;
 }
 
-// Original panoramas drawn once for the two back walls.
-export function panorama(cafe: boolean) {
+// One static mural per venue, shared across both floors.
+export function panorama(venue: Venue) {
+  const cafe = venue.warm;
   const m = new T.MeshBasicMaterial();
   if (typeof document === "undefined") return m;
   const c = document.createElement("canvas");
@@ -84,6 +88,99 @@ export function panorama(cafe: boolean) {
     ctx.fillStyle = palette[i + 2];
     ctx.fill();
   }
+
+  if (venue.use !== "cafe" && venue.use !== "art") {
+    const cream = "#ffe6b6",
+      gold = "#e79f56",
+      ink = "#102d34",
+      accent = "#" + venue.color.toString(16).padStart(6, "0");
+    ctx.fillStyle = accent;
+    ctx.fillRect(0, 0, 1536, 512);
+    ctx.save();
+    ctx.translate(768, 256);
+    function disc(x: number, y: number, r: number, color: string) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+    if (venue.use === "music") {
+      for (let i = -54; i <= 54; i++) {
+        const h = 35 + 147 * Math.abs(Math.sin(i * 0.13) * Math.cos(i * 0.36));
+        ctx.fillStyle = i % 4 ? cream : gold;
+        ctx.fillRect(i * 14, -h, 6, 2 * h);
+      }
+      disc(0, 0, 219, ink);
+      for (let i = 0; i < 12; i++) {
+        ctx.strokeStyle = "#476067";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 100 + 9 * i, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      disc(0, 0, 83, gold);
+      disc(0, 0, 14, ink);
+    } else if (venue.use === "design") {
+      disc(340, -50, 157, gold);
+      for (let i = -13; i <= 13; i++) {
+        const h = 100 + 298 * Math.pow(Math.sin(i * 3.8 + 0.15), 4);
+        ctx.fillStyle = ink;
+        ctx.fillRect(i * 62, 255 - h, 72, h);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = cream;
+        ctx.strokeRect(i * 62, 255 - h, 72, h);
+        ctx.fillStyle = cream;
+        for (let j = 0; j < 4; j++)
+          ctx.fillRect(i * 62 + 9 + 13 * j, 271 - h, 3, h - 20);
+      }
+    } else if (venue.use === "books") {
+      for (let s of [-1, 1]) {
+        ctx.save();
+        ctx.scale(s, 1);
+        for (let j = 0; j < 11; j++) {
+          ctx.beginPath();
+          ctx.moveTo(0, 201 - j * 24);
+          ctx.bezierCurveTo(
+            212,
+            -65 - j * 13,
+            400,
+            251 - j * 36,
+            760,
+            -11 - j * 22,
+          );
+          ctx.lineWidth = 13;
+          ctx.strokeStyle = j % 3 ? cream : gold;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      disc(0, -155, 63, gold);
+    } else {
+      disc(0, -38, 153, cream);
+      for (let i = -17; i <= 17; i++) {
+        const h = 120 + 240 * Math.abs(Math.sin(i * 0.38));
+        ctx.fillStyle = i % 3 ? ink : gold;
+        ctx.beginPath();
+        if (venue.use === "hotel") {
+          ctx.moveTo(i * 49 - 89, 256);
+          ctx.lineTo(i * 49, 256 - h);
+          ctx.lineTo(i * 49 + 89, 256);
+        } else {
+          ctx.ellipse(
+            i * 49,
+            246 - h / 2,
+            48,
+            h * 0.67,
+            Math.sin(i * 0.45) * 0.7,
+            0,
+            2 * Math.PI,
+          );
+        }
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
   m.map = new T.CanvasTexture(c);
   m.map.colorSpace = T.SRGBColorSpace;
   return m;
@@ -94,15 +191,20 @@ const brass = 0xc58c50,
   walnut = 0x75402c,
   cream = 0xe6dbbf,
   lamp = 0xffe3ab;
-export function westTower(X: number, near: boolean, put: Put, block: Block) {
-  const cafe = X === -33;
+export function publicTower(
+  venue: Venue,
+  near: boolean,
+  put: Put,
+  block: Block,
+) {
+  const { x: X, z: Z, warm: cafe } = venue;
   towerLot(
     {
       x: X,
-      z: -33,
+      z: Z,
       w: 24,
       d: 22,
-      h: cafe ? 56 : 97,
+      h: venue.height,
       circular: false,
       hue: cafe ? 0.86 : 0.19,
     },
@@ -112,15 +214,16 @@ export function westTower(X: number, near: boolean, put: Put, block: Block) {
     true,
   );
   const part: Put = (kind, color, x, y, z, w, h, d, yaw, roll) =>
-    put(kind, color, X + x, y, z - 33, w, h, d, yaw, roll);
-  const solid = (x: number, z: number, w: number, d: number) =>
-    block(X + x, z - 33, w, d);
+    put(kind, color, X + x, y, z + Z, w, h, d, yaw, roll);
+  const solid = (x: number, z: number, w: number, d: number, h = 5.1) =>
+    block(X + x, z + Z, w, d, h);
   const accent = cafe ? brass : cream;
   // A ribbed warm canopy and deep window reveals frame the public entrance.
   part("lobby", charcoal, 0, 4.14, 11, 12, 0.42, 4.5);
+  block(X, Z + 11, 12, 4.5, 0.42, 3.93);
   part("light", lamp, 0, 3.92, 13, 11, 0.05, 0.08);
-  part(cafe ? "coffee" : "gallery", 0xffffff, 0, 4.5, 13.28, 7, 0.92, 1);
-  part("lobby", charcoal, 0, 4.5, 13.19, 7.18, 1.03, 0.15);
+  part(venue.key, 0xffffff, 0, 4.5, 13.28, 7, 0.92, 1);
+  part("lobby", venue.color, 0, 4.5, 13.19, 7.18, 1.03, 0.15);
   part("lobby", cafe ? 0xb08464 : 0xb4b2ab, 0, 0.015, 0, 22, 0.03, 20);
   part("lobby", charcoal, 0, 2.55, -10, 22, 5.1, 0.4);
   solid(0, -10, 22, 0.4);
@@ -145,7 +248,7 @@ export function westTower(X: number, near: boolean, put: Put, block: Block) {
     part("wall", 0x59747d, 0, 7, 0, 22, 4, 20);
     return;
   }
-  storey(cafe, part);
+  storey(venue, part);
   part("lobby", charcoal, 0, 4.5, 10, 22, 1.2, 0.23);
   part("lobby", brass, 0, 3.86, 10, 22, 0.1, 0.26);
 
@@ -196,7 +299,11 @@ export function westTower(X: number, near: boolean, put: Put, block: Block) {
       );
   }
   part("lobby", brass, 0, 2.55, -9.55, 11.2, 3.89, 0.24);
-  part(cafe ? "dusk" : "tide", 0xffffff, 0, 2.55, -9.4, 11, 3.67, 1);
+  part(venue.key + "Mural", 0xffffff, 0, 2.55, -9.4, 11, 3.67, 1);
+  if (venue.use !== "cafe" && venue.use !== "art") {
+    furnish(venue, 0, part, (x, y, z, w, h, d) => solid(x, z, w, d, y + h / 2));
+    return;
+  }
   for (const x of [-5.5, 5.5])
     for (const z of [-4, 4]) {
       part("round", charcoal, x, 4.18, z, 0.045, 1.52, 0.045);
@@ -206,7 +313,7 @@ export function westTower(X: number, near: boolean, put: Put, block: Block) {
         part("round", walnut, x, 0.8, z, 1.7, 0.11, 1.7);
         part("round", charcoal, x, 0.4, z, 0.17, 0.8, 0.17);
         part("round", charcoal, x, 0.06, z, 0.82, 0.09, 0.82);
-        solid(x, z, 1.7, 1.7);
+        solid(x, z, 1.7, 1.7, 0.9);
         for (const s of [-1, 1]) {
           const a = x + s * 1.17;
           part("round", cream, x + 0.41 * s, 0.87, z, 0.25, 0.022, 0.25);
@@ -226,7 +333,7 @@ export function westTower(X: number, near: boolean, put: Put, block: Block) {
                 0.44,
                 0.06,
               );
-          solid(a, z, 0.75, 0.72);
+          solid(a, z, 0.75, 0.72, 1);
         }
       } else {
         part("lobby", charcoal, x, 0.13, z, 1.7, 0.25, 1.7);
@@ -245,13 +352,13 @@ export function westTower(X: number, near: boolean, put: Put, block: Block) {
           z * 0.2,
           x * 0.31,
         );
-        solid(x, z, 1.9, 1.9);
+        solid(x, z, 1.9, 1.9, 2.98);
       }
     }
   if (cafe) {
     part("lobby", walnut, 0, 0.56, -5, 7, 1.1, 1.35);
     part("lobby", cream, 0, 1.14, -5, 7.23, 0.12, 1.54);
-    solid(0, -5, 7.23, 1.54);
+    solid(0, -5, 7.23, 1.54, 1.2);
     for (let i = -28; i <= 28; i++)
       part("lobby", 0xa86439, i * 0.12, 0.55, -4.3, 0.055, 1, 0.1);
     part("lobby", charcoal, -1.7, 1.52, -5, 1.5, 0.65, 0.76);
@@ -277,7 +384,7 @@ export function westTower(X: number, near: boolean, put: Put, block: Block) {
     for (const s of [-1, 1]) {
       part("lobby", charcoal, s * 2, 0.24, -5, 0.57, 0.48, 2.4);
       part("lobby", 0xa66c41, s * 2, 0.52, -5, 0.75, 0.14, 2.8);
-      solid(s * 2, -5, 0.75, 2.8);
+      solid(s * 2, -5, 0.75, 2.8, 0.6);
     }
   }
 }

@@ -1,3 +1,5 @@
+import { building, venues, type Venue } from "./venues";
+import { furnish } from "./furnish";
 import type { Put } from "./architecture";
 
 export const level = 5.1,
@@ -6,14 +8,9 @@ export const level = 5.1,
   end = -4,
   edge = 8.43,
   steps = 30;
-export const centers = [-33, -67];
+
 export function stairHeight(z: number) {
   return level * Math.max(0, Math.min(1, (start - z) / (start - end)));
-}
-export function building(x: number, z: number) {
-  return z >= -42.85 && z <= -23.25
-    ? centers.find((c) => Math.abs(x - c) < 10.53)
-    : undefined;
 }
 export type Solid = (
   x: number,
@@ -31,8 +28,10 @@ const ivory = 0xe0d6c0,
   teal = 0x28645c;
 
 // Local coordinates are shared by the instanced artwork and the rigid bodies.
-export function storey(cafe: boolean, put: Put, solid: Solid = () => {}) {
-  const accent = cafe ? wood : ink;
+export function storey(venue: Venue, put: Put, solid: Solid = () => {}) {
+  const cafe = venue.warm;
+  const accent =
+    venue.use === "cafe" ? wood : venue.use === "art" ? ink : venue.color;
   function box(
     c: number,
     x: number,
@@ -71,8 +70,8 @@ export function storey(cafe: boolean, put: Put, solid: Solid = () => {}) {
     if (j % 3 === 0) put("light", lamp, 0, 8.72, j, 20, 0.03, 0.075);
   }
   put("lobby", brass, -1, 7.05, -9.75, 9, 3.13, 0.12);
-  put(cafe ? "dusk" : "tide", 0xffffff, -1, 7.05, -9.66, 8.8, 2.93, 1);
-  put(cafe ? "lounge" : "studio", 0xffffff, 8.1, 6.9, -9.79, 4.5, 0.6, 1);
+  put(venue.key + "Mural", 0xffffff, -1, 7.05, -9.66, 8.8, 2.93, 1);
+  put(venue.key + "Upper", 0xffffff, 8.1, 6.9, -9.79, 4.5, 0.6, 1);
 
   // The opening spans the whole flight. The long balustrade and return
   // panel protect the upper landing without closing off the top step.
@@ -90,7 +89,7 @@ export function storey(cafe: boolean, put: Put, solid: Solid = () => {}) {
   put("lobby", accent, edge, level + 1.17, 0.8, 0.12, 0.1, start - end);
   put("lobby", accent, flightX, level + 1.17, start, 2.12, 0.1, 0.12);
   put(
-    cafe ? "lounge" : "studio",
+    venue.key + "Upper",
     0xffffff,
     flightX,
     2.84,
@@ -145,6 +144,10 @@ export function storey(cafe: boolean, put: Put, solid: Solid = () => {}) {
       Math.PI / 2,
       Math.atan2(level, start - end),
     );
+  }
+  if (venue.use !== "cafe" && venue.use !== "art") {
+    furnish(venue, level, put, solid);
+    return;
   }
   // Upper rooms keep a clear circulation path along both ends and the stairs.
   for (const s of [-1, 1]) {
@@ -287,7 +290,7 @@ export function validItems(items: Items) {
     !Array.isArray(items) &&
     Object.entries(items).every(
       ([key, list]) =>
-        centers.map(String).includes(key) &&
+        venues.some((v) => v.key === key) &&
         Array.isArray(list) &&
         list.length === pieces.length &&
         list.every(
@@ -305,10 +308,14 @@ export function validItems(items: Items) {
   );
 }
 export function validHeight(x: number, z: number, h: number) {
-  const center = building(x, z);
-  if (center === undefined || !Number.isFinite(h)) return false;
-  const onFlight = x - center > edge && z + 33 <= start && z + 33 >= end;
+  const venue = building(x, z);
+  if (venue === undefined || !Number.isFinite(h)) return false;
+  // A street jump can cross the threshold before the visitor lands.
+  if (z - venue.z > 5 && Math.abs(x - venue.x) < 4 && h >= 0 && h <= 0.8)
+    return true;
+  const onFlight =
+    x - venue.x > edge && z - venue.z <= start && z - venue.z >= end;
   return onFlight
-    ? Math.abs(h - stairHeight(z + 33)) < 0.35
+    ? Math.abs(h - stairHeight(z - venue.z)) < 0.35
     : Math.min(Math.abs(h), Math.abs(h - level)) < 0.3;
 }

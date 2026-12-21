@@ -1,3 +1,4 @@
+import { venues } from "./venues";
 import * as T from "three";
 import type { Id } from "./types";
 import { hash, height, noise, ramp } from "./geo";
@@ -94,7 +95,7 @@ function rainfall(
           // Exclude the interior of the glasshouse.
           vec3 world=cameraPosition+offset;
           if(abs(world.z)<22. && length(vec2(world.x,max(0.,world.y-3.)))<15.) alpha=0.;
-          if(abs(abs(world.x+50.)-17.)<11. && abs(world.z+33.)<10. && world.y<9.8) alpha=0.;
+          ${venues.map((v) => `if(all(lessThan(abs(world.xz-vec2(${v.x}.,${v.z}.)),vec2(11.,10.))) && world.y<9.8) alpha=0.;`).join("\n")}
           if(abs(world.x-33.)<13. && abs(world.z+33.)<11. && world.y<8.) alpha=0.;
         #endif
         gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+offset-tail*velocity*.018,1.);

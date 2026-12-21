@@ -40,6 +40,11 @@ test("mobile stick, simultaneous drag, rotation, active reload and per-world res
   await tap("#city");
   await tap("#go");
   await expect(page.locator("#walk")).toBeVisible();
+  await tap("#jump");
+  await tick();
+  expect((await info()).feet).toBeGreaterThan(0.4);
+  for (let i = 0; i < 5; i++) await tick();
+  expect((await info()).feet).toBeCloseTo(0, 2);
   const cdp = await page.context().newCDPSession(page);
   const pad = (await page.locator("#walk").boundingBox())!;
   const x = pad.x + pad.width / 2,

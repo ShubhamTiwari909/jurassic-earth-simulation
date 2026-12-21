@@ -368,3 +368,11 @@ canvas,
   font-size: 14px;
   touch-action: none;
 }
+
+#map .floors {
+  color: var(--gold);
+  font-weight: 600;
+  margin-left: 7px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}

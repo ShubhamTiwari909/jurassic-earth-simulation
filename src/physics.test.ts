@@ -192,3 +192,28 @@ it.each([0, 1] as const)(
     expect(sim.feet).toBeCloseTo(9.4, 2);
   },
 );
+
+it("supports a jump onto a generated bench in each of the 400 city cells", async () => {
+  const { create } = await import("./city");
+  const { Scene } = await import("three");
+  const city = create(new Scene());
+  try {
+    for (let x = -950; x < 1000; x += 100)
+      for (let z = -950; z < 1000; z += 100) {
+        const tile = city.tile(x, z, true);
+        try {
+          const { sim, advance, p } = visit({ x: x - 38, z }, tile.blocks);
+          sim.jump();
+          advance(3.8, 0, 33);
+          advance(0, 0, 38);
+          expect(sim.feet, "cell " + x + "," + z).toBeCloseTo(0.585, 2);
+          expect(Math.abs(p.x - (x - 36))).toBeLessThan(0.4);
+          sim.dispose();
+        } finally {
+          tile.dispose();
+        }
+      }
+  } finally {
+    city.dispose();
+  }
+}, 30000);

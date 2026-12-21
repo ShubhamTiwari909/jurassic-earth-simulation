@@ -1,7 +1,8 @@
+import { venues } from "./venues";
 import { expect, it } from "vitest";
 import { initial, restore, type Pose } from "./navigation";
 import { CityPhysics } from "./physics";
-import { level, flightX, centers } from "./storey";
+import { level, flightX } from "./storey";
 import { runtime } from "./runtime";
 
 function room(x: number, z: number, y = 0) {
@@ -24,12 +25,12 @@ function room(x: number, z: number, y = 0) {
   return { sim, p, advance, reload };
 }
 
-it.each(centers)(
-  "walks in from the street, climbs, explores, descends and exits at %i",
-  (center) => {
+it.each(venues)(
+  "walks in from the street, climbs, explores, descends and exits at $name",
+  ({ x: center, z, key }) => {
     const env = runtime("city");
     try {
-      const p: Pose = { ...initial(), x: center, z: -12 };
+      const p: Pose = { ...initial(), x: center, z: z + 21 };
       env.land(p);
       const walk = (vx: number, vz: number, n: number) => {
         for (let i = 0; i < n; i++) {
@@ -53,12 +54,16 @@ it.each(centers)(
       walk(-3, 0, 190);
       expect(p.x).toBeCloseTo(center, 0);
       expect(p.elevation).toBeCloseTo(level, 2);
+      expect(p.items![key]).toHaveLength(4);
+      const saved = restore("city", JSON.stringify({ version: 1, p }));
+      expect(saved).toEqual(p);
+      env.land(saved);
       walk(3, 0, 190);
       walk(0, 3, 326);
       expect(p.elevation).toBeCloseTo(0, 2);
       walk(-3, 0, 188);
       walk(0, 3, 120);
-      expect(p.z).toBeGreaterThan(-22);
+      expect(p.z).toBeGreaterThan(z + 11);
       expect(p.elevation).toBeUndefined();
     } finally {
       env.dispose();
@@ -131,4 +136,27 @@ it("stays inside the gallery window even at brisk speed", () => {
   advance(0, 3.8, 240);
   expect(p.elevation).toBeCloseTo(level, 2);
   expect(p.z).toBeCloseTo(-23.41, 1);
+});
+
+it("preserves an airborne visitor through the door and resumes the descent after reload", () => {
+  const env = runtime("city");
+  try {
+    const p: Pose = { ...initial(), x: 67, z: -22.75 };
+    env.land(p);
+    const move = () => {
+      p.time += 1 / 60;
+      env.physics!.step(p, 0, -3.8 / 60, 1 / 60, env.blocks);
+    };
+    env.physics!.jump();
+    for (let i = 0; i < 17; i++) move();
+    expect(p.elevation).toBeGreaterThan(0.6);
+    expect(p.streetY).toBeUndefined();
+    const saved = restore("city", JSON.stringify({ version: 1, p }));
+    expect(saved).toEqual(p);
+    env.land(saved);
+    for (let i = 0; i < 32; i++) move();
+    expect(p.elevation).toBeCloseTo(0, 2);
+  } finally {
+    env.dispose();
+  }
 });

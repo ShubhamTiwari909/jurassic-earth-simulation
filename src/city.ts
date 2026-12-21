@@ -1,4 +1,5 @@
-import { westTower, lobbyMaterial, panorama } from "./west";
+import { venues } from "./venues";
+import { publicTower, lobbyMaterial, panorama } from "./west";
 import { readingRoomMaterial, library, towerLot } from "./architecture";
 import { facade } from "./facade";
 import * as T from "three";
@@ -74,21 +75,23 @@ export function create(scene: T.Scene): World {
     box: [box, solid],
     interior: [box, readingRoomMaterial()],
     lobby: [box, lobbyMaterial()],
-    lounge: [
-      new T.PlaneGeometry(),
-      librarySign("02    /    S O L    L O U N G E"),
+    contact: [
+      new T.PlaneGeometry().rotateX(-Math.PI / 2),
+      new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        vertexShader: `varying vec2 dist;
+        void main(){
+          dist=(uv-.5)*2.;
+          gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+        }`,
+        fragmentShader: `varying vec2 dist;
+        void main(){
+          float d=length(max(abs(dist)-.49,0.));
+          gl_FragColor=vec4(.042,.024,.019,.42*(1.-smoothstep(.05,.51,d)));
+        }`,
+      }),
     ],
-    studio: [
-      new T.PlaneGeometry(),
-      librarySign("02    /    T I D E    S T U D I O"),
-    ],
-    coffee: [new T.PlaneGeometry(), librarySign("S O L   /   C A F É")],
-    gallery: [
-      new T.PlaneGeometry(),
-      librarySign("T I D E   /   G A L L E R Y"),
-    ],
-    dusk: [new T.PlaneGeometry(), panorama(true)],
-    tide: [new T.PlaneGeometry(), panorama(false)],
     knot: [
       new T.TorusKnotGeometry(0.56, 0.17, 128, 12),
       new T.MeshStandardMaterial({ roughness: 0.31, metalness: 0.32 }),
@@ -102,6 +105,17 @@ export function create(scene: T.Scene): World {
     plant: [shrub, solid],
     leaf: [blade, leaf],
   };
+  for (const v of venues) {
+    prototypes[v.key + "Mural"] = [new T.PlaneGeometry(), panorama(v)];
+    prototypes[v.key] = [
+      new T.PlaneGeometry(),
+      librarySign(v.name.toUpperCase().split("").join(" ")),
+    ];
+    prototypes[v.key + "Upper"] = [
+      new T.PlaneGeometry(),
+      librarySign("02   /   " + v.upper.toUpperCase()),
+    ];
+  }
   const dummy = new T.Object3D();
   const distant = new T.Group();
   scene.add(distant);
@@ -229,8 +243,9 @@ export function create(scene: T.Scene): World {
           library(put, block);
           continue;
         }
-        if ((x === -33 || x === -67) && z === -33) {
-          westTower(x, near, put, block);
+        const venue = venues.find((v) => v.x === x && v.z === z);
+        if (venue) {
+          publicTower(venue, near, put, block);
           continue;
         }
         if (conservatory && abs(z) < 40) continue;
@@ -448,7 +463,8 @@ export function create(scene: T.Scene): World {
           mesh.setColorAt(i, color);
         });
         if (kind === "leaf") leaves = mesh;
-        mesh.castShadow = near && kind !== "glass" && kind !== "light";
+        mesh.castShadow =
+          near && kind !== "contact" && kind !== "glass" && kind !== "light";
         mesh.receiveShadow = near;
         group.add(mesh);
         meshes.push(mesh);

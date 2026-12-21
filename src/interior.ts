@@ -1,3 +1,4 @@
+import type { Venue } from "./venues";
 import * as C from "cannon-es";
 import * as T from "three";
 import type { Pose } from "./navigation";
@@ -12,7 +13,7 @@ import {
   steps,
   storey,
 } from "./storey";
-import { westTower } from "./west";
+import { publicTower } from "./west";
 
 const fixed = 1,
   walker = 2,
@@ -38,10 +39,12 @@ export class Interior {
   private held = -1;
   private surface = new C.Material({ friction: 0.68, restitution: 0.64 });
   constructor(
-    readonly center: number,
+    readonly venue: Venue,
     p: Pose,
     scene?: T.Scene,
+    initialRise = 0,
   ) {
+    this.visitor.velocity.y = initialRise;
     const w = this.world;
     w.broadphase = new C.SAPBroadphase(w);
     const box = (
@@ -65,25 +68,13 @@ export class Interior {
       b.quaternion.setFromAxisAngle(up, angle);
       w.addBody(b);
     };
-    const cafe = center === -33;
+    const { x: center, z: originZ, warm: cafe } = venue;
     const noop = () => {};
-    // Reuse the actual furnishings and walls, keeping the upper story clear.
-    westTower(center, true, noop, (x, z, width, depth) => {
-      const local = x - center,
-        along = z + 33;
-      const h =
-        Math.abs(local) > 10 || Math.abs(along) > 9
-          ? 5.1
-          : cafe
-            ? along === -5
-              ? 1.2
-              : 0.9
-            : along === -5
-              ? 0.6
-              : 2.98;
-      box(local, h / 2, along, width, h, depth);
+    // Both floor layouts emit collision heights alongside the artwork.
+    publicTower(venue, true, noop, (x, z, width, depth, h = 5.1, base = 0) => {
+      box(x - center, base + h / 2, z - originZ, width, h, depth);
     });
-    storey(cafe, noop, box);
+    storey(venue, noop, box);
     box(0, -0.15, 0, 23, 0.3, 22);
     box(0, 2, 10, 4, 4, 0.16, movable); // keep loose items inside the doors
     box(0, 4.47, 10, 4, 1.24, 0.25);
@@ -118,10 +109,10 @@ export class Interior {
     }
     for (const h of [radius, 0.91, 1.47])
       this.visitor.addShape(new C.Sphere(radius), new C.Vec3(0, h, 0));
-    this.visitor.position.set(p.x - center, p.elevation ?? 0, p.z + 33);
+    this.visitor.position.set(p.x - center, p.elevation ?? 0, p.z - originZ);
     p.elevation = this.visitor.position.y;
     w.addBody(this.visitor);
-    this.group.position.set(center, 0, -33);
+    this.group.position.set(center, 0, originZ);
     scene?.add(this.group);
     for (const [i, item] of pieces.entries()) {
       const size = item.ball ? 0.265 : 0.31;
@@ -138,7 +129,7 @@ export class Interior {
         angularDamping: item.ball ? 0.42 : 0.16,
         linearDamping: 0.14,
       });
-      const saved = p.items?.[center]?.[i];
+      const saved = p.items?.[venue.key]?.[i];
       body.position.set(item.x, item.y + size + 0.005, item.z);
       if (saved) {
         body.position.set(saved[0], saved[1], saved[2]);
@@ -194,6 +185,9 @@ export class Interior {
     this.group.add(this.shadows);
     this.sync(p);
   }
+  get rise() {
+    return this.visitor.velocity.y;
+  }
   stop() {
     this.visitor.velocity.setZero();
   }
@@ -223,7 +217,7 @@ export class Interior {
         0.42 * Math.exp(-2.7 * Math.max(0, y - floor - 0.31));
       return [...b.position.toArray(), ...b.quaternion.toArray()];
     });
-    (p.items ??= {})[this.center] = positions;
+    (p.items ??= {})[this.venue.key] = positions;
   }
   action(p: Pose) {
     if (this.held >= 0)
@@ -310,8 +304,8 @@ export class Interior {
       }
       this.world.step(dt / 2);
     }
-    p.x = this.center + q.x;
-    p.z = q.z - 33;
+    p.x = this.venue.x + q.x;
+    p.z = q.z + this.venue.z;
     p.elevation = q.y;
     this.sync(p);
   }
