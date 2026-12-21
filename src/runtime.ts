@@ -162,6 +162,7 @@ export function runtime(id: Id) {
   return {
     scene,
     motors,
+    wild,
     physics,
     stream,
     get blocks() {

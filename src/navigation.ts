@@ -1,3 +1,4 @@
+import { type Bond, validBond } from "./bond";
 import { regionalPlaces, validRail } from "./regional";
 import { cityBounds, expressPlaces } from "./metro";
 import type { VisitState } from "./visits";
@@ -61,6 +62,7 @@ export function cell(id: Id, x: number, axis: "x" | "z" = "x") {
 }
 export const initial = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0 });
 export type Pose = ReturnType<typeof initial> & {
+  bond?: Bond;
   deck?: Deck;
   rail?: number;
   elevation?: number;
@@ -79,6 +81,7 @@ export function restore(id: Id, data: string | null): Pose {
     const { version, p } = JSON.parse(data || "{}");
     if (
       version === 1 &&
+      (p.bond === undefined || (id === "earth" && validBond(p.bond, p.time))) &&
       Object.keys(initial()).every((k) => Number.isFinite(p[k])) &&
       Math.abs(p.pitch) <= 1.5 &&
       p.time >= 0 &&

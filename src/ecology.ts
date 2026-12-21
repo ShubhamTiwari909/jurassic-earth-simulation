@@ -174,8 +174,24 @@ export function ecology(scene: T.Scene) {
     pack: territory(x, z),
     rigs: Array.from({ length: 6 }, (_, i) => runner(scene, !i)),
   }));
+  const companion = runner(scene);
+  companion.root.scale.setScalar(1);
   let last = 0;
   return {
+    friend(p: import("./navigation").Pose) {
+      const a = p.bond ?? { x: -90, z: -36, fed: -10 };
+      const o = companion.root,
+        d = range(p, a);
+      o.visible = d < 85;
+      if (!o.visible) return;
+      o.position.set(a.x, height("earth", a.x, a.z), a.z);
+      o.rotation.y = Math.atan2(a.x - p.x, a.z - p.z);
+      companion.animate(
+        p.time,
+        d > 3.2 && !p.bond?.stay && p.bond?.trust === 3,
+        p.time - a.fed < 3,
+      );
+    },
     update(t: number, x: number, z: number) {
       const dt = Math.max(0, Math.min(t - last, 0.15));
       last = t;
@@ -202,6 +218,7 @@ export function ecology(scene: T.Scene) {
       }
     },
     dispose() {
+      companion.dispose();
       sites.forEach((s) => s.rigs.forEach((r) => r.dispose()));
     },
   };

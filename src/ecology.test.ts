@@ -13,3 +13,19 @@ it("herds scatter, predators rest after a catch and prey return", () => {
   expect(catchTime).toBeGreaterThan(0);
   expect(p.herd.every((a) => Math.abs(a.x) < 23)).toBe(true);
 });
+import { befriend, follow } from "./bond";
+import { initial, restore, type Pose } from "./navigation";
+it("earns Fern's trust over spaced feedings and saves follow or stay", () => {
+  const p: Pose = { ...initial(), x: -95, z: -36 };
+  for (let i = 0; i < 3; i++) {
+    befriend(p)!.run();
+    p.time += 3;
+  }
+  expect(p.bond?.trust).toBe(3);
+  follow(p, 0.2);
+  expect(p.bond?.x).toBe(-91);
+  befriend(p)!.run();
+  follow(p, 0.2);
+  expect(p.bond?.x).toBe(-91);
+  expect(restore("earth", JSON.stringify({ version: 1, p }))).toEqual(p);
+});

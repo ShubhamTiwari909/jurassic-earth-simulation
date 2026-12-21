@@ -1,3 +1,4 @@
+import { befriend, follow } from "./bond";
 import { railAction, regionalTrain, lines } from "./regional";
 import { expressStops } from "./metro";
 import { altitude, moveLookout, lookoutAction } from "./lookout";
@@ -148,6 +149,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   function draw() {
     const time = p.time + (started ? 0 : preview);
     env.update(time, p.x, p.z, low, p.delays, p.meal, altitude(p.express));
+    env.wild?.friend(p);
     if (p.rail !== undefined) y = lines[p.rail].y;
     if (p.express) y = altitude(p.express);
     camera.position.set(
@@ -299,7 +301,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   function interact() {
     if (!playing || busy || lost) return;
     if (id === "earth") {
-      feedAction(p)?.run();
+      (feedAction(p) ?? befriend(p))?.run();
       refreshRide();
       save();
       return;
@@ -343,7 +345,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     } else if (panel) ui.setState({ elevator: undefined });
     const action =
       playing && id === "earth"
-        ? feedAction(p)
+        ? (feedAction(p) ?? befriend(p))
         : playing && id === "city"
           ? cityAction()
           : undefined;
@@ -469,6 +471,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   function step(dt: number) {
     if (id === "earth") yieldToVisitor(p, dt);
     p.time += dt;
+    if (id === "earth") follow(p, dt);
     if (env.motors) {
       env.motors.step(
         p,
@@ -741,6 +744,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           ...initial(),
           time: p.time,
           delays: p.delays,
+          bond: p.bond,
           items: p.items,
           x,
           z,
@@ -755,6 +759,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         ...initial(),
         time: p.time,
         delays: p.delays,
+        bond: p.bond,
         items: p.items,
       });
     },

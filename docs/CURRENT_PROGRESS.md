@@ -201,3 +201,6 @@ Pink Sirens rally nearby attackers. Cyan Pouncers sprint. Lime Blisters burst at
 
 ### Simulate predator pursuit and herd flight in Jurassic clearings
 Three local groups graze, scatter, regroup and repopulate. Predators rest after a catch. New original procedural rigs. Hunt test passed.
+
+### Befriend Fern at Amber prairie
+Offer shoots three times at three-second intervals to earn trust. E toggles stay and follow. Tested save restoration and following. Companion follows directly without pathfinding.
