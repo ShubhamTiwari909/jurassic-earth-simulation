@@ -1,0 +1,8 @@
+# Known limits
+
+- The 13 km² footprint includes water, slopes, walls and occupied lots. Landmark landing checks and a terrain-only route sample do not establish obstacle-free walking between all points. A vertical cylinder footprint handles horizontal collisions. No full capsule solver, stairs, ceiling tests, animal or crowd collision. Steep ground and coarse blockers can require detours.
+- Procedural Jurassic reconstruction has no verified locality or species roster. Herd movement follows repeating timed paths. Animals can intersect visitors, scenery and one another. The waterfall has a modeled lip and spray, without an upstream hydrology model.
+- City districts repeat building families. Glasshouse and open pavilions are accessible. Most towers are exterior shells. Elevated trains and stations are observational. Crowds follow schedules, with simplified boarding. Pools and sun shades are static.
+- Main-thread cell generation and shader compilation can hitch. Low mode shortens scenery range. Expect popping, occasional clipping, shadow or ground contact artifacts and abrupt skyline changes. No weather system or hardware-specific renderer. Ambience is synthesized stereo and has not received listening QA.
+- Local file navigation is blocked in managed Chromium. HTTP serving of the single file is verified. Browser storage may be unavailable on local files or private tabs. Automatic recovery from asset failure and context loss needs fault injection. No runtime external model downloads.
+- GPU targets, long walks, heap retention, audible transitions, repeated browser focus changes and cross-browser behavior need more testing. Vite warns about the single JS bundle above 500 kB.

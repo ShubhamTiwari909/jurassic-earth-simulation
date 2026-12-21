@@ -1,0 +1,9 @@
+# Runtime
+
+One Vite TypeScript entry in src/main.ts owns the DOM, renderer, perspective camera, keyboard, pointer lock and optional Web Audio graph. The UI updates imperatively. Three.js runs independently of a component lifecycle. There is no backend.
+
+- navigation.ts defines bounds, exits, landmarks, save validation and XZ movement. Ground is sampled in meters at 60 Hz with a 180 ms catch-up limit. A disk slides along rectangular footprints. Gravity settles eye height. geo.ts provides deterministic global elevation and channel samples.
+- runtime.ts owns each scene, its arch, lighting and a queue of 100 m tiles centered at 100i + 50. Recompute the queue on cell changes. Build the nearest collision neighborhood synchronously, then queue detail through 3 × 3 and medium tiles through 7 × 7. At edges clamp to the registry. Dispose retired meshes and retain shared materials until scene shutdown. ground.ts stitches high-resolution edges to the coarse grid.
+- earth.ts and city.ts create instanced batches with per-tile collision footprints. Low quality switches leaf meshes and reduces visible range. sky.ts runs a 20-minute day. herd.ts and transit.ts derive poses, trips and dwell from world seconds. audio.ts pans synthesized ambience.
+- Approaching the arch prepares a destination scene. Retreat clears it. Traversal saves outside the trigger, stops movement, draws the destination and disposes the outgoing scene. An invalid landing attempts rollback. Saved localStorage keys wb-earth and wb-city store version 1, position, heading, pitch and elapsed time. Deterministic cycles reconstruct agents. Paused worlds do not advance.
+- window.diagnostics() reports pose, clock, frame intervals, cell counts and Three.js counters. scripts/profile.mjs samples a live server. tests/explore.pw.ts manually advances animation frames for repeatability and does not measure FPS.

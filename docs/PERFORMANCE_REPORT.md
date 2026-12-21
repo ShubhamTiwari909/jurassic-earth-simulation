@@ -1,0 +1,14 @@
+# Rendering measurements
+
+Cloud Linux, Chromium 156, ANGLE Vulkan SwiftShader software rasterizer. Node 24.22.3 and Vite 7.3.8. With npm run dev running, execute `SAMPLES=22 node scripts/profile.mjs`. The 1280 × 720 CSS viewport uses an 832 × 468 low-mode drawing buffer. This short start-view sample drops two initial frames, then measures 20 intervals while streaming. Timing varies with CPU contention. Startup is elapsed browser time through scripted Enter world, including JS initialization and render submission, before GPU presentation.
+
+| Scene | Entry ms | Median ms | p95 ms | Draw calls | Triangles | Resident cells |
+|---|---:|---:|---:|---:|---:|---:|
+| City | 2018 | 217 | 233 | 89 | 194136 | 30 |
+| Earth | 3385 | 467 | 500 | 87 | 293226 | 30 |
+
+Before low-detail leaf meshes, city and Earth p95 were 317 and 667 ms with 264414 and 541925 triangles. Neither software sample meets 33.3 or 16.7 ms. Test hardware acceleration at native 720p and 1080p before making desktop performance claims. Repeat with fully loaded tiles and sustained motion.
+
+During 20 round trips on commit 4837187, repeated city landings retained 13 geometries and 2 textures, Earth 19 and 4. These Three.js counters cover rendered resources at arrival. They do not measure heap leaks or VRAM. A final clean one-trip smoke test reproduced those counts. No 30-minute soak.
+
+Production JS 544.41 kB (145.68 kB gzip), CSS 2.31 kB (1.06 kB gzip), HTML 1.70 kB (0.80 kB gzip). The standalone build requested only the HTML in the local server log.

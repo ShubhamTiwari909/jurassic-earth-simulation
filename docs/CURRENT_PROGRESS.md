@@ -5,3 +5,17 @@ First integrated checkpoint — both streamed scenes, inhabitants, passage, audi
 Navigation checkpoint — fixed city pavement clipping and pointer-lock loss during menu jumps. Added crossing preparation and retreat cleanup, direct URL entry, low-detail culling and scripted Playwright verification. One return trip passed before staging changes. Running the 20-trip stress check.
 
 Packaging checkpoint — 20 return trips passed on 4837187. Added waterfall spray, segmented walkway inlays, title framing, standalone HTML packaging and a software profile. All landmarks opened in the standalone document served over HTTP. Low profile now reduces leaf geometry without removing trunk collisions. See PERFORMANCE_REPORT.md.
+
+## Latest verified checkpoint
+
+| Area | Status |
+|---|---|
+| Extents | 900 Jurassic cells and 400 city cells addressed, 100 m per side |
+| Navigation | Direct entry, look, walking, brisk movement, footprint sliding, slope and water guards, recovery menu, two-way arch and per-world saves implemented |
+| Jurassic | River, ford, falls, seeded forest and four animated procedural sauropods on a 96-second behavior cycle |
+| City | Enterable conservatory, plaza, tower families, planted terraces, 172-second train loop and scheduled pedestrians |
+| Presentation | Sky, solar cycle, fog, wind, shadows, shaders, spray, stereo synthesis, motion and quality controls |
+| Tests | Clean Git archive of 7fdd75f installed with npm ci. TypeScript, 9 unit tests, production and offline builds and 1 Playwright smoke test passed. Earlier 20-return stress test passed. Both spawns and 11 additional landmark jumps verified in Chromium over HTTP. See views for screenshots. |
+| Remaining | See KNOWN_ISSUES.md for placeholders, untested hardware performance and deferred work. See NEXT_TASK.md for the next route check. |
+
+Start with npm run dev from the root. README.md covers controls and packaging.

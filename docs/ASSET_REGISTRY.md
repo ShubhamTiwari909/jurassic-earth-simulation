@@ -1,0 +1,13 @@
+# Assets and credits
+
+All scene geometry, image maps, shader effects, sounds, icon and interface are original procedural project work created in this checkout. Units are meters. No downloaded art, proprietary characters, external fonts, paid services or audio samples. No separate license has been assigned to the project source.
+
+| Source | Content | Current fidelity |
+|---|---|---|
+| ground.ts, geo.ts | Height fields and 512² RGBA tile maps | Interpretive terrain |
+| earth.ts, sky.ts | Procedural leaf atlas, rocks, water, spray and 256² cloud noise | Repeated plant families and stylized cascades |
+| herd.ts | Four deforming sauropods, 128² skin | Placeholder anatomy and poses |
+| city.ts, transit.ts | Glasshouse, towers, vegetation, rail cars, people | Simplified shells and placeholder figures |
+| audio.ts | Six-second noise buffer and oscillators | Synthetic ambience |
+
+Three.js 0.180.0 from npm is MIT licensed. Its license is included in the standalone HTML and in THIRD_PARTY_NOTICES.txt. Tool dependencies and integrity hashes are pinned in package-lock.json. Future models need source, author, redistribution terms, attribution, units, polygon and texture budgets here before inclusion. Screenshots under views are direct Chromium renders.
