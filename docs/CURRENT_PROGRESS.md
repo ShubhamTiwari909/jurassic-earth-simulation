@@ -79,3 +79,11 @@ Cannon-es simulates the visitor and [loose objects](views/objects.jpg) inside th
 [Nearby pedestrians](views/pedestrians.jpg) have more varied hairstyles, clothing and backpacks. Elbows bend as the arms swing and the body moves slightly at rest. The extra facial and clothing details appear within 16 m.
 
 TypeScript, all 42 Vitest checks, the Next.js production build and seven production Chromium scenarios passed. The standalone build served over HTTP also passed the new stair, reload and carrying scenario. Physical phones remain untested.
+
+## Citywide 3D contact and five more buildings
+
+The [landmark menu](views/city-map.jpg) now identifies seven two-storey destinations. Folio Books has a [bookshop](views/folio.jpg) and reading loft. Cedar House opens onto [guest suites](views/cedar.jpg). Climb through [Fern Market](views/fern.jpg) to a [nursery](views/fern2.jpg), visit the [model workshop](views/atlas.jpg) at [Atlas Works](views/atlasDoor.jpg) or explore [Echo Records](views/echo.jpg) and its [listening room](views/echo2.jpg). Each location has a distinct mural, furniture, signs and separately saved props. They share the same footprint, window bays and stairs. The upper floors above level two remain closed.
+
+Cannon-es now resolves city walking, jumping and pedestrian contacts in three dimensions. Space or [Jump](views/touch-jump.jpg) is available outside the seven two-storey buildings and off the train. The street solver retains momentum through an airborne entrance. A reload restores height and resumes gravity. The train uses its timetable. Lifts still transfer the visitor immediately.
+
+At 9be950a, type checking, all 53 Vitest checks, the Next.js production build, standalone build and seven production Chromium scenarios passed. The standalone build served over HTTP also passed the multi-floor and touch scenarios. A clean archive installed with npm ci from the local cache, passed type checking and built both formats. The standalone output matched byte for byte. Physical phone testing is pending.

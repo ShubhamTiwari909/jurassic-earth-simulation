@@ -49,3 +49,20 @@ Standalone HTML served over HTTP, Chromium software WebGL, 1024 × 600, high det
 | Conservatory promenade | 61 | 365,658 |
 
 The standalone file including Cannon-es and license notices measures 1,156,702 bytes. One building at a time runs the interior physics simulation at 120 Hz. Extra pedestrian detail is limited to visitors within 16 m of the camera.
+
+## Citywide Cannon-es checkpoint
+
+The 3 km simulated city walk took 2.29 seconds in Vitest and stayed within 49 streamed cells. The full 172-second station cycle took 1.56 seconds. A separate test generated each of the 400 city cells in turn and jumped onto a 0.585 m bench in each one in 1.10 seconds total. That test samples one landing per cell. It does not traverse every street or measure frame rate.
+
+Chromium software WebGL, standalone HTML over HTTP, 1024 × 600, high detail. These individual views were captured before all surrounding cells loaded.
+
+| View | Draw calls | Triangles |
+|---|---:|---:|
+| Atlas Works entrance | 46 | 195,934 |
+| Model workshop | 59 | 165,418 |
+| Folio Books | 51 | 201,762 |
+| Guest suites | 36 | 95,908 |
+| Plant nursery | 52 | 168,370 |
+| Listening room | 43 | 167,486 |
+
+The standalone file is 953,951 bytes with the Cannon-es license included. Timing on phone and desktop GPUs remains unmeasured.

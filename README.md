@@ -55,9 +55,19 @@ Playwright uses system Chromium on this Cloud machine. Elsewhere install Chromiu
 
 Read [current status](docs/CURRENT_PROGRESS.md), [limitations](docs/KNOWN_ISSUES.md) and [handoff](docs/SESSION_HANDOFF.md).
 
-## West plaza
+## Buildings with stairs
 
-Choose **Sol Café** or **Tide Gallery** in Future Civilization and walk straight through the central doorway. Both open onto the avenue west of the conservatory. The glazed bays beside the doors are solid. Turn right just inside the doors and follow the illuminated stairs to **Sol Lounge** or **Tide Studio**. You can also choose **Sol stairs** or **Tide stairs** from the landmark menu. Walk forward to climb, turn left at the landing and use the same stairs to return.
+In Future Civilization press **M** or tap **☰**. A gold **2F** marks buildings with two accessible floors. Select one, walk straight through the central doorway and turn right just inside. Follow the stair lights and turn left at the top. Return by the same flight. **Sol stairs** and **Tide stairs** also take you directly to the foot of a staircase.
+
+| Landmark | Area | Upstairs |
+|---|---|---|
+| Sol Café | West plaza | [Sol Lounge](docs/views/lounge.jpg) |
+| Tide Gallery | West plaza | [Tide Studio](docs/views/studio.jpg) |
+| [Folio Books](docs/views/folio.jpg) | East of the library | Reading loft |
+| Cedar House | Residential terraces | [Guest suites](docs/views/cedar.jpg) |
+| [Fern Market](docs/views/fern.jpg) | North of Civic gardens | [Plant nursery](docs/views/fern2.jpg) |
+| [Atlas Works](docs/views/atlasDoor.jpg) | North of Energy waterfront | [Model workshop](docs/views/atlas.jpg) |
+| [Echo Records](docs/views/echo.jpg) | Near North Terminal | [Listening room](docs/views/echo2.jpg) |
 
 Each floor has a striped crate and a ball. Walk into them to push them or face one from about two meters away and press **E** or tap **Pick up**. Press the same control to drop it. The objects stay in the building. Refresh remembers your floor and the objects’ positions. Held objects are released on reload. **Reset position** keeps your arrangement. **Reset world** clears it.
 
@@ -69,4 +79,6 @@ In Jurassic Earth, choose **Herd meadow** for a broad view or **River watch** fo
 
 Walk beside the conservatory pools or use the lift at **Transit exchange**. Nearby people now have solid bodies. You can stop at a queue, slide around someone or wait for them to move. Pressing into a counter stops your stride. Leave a little room to brake when hurrying. Pedestrians on the elevated platform do not block people below.
 
-The city uses Planck.js 1.5.1 on the horizontal plane of the street or platform. Jurassic Earth retains its terrain and herd solver. The west plaza interiors use Cannon-es 0.20.0 with two 3D physics steps per 60 Hz simulation tick. Reload restores your location and clock. Nearby people resume from their schedules with room for the visitor.
+Press **Space** or tap **Jump** on city streets and station platforms. Try landing on a low bench, then walking off the edge. Jumping is disabled in the seven stair buildings and on board the train.
+
+Cannon-es 0.20.0 handles city movement and collisions with two 3D physics steps per 60 Hz simulation tick. The city streams nearby physical objects as you walk. Most towers remain exterior shells. Jurassic Earth retains its terrain and herd solver. Reload restores your location and clock. Nearby people resume from their schedules with room for the visitor.

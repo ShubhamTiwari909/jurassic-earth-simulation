@@ -16,6 +16,6 @@ west.ts generates the original café and gallery fixtures, wall reliefs and two 
 
 flight.ts builds two original stylized pterosaurs with animated membrane geometry. herd.ts also generates expanding water rings. These are interpretive procedural animals without an assigned species or external assets.
 
-The city contact solver uses [Planck.js 1.5.1](https://github.com/piqnt/planck.js), an MIT-licensed Box2D port by Erin Catto and Ali Shakiba. The license is included in THIRD_PARTY_NOTICES.txt and the standalone build. No new art dependencies.
-
 Cannon-es 0.20.0 from npm is MIT licensed. The standalone file and THIRD_PARTY_NOTICES.txt include its license. storey.ts and interior.ts generate original stairs, railings, lounge and gallery furnishings, crates and balls in meters. transit.ts uses instanced geometry for pedestrian clothing, hair, facial features and hands. Close detail is limited to 16 m. The figures remain stylized.
+
+The city now uses Cannon-es outdoors and on platforms as well. Planck.js and its peer dependency have been removed. The five additional two-storey venues use original procedural geometry in furnish.ts with shared Three.js primitives. The seven 1536 × 512 wall illustrations and canvas signs are generated locally. Contact shading under the new furnishings uses one transparent instanced batch per occupied tile. No external models, images or paid services.
