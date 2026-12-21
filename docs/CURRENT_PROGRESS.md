@@ -186,3 +186,6 @@ All 141 Vitest tests passed, along with type checking, production and offline bu
 
 ### Introduce the seventh-night Blood Moon in Dead Streets
 Two-minute cycles with faster night pursuit, invasion siren, 180 attackers and a midnight Titan. Dawn restores health and awards five rockets. Tested cycle transitions.
+
+### Bring drivable vehicles to Dead Streets
+Seven vehicles with fuel, damage and ramming. E beside the car behind the starting position. WASD and Space to brake. Tested collisions and exit.

@@ -129,18 +129,27 @@ export function cameraDistance(p: Driver, back: number, blocks: Block[]) {
   }
   return back;
 }
-export function obstructed(p: Driver, i: number, blocks: Block[]) {
+export function obstructed(
+  p: Driver,
+  i: number,
+  blocks: Block[],
+  district = false,
+) {
   const { w, d } = models[i],
     s = Math.sin(p.yaw),
     c = Math.cos(p.yaw);
   const broad = bounds(p, i);
   if (
-    Math.abs(p.x) + broad.w / 2 >= cityBounds.x - 0.3 ||
-    Math.abs(p.z) + broad.d / 2 >= cityBounds.z - 0.3
+    Math.abs(p.x) + broad.w / 2 >= (district ? 334 : cityBounds.x - 0.3) ||
+    Math.abs(p.z) + broad.d / 2 >= (district ? 334 : cityBounds.z - 0.3)
   )
     return true;
   // Keep the pedestrian portal clear for arrivals and safe saves.
-  if (Math.abs(p.x) < 3 + broad.w / 2 && Math.abs(p.z + 32) < 3 + broad.d / 2)
+  if (
+    !district &&
+    Math.abs(p.x) < 3 + broad.w / 2 &&
+    Math.abs(p.z + 32) < 3 + broad.d / 2
+  )
     return true;
   return blocks.some((b) => {
     const x = b.x - p.x,
@@ -169,6 +178,7 @@ export function drive(
   rain: number,
   dt: number,
   blocks: Block[],
+  district = false,
 ) {
   const car = models[i],
     bike = i >= 2;
@@ -206,7 +216,7 @@ export function drive(
       x: p.x - distance * Math.sin(yaw),
       z: p.z - distance * Math.cos(yaw),
     };
-    if (obstructed(next, i, blocks)) {
+    if (obstructed(next, i, blocks, district)) {
       // Resolve the contact within the last quarter metre. Leaving a gap
       // would let the speedometer pulse as throttle repeatedly closes it.
       let fraction = 0,
@@ -218,7 +228,7 @@ export function drive(
       });
       for (let k = 0; k < 10; k++) {
         const mid = (fraction + limit) / 2;
-        if (obstructed(at(mid), i, blocks)) limit = mid;
+        if (obstructed(at(mid), i, blocks, district)) limit = mid;
         else fraction = mid;
       }
       Object.assign(p, at(fraction));

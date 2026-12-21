@@ -1,3 +1,4 @@
+import { build } from "./vehicles";
 import { survivalAudio } from "./survival-audio";
 import * as T from "three";
 import { touchControls } from "./controls";
@@ -38,6 +39,11 @@ export function mountZombie(host: HTMLDivElement) {
     new T.MeshBasicMaterial({ fog: false }),
   );
   scene.add(moon);
+  const rigs = game.cars.map((a) => {
+    const rig = build(a.model);
+    scene.add(rig.root);
+    return rig;
+  });
   const gun = new T.Group();
   camera.add(gun);
   const guns = weapons.map((_, i) => weapon(gun, i));
@@ -232,6 +238,11 @@ export function mountZombie(host: HTMLDivElement) {
         (keys.has("ShiftLeft") ? 6 : 3.65) / Math.max(1, Math.hypot(f, r)),
       s = Math.sin(yaw),
       c = Math.cos(yaw);
+    if (game.car) {
+      game.steer(dt, f, r, fire || keys.has("Space"));
+      yaw = game.car.yaw;
+      pitch = -0.08;
+    }
     game.step(
       dt,
       v * (r * c - f * s),
@@ -253,7 +264,16 @@ export function mountZombie(host: HTMLDivElement) {
     moon.visible = sky.night;
     moon.material.color.setHex(sky.blood ? 0xff3522 : 0xffedbd);
     moon.position.set(p.x + 12, 42, p.z - 125);
-    camera.position.set(p.x, 1.55, p.z);
+    game.cars.forEach((a, i) => {
+      const rig = rigs[i];
+      rig.root.position.set(a.x, 0, a.z);
+      rig.root.rotation.y = a.yaw;
+      if (a === game.car)
+        for (const w of rig.wheels) w.rotation.x = game.engine.spin;
+    });
+    gun.visible = !game.car;
+    shoot.textContent = game.car ? "Brake" : "Fire";
+    camera.position.set(p.x, game.car ? 2.2 : 1.55, p.z);
     camera.rotation.set(pitch, yaw, 0, "YXZ");
     gun.position.set(
       Math.min(0.18, camera.aspect * 0.2),
@@ -429,22 +449,34 @@ export function mountZombie(host: HTMLDivElement) {
           : "Take " +
             weapons[near.gun].name +
             (near.gun >= grenade ? " +5" : ""));
-    status.textContent =
-      (sky.blood ? "BLOOD MOON " : sky.night ? "Night " : "Day ") +
-      sky.day +
-      " · ♥ " +
-      p.hp +
-      "　 " +
-      weapons[p.gun].name +
-      (p.gun >= grenade ? " × " + game.ammo[p.gun] : "  ∞") +
-      "　 Wave " +
-      p.wave +
-      "  /  " +
-      p.kills +
-      " kills · " +
-      alive +
-      " left" +
-      (horde ? " · HORDE " + horde : "");
+    const motor = game.motorAction();
+    if (motor && !paused) {
+      action.hidden = false;
+      action.textContent = (touch ? "" : "E · ") + motor;
+    }
+    status.textContent = game.car
+      ? Math.round(Math.abs(game.engine.speed) * 3.6) +
+        " km/h · Fuel " +
+        Math.ceil(game.car.fuel) +
+        "% · Hull " +
+        game.car.hull +
+        "% · ♥ " +
+        p.hp
+      : (sky.blood ? "BLOOD MOON " : sky.night ? "Night " : "Day ") +
+        sky.day +
+        " · ♥ " +
+        p.hp +
+        "　 " +
+        weapons[p.gun].name +
+        (p.gun >= grenade ? " × " + game.ammo[p.gun] : "  ∞") +
+        "　 Wave " +
+        p.wave +
+        "  /  " +
+        p.kills +
+        " kills · " +
+        alive +
+        " left" +
+        (horde ? " · HORDE " + horde : "");
     get("#aim").textContent = hit > 0 ? "✕" : "+";
     get("#aim").style.boxShadow = hurt > 0.67 ? "inset 0 0 100px #d32e19" : "";
     renderer.render(scene, camera);

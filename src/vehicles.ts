@@ -18,7 +18,7 @@ import { safe, type Pose } from "./navigation";
 import type { Block } from "./types";
 import { pedestrians } from "./transit";
 
-function build(index: number) {
+export function build(index: number) {
   const root = new T.Group(),
     body = new T.Group();
   root.add(body);

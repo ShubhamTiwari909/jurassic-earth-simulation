@@ -1,3 +1,4 @@
+import { drive, motion, bounds } from "./driving";
 // The quarantine district uses a one-metre flow field shared by every pursuer.
 export const edge = 336;
 const width = edge * 2 + 1;
@@ -297,7 +298,71 @@ export function outbreak(
           ? player.hp < 100
           : c.gun >= grenade || c.gun !== player.gun),
     );
+  const cars = [0, 56, -56, 112, -112, 168, -168].map((x, i) => ({
+    x: x - 5,
+    z: 9,
+    yaw: 0,
+    model: i % 2,
+    fuel: 100,
+    hull: 100,
+  }));
+  let car: (typeof cars)[number] | undefined;
+  const engine = motion();
+  const parked = () => cars.find((a) => distance(a, player) < 3.5);
+  function motorAction() {
+    if (car) return Math.abs(engine.speed) < 0.5 ? "Exit car" : "Brake to exit";
+    if (!nearby() && parked()) return "Drive car";
+  }
+  function steer(dt: number, gas: number, turn: number, brake: boolean) {
+    if (!car) return;
+    const speed = Math.abs(engine.speed);
+    drive(
+      car,
+      car.model,
+      engine,
+      gas,
+      turn,
+      brake || !car.fuel || !car.hull,
+      0,
+      dt,
+      [
+        ...walls,
+        ...cars.filter((a) => a !== car).map((a) => bounds(a, a.model)),
+      ],
+      true,
+    );
+    car.fuel = Math.max(
+      0,
+      car.fuel - dt * (speed * 0.055 + Math.abs(gas) * 0.24),
+    );
+    if (speed > 4 && !engine.speed) {
+      car.hull = Math.max(0, car.hull - Math.round(speed * 2));
+      cue("hurt", 0);
+    }
+    player.x = car.x;
+    player.z = car.z;
+  }
   function use() {
+    if (car) {
+      if (Math.abs(engine.speed) > 0.5) return;
+      for (const sign of [1, -1]) {
+        const x = car.x + sign * 2 * Math.cos(car.yaw),
+          z = car.z - sign * 2 * Math.sin(car.yaw);
+        if (clear(x, z)) {
+          player.x = x;
+          player.z = z;
+          car = undefined;
+          break;
+        }
+      }
+      return;
+    }
+    if (!nearby() && parked()) {
+      car = parked();
+      Object.assign(engine, motion());
+      return;
+    }
+
     const c = nearby();
     if (!c) return;
     cue("pickup", player.gun);
@@ -515,7 +580,20 @@ export function outbreak(
       player.hp = 100;
       cue("victory", player.gun);
     }
-    move(player, dx * dt, dz * dt);
+    if (!car) {
+      const old = { x: player.x, z: player.z };
+      move(player, dx * dt, dz * dt);
+      if (
+        cars.some((a) => {
+          const q = bounds(a, a.model);
+          return (
+            Math.abs(a.x - player.x) < q.w / 2 + 0.2 &&
+            Math.abs(a.z - player.z) < q.d / 2 + 0.2
+          );
+        })
+      )
+        Object.assign(player, old);
+    }
     cooldown -= dt;
     hurt -= dt;
     flash -= dt;
@@ -523,7 +601,7 @@ export function outbreak(
     for (const c of crates)
       if (c.used && c.refill > 0 && (c.refill -= dt) <= 0) c.used = false;
     projectiles(dt);
-    if (fire) shoot(yaw, pitch);
+    if (fire && !car) shoot(yaw, pitch);
     waveAge += dt;
     if (
       !boss &&
@@ -560,6 +638,19 @@ export function outbreak(
     for (const e of enemies) {
       if (e.hp <= 0) continue;
       const d = distance(e, player);
+      if (car && d < 2.4) {
+        if (Math.abs(engine.speed) > 4 && car.hull > 0) {
+          damage(e, 240);
+          car.hull = Math.max(0, car.hull - 1);
+          engine.speed *= 0.97;
+        } else if (hurt <= 0) {
+          if (car.hull) car.hull = Math.max(0, car.hull - 6);
+          else player.hp = Math.max(0, player.hp - 12);
+          hurt = 0.95;
+          cue("hurt", 0);
+        }
+        continue;
+      }
       if (d < (boss?.enemy === e ? 2 : 1.2)) {
         if (hurt <= 0) {
           player.hp = Math.max(
@@ -599,6 +690,13 @@ export function outbreak(
     }
   }
   return {
+    cars,
+    steer,
+    engine,
+    motorAction,
+    get car() {
+      return car;
+    },
     walls,
     ammo,
     cycle,

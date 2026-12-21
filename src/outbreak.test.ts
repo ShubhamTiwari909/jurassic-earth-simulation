@@ -141,3 +141,16 @@ test("seventh night invasion, midnight titan and dawn reward", () => {
   tick(840);
   expect(g.ammo[7]).toBe(5);
 });
+test("district car burns fuel and takes collision damage", () => {
+  const g = outbreak(() => 0.5);
+  Object.assign(g.player, { x: -3, z: 9 });
+  g.use();
+  expect(g.car).toBeDefined();
+  g.car!.z = 331;
+  g.engine.speed = -8;
+  g.steer(0.1, -1, 0, false);
+  expect(g.car!.fuel).toBeLessThan(100);
+  expect(g.car!.hull).toBeLessThan(100);
+  g.use();
+  expect(g.car).toBeUndefined();
+});
