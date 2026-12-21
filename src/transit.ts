@@ -1,3 +1,4 @@
+import { stairFoot } from "./gait";
 import {
   Group,
   Mesh,
@@ -458,6 +459,9 @@ export function create(
     speed: number,
     close: boolean,
     seconds: number,
+    stairZ = 0,
+    direction = 0,
+    glance = 0,
   ) {
     const gait = clamp(speed / 1.15);
     const stride = Math.sin(phase) * gait;
@@ -473,6 +477,7 @@ export function create(
       0xede6cb, 0x258e96, 0xb56040, 0xf4fbfe, 0x334f78, 0x798d61, 0xe8a950,
     ][i % 7];
     const scale = 0.92 + ((i * 17) % 13) / 100;
+    let head = false;
     function limb(
       c: number,
       u: number,
@@ -483,16 +488,17 @@ export function create(
       d: number,
       angle = 0,
     ) {
+      const yaw = head ? a + glance : a;
       add(
         people,
         c,
-        x + scale * (Math.cos(a) * u + Math.sin(a) * w),
+        x + scale * (Math.cos(yaw) * u + Math.sin(yaw) * w),
         y + scale * v,
-        z + scale * (-Math.sin(a) * u + Math.cos(a) * w),
+        z + scale * (-Math.sin(yaw) * u + Math.cos(yaw) * w),
         l * scale,
         h * scale,
         d * scale,
-        a,
+        yaw,
         angle,
       );
     }
@@ -515,6 +521,7 @@ export function create(
       0.083,
       0.219,
     );
+    head = true;
     const face = 1.599 + bob;
     const turn = 0.023 * Math.sin(seconds * 0.87 + i);
     limb(skin, 0.04, face, sway, 0.229, 0.28, 0.207);
@@ -531,6 +538,7 @@ export function create(
       if (i % 4 === 0)
         limb(hair, 0.074, face + 0.104, sway, 0.183, 0.1, 0.214, 0.27);
       for (const sign of [-1, 1]) {
+        head = true;
         limb(
           skin,
           0.024,
@@ -558,6 +566,7 @@ export function create(
           0.012,
           0.055,
         );
+        head = false;
         if (i % 3 === 0)
           limb(
             0x614837,
@@ -582,15 +591,23 @@ export function create(
           );
       }
     }
+    head = false;
     for (const s of [-1, 1]) {
-      // A planted foot travels backward at ground speed for half a cycle.
+      const foot = direction ? stairFoot(stairZ, s, direction) : undefined;
       const swing = s * stride;
-      const travel = ((Math.asin(swing) / Math.PI) * 0.705) / scale;
+      const travel =
+        (foot ? foot.reach : (Math.asin(swing) / Math.PI) * 0.705) / scale;
       const lift = gait * Math.max(0, s * Math.cos(phase));
-      const ankle = 0.092 + 0.125 * lift;
+      const ankle = 0.092 + (foot ? foot.height / scale : 0.125 * lift);
       const hip = 0.88 + bob;
-      const knee = travel * 0.5 + 0.17 * lift + 0.045;
-      const mid = (hip + ankle) / 2;
+      // Bend the knee along the perpendicular bisector of hip and ankle.
+      const length = Math.hypot(hip - ankle, travel);
+      const bend = foot
+        ? Math.sqrt(Math.max(0, 0.427 ** 2 - (length * 0.5) ** 2)) / length
+        : 0;
+      const knee =
+        travel * 0.5 + (foot ? (hip - ankle) * bend : 0.17 * lift + 0.045);
+      const mid = (hip + ankle) / 2 + travel * bend;
       limb(
         pants,
         knee / 2,
@@ -623,7 +640,7 @@ export function create(
       // The opposite arm swings forward. Bend the elbow before the
       // forward limit and keep the hand just beyond the sleeve.
       const shoulder = sway + s * shoulders * 0.485;
-      const upper = -0.47 * swing - 0.06;
+      const upper = -(direction ? 0.31 : 0.47) * swing - 0.06;
       const lower = upper + 0.24 + 0.16 * gait;
       const elbowX = 0.02 + 0.298 * Math.sin(upper),
         elbowY = 1.356 + bob - 0.298 * Math.cos(upper);
@@ -780,6 +797,9 @@ export function create(
           g.speed,
           Math.hypot(g.x - x, g.z - z) < 16,
           t,
+          g.stairZ,
+          g.slope,
+          g.glance,
         );
       for (const target of pedestrians(t, x, z, 90, physics?.deck)) {
         const person = physics?.pose(target.id, t) ?? target;

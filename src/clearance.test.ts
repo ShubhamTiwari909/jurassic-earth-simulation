@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import * as C from "cannon-es";
 import { initial, type Pose } from "./navigation";
-import { level } from "./storey";
+import { level, storey } from "./storey";
 import { venues, floorCount } from "./venues";
 import { highrise } from "./highrise";
 import { publicTower } from "./west";
@@ -14,7 +14,7 @@ it.each(venues)(
     const state = visitsAt(v, p);
     const traffic = new Visitors(v, state, new C.World());
     const high = "floors" in v;
-    const floors = high ? floorCount(v) : 1;
+    const floors = floorCount(v);
     // Collect solid footprints from the render layout on each walkable level.
     const blockers = Array.from({ length: floors }, () => [] as number[][]);
     function obstacle(
@@ -27,11 +27,7 @@ it.each(venues)(
     ) {
       for (let i = 0; i < floors; i++) {
         const base = i * level;
-        if (
-          y + h / 2 > base + 0.01 &&
-          y - h / 2 < base + 1.8 &&
-          Math.abs(x) < w / 2 + 2.5
-        )
+        if (y + h / 2 > base + 0.01 && y - h / 2 < base + 1.8)
           blockers[i].push([x, z, w / 2, d / 2]);
       }
     }
@@ -41,16 +37,20 @@ it.each(venues)(
       publicTower(v, true, noop, (x, z, w, d, h = 5, base = 0) =>
         obstacle(x - v.x, base + h / 2, z - v.z, w, h, d),
       );
-    const reached = new Set<number>();
-    let returns = 0;
+    if (!high) storey(v, noop, obstacle);
+    const reached = [new Set<number>(), new Set<number>()];
+    const returns = [0, 0];
     try {
-      for (let t = 0; t < 110 * 60 * floors; t++) {
-        const first = state.guests[0];
-        const previous = first.stage;
+      for (let t = 0; t < 240 * 60 * floors; t++) {
+        const previous = state.guests.map((g) => g.stage);
         traffic.step(p, 1 / 60, false);
-        if (first.stage === "outside" && previous !== "outside") returns++;
-        for (const g of state.guests) {
-          if (g.z > 0 && g.z < 5) reached.add(g.floor);
+        for (const [i, g] of state.guests.entries()) {
+          if (g.stage === "outside" && previous[i] !== "outside") returns[i]++;
+          if (g.z > 0 && g.z < 5 && g.x < 4) reached[i].add(g.floor);
+          if (g.stage === "ascend" || g.stage === "descend") {
+            if (g.x < 8.88 || g.x > 10.04) throw Error("Off flight");
+            continue;
+          }
           for (const [x, z, w, d] of blockers[g.floor]) {
             const dx = Math.max(0, Math.abs(g.x - x) - w),
               dz = Math.max(0, Math.abs(g.z - z) - d);
@@ -58,10 +58,16 @@ it.each(venues)(
               throw Error(JSON.stringify({ g, x, z, w, d }));
           }
         }
-        if (returns >= Math.max(1, floors - 1)) break;
+        if (returns.every((n) => n >= floors - 1)) break;
       }
-      expect(reached.size).toBe(floors);
-      expect(returns).toBeGreaterThanOrEqual(Math.max(1, floors - 1));
+      const details = JSON.stringify({
+        state,
+        returns,
+        reached: reached.map((s) => [...s]),
+      });
+      expect(reached[0].size, details).toBe(high ? floors : 1);
+      expect(reached[1].size, details).toBe(floors);
+      expect(Math.min(...returns), details).toBeGreaterThanOrEqual(floors - 1);
     } finally {
       traffic.dispose();
     }

@@ -1,8 +1,6 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
-test("follows a pedestrian into the aquarium and resumes their elevator ride", async ({
-  page,
-}, testInfo) => {
+async function controls(page: Page) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
@@ -35,6 +33,13 @@ test("follows a pedestrian into the aquarium and resumes their elevator ride", a
       await page.keyboard.up("Shift");
     }
   };
+  return { run, ready, info, errors };
+}
+
+test("follows a pedestrian into the aquarium and resumes their elevator ride", async ({
+  page,
+}, testInfo) => {
+  const { run, ready, info, errors } = await controls(page);
   await page.goto("/?world=city&quality=low");
   await ready();
   await page.locator("#go").evaluate((el: HTMLElement) => el.click());
@@ -77,5 +82,50 @@ test("follows a pedestrian into the aquarium and resumes their elevator ride", a
   expect(upstairs.guests[0].floor).toBe(1);
   expect(upstairs.guests[0].z).toBeGreaterThan(-39);
   expect(upstairs.guests[0].id).toBe(rider.id);
+  expect(errors).toEqual([]);
+});
+
+test("a café visitor takes the stairs and continues the climb after refresh", async ({
+  page,
+}, testInfo) => {
+  const { run, ready, info, errors } = await controls(page);
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("wb-city"))
+      localStorage.setItem(
+        "wb-city",
+        JSON.stringify({
+          version: 1,
+          p: {
+            x: -25.65,
+            z: -25.2,
+            elevation: 0,
+            time: 12,
+            yaw: -0.42,
+            pitch: 0.18,
+          },
+        }),
+      );
+  });
+  await page.goto("/?world=city&quality=low");
+  await ready();
+  await page.locator("#go").evaluate((el: HTMLElement) => el.click());
+  for (let i = 0; i < 26; i++) {
+    await run(5);
+    if ((await info()).guests[1].y > 1.65) break;
+  }
+  const mid = (await info()).guests[1];
+  expect(mid.stage).toBe("ascend");
+  expect(mid.y).toBeGreaterThan(1.65);
+  expect(mid.y).toBeLessThan(2.3);
+  await page.screenshot({ path: testInfo.outputPath("stair-visitor.jpg") });
+  await page.reload();
+  await ready();
+  expect((await info()).guests[1].y).toBeCloseTo(mid.y, 4);
+  await run(55);
+  const finish = await info();
+  expect(finish.guests[1].id).toBe(mid.id);
+  expect(finish.guests[1].floor).toBe(1);
+  expect(finish.guests[1].y).toBeCloseTo(5.1, 2);
+  expect(finish.elevation).toBeCloseTo(0, 2);
   expect(errors).toEqual([]);
 });

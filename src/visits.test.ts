@@ -91,20 +91,93 @@ it("holds the car for a player standing in the doorway and lets the passenger de
   }
 }, 15000);
 
-it("gives lobby visitors solid bodies and resumes their walk after the player steps away", () => {
+it("walks around a stationary player in a lobby instead of pushing them", () => {
   const { p, sim, step, guest } = visit(lowRise[0], -1.1, 7.4);
   try {
-    step(6);
-    expect(guest().speed).toBe(0);
-    step(0.6, 3);
-    expect(guest().z - p.z).toBeGreaterThan(0.63);
-    expect(p.z - lowRise[0].z).toBeLessThan(7.6);
-    step(2, -3);
-    expect(guest().speed).toBeGreaterThan(1);
+    const start = { x: p.x, z: p.z };
+    let min = Infinity,
+      offset = 0;
+    for (let n = 0; n < 600; n++) {
+      step(dt);
+      min = Math.min(min, Math.hypot(p.x - guest().x, p.z - guest().z));
+      offset = Math.max(offset, Math.abs(guest().x - start.x));
+    }
+    expect(min).toBeGreaterThan(0.7);
+    expect(offset).toBeGreaterThan(0.76);
+    expect(guest().z).toBeLessThan(p.z - 3);
+    expect(p.x).toBeCloseTo(start.x, 4);
+    expect(p.z).toBeCloseTo(start.z, 4);
   } finally {
     sim.dispose();
   }
 });
+
+it("keeps a browsing pedestrian solid when the player walks at them", () => {
+  const { p, sim, step, guest } = visit(lowRise[0], -1.1, 5.2);
+  try {
+    p.visit!.guests[0].z = 2.65;
+    p.visit!.guests[0].wait = 5;
+    step(1.5, -3);
+    expect(p.z - guest().z).toBeGreaterThan(0.63);
+    step(0.8, 3);
+    expect(p.z - guest().z).toBeGreaterThan(2);
+  } finally {
+    sim.dispose();
+  }
+});
+
+it("replans for a crate placed across the current route and leaves it in place", () => {
+  const { p, sim, step, guest } = visit(reef, 2, 7);
+  try {
+    step(3);
+    const crate = p.items![reef.key][0];
+    crate.splice(0, 3, -1.1, 0.31, 5.7);
+    sim.reset(p, []);
+    let min = Infinity;
+    for (let n = 0; n < 480; n++) {
+      step(dt);
+      min = Math.min(
+        min,
+        Math.hypot(guest().x - reef.x + 1.1, guest().z - reef.z - 5.7),
+      );
+    }
+    expect(guest().z).toBeLessThan(reef.z + 2);
+    expect(min).toBeGreaterThan(0.76);
+    expect(p.items![reef.key][0][0]).toBeCloseTo(-1.1, 2);
+  } finally {
+    sim.dispose();
+  }
+});
+
+it("resumes a guest midway up and down a real flight while keeping the player downstairs", () => {
+  const { sim, p, step, reload } = visit(lowRise[0], 0, 7);
+  const walker = () => sim.guests[1];
+  try {
+    for (const stage of ["ascend", "descend"]) {
+      for (let n = 0; n < 140; n++) {
+        step(0.3);
+        if (walker().stage === stage && Math.abs(walker().y - level / 2) < 0.3)
+          break;
+      }
+      const mid = walker();
+      expect(mid.stage).toBe(stage);
+      expect(mid.x - lowRise[0].x).toBeGreaterThan(8.85);
+      expect(Math.abs(mid.y - level / 2)).toBeLessThan(0.3);
+      reload();
+      expect(walker().y).toBe(mid.y);
+      expect(walker().phase).toBe(mid.phase);
+      step(1);
+      expect(
+        (walker().y - mid.y) * (stage === "ascend" ? 1 : -1),
+      ).toBeGreaterThan(0.35);
+      expect(p.elevation).toBeCloseTo(0, 2);
+    }
+    step(7);
+    expect(walker().y).toBe(0);
+  } finally {
+    sim.dispose();
+  }
+}, 15000);
 
 it("preserves the active elevator when entering from the street mid-trip", () => {
   const { p, sim, step, guest, reload } = visit(reef, 0, 10.55);
@@ -153,3 +226,55 @@ it("recovers from a damaged guest itinerary without discarding the player's floo
     sim.dispose();
   }
 });
+
+it("passes beside a player at the rail without moving the player", () => {
+  const v = lowRise[0];
+  const { sim, p, step } = visit(v, 9.9, 0.8);
+  try {
+    p.elevation = level / 2;
+    sim.reset(p, []);
+    let nearest = Infinity,
+      side = 0;
+    for (let n = 0; n < 1800; n++) {
+      step(dt);
+      const g = sim.guests[1];
+      if (Math.abs(g.y - p.elevation!) < 1.8)
+        nearest = Math.min(nearest, Math.hypot(g.x - p.x, g.z - p.z));
+      if (Math.abs(g.z - p.z) < 0.05 && g.stage === "ascend") side = g.x - v.x;
+    }
+    expect(nearest).toBeGreaterThan(0.7);
+    expect(side).toBeGreaterThan(8.84);
+    expect(side).toBeLessThan(9.16);
+    expect(p.x - v.x).toBeCloseTo(9.9, 3);
+    expect(sim.guests[1].floor).toBe(1);
+  } finally {
+    sim.dispose();
+  }
+}, 12000);
+
+it("backs off to a landing when the center is blocked, then continues when clear", () => {
+  const v = lowRise[0];
+  const { sim, p, step } = visit(v, 0, 8);
+  try {
+    const walker = () => sim.guests[1];
+    for (let n = 0; n < 80 && walker().y < 0.9; n++) step(0.25);
+    expect(walker().stage).toBe("ascend");
+    p.x = v.x + 9.42;
+    p.z = v.z + 0.8;
+    p.elevation = level / 2;
+    sim.reset(p, []);
+    step(10);
+    expect(walker().stage).toBe("foot");
+    expect(walker().x - v.x).toBeLessThan(8.35);
+    expect(walker().y).toBe(0);
+    step(2, 3);
+    p.x = v.x + 1;
+    p.z = v.z + 8;
+    p.elevation = 0;
+    sim.reset(p, []);
+    step(18);
+    expect(walker().floor).toBe(1);
+  } finally {
+    sim.dispose();
+  }
+}, 12000);

@@ -1,10 +1,12 @@
+import { clear, rect, route, type Rect, type Point } from "./pathfinding";
+import { avoid } from "./walkways";
 import { nearby, visitsAt, Visitors } from "./visits";
 import { Interior } from "./interior";
 import { building } from "./venues";
 import type { Scene } from "three";
 import * as C from "cannon-es";
 import { platformHeight } from "./journey";
-import { pedestrians, type Pedestrian } from "./transit";
+import { walker, pedestrians, type Pedestrian } from "./transit";
 import { safe, type Pose } from "./navigation";
 import type { Block } from "./types";
 
@@ -13,7 +15,12 @@ const visitorRadius = 0.35,
   activeRange = 24;
 const visitorBit = 1,
   crowdBit = 2;
-type Agent = { body: C.Body; pose: Pedestrian };
+type Agent = {
+  body: C.Body;
+  pose: Pedestrian;
+  nextPlan?: number;
+  via?: Point | null;
+};
 
 // Outdoor bodies use absolute city coordinates. Interiors have local origins.
 export class CityPhysics {
@@ -49,6 +56,7 @@ export class CityPhysics {
   private visitor!: C.Body;
   private agents = new Map<number, Agent>();
   private fixtures: C.Body[] = [];
+  private street: Rect[] = [];
   private blocks: Block[] = [];
   private anchorX = Infinity;
   private anchorZ = Infinity;
@@ -106,6 +114,7 @@ export class CityPhysics {
       return;
     for (const body of this.fixtures) this.world.removeBody(body);
     this.fixtures = [];
+    this.street = [];
     this.anchorX = p.x;
     this.anchorZ = p.z;
     this.blocks = blocks;
@@ -114,8 +123,11 @@ export class CityPhysics {
       if (
         Math.abs(p.x - b.x) < 36 + b.w / 2 &&
         Math.abs(p.z - b.z) < 36 + b.d / 2
-      )
+      ) {
         this.wall(b.x, b.z, b.w, b.d, b.h ?? 5.1, b.base);
+        if ((b.base ?? 0) < 1.85 && (b.base ?? 0) + (b.h ?? 5.1) > 0)
+          this.street.push(rect(b.x, b.z, b.w / 2 + 0.365, b.d / 2 + 0.365));
+      }
     for (const [x, z, sign] of [
       [0, -95.4, 1],
       [500, -604.6, -1],
@@ -235,6 +247,38 @@ export class CityPhysics {
       }
     return goals;
   }
+  // Street walkers retain the timetable as their long-term goal. Look
+  // ahead along the curve to find an unobstructed point to rejoin it.
+  private steer(a: Agent, p: Pose) {
+    const q = a.pose;
+    if (p.deck !== undefined || q.id >= 18) return;
+    if (a.via && Math.hypot(q.x - a.via.x, q.z - a.via.z) < 0.15)
+      a.nextPlan = 0;
+    if ((a.nextPlan ?? 0) > p.time) return a.via;
+    a.nextPlan = p.time + 0.23 + (q.id % 4) * 0.02;
+    a.via = undefined;
+    const bounds = rect(q.x, q.z, 7);
+    const obstacles = this.street.filter(
+      (r) =>
+        r.right > bounds.left &&
+        r.left < bounds.right &&
+        r.near < bounds.far &&
+        r.far > bounds.near,
+    );
+    if ((p.streetY ?? 0) < 1.8) avoid(obstacles, q, p.x, p.z, 0.89);
+    for (const b of this.agents.values()) {
+      if (a !== b && Math.hypot(q.x - b.pose.x, q.z - b.pose.z) < 3)
+        avoid(obstacles, q, b.pose.x, b.pose.z, 0.8);
+    }
+    for (const seconds of [1.35, 2.6, 4]) {
+      const target = walker(q.id, p.time + seconds, Infinity, 0);
+      if (seconds === 1.35 && clear(q, target, obstacles)) return;
+      const path = route(q, target, bounds, obstacles);
+      if (path.length) return (a.via = path[0]);
+    }
+    // The physical solver keeps the walker clear while an exit is blocked.
+    return (a.via = null);
+  }
   step(p: Pose, dx: number, dz: number, dt: number, blocks: Block[]) {
     if (p.deck === "train") return;
     if (this.interior) {
@@ -282,8 +326,20 @@ export class CityPhysics {
         body.velocity.setZero();
         continue;
       }
-      const ux = g.speed * Math.cos(g.yaw) + 3 * ex,
-        uz = -g.speed * Math.sin(g.yaw) + 3 * ez;
+      const via = this.steer(agent, p);
+      if (via === null) {
+        body.velocity.x = body.velocity.z = 0;
+        continue;
+      }
+      const rate = via
+        ? g.speed / Math.max(0.12, Math.hypot(via.x - pose.x, via.z - pose.z))
+        : 0;
+      const ux = via
+          ? (via.x - pose.x) * rate
+          : g.speed * Math.cos(g.yaw) + 3 * ex,
+        uz = via
+          ? (via.z - pose.z) * rate
+          : -g.speed * Math.sin(g.yaw) + 3 * ez;
       const k = Math.min(1, 1.95 / (Math.hypot(ux, uz) || 1));
       body.velocity.set(ux * k, body.velocity.y, uz * k);
     }
