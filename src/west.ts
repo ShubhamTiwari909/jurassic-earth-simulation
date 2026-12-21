@@ -197,6 +197,7 @@ export function publicTower(
   put: Put,
   block: Block,
 ) {
+  if ("floors" in venue) return;
   const { x: X, z: Z, warm: cafe } = venue;
   towerLot(
     {

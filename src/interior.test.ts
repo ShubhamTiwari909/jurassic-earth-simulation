@@ -1,4 +1,4 @@
-import { venues } from "./venues";
+import { floorCount, venues } from "./venues";
 import { expect, it } from "vitest";
 import { initial, restore, type Pose } from "./navigation";
 import { CityPhysics } from "./physics";
@@ -27,7 +27,8 @@ function room(x: number, z: number, y = 0) {
 
 it.each(venues)(
   "walks in from the street, climbs, explores, descends and exits at $name",
-  ({ x: center, z, key }) => {
+  (venue) => {
+    const { x: center, z, key } = venue;
     const env = runtime("city");
     try {
       const p: Pose = { ...initial(), x: center, z: z + 21 };
@@ -54,7 +55,7 @@ it.each(venues)(
       walk(-3, 0, 190);
       expect(p.x).toBeCloseTo(center, 0);
       expect(p.elevation).toBeCloseTo(level, 2);
-      expect(p.items![key]).toHaveLength(4);
+      expect(p.items![key]).toHaveLength(2 * floorCount(venue));
       const saved = restore("city", JSON.stringify({ version: 1, p }));
       expect(saved).toEqual(p);
       env.land(saved);

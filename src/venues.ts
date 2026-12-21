@@ -1,5 +1,5 @@
 // Keys for the original pair preserve saved prop layouts from version 1.
-export const venues = [
+export const lowRise = [
   {
     key: "-33",
     x: -33,
@@ -78,6 +78,74 @@ export const venues = [
     warm: true,
   },
 ] as const;
+export const towers = [
+  {
+    key: "prism",
+    x: 133,
+    z: -33,
+    name: "Prism Centre",
+    use: "design",
+    color: 0x195876,
+    warm: false,
+    floors: ["Atrium", "Design lab", "Reading room", "Sky garden", "Panorama"],
+  },
+  {
+    key: "juniper",
+    x: -533,
+    z: -633,
+    name: "Juniper Lodge",
+    use: "hotel",
+    color: 0x9b512c,
+    warm: true,
+    floors: ["Reception", "Library", "Guest rooms", "Garden room"],
+  },
+  {
+    key: "aurora",
+    x: 633,
+    z: 567,
+    name: "Aurora Hall",
+    use: "music",
+    color: 0x763752,
+    warm: true,
+    floors: [
+      "Foyer",
+      "Record shop",
+      "Sound studio",
+      "Sky café",
+      "Winter garden",
+      "Lookout",
+    ],
+  },
+  {
+    key: "canopy",
+    x: -633,
+    z: 567,
+    name: "Canopy House",
+    use: "garden",
+    color: 0x276953,
+    warm: false,
+    floors: [
+      "Plant market",
+      "Nursery",
+      "Research lab",
+      "Reading room",
+      "Palm court",
+    ],
+  },
+  {
+    key: "north",
+    x: 433,
+    z: -633,
+    name: "North Exchange",
+    use: "books",
+    color: 0x72523b,
+    warm: true,
+    floors: ["Concourse", "Bookshop", "Workroom", "City lounge"],
+  },
+] as const;
+export type Tower = (typeof towers)[number];
+export const venues = [...lowRise, ...towers] as const;
+export const floorCount = (v: Venue) => ("floors" in v ? v.floors.length : 2);
 export type Venue = (typeof venues)[number];
 
 export function building(x: number, z: number) {

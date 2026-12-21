@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { createUI } from "./ui";
-import { venues } from "./venues";
+import { venues, floorCount } from "./venues";
 import { worlds } from "./navigation";
 import type { mount } from "./main";
 
@@ -11,6 +11,7 @@ export default function Explorer() {
   const {
     id,
     started,
+    elevator,
     playing,
     low,
     reduced,
@@ -99,13 +100,18 @@ export default function Explorer() {
                 return (
                   <button
                     key={name}
-                    title={venue && "Upstairs · " + venue.upper}
+                    title={
+                      venue &&
+                      ("floors" in venue
+                        ? "Elevator · " + venue.floors.join(" · ")
+                        : "Upstairs · " + venue.upper)
+                    }
                     onClick={() => engine.current?.travel(name, x, z)}
                   >
                     {name}
                     {venue && (
                       <span className="floors" aria-hidden="true">
-                        2F
+                        {floorCount(venue)}F
                       </span>
                     )}
                   </button>
@@ -185,6 +191,25 @@ export default function Explorer() {
       <button id="jump" hidden>
         Jump
       </button>
+      {playing && elevator && (
+        <section id="elevator" aria-label="Elevator controls">
+          <strong>{elevator.tower.name}</strong>
+          <span>{touch ? "Tap a floor" : "Press a floor number"}</span>
+          <div>
+            {elevator.tower.floors.map((name, i) => (
+              <button
+                key={name}
+                aria-current={i === elevator.floor ? "step" : undefined}
+                disabled={i === elevator.floor}
+                onClick={() => engine.current?.chooseFloor(i)}
+              >
+                <b>{i + 1}</b> {name}
+              </button>
+            ))}
+          </div>
+          <span>{touch ? "Walk back to exit" : "S · Back out of lift"}</span>
+        </section>
+      )}
       <button id="ride" hidden />
       <output />
       <div id="veil" />

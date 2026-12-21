@@ -1,5 +1,6 @@
+import { validLift, type LiftState } from "./lift-state";
 import { venues, type Venue } from "./venues";
-import { validHeight, validItems, type Items } from "./storey";
+import { validItems, type Items } from "./storey";
 import { clearOfHerd, herd } from "./wildlife";
 import { validDeck, type Deck } from "./journey";
 import { height, river } from "./geo";
@@ -52,6 +53,7 @@ export type Pose = ReturnType<typeof initial> & {
   deck?: Deck;
   elevation?: number;
   streetY?: number;
+  lift?: LiftState;
   items?: Items;
   delays?: number[];
 };
@@ -78,10 +80,12 @@ export function restore(id: Id, data: string | null): Pose {
           Number.isFinite(p.streetY) &&
           p.streetY >= 0 &&
           p.streetY < 4)) &&
+      (p.elevation !== undefined || p.lift === undefined) &&
       (p.elevation === undefined ||
         (id === "city" &&
           p.deck === undefined &&
-          validHeight(p.x, p.z, p.elevation))) &&
+          Number.isFinite(p.elevation) &&
+          validLift(p))) &&
       (p.items === undefined || (id === "city" && validItems(p.items))) &&
       safe(id, p.x, p.z, []) &&
       (p.deck === undefined || (id === "city" && validDeck(p))) &&

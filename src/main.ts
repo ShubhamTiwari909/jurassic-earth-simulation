@@ -1,3 +1,4 @@
+import { level } from "./storey";
 import { yieldToVisitor } from "./wildlife";
 import { moveDeck, platformHeight, transitAction } from "./journey";
 import { lastVisit, persist } from "./progress";
@@ -280,7 +281,22 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     save();
     refreshRide();
   }
+  function chooseFloor(n: number) {
+    const lift = env?.physics?.interior?.lift;
+    if (!playing || busy || lost || !lift?.canChoose) return;
+    lift.choose(n);
+    refreshRide();
+    save();
+  }
   function refreshRide() {
+    const elevator = env?.physics?.interior?.lift;
+    const panel = ui.getState().elevator;
+    if (playing && elevator?.canChoose) {
+      if (panel?.tower !== elevator.tower || panel.floor !== elevator.floor)
+        ui.setState({
+          elevator: { tower: elevator.tower, floor: elevator.floor },
+        });
+    } else if (panel) ui.setState({ elevator: undefined });
     const action =
       playing && id === "city"
         ? (env?.physics?.interior?.action(p) ?? transitAction(p))
@@ -314,6 +330,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   window.addEventListener(
     "keydown",
     (e) => {
+      if (!e.repeat && /^(Digit|Numpad)[1-6]$/.test(e.code) && playing) {
+        chooseFloor(Number(e.code.slice(-1)) - 1);
+        return;
+      }
       if (e.code === "Space" && playing) {
         e.preventDefault();
         if (!e.repeat) hop();
@@ -461,7 +481,18 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
             : "Walk to either end for the street lift";
       const room = env.physics?.interior;
       if (room && p.elevation !== undefined) {
-        if (
+        if (room.lift) {
+          const lift = room.lift;
+          const index = Math.round(p.elevation / level);
+          const atLanding = Math.abs(p.elevation - index * level) < 0.15;
+          if (lift.status) msg.textContent = lift.status;
+          else if (!lift.inside && atLanding) {
+            if (index === 0 && p.z > room.venue.z + 2)
+              msg.textContent = "Lift straight ahead · stairs on the right";
+            else if (index > 0)
+              msg.textContent = index + 1 + "F · " + lift.tower.floors[index];
+          }
+        } else if (
           p.elevation < 0.15 &&
           p.z > room.venue.z + 7 &&
           Math.abs(p.x - room.venue.x) < 3
@@ -472,7 +503,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           p.x - room.venue.x > 8 &&
           p.z < room.venue.z - 4
         )
-          msg.textContent = room.venue.upper + " · turn left";
+          msg.textContent =
+            ("upper" in room.venue ? room.venue.upper : "Landing") +
+            " · turn left";
       }
       const minutes = (480 + Math.floor(p.time * 1.2)) % 1440;
       clock.textContent =
@@ -557,6 +590,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   return {
     play,
     pause,
+    chooseFloor,
     select(i: Id) {
       if (i !== id) {
         save();

@@ -376,3 +376,80 @@ canvas,
   font-size: 10px;
   letter-spacing: 0.04em;
 }
+
+#elevator {
+  position: fixed;
+  z-index: 2;
+  top: 50%;
+  right: max(4vw, env(safe-area-inset-right));
+  transform: translateY(-50%);
+  width: 214px;
+  max-height: 94dvh;
+  overflow: auto;
+  margin: 0;
+  border: 1px solid #ffe7ab80;
+  border-radius: 16px;
+  background: #0b2226ef;
+  padding: 16px;
+  box-shadow: 0 12px 38px #0004;
+}
+#elevator strong {
+  display: block;
+  font:
+    22px Georgia,
+    serif;
+  color: var(--gold);
+}
+#elevator span {
+  display: block;
+  font-size: 12px;
+  color: #d4e8df;
+  margin-top: 6px;
+}
+#elevator div {
+  display: grid;
+  gap: 5px;
+  margin: 13px 0;
+}
+#elevator button {
+  border-radius: 7px;
+  padding: 8px;
+  text-align: left;
+  background: #ffffff12;
+  min-height: 44px;
+  font-size: 14px;
+}
+#elevator b {
+  display: inline-block;
+  border: 1px solid #ffffff55;
+  width: 26px;
+  text-align: center;
+  line-height: 25px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+#elevator button:disabled {
+  background: var(--gold);
+  color: #132d32;
+  opacity: 1;
+}
+#elevator button:enabled:hover {
+  background: #ffffff30;
+}
+@media (max-height: 465px) and (orientation: landscape) {
+  #elevator {
+    width: min(63vw, 386px);
+    padding: 10px;
+  }
+  #elevator div {
+    grid-template-columns: 1fr 1fr;
+    margin: 7px 0;
+  }
+  #elevator button {
+    font-size: 12px;
+    padding: 4px;
+  }
+  #elevator strong {
+    font-size: 18px;
+  }
+}

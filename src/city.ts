@@ -1,3 +1,4 @@
+import { highrise } from "./highrise";
 import { venues } from "./venues";
 import { publicTower, lobbyMaterial, panorama } from "./west";
 import { readingRoomMaterial, library, towerLot } from "./architecture";
@@ -111,6 +112,15 @@ export function create(scene: T.Scene): World {
       new T.PlaneGeometry(),
       librarySign(v.name.toUpperCase().split("").join(" ")),
     ];
+    if ("floors" in v) {
+      v.floors.forEach((name, i) => {
+        prototypes[v.key + i] = [
+          new T.PlaneGeometry(),
+          librarySign("0" + (i + 1) + "   /   " + name.toUpperCase()),
+        ];
+      });
+      continue;
+    }
     prototypes[v.key + "Upper"] = [
       new T.PlaneGeometry(),
       librarySign("02   /   " + v.upper.toUpperCase()),
@@ -245,7 +255,12 @@ export function create(scene: T.Scene): World {
         }
         const venue = venues.find((v) => v.x === x && v.z === z);
         if (venue) {
-          publicTower(venue, near, put, block);
+          if ("floors" in venue)
+            highrise(venue, near, put, (x, y, z, w, h, d) => {
+              if (y - h / 2 < 2.8 && y + h / 2 > 0.1)
+                block(venue.x + x, venue.z + z, w, d, h, y - h / 2);
+            });
+          else publicTower(venue, near, put, block);
           continue;
         }
         if (conservatory && abs(z) < 40) continue;

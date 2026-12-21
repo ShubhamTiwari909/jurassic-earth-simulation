@@ -142,6 +142,7 @@ export class CityPhysics {
       this.interior = new Interior(venue, p, this.scene, rise);
       return;
     }
+    delete p.lift;
     delete p.elevation;
     if (p.streetY !== undefined && p.deck === undefined) {
       this.visitor.position.y = p.streetY;

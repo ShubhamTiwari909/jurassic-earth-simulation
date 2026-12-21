@@ -1,3 +1,6 @@
+import { Elevator } from "./elevator";
+import { highrise } from "./highrise";
+import { floorCount } from "./venues";
 import type { Venue } from "./venues";
 import * as C from "cannon-es";
 import * as T from "three";
@@ -7,7 +10,7 @@ import {
   end,
   flightX,
   level,
-  pieces,
+  furnitureItems,
   stairHeight,
   start,
   steps,
@@ -37,6 +40,8 @@ export class Interior {
   private objects: C.Body[] = [];
   private shadows = new T.Group();
   private held = -1;
+  readonly lift?: Elevator;
+  private pieces: ReturnType<typeof furnitureItems>;
   private surface = new C.Material({ friction: 0.68, restitution: 0.64 });
   constructor(
     readonly venue: Venue,
@@ -46,7 +51,9 @@ export class Interior {
   ) {
     this.visitor.velocity.y = initialRise;
     const w = this.world;
-    w.broadphase = new C.SAPBroadphase(w);
+    const sweep = new C.SAPBroadphase(w);
+    if ("floors" in venue) sweep.axisIndex = 1;
+    w.broadphase = sweep;
     const box = (
       x: number,
       y: number,
@@ -71,41 +78,55 @@ export class Interior {
     const { x: center, z: originZ, warm: cafe } = venue;
     const noop = () => {};
     // Both floor layouts emit collision heights alongside the artwork.
-    publicTower(venue, true, noop, (x, z, width, depth, h = 5.1, base = 0) => {
-      box(x - center, base + h / 2, z - originZ, width, h, depth);
-    });
-    storey(venue, noop, box);
-    box(0, -0.15, 0, 23, 0.3, 22);
+    const high = "floors" in venue;
+    const floors = floorCount(venue);
+    if (high) highrise(venue, true, noop, box);
+    else {
+      publicTower(
+        venue,
+        true,
+        noop,
+        (x, z, width, depth, h = 5.1, base = 0) => {
+          box(x - center, base + h / 2, z - originZ, width, h, depth);
+        },
+      );
+      storey(venue, noop, box);
+      box(0, -0.15, 0, 23, 0.3, 22);
+    }
     box(0, 2, 10, 4, 4, 0.16, movable); // keep loose items inside the doors
     box(0, 4.47, 10, 4, 1.24, 0.25);
     // Feet follow the continuous pitch of the stair nosings. Loose objects
     // hit each tread, so an off-center drop can roll or tumble downstairs.
     const length = start - end,
       angle = Math.atan2(level, length);
-    box(
-      flightX,
-      level / 2 - 0.1 * Math.cos(angle),
-      (start + end) / 2 - 0.1 * Math.sin(angle),
-      2.05,
-      0.2,
-      Math.hypot(length, level),
-      walker,
-      angle,
-    );
-    box(edge, level / 2, (start + end) / 2, 0.1, level, length);
-    box(flightX, 2.2, end - 0.06, 2, 4.4, 0.12);
-    box(10.62, 4.5, 0, 0.44, 9, 20);
-    for (let i = 0; i < steps; i++) {
-      const h = (level * (i + 1)) / steps;
+    for (let n = 0; n < floors - 1; n++) {
       box(
         flightX,
-        h / 2,
-        start - ((i + 0.5) * length) / steps,
-        2,
-        h,
-        length / steps,
-        movable,
+        n * level + level / 2 - 0.1 * Math.cos(angle),
+        (start + end) / 2 - 0.1 * Math.sin(angle),
+        2.05,
+        0.2,
+        Math.hypot(length, level),
+        walker,
+        angle,
       );
+      if (!high) {
+        box(edge, level / 2, (start + end) / 2, 0.1, level, length);
+        box(flightX, 2.2, end - 0.06, 2, 4.4, 0.12);
+        box(10.62, 4.5, 0, 0.44, 9, 20);
+      }
+      for (let i = 0; i < steps; i++) {
+        const h = (level * (i + 1)) / steps;
+        box(
+          flightX,
+          n * level + h - (high ? 0.115 : h / 2),
+          start - ((i + 0.5) * length) / steps,
+          2,
+          high ? 0.23 : h,
+          length / steps,
+          movable,
+        );
+      }
     }
     for (const h of [radius, 0.91, 1.47])
       this.visitor.addShape(new C.Sphere(radius), new C.Vec3(0, h, 0));
@@ -114,7 +135,8 @@ export class Interior {
     w.addBody(this.visitor);
     this.group.position.set(center, 0, originZ);
     scene?.add(this.group);
-    for (const [i, item] of pieces.entries()) {
+    this.pieces = furnitureItems(venue);
+    for (const [i, item] of this.pieces.entries()) {
       const size = item.ball ? 0.265 : 0.31;
       const body = new C.Body({
         mass: item.ball ? 1.6 : 6,
@@ -163,7 +185,7 @@ export class Interior {
       }
     }
     // Small contact shadows are visible even on the low graphics preset.
-    for (const item of pieces) {
+    for (const item of this.pieces) {
       const shadow = new T.Mesh(
         new T.PlaneGeometry(1.46, 1.46),
         new T.ShaderMaterial({
@@ -183,6 +205,7 @@ export class Interior {
       this.shadows.add(shadow);
     }
     this.group.add(this.shadows);
+    if (high) this.lift = new Elevator(venue, p, this.group, w, this.visitor);
     this.sync(p);
   }
   get rise() {
@@ -194,6 +217,7 @@ export class Interior {
   dispose() {
     this.group.removeFromParent();
     this.group.traverse((o) => {
+      if (o instanceof T.InstancedMesh) o.dispose();
       if (o instanceof T.Mesh) {
         o.geometry.dispose();
         o.material.dispose();
@@ -210,7 +234,8 @@ export class Interior {
         T.PlaneGeometry,
         T.ShaderMaterial
       >;
-      const floor = y > level ? level : 0.03;
+      const floor =
+        y > level ? Math.floor(y / level) * level : this.lift ? 0 : 0.03;
       shade.position.set(x, floor + 0.005, z);
       shade.visible = x < edge || z < end || z > start;
       shade.material.uniforms.strength.value =
@@ -227,6 +252,8 @@ export class Interior {
           this.held = -1;
         },
       };
+    const call = this.lift?.call();
+    if (call) return call;
     const eye = this.visitor.position.clone();
     eye.y += 1.55;
     let best = 2.6,
@@ -254,7 +281,7 @@ export class Interior {
     }
     if (choice >= 0)
       return {
-        label: "Pick up " + (pieces[choice].ball ? "ball" : "crate"),
+        label: "Pick up " + (this.pieces[choice].ball ? "ball" : "crate"),
         run: () => {
           this.held = choice;
           this.objects[choice].wakeUp();
@@ -265,11 +292,21 @@ export class Interior {
     const b = this.visitor,
       q = b.position;
     for (let k = 0; k < 2; k++) {
+      if (this.lift?.advance(dt / 2)) {
+        b.type = C.Body.KINEMATIC;
+        this.world.step(dt / 2);
+        continue;
+      }
+      b.type = C.Body.DYNAMIC;
+      const local = q.y - stairHeight(q.z);
+      const base = Math.round(local / level) * level;
       const onStairs =
         q.x > edge &&
         q.z > end - 0.2 &&
         q.z < start + 0.2 &&
-        Math.abs(q.y - stairHeight(q.z)) < 0.3;
+        base >= 0 &&
+        base < (floorCount(this.venue) - 1) * level &&
+        Math.abs(local - base) < 0.3;
       const pace = onStairs ? 0.78 : 1;
       b.velocity.x = (dx / dt) * pace;
       b.velocity.z = (dz / dt) * pace;
@@ -279,7 +316,7 @@ export class Interior {
         const slope = level / (start - end);
         const offset = radius * (Math.hypot(1, slope) - 1);
         const surface = (z: number) =>
-          Math.min(level, Math.max(0, (start - z) * slope + offset));
+          base + Math.min(level, Math.max(0, (start - z) * slope + offset));
         b.velocity.y =
           ((surface(next) - surface(q.z)) * 2) / dt +
           12 * (surface(q.z) - q.y) +

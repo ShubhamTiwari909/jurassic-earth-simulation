@@ -1,4 +1,4 @@
-import { building, venues, type Venue } from "./venues";
+import { building, venues, floorCount, type Venue } from "./venues";
 import { furnish } from "./furnish";
 import type { Put } from "./architecture";
 
@@ -283,16 +283,24 @@ export const pieces = [
   { x: 0.45, y: level, z: -4, ball: false },
   { x: -0.8, y: level, z: -4, ball: true },
 ];
+export function furnitureItems(v: Venue) {
+  if (!("floors" in v)) return pieces;
+  return v.floors.flatMap((_, i) => [
+    { x: -2.5, y: i * level, z: 5.7, ball: false },
+    { x: -3.65, y: i * level, z: 5.7, ball: true },
+  ]);
+}
 export function validItems(items: Items) {
   return (
     !!items &&
     typeof items === "object" &&
     !Array.isArray(items) &&
-    Object.entries(items).every(
-      ([key, list]) =>
-        venues.some((v) => v.key === key) &&
+    Object.entries(items).every(([key, list]) => {
+      const venue = venues.find((v) => v.key === key);
+      return (
+        venue &&
         Array.isArray(list) &&
-        list.length === pieces.length &&
+        list.length === furnitureItems(venue).length &&
         list.every(
           (v) =>
             Array.isArray(v) &&
@@ -301,21 +309,25 @@ export function validItems(items: Items) {
             Math.abs(v[0]) <= 11 &&
             Math.abs(v[2]) <= 10 &&
             v[1] >= 0 &&
-            v[1] < 9 &&
+            v[1] < floorCount(venue) * level - 0.3 &&
             Math.abs(Math.hypot(...v.slice(3)) - 1) < 0.001,
-        ),
-    )
+        )
+      );
+    })
   );
 }
 export function validHeight(x: number, z: number, h: number) {
   const venue = building(x, z);
-  if (venue === undefined || !Number.isFinite(h)) return false;
-  // A street jump can cross the threshold before the visitor lands.
+  if (!venue || !Number.isFinite(h)) return false;
   if (z - venue.z > 5 && Math.abs(x - venue.x) < 4 && h >= 0 && h <= 0.8)
     return true;
-  const onFlight =
+  const flight =
     x - venue.x > edge && z - venue.z <= start && z - venue.z >= end;
-  return onFlight
-    ? Math.abs(h - stairHeight(z - venue.z)) < 0.35
-    : Math.min(Math.abs(h), Math.abs(h - level)) < 0.3;
+  const y = h - (flight ? stairHeight(z - venue.z) : 0),
+    n = Math.round(y / level);
+  return (
+    n >= 0 &&
+    n < floorCount(venue) - (flight ? 1 : 0) &&
+    Math.abs(y - n * level) < 0.35
+  );
 }

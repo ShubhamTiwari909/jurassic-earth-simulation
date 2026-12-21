@@ -1,3 +1,4 @@
+import type { Tower } from "./venues";
 import { createStore } from "zustand/vanilla";
 import type { Id } from "./types";
 export const createUI = () =>
@@ -7,6 +8,7 @@ export const createUI = () =>
     touch: false,
     storage: true,
     playing: false,
+    elevator: undefined as { tower: Tower; floor: number } | undefined,
     low: false,
     sound: false,
     reduced: false,
