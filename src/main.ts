@@ -1,0 +1,146 @@
+import './style.css'
+import * as T from 'three'
+import {runtime} from './runtime'
+import {height} from './geo'
+import {initial,restore,move,worlds,type Pose} from './navigation'
+import type {Id} from './types'
+import {ambience} from './audio'
+const $=(selector:string)=>document.querySelector<HTMLElement>(selector)!
+const panel=$('main'),hud=$('aside'),msg=$('output'),map=$('#map'),veil=$('#veil')
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFSoftShadowMap
+renderer.toneMapping=T.ACESFilmicToneMapping
+const canvas=renderer.domElement
+document.body.append(canvas)
+const camera=new T.PerspectiveCamera(67,1,.08,2500)
+let id:Id='earth',playing=false,started=false,busy=false,low=false,reduced=matchMedia('(prefers-reduced-motion:reduce)').matches,sound=false
+let audio:ReturnType<typeof ambience>|undefined
+let p=initial(),env:ReturnType<typeof runtime>,y=0,vy=0,speed=0,phase=0,preview=0
+const keys=new Set<string>()
+function resize(){
+ renderer.setPixelRatio(low?.65:Math.min(1.5,devicePixelRatio))
+ renderer.setSize(innerWidth,innerHeight)
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+}
+resize();window.onresize=resize
+function save(){
+ if(!started)return
+ try{localStorage.setItem('wb-'+id,JSON.stringify({version:1,p:Math.abs(p.x)<3&&Math.abs(p.z+32)<3?{...p,z:-27}:p}))}catch{}
+}
+function read(i:Id){
+ try{return restore(i,localStorage.getItem('wb-'+i))}catch{return initial()}
+}
+function draw(){
+ const time=p.time+(started?0:preview)
+ env.update(time,p.x,p.z)
+ camera.position.set(p.x,y+1.68+(reduced?0:.024*speed*Math.sin(phase)),p.z)
+ camera.rotation.set(p.pitch,p.yaw,0,'YXZ')
+ renderer.render(env.scene,camera)
+}
+function change(i:Id,target:Pose){
+ const old={env,id,p,y}
+ try{
+ if(!env||id!==i)env=runtime(i)
+ id=i;p=target;env.land(p)
+ y=height(id,p.x,p.z);vy=speed=0;keys.clear()
+ draw()
+ if(old.env!==env)old.env?.dispose()
+ menu()
+ return true
+ }catch(e){
+ console.error(e)
+ if(env!==old.env)env?.dispose()
+ env=old.env;id=old.id;p=old.p;y=old.y
+ if(env)env.stream(p.x,p.z)
+ msg.textContent='Landing unavailable. Choose another location.'
+ return false
+ }
+}
+function menu(){
+ for(const i of ['earth','city'])$('#'+i).classList.toggle('active',i===id)
+ panel.classList.toggle('paused',started)
+ $('h1').innerHTML=started?'Explore':'Worlds<br><i>Beyond</i>'
+ $('#go').textContent=started?'Resume':'Enter world'
+ $('#tag').textContent=started?'Travel to a landmark'.toUpperCase():'A JOURNEY THROUGH TIME'
+ map.hidden=!started;map.replaceChildren()
+ for(const [name,[x,z]] of Object.entries(worlds[id].places)){
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>{if(change(id,{...initial(),time:p.time,x,z}))play()};map.append(b)
+ }
+ const reset=document.createElement('button');reset.textContent='Reset world';reset.onclick=()=>{change(id,initial());save()};map.append(reset)
+ $('#motion').textContent=reduced?'Reduced motion':'Full motion'
+}
+function pause(){
+ if(busy)return
+ playing=false;keys.clear();document.exitPointerLock?.();panel.hidden=false;hud.hidden=true;msg.textContent='';save();menu()
+}
+function lock(){try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}}
+function play(){
+ started=playing=true;panel.hidden=true;hud.hidden=false;msg.textContent='';lock()
+}
+const delay=(ms:number)=>new Promise(r=>setTimeout(r,ms))
+async function cross(){
+ busy=true;keys.clear()
+ const next=worlds[id].exit
+ save();veil.style.opacity='1';if(!reduced)await delay(270)
+ const ok=change(next,{...initial(),time:read(next).time,z:-27,yaw:Math.PI})
+ veil.style.opacity='0';busy=false
+ if(!ok)pause()
+}
+$('#go').onclick=play;$('#menu').onclick=pause
+for(const i of ['earth','city'] as const)$('#'+i).onclick=()=>{if(i!==id){save();change(i,read(i))}}
+$('#quality').onclick=()=>{low=!low;renderer.shadowMap.enabled=!low;resize();$('#quality').textContent=low?'Low':'High'}
+$('#motion').onclick=()=>{reduced=!reduced;menu()}
+$('#audio').onclick=()=>{audio??=ambience();sound=!sound;$('#audio').textContent=sound?'Sound on':'Sound off'}
+canvas.onclick=lock
+document.onpointerlockchange=()=>{if(!document.pointerLockElement&&playing&&!busy)pause()}
+window.onkeydown=e=>{
+ if((e.code==='Escape'||e.code==='KeyM')&&playing)pause()
+ else if(playing&&!busy)keys.add(e.code)
+}
+window.onkeyup=e=>keys.delete(e.code)
+window.onblur=()=>{keys.clear();save()}
+window.onpagehide=save
+const clamp=(n:number)=>Math.max(-1.48,Math.min(1.48,n))
+window.onmousemove=e=>{
+ if(playing&&!busy&&(document.pointerLockElement||e.buttons===1)){
+ p.yaw-=e.movementX*.002;p.pitch=clamp(p.pitch-e.movementY*.002)
+ }
+}
+const key=(s:string)=>Number(keys.has(s))
+function step(dt:number){
+ p.time+=dt
+ p.yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.6
+ p.pitch=clamp(p.pitch+(key('ArrowUp')-key('ArrowDown'))*dt)
+ const f=key('KeyW')-key('KeyS'),r=key('KeyD')-key('KeyA'),len=Math.hypot(f,r)
+ speed=len?(key('ShiftLeft')||key('ShiftRight')?3.8:1.5):0
+ const d=dt*speed/(len||1),c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+ move(id,p,d*(r*c-f*s),d*(-r*s-f*c),env.blocks)
+ phase+=speed*dt*4
+ vy-=9.81*dt;y+=vy*dt
+ const floor=height(id,p.x,p.z)
+ if(y<=floor){y=floor;vy=0}
+ if(Math.abs(p.x)<1.9&&Math.abs(p.z+32)<.65)void cross()
+}
+let last=performance.now(),elapsed=0,saved=0
+const frames:number[]=[]
+function frame(now:number){
+ const dt=Math.max(0,(now-last)/1000);last=now
+ if(busy)return
+ if(playing){
+ frames.push(dt*1000);if(frames.length>240)frames.shift()
+ elapsed+=Math.min(.18,dt)
+ while(elapsed>=1/60&&!busy){step(1/60);elapsed-=1/60}
+ if(busy)return
+ if(now-saved>3000){save();saved=now}
+ const dest=worlds[id].exit
+ msg.textContent=Math.hypot(p.x,p.z+32)<10?'Through the arch · '+worlds[dest].name+' · '+(dest==='city'?'Future':'Late Jurassic'):''
+ const minutes=(480+Math.floor(p.time*1.2))%1440
+ $('aside span').textContent=worlds[id].name+'　'+String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')
+ }else if(!started&&!reduced)preview+=dt
+ env.stream(p.x,p.z)
+ audio?.(id,p.x,p.z,p.yaw,sound)
+ draw()
+}
+Object.assign(window,{diagnostics:()=>({id,...p,playing,busy,cells:env.cells,...renderer.info.memory,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,frames})})
+if(change(id,read(id)))renderer.setAnimationLoop(frame)

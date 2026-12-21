@@ -1,0 +1,73 @@
+import * as T from 'three'
+import {create as forest} from './earth'
+import {create as herd} from './herd'
+import {create as city} from './city'
+import {create as transit} from './transit'
+import {ground} from './ground'
+import {sky} from './sky'
+import {height} from './geo'
+import {cell,worlds,safe,type Pose} from './navigation'
+import type {Block,Tile,Id} from './types'
+
+export function runtime(id:Id){
+ const scene=new T.Scene(),land=ground(id),air=sky(scene,id)
+ scene.add(land.group)
+ const layers=[land,...(id==='earth'?[forest(scene),herd(scene)]:[city(scene),transit(scene)])]
+ const gate=new T.Group(),stone=new T.MeshStandardMaterial({color:id==='earth'?0x645e50:0xbfcfcf,metalness:id==='earth'?0:.55})
+ const rim=new T.MeshBasicMaterial({color:0xffebaa})
+ const fixed:Block[]=[]
+ for(let i=0;i<17;i++){
+ const a=i*Math.PI/16
+ const rock=new T.Mesh(id==='earth'?new T.DodecahedronGeometry(.92,0):new T.BoxGeometry(.55,.52,.85),stone)
+ rock.position.set(Math.cos(a)*2.8,.25+Math.sin(a)*3.5,0)
+ rock.rotation.z=a;rock.castShadow=true;gate.add(rock)
+ }
+ for(const x of [-2.8,2.8])fixed.push({x,z:-32,w:1.5,d:2})
+ const ring=new T.Mesh(new T.TorusGeometry(2.15,.037,6,64,Math.PI),rim)
+ ring.scale.y=1.44;gate.add(ring)
+ gate.position.set(0,height(id,0,-32),-32);scene.add(gate)
+ const loaded=new Map<string,Tile[]>()
+ let blocks=fixed,last='',pending:{key:string,x:number,z:number,near:boolean}[]=[]
+ function stream(x:number,z:number){
+ const i=cell(id,x),j=cell(id,z),address=i+','+j
+ if(address!==last){
+ last=address
+ const want=new Set<string>()
+ pending=[]
+ for(let a=i-3;a<=i+3;a++)for(let b=j-3;b<=j+3;b++){
+ const X=a*100+50,Z=b*100+50
+ if(Math.max(Math.abs(X),Math.abs(Z))>worlds[id].extent)continue
+ const near=Math.max(Math.abs(a-i),Math.abs(b-j))<=1,key=[a,b,near].join()
+ want.add(key)
+ if(!loaded.has(key))pending.push({key,x:X,z:Z,near})
+ }
+ for(const [k,tiles] of loaded)if(!want.has(k)){
+ for(const t of tiles){scene.remove(t.group);t.dispose()}
+ loaded.delete(k)
+ }
+ pending.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))
+ }
+ if(!pending.length)return
+ do{
+ const t=pending.shift()!
+ const tiles=layers.map(l=>l.tile(t.x,t.z,t.near))
+ for(const tile of tiles)scene.add(tile.group)
+ loaded.set(t.key,tiles)
+ }while(pending.length&&Math.hypot(pending[0].x-x,pending[0].z-z)<115)
+ blocks=fixed.concat(...Array.from(loaded.values(),tiles=>tiles.flatMap(t=>t.blocks)))
+ }
+ return {scene,stream,get blocks(){return blocks},get cells(){return loaded.size},
+ land(p:Pose){
+ stream(p.x,p.z)
+ for(let r=0;r<14;r++)for(let a=0;a<12;a++){
+ const x=p.x+r*Math.cos(a*.524),z=p.z+r*Math.sin(a*.524)
+ if(safe(id,x,z,blocks)){p.x=x;p.z=z;stream(x,z);return}
+ }
+ throw Error('No clear landing')
+ },
+ update(t:number,x:number,z:number){air.update(t,x,z); for(const l of layers)l.update(t,x,z)},
+ dispose(){for(const tiles of loaded.values())for(const tile of tiles)tile.dispose()
+ for(const l of layers)l.dispose()
+ air.dispose();gate.children.forEach(c=>(c as T.Mesh).geometry.dispose());stone.dispose();rim.dispose();scene.clear()}
+ }
+}

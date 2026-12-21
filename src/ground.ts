@@ -1,0 +1,178 @@
+import * as T from "three";
+import type { Id, World } from "./types";
+import { hash, noise, height, ramp, river } from "./geo";
+
+// A tileable albedo/bump map baked once per biome. Procedural aggregate
+// catches grazing sunlight on paving stones and the leaf litter.
+const textures: Partial<Record<Id, Uint8Array>> = {};
+function surface(id: Id) {
+  const size = 512;
+  if (!textures[id]) {
+    const data = new Uint8Array(size * size * 4);
+    for (let z = 0; z < size; z++)
+      for (let x = 0; x < size; x++) {
+        const grain = hash(x, z);
+        const patches =
+          noise(x / 64, z / 64, 8) * 0.4 +
+          noise(x / 16, z / 16, 32) * 0.32 +
+          noise(x / 4, z / 4, 128) * 0.28;
+        let light = 78 + grain * 83 + patches * 84;
+        if (id === "city") {
+          const tileX = (x + 64 * Math.floor(z / 64)) % 128;
+          const edge = Math.min(tileX, 127 - tileX, z % 64, 63 - (z % 64));
+          light =
+            edge === 0
+              ? 110
+              : edge === 1
+                ? 246
+                : 183 +
+                  grain * 8 +
+                  patches * 20 +
+                  hash((x + 64 * Math.floor(z / 64)) >> 7, z >> 6) * 11;
+        }
+        const i = 4 * (x + z * size);
+        data[i] = data[i + 1] = data[i + 2] = light;
+        data[i + 3] = 255;
+      }
+    if (id === "earth") {
+      // Windblown fragments with a dark edge and a thin central vein.
+      for (let n = 0; n < 690; n++) {
+        const angle = hash(n, 13) * Math.PI * 2;
+        const c = Math.cos(angle),
+          s = Math.sin(angle);
+        const cx = hash(n, 19) * size,
+          cz = hash(n, 20) * size;
+        const length = 5 + hash(n, 21) * 17;
+        const breadth = 0.6 + hash(n, 22) * 2;
+        const luma = 110 + hash(n, 23) * 139;
+        for (let j = 0; j < length; j += 0.65) {
+          const t = j / length;
+          const half = Math.sin(t * Math.PI) * breadth;
+          for (let k = -half; k <= half; k += 0.7) {
+            const offset = k + t * t * 2;
+            const x = Math.floor(cx + j * c - offset * s) & (size - 1);
+            const z = Math.floor(cz + j * s + offset * c) & (size - 1);
+            const i = 4 * (x + z * size);
+            const shade = Math.abs(k) < 0.39 ? 1 : k < 0 ? 0.82 : 0.58;
+            data[i] = luma * shade;
+            data[i + 1] = luma * shade * 0.74;
+            data[i + 2] = luma * shade * 0.48;
+          }
+        }
+      }
+    }
+    textures[id] = data;
+  }
+  const tex = new T.DataTexture(textures[id], size, size);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.generateMipmaps = true;
+  tex.minFilter = T.LinearMipMapLinearFilter;
+  tex.magFilter = T.LinearFilter;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const mud = new T.Color(0x83634c),
+  gravel = new T.Color(0xc6a477),
+  grass = new T.Color(0x8c9942),
+  moss = new T.Color(0x46592a),
+  rock = new T.Color(0x948373),
+  path = new T.Color(0xb4996e);
+
+export function ground(id: Id): World & { group: T.Group } {
+  const city = id === "city";
+  const map = surface(id);
+  const material = new T.MeshStandardMaterial({
+    map,
+    bumpMap: map,
+    bumpScale: city ? 0.006 : 0.014,
+    vertexColors: !city,
+    color: city ? 0xdedcce : 0xffffff,
+    roughness: city ? 0.53 : 0.96,
+  });
+  function patch(
+    cx: number,
+    cz: number,
+    width: number,
+    count: number,
+    distant = false,
+  ) {
+    const geo = new T.PlaneGeometry(width, width, count, count);
+    geo.rotateX(-Math.PI / 2);
+    const { position, uv } = geo.attributes;
+    const tint = new T.Color();
+    const colors = new T.BufferAttribute(
+      new Float32Array(position.count * 3),
+      3,
+    );
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i) + cx,
+        z = position.getZ(i) + cz;
+      const scale = city ? 8 : 4;
+      uv.setXY(i, x / scale, z / scale);
+      if (city) continue;
+      let y = height(id, x, z);
+      // Pin odd high-resolution border vertices to the adjacent coarse edge.
+      if (count === 80) {
+        const j = i % 81,
+          k = Math.floor(i / 81);
+        if ((j === 0 || j === 80) && k % 2)
+          y = (height(id, x, z - 1.25) + height(id, x, z + 1.25)) * 0.5;
+        if ((k === 0 || k === 80) && j % 2)
+          y = (height(id, x - 1.25, z) + height(id, x + 1.25, z)) * 0.5;
+      }
+      position.setY(i, y);
+      const fleck = noise(x / 3, z / 3),
+        cover = noise(x / 12, z / 12);
+      const trail = Math.abs(x - 1.6 * Math.sin(z * 0.14));
+      tint
+        .copy(moss)
+        .lerp(grass, 0.65 * cover + 0.35 * fleck)
+        .lerp(rock, ramp(28, 76, y + 16 * cover))
+        .lerp(mud, ramp(0.5, 0.83, fleck))
+        .lerp(
+          path,
+          ramp(30, 0, Math.max(0, Math.abs(z + 15) - 20)) *
+            ramp(2.3, 0.55, trail + 0.7 * fleck),
+        )
+        .lerp(gravel, ramp(11, 7, Math.abs(x - river(z)) + 2 * fleck))
+        .lerp(mud, ramp(0.6, 0, y))
+        .multiplyScalar(0.68 + 0.48 * fleck + 0.41 * cover);
+      colors.setXYZ(i, tint.r, tint.g, tint.b);
+    }
+    if (!city) {
+      geo.setAttribute("color", colors);
+      geo.computeVertexNormals();
+    }
+    const mesh = new T.Mesh(geo, material);
+    mesh.position.set(cx, distant ? (city ? -0.04 : -22) : 0, cz);
+    mesh.receiveShadow = !distant;
+    return mesh;
+  }
+  const group = new T.Group();
+  const horizon = patch(0, 0, city ? 2000 : 3000, city ? 1 : 240, true);
+  group.add(horizon);
+  return {
+    group,
+    tile(x, z, near) {
+      const group = new T.Group();
+      const mesh = patch(x, z, 100, city ? 1 : near ? 80 : 40);
+      group.add(mesh);
+      return {
+        group,
+        blocks: [],
+        dispose() {
+          mesh.geometry.dispose();
+        },
+      };
+    },
+    update() {},
+    dispose() {
+      horizon.geometry.dispose();
+      material.dispose();
+      map.dispose();
+    },
+  };
+}
