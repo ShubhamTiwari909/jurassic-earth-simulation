@@ -178,7 +178,7 @@ export function ruins(scene: T.Scene, walls: Ruin[]) {
       });
   }
 }
-export function infected(kind: number, member: boolean) {
+export function infected(kind: number, member: boolean, mutation?: number) {
   const root = new T.Group(),
     { height, coat } = strains[kind];
   const scale = height / 1.82;
@@ -290,6 +290,43 @@ export function infected(kind: number, member: boolean) {
     leg.form(0x241f1c, 0, -0.795, 0.049, 0.091, 0.086, 0.169);
     return { arm: arm.finish(), leg: leg.finish(), s };
   });
+  if (mutation !== undefined) {
+    root.scale.multiplyScalar(2.2);
+    const glow = [0xff5a21, 0xa3f944, 0xad81ff][mutation];
+    const armor = 0x29282b;
+    for (const s of [-1, 1]) {
+      b(armor, 0.26 * s, 0.49, 0, 0.17, 0.15, 0.22);
+      for (let j = 0; j < 3; j++) {
+        const size = mutation === 1 ? 0.13 : 0.055;
+        b(
+          glow,
+          s * (0.23 + 0.065 * j),
+          0.61 - j * 0.044,
+          0,
+          size,
+          mutation === 1 ? 0.14 : 0.23,
+          size,
+          0,
+          -s * (0.28 + 0.35 * j),
+        );
+      }
+      f(glow, s * 0.057, 0.008, 0.16, 0.049, 0.024, 0.022);
+      if (mutation !== 1)
+        f(
+          0xf8d09b,
+          0.14 * s,
+          0.17,
+          0,
+          0.047,
+          mutation === 0 ? 0.25 : 0.13,
+          0.05,
+          0,
+          -s * 0.42,
+        );
+    }
+    for (let j = 0; j < 4; j++)
+      b(glow, 0, 0.44 - j * 0.09, 0.206, 0.17 - 0.025 * j, 0.023, 0.044);
+  }
   head.finish();
   torso.finish();
   function animate(t: number, reach: boolean) {
@@ -312,7 +349,7 @@ export function infected(kind: number, member: boolean) {
       );
     }
   }
-  return { root, animate, member };
+  return { root, animate, member, material };
 }
 export function weapon(parent: T.Object3D, i: number) {
   const { box, finish } = parts(parent),

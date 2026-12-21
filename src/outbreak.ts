@@ -171,6 +171,65 @@ export function outbreak(
     }
   }
   const enemies = Array.from({ length: waveSize(1) }, (_, i) => spawn(i, 1));
+  function finale(yaw: number) {
+    const variant = (player.wave - 1) % 3;
+    const kind = [1, 2, 0][variant];
+    const max = 900 + 200 * player.wave;
+    const title = ["Iron Maw", "Spore Queen", "Ravager"][variant];
+    const rank = Math.floor((player.wave - 1) / 3);
+    const prefix = ["", "Ashen ", "Feral ", "Hollow ", "Blighted "][rank % 5];
+    const name = prefix + title + " · " + player.wave;
+    const enemy = spawn(kind, 2);
+    // Search around the player's view for a clear approach.
+    for (let i = 0; i < 24; i++) {
+      const angle = yaw + (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI) / 12;
+      const dx = -Math.sin(angle),
+        dz = -Math.cos(angle);
+      let r = 1;
+      for (; r <= 16; r++)
+        if (!clear(player.x + dx * r, player.z + dz * r)) break;
+      if (r <= 16) continue;
+      enemy.x = player.x + dx * 16;
+      enemy.z = player.z + dz * 16;
+      break;
+    }
+    enemy.hp = max;
+    enemies.splice(0, enemies.length, enemy);
+    hordeStart = Infinity;
+    cue("boss", player.gun);
+    return { enemy, max, name, variant, age: 0, warning: "", speed: 2 };
+  }
+  let boss: ReturnType<typeof finale> | undefined;
+  function attack(b: ReturnType<typeof finale>, dt: number) {
+    const phase = b.age % (7 + 0.6 * Math.sin(player.wave - 1) ** 2);
+    b.age += dt;
+    b.warning = "";
+    if (b.variant === 0) {
+      b.speed = phase < 4 ? 2 : phase < 5 ? 0 : phase < 6.6 ? 7 : 1;
+      if (phase >= 4 && phase < 6.6) b.warning = "Charge";
+    } else if (b.variant === 1) {
+      b.speed = phase < 5 ? 2.8 : 0;
+      if (phase >= 5 && phase < 6.5) b.warning = "Leave the 9 m blast zone";
+      if (phase < 6.5 && phase + dt >= 6.5) {
+        cue("blast", player.gun);
+        blasts.push({ ...b.enemy, y: 1, radius: 9, life: 0.36 });
+        if (
+          distance(player, b.enemy) < 9 &&
+          hurt <= 0 &&
+          !shielded({ ...b.enemy, y: 1 }, player)
+        ) {
+          player.hp = Math.max(0, player.hp - 28);
+          hurt = 0.95;
+          cue("hurt", player.gun);
+        }
+      }
+    } else {
+      b.speed = 2 + 4 * (1 - b.enemy.hp / b.max);
+      if (b.enemy.hp < b.max / 2) b.warning = "Frenzy";
+    }
+  }
+  const targetHeight = (e: (typeof enemies)[number]) =>
+    strains[e.kind].height * (boss ? 2.2 : 1);
   let waveAge = 0,
     hordeStart = Infinity;
   // Reinforcements arrive together on a clear street, even if the player
@@ -259,6 +318,18 @@ export function outbreak(
         Math.abs(b.z - z) <= b.d / 2,
     );
   }
+  function shielded(a: Point & { y: number }, e: Point) {
+    const d = Math.hypot(distance(e, a), a.y - 1);
+    for (let i = 0.25; i < d; i += 0.4) {
+      const f = i / d;
+      if (
+        solid(a.x + (e.x - a.x) * f, a.y + (1 - a.y) * f, a.z + (e.z - a.z) * f)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
   function detonate(a: Projectile) {
     const radius = a.gun === grenade ? 8 : 10;
     blasts.push({ x: a.x, y: a.y, z: a.z, radius, life: 0.36 });
@@ -266,21 +337,7 @@ export function outbreak(
     for (const e of enemies) {
       const d = Math.hypot(distance(e, a), a.y - 1);
       if (e.hp <= 0 || d >= radius) continue;
-      let hidden = false;
-      for (let i = 0.25; i < d; i += 0.4) {
-        const f = i / d;
-        if (
-          solid(
-            a.x + (e.x - a.x) * f,
-            a.y + (1 - a.y) * f,
-            a.z + (e.z - a.z) * f,
-          )
-        ) {
-          hidden = true;
-          break;
-        }
-      }
-      if (!hidden)
+      if (!shielded(a, e))
         damage(e, Math.ceil(weapons[a.gun].damage * (1 - (0.75 * d) / radius)));
     }
   }
@@ -315,7 +372,9 @@ export function outbreak(
           !lob &&
           enemies.some(
             (e) =>
-              e.hp > 0 && distance(e, a) < 0.62 && a.y < strains[e.kind].height,
+              e.hp > 0 &&
+              distance(e, a) < (boss ? 1.15 : 0.62) &&
+              a.y < targetHeight(e),
           )
         )
           a.life = 0;
@@ -376,9 +435,9 @@ export function outbreak(
           e.hp > 0 &&
           t > 0 &&
           t < nearest &&
-          Math.abs(x * dz - z * dx) < (e.kind === 1 ? 0.56 : 0.39) &&
+          Math.abs(x * dz - z * dx) < (boss ? 1 : e.kind === 1 ? 0.56 : 0.39) &&
           h > 0 &&
-          h < strains[e.kind].height
+          h < targetHeight(e)
         ) {
           nearest = t;
           victim = e;
@@ -421,22 +480,29 @@ export function outbreak(
     if (fire) shoot(yaw, pitch);
     waveAge += dt;
     if (
+      !boss &&
       hordeStart === Infinity &&
       (waveAge >= 18 || enemies.filter((e) => e.hp <= 0).length >= 3)
     )
       reinforce();
     if (!enemies.some((e) => e.hp > 0)) {
-      player.wave++;
-      waveAge = 0;
-      hordeStart = Infinity;
-      enemies.splice(
-        0,
-        enemies.length,
-        ...Array.from({ length: waveSize(player.wave) }, (_, i) =>
-          spawn(i, player.wave),
-        ),
-      );
+      if (!boss) boss = finale(yaw);
+      else {
+        boss = undefined;
+        cue("victory", player.gun);
+        player.wave++;
+        waveAge = 0;
+        hordeStart = Infinity;
+        enemies.splice(
+          0,
+          enemies.length,
+          ...Array.from({ length: waveSize(player.wave) }, (_, i) =>
+            spawn(i, player.wave),
+          ),
+        );
+      }
     }
+    if (boss) attack(boss, dt);
     paths();
     heads.fill(-1);
     enemies.forEach((e, i) => {
@@ -448,9 +514,12 @@ export function outbreak(
     for (const e of enemies) {
       if (e.hp <= 0) continue;
       const d = distance(e, player);
-      if (d < 1.2) {
+      if (d < (boss ? 2 : 1.2)) {
         if (hurt <= 0) {
-          player.hp = Math.max(0, player.hp - (e.kind === 1 ? 22 : 12));
+          player.hp = Math.max(
+            0,
+            player.hp - (boss ? 32 : e.kind === 1 ? 22 : 12),
+          );
           cue("hurt", player.gun);
           hurt = 0.95;
         }
@@ -465,7 +534,9 @@ export function outbreak(
       const n = next[index(e.x, e.z)];
       const x = (d < 2 ? player.x : (n % width) - edge) - e.x,
         z = (d < 2 ? player.z : Math.floor(n / width) - edge) - e.z;
-      const s = (strains[e.kind].speed * dt) / Math.max(0.01, Math.hypot(x, z));
+      const s =
+        ((boss?.speed ?? strains[e.kind].speed) * dt) /
+        Math.max(0.01, Math.hypot(x, z));
       move(e, x * s, z * s);
       const cell = index(e.x, e.z);
       for (const offset of neighbors)
@@ -491,6 +562,9 @@ export function outbreak(
     use,
     step,
     clear,
+    get boss() {
+      return boss;
+    },
     get hordeStart() {
       return hordeStart;
     },

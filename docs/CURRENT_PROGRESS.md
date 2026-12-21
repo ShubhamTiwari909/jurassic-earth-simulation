@@ -169,3 +169,8 @@ Cars, motorcycles with riders and buses stream around the player on straight, tw
 
 ### Dead Streets arsenal
 Eight weapons include a rapid SMG, heavy repeater, timed bouncing grenades and impact rockets. Explosive crates restock after 15 seconds. Separate reserves stack in lots of five. Q or Cycle switches to available reserves and empty weapons return to the held firearm. Blasts check walls and distance and only damage infected.
+
+### Wave bosses
+The final kill in each reinforced wave summons a boss. Iron Maw charges, Spore Queen pulses after a warning and Ravager speeds up as it loses health. Their base rigs and attack types rotate every three waves. Later encounters vary in tint, timing and rank, gaining 200 HP per wave. A health meter and warning text remain visible during the fight. Killing the boss unlocks the next wave.
+
+All 134 Vitest checks passed. The Next.js production and offline builds passed. Chromium covered regional transit, driving, shooting, explosive pickups and switching. A separate test scene skipped to the first boss for visual inspection.

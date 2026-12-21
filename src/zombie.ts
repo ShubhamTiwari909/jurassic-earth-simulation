@@ -46,6 +46,9 @@ export function mountZombie(host: HTMLDivElement) {
     scene.add(mesh);
     return mesh;
   });
+  const monsters: ReturnType<typeof infected>[] = [];
+  const bar = get("#boss"),
+    health = bar.querySelector("progress")!;
   const actors: ReturnType<typeof infected>[] = [];
   // Only the closest attackers need full skeletons. The rest share a draw.
   const crowd = new T.InstancedMesh(
@@ -123,6 +126,7 @@ export function mountZombie(host: HTMLDivElement) {
     }
     audio?.pause(value || !sound);
     paused = value;
+    if (paused) bar.hidden = true;
     keys.clear();
     fire = false;
     stick.reset();
@@ -266,6 +270,16 @@ export function mountZombie(host: HTMLDivElement) {
       instances = 0,
       closest = Infinity,
       pan = 0;
+    monsters.forEach((a) => (a.root.visible = false));
+    const boss = game.boss;
+    bar.hidden = paused || !boss;
+    if (boss) {
+      const { enemy, max, name, warning } = boss;
+      health.max = max;
+      health.value = enemy.hp;
+      bar.querySelector("strong")!.textContent =
+        name + "  /  " + enemy.hp + " HP" + (warning ? " • " + warning : "");
+    }
     actors.forEach((actor) => (actor.root.visible = false));
     const used = new Map<number, number>();
     game.enemies.forEach((e, i) => {
@@ -281,6 +295,24 @@ export function mountZombie(host: HTMLDivElement) {
       if (d < closest) {
         closest = d;
         pan = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(0.01, d);
+      }
+      if (boss) {
+        const k = boss.variant;
+        if (!monsters[k]) {
+          monsters[k] = infected(e.kind, false, k);
+          scene.add(monsters[k].root);
+        }
+        const actor = monsters[k];
+        actor.material.emissive.setHSL(
+          (p.wave * 0.618) % 1,
+          0.87,
+          boss.warning ? 0.19 : 0.048,
+        );
+        actor.root.visible = true;
+        actor.root.position.set(e.x, 0, e.z);
+        actor.root.rotation.y = angle;
+        actor.animate(t * (boss.speed > 4 ? 1.65 : 0.85), d < 2.6);
+        return;
       }
       const type = e.kind + (member ? 3 : 0),
         slot = used.get(type) ?? 0;

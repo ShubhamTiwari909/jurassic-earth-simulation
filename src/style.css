@@ -564,3 +564,32 @@ canvas,
   margin-left: 8px;
   color: var(--gold);
 }
+#boss {
+  position: fixed;
+  z-index: 2;
+  bottom: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, 70vw);
+  padding: 10px 18px;
+  background: #150b09e8;
+  border-radius: 9px;
+  color: #ffe3c9;
+  text-align: center;
+  font-size: 13px;
+  pointer-events: none;
+}
+#boss progress {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  height: 10px;
+  accent-color: #ef5735;
+}
+@media (pointer: coarse), (max-width: 600px) {
+  #boss {
+    bottom: auto;
+    top: 100px;
+    font-size: 11px;
+  }
+}

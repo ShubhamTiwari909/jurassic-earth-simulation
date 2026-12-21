@@ -49,8 +49,9 @@ function Zombie() {
             <i>Streets</i>
           </h1>
           <p>
-            Survive the waves. Find weapons on green crates and health at red
-            crosses. Each grenade or rocket pickup adds five shots.
+            Defeat each wave’s boss to advance. Find weapons on green crates and
+            health at red crosses. Each grenade or rocket pickup adds five
+            shots.
           </p>
           <p>
             WASD to move · Mouse or arrows to aim · Click or Space to shoot · E
@@ -77,6 +78,10 @@ function Zombie() {
           Cycle
         </button>
       </aside>
+      <div id="boss" hidden>
+        <strong />
+        <progress aria-label="Boss health" />
+      </div>
       <div id="aim" hidden />
       <div id="walk" hidden>
         <div />

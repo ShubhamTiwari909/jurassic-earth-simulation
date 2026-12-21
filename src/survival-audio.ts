@@ -50,7 +50,11 @@ export function survivalAudio() {
       void ctx.close();
     },
     play(event: string, gun: number) {
-      if (event === "shot") {
+      if (event === "boss") {
+        sound(225, 30, 2, 0.8);
+        sound(640, 68, 2.4, 0.85, true);
+      } else if (event === "victory") sound(280, 880, 1.1, 0.35);
+      else if (event === "shot") {
         sound(
           [4200, 6400, 2650, 5100, 7200, 3500, 620, 1600][gun],
           95,

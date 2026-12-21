@@ -39,6 +39,15 @@ test("a single tougher pack reinforces each wave from a clear street", () => {
   ).toBe(true);
   g.enemies.forEach((e) => (e.hp = 0));
   tick();
+  expect(g.player.wave).toBe(1);
+  const boss = g.boss!;
+  expect(boss.enemy.hp).toBe(boss.max);
+  g.step(0.02, 0, 0, true, 0, 0);
+  expect(boss.enemy.hp).toBeLessThan(boss.max);
+  expect(g.player.wave).toBe(1);
+  boss.enemy.hp = 0;
+  tick();
+  expect(g.boss).toBeUndefined();
   expect(g.player.wave).toBe(2);
   expect(g.hordeStart).toBe(Infinity);
 });
@@ -86,4 +95,36 @@ test("a rocket hits a group and awards kills once", () => {
   g.step(0.2, 0, 0, false, 0, 0);
   expect(g.player.kills).toBe(2);
   expect(g.blasts).toHaveLength(1);
+});
+test("successive bosses charge, unleash a pulse, and accelerate when wounded", () => {
+  const g = outbreak(() => 0.5);
+  const tick = () => g.step(0.02, 0, 0, false, 0, 0);
+  for (let wave = 1; wave <= 4; wave++) {
+    for (let i = 0; i < 2; i++) {
+      g.enemies.forEach((e) => (e.hp = 0));
+      tick();
+    }
+    const b = g.boss!;
+    expect(b.max).toBe(900 + wave * 200);
+    if (wave === 1) {
+      b.age = 5.4;
+      tick();
+      expect(b.speed).toBe(7);
+    }
+    if (wave === 2) {
+      b.age = 6.49;
+      b.enemy.z = -6;
+      tick();
+      expect(g.player.hp).toBe(72);
+    }
+    if (wave === 3) {
+      b.enemy.hp = 10;
+      tick();
+      expect(b.speed).toBeGreaterThan(5);
+    }
+    if (wave === 4) expect(b.name).toContain("Ashen");
+    b.enemy.hp = 0;
+    tick();
+    expect(g.player.wave).toBe(wave + 1);
+  }
 });
