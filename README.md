@@ -55,7 +55,23 @@ Playwright uses system Chromium on this Cloud machine. Elsewhere install Chromiu
 
 Read [current status](docs/CURRENT_PROGRESS.md), [limitations](docs/KNOWN_ISSUES.md) and [handoff](docs/SESSION_HANDOFF.md).
 
-## Buildings with stairs
+## Ride a glass elevator
+
+Open **Future Civilization**, press **M** or tap **☰** and choose a landmark marked **4F**, **5F** or **6F**. For the longest ride, choose **Aurora Hall**. Walk through the main entrance and straight into the lift at the back. If the doors are closed, approach them and press **E** or tap **Call elevator**. Wait for both doors to open.
+
+Inside, press a number key or tap a destination on the panel. The current floor is highlighted. You can turn and look around during the ride. Once the doors open, back out with **S** or the joystick, or turn around and walk forward. If you refresh mid-ride, the lift resumes from the saved height. Loose objects stay outside the cabin.
+
+| Landmark | Floors | Places to explore |
+|---|---:|---|
+| [Prism Centre](docs/views/prism.jpg) | 5 | Atrium, design lab, reading room, sky garden, panorama |
+| Juniper Lodge | 4 | Reception, library, guest rooms, garden room |
+| [Aurora Hall](docs/views/aurora.jpg) | 6 | Foyer, record shop, sound studio, sky café, winter garden, lookout |
+| Canopy House | 5 | Plant market, nursery, research lab, reading room, palm court |
+| North Exchange | 4 | Concourse, bookshop, workroom, city lounge |
+
+All five towers have stairs on the right as you enter. At each upper landing, turn left, then follow the glass partition back toward the front windows to start the next flight. To descend, approach the stairs from the back of the building.
+
+## Two-storey buildings
 
 In Future Civilization press **M** or tap **☰**. A gold **2F** marks buildings with two accessible floors. Select one, walk straight through the central doorway and turn right just inside. Follow the stair lights and turn left at the top. Return by the same flight. **Sol stairs** and **Tide stairs** also take you directly to the foot of a staircase.
 
@@ -79,6 +95,6 @@ In Jurassic Earth, choose **Herd meadow** for a broad view or **River watch** fo
 
 Walk beside the conservatory pools or use the lift at **Transit exchange**. Nearby people now have solid bodies. You can stop at a queue, slide around someone or wait for them to move. Pressing into a counter stops your stride. Leave a little room to brake when hurrying. Pedestrians on the elevated platform do not block people below.
 
-Press **Space** or tap **Jump** on city streets and station platforms. Try landing on a low bench, then walking off the edge. Jumping is disabled in the seven stair buildings and on board the train.
+Press **Space** or tap **Jump** on city streets and station platforms. Try landing on a low bench, then walking off the edge. Jumping is disabled in the twelve multi-floor buildings and on board the train.
 
 Cannon-es 0.20.0 handles city movement and collisions with two 3D physics steps per 60 Hz simulation tick. The city streams nearby physical objects as you walk. Most towers remain exterior shells. Jurassic Earth retains its terrain and herd solver. Reload restores your location and clock. Nearby people resume from their schedules with room for the visitor.

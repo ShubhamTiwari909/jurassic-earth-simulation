@@ -66,3 +66,19 @@ Chromium software WebGL, standalone HTML over HTTP, 1024 × 600, high detail. Th
 | Listening room | 43 | 167,486 |
 
 The standalone file is 953,951 bytes with the Cannon-es license included. Timing on phone and desktop GPUs remains unmeasured.
+
+## Elevator tower checkpoint
+
+Chromium software WebGL at 1024 × 600, high detail, standalone file served over HTTP. Static views at 12 seconds of city time were captured before the outer cells finished loading. Grouping the animated car and all door leaves into two instanced batches reduced draw calls in the same Prism Centre lobby view from 120 to 47. The entrance paving was also raised slightly to remove flicker.
+
+| View | Draw calls | Triangles |
+|---|---:|---:|
+| Prism Centre entrance | 50 | 236,450 |
+| Atrium | 47 | 160,178 |
+| Open lift doors | 35 | 146,236 |
+| Prism Centre cabin | 40 | 193,058 |
+| Prism Centre sky garden | 93 | 229,836 |
+| Aurora Hall cabin at floor 6 | 44 | 176,982 |
+| Aurora Hall lookout | 54 | 183,330 |
+
+The standalone build is 967,438 bytes. A clean archive of 5d82819 installed from the npm cache, passed TypeScript checking and produced both the Next.js build and an identical standalone file. The 390 × 844 touch scenario uses Chromium emulation. Physical phone and GPU timings remain unmeasured.
