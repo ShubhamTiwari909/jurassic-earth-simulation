@@ -437,7 +437,8 @@ export function create(
     }
   }
   const train = batch(240),
-    people = batch(512, true);
+    // Extra face and clothing detail only on nearby figures.
+    people = batch(1152, true, new MeshStandardMaterial({ roughness: 0.83 }));
   people.castShadow = true;
   function passenger(
     i: number,
@@ -447,10 +448,18 @@ export function create(
     a: number,
     phase: number,
     speed: number,
+    close: boolean,
+    seconds: number,
   ) {
     const gait = clamp(speed / 1.15);
     const stride = Math.sin(phase) * gait;
-    const bob = 0.034 * stride * stride;
+    const breath = 0.005 * Math.sin(1.8 * seconds + i);
+    const bob = 0.028 * stride * stride + breath;
+    const sway = 0.021 * gait * Math.cos(phase);
+    const hair = [0x272128, 0x4b3024, 0x201b19, 0x79533a, 0xb8966e, 0x585251][
+      i % 6
+    ];
+    const pants = [0x243846, 0x423937, 0x404e59, 0x35323e][i % 4];
     const skin = [0x8f5943, 0xcc855b, 0xf4bc95, 0x603731][i % 4];
     const coat = [
       0xede6cb, 0x258e96, 0xb56040, 0xf4fbfe, 0x334f78, 0x798d61, 0xe8a950,
@@ -479,13 +488,92 @@ export function create(
         angle,
       );
     }
-    limb(coat, 0, 1.17 + bob, 0, 0.32, 0.75, 0.47, -0.07);
-    limb(coat, 0.012, 1.33 + bob, 0, 0.27, 0.28, 0.55);
-    if (i % 3 === 0) limb(0x665043, -0.17, 1.19 + bob, 0, 0.16, 0.43, 0.38);
-    limb(dark, 0.115, 1.641 + bob, 0, 0.058, 0.056, 0.19);
-    limb(skin, 0.02, 1.61 + bob, 0, 0.225, 0.31, 0.225);
-    limb(dark, -0.02, 1.71 + bob, 0, 0.25, 0.18, 0.245);
-    limb(skin, 0, 1.46 + bob, 0, 0.135, 0.19, 0.135);
+    const shoulders = i % 2 ? 0.431 : 0.396;
+    limb(pants, 0, 0.909 + bob, 0, 0.29, 0.25, 0.385);
+    limb(coat, 0.012, 1.145 + bob, sway, 0.284, 0.61, shoulders * 0.91, -0.045);
+    limb(coat, 0.022, 1.345 + bob, sway, 0.26, 0.215, shoulders + 0.022);
+    limb(coat, 0, 1.012 + bob, 0, 0.302, 0.218, 0.366);
+    if (i % 3 === 0) {
+      limb(0x714732, -0.161, 1.204 + bob, sway, 0.172, 0.427, 0.347);
+      if (close) limb(0xb27944, -0.23, 1.17 + bob, sway, 0.064, 0.188, 0.297);
+    }
+    limb(skin, 0.035, 1.455 + bob, sway, 0.119, 0.184, 0.123);
+    limb(
+      i % 3 === 1 ? 0xac5731 : coat,
+      0.029,
+      1.424 + bob,
+      sway,
+      0.202,
+      0.083,
+      0.219,
+    );
+    const face = 1.599 + bob;
+    const turn = 0.023 * Math.sin(seconds * 0.87 + i);
+    limb(skin, 0.04, face, sway, 0.229, 0.28, 0.207);
+    limb(hair, 0.017, face + 0.075, sway, 0.23, 0.17, 0.232);
+    limb(hair, -0.037, face + 0.018, sway, 0.124, 0.195, 0.213);
+    if (i % 4 === 1)
+      limb(hair, -0.105, face + 0.097, sway, 0.132, 0.131, 0.144);
+    if (i % 4 === 2) limb(hair, -0.062, face - 0.048, sway, 0.144, 0.29, 0.244);
+    if (close) {
+      limb(skin, 0.146, face - 0.017, sway + turn, 0.052, 0.068, 0.042);
+      limb(0x804638, 0.134, face - 0.063, sway + turn, 0.013, 0.011, 0.061);
+      if (i % 5 === 3)
+        limb(hair, 0.086, face - 0.09, sway, 0.114, 0.084, 0.161);
+      if (i % 4 === 0)
+        limb(hair, 0.074, face + 0.104, sway, 0.183, 0.1, 0.214, 0.27);
+      for (const sign of [-1, 1]) {
+        limb(
+          skin,
+          0.024,
+          face - 0.012,
+          sway + 0.103 * sign,
+          0.049,
+          0.077,
+          0.028,
+        );
+        limb(
+          0x271b18,
+          0.147,
+          face + 0.011,
+          sway + turn + 0.045 * sign,
+          0.017,
+          0.016,
+          0.023,
+        );
+        limb(
+          hair,
+          0.143,
+          face + 0.034,
+          sway + turn + 0.044 * sign,
+          0.017,
+          0.012,
+          0.055,
+        );
+        if (i % 3 === 0)
+          limb(
+            0x614837,
+            0.123,
+            1.295 + bob,
+            sway + sign * 0.139,
+            0.039,
+            0.308,
+            0.039,
+            -0.14,
+          );
+        if (i % 3 === 2)
+          limb(
+            0xece1ce,
+            0.15,
+            1.32 + bob,
+            sway + sign * 0.041,
+            0.022,
+            0.195,
+            0.056,
+            0.085,
+          );
+      }
+    }
     for (const s of [-1, 1]) {
       // A planted foot travels backward at ground speed for half a cycle.
       const swing = s * stride;
@@ -496,7 +584,7 @@ export function create(
       const knee = travel * 0.5 + 0.17 * lift + 0.045;
       const mid = (hip + ankle) / 2;
       limb(
-        dark,
+        pants,
         knee / 2,
         (hip + mid) / 2,
         s * 0.106,
@@ -506,7 +594,7 @@ export function create(
         Math.atan2(knee, hip - mid),
       );
       limb(
-        dark,
+        pants,
         (knee + travel) / 2,
         (mid + ankle) / 2,
         s * 0.106,
@@ -524,17 +612,46 @@ export function create(
         0.128,
         0.15,
       );
-      limb(coat, -swing * 0.08, 1.2, s * 0.23, 0.14, 0.43, 0.14, -swing * 0.46);
+      // The opposite arm swings forward. Bend the elbow before the
+      // forward limit and keep the hand just beyond the sleeve.
+      const shoulder = sway + s * shoulders * 0.485;
+      const upper = -0.47 * swing - 0.06;
+      const lower = upper + 0.24 + 0.16 * gait;
+      const elbowX = 0.02 + 0.298 * Math.sin(upper),
+        elbowY = 1.356 + bob - 0.298 * Math.cos(upper);
+      if (close)
+        limb(
+          i % 3 === 1 ? skin : coat,
+          elbowX,
+          elbowY,
+          shoulder,
+          0.092,
+          0.117,
+          0.094,
+        );
+      const handX = elbowX + 0.29 * Math.sin(lower),
+        handY = elbowY - 0.29 * Math.cos(lower);
       limb(
-        skin,
-        -swing * 0.2 + 0.06,
-        0.91,
-        s * 0.24,
-        0.108,
-        0.35,
-        0.106,
-        -swing * 0.37 + 0.28,
+        coat,
+        (0.02 + elbowX) / 2,
+        (1.356 + bob + elbowY) / 2,
+        shoulder,
+        0.133,
+        0.366,
+        0.14,
+        upper,
       );
+      limb(
+        i % 3 === 1 ? skin : coat,
+        (elbowX + handX) / 2,
+        (elbowY + handY) / 2,
+        shoulder,
+        0.101,
+        0.337,
+        0.107,
+        lower,
+      );
+      limb(skin, handX, handY - 0.046, shoulder, 0.089, 0.135, 0.077, lower);
     }
   }
   return {
@@ -654,6 +771,8 @@ export function create(
           person.yaw,
           person.phase,
           person.speed,
+          Math.hypot(person.x - x, person.z - z) < 16,
+          t,
         );
       }
       for (const b of [train, people]) {
@@ -671,6 +790,7 @@ export function create(
       lighting.dispose();
       luminous.dispose();
       for (const mesh of [people, train, fixed]) mesh.dispose();
+      people.material.dispose();
       material.dispose();
       boxes.dispose();
       round.dispose();
