@@ -1,0 +1,65 @@
+import type { Id } from "./types";
+
+// Integer lattice, wrapped only for the optional tiled surface noise.
+export function hash(x: number, z: number) {
+  let n = Math.imul(374761393, x) + Math.imul(668265263, z) + 74939;
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+function smooth(x: number) {
+  return x * x * (3 - 2 * x);
+}
+export function ramp(a: number, b: number, v: number) {
+  return smooth(Math.max(0, Math.min(1, (v - a) / (b - a))));
+}
+function mix(a: number, b: number, f: number) {
+  return a + f * (b - a);
+}
+export function noise(x: number, z: number, period = 0) {
+  let i = Math.floor(x),
+    j = Math.floor(z);
+  const u = smooth(x - i),
+    v = smooth(z - j);
+  const k = period ? (i + 1) % period : i + 1,
+    l = period ? (j + 1) % period : j + 1;
+  return mix(mix(hash(i, j), hash(k, j), u), mix(hash(i, l), hash(k, l), u), v);
+}
+
+export function river(z: number) {
+  return (
+    19 +
+    12 * Math.sin(z / 52) +
+    ramp(45, 380, Math.abs(z)) * 125 * Math.sin(z / 134)
+  );
+}
+
+export function height(id: Id, x: number, z: number) {
+  if (id === "city") return 0;
+  const bank = Math.abs(x - river(z));
+  const ford = 1 - ramp(2, 9, Math.abs(z - 60));
+  const ripple = noise(x * 0.23, z * 0.23) - 0.5;
+  // Channel with a gravel bar above water, then mud and a low grassy floodplain
+  const shelf = 2.4 * ramp(3, 16, bank) + 0.14 * ripple;
+  const shore = mix(-1.1 + ford * 1.5, shelf, ramp(2, 9, bank));
+  if (bank < 16) return shore;
+  const valley = ramp(16, 95, bank);
+  const hills = noise(x / 46 + 12, z / 46);
+  const crags = 1 - Math.abs(2 * noise(x / 123, z / 123) - 1);
+  const ridges = noise(x / 275 + 8, z / 275 + 3);
+  const mountains = ramp(55, 195, Math.max(Math.abs(x), Math.abs(z)));
+  const plain = 1 - 0.83 * ramp(160, 40, Math.hypot(x - 950, z + 650));
+  const ridge =
+    mountains *
+    plain *
+    valley *
+    (10 +
+      hills * 10 +
+      ridges ** 2 * (62 + 78 * crags) +
+      noise(x / 16, z / 16) * 5);
+  return (
+    shore +
+    valley * 7 * hills +
+    ridge +
+    (0.2 + valley) * noise(x / 9, z / 9) * ramp(16, 40, bank)
+  );
+}
