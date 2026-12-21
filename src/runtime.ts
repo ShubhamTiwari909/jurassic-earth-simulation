@@ -27,19 +27,27 @@ export function runtime(id: Id) {
     });
   const rim = new T.MeshBasicMaterial({ color: 0xffebaa });
   const fixed: Block[] = [];
+  const arch = new T.InstancedMesh(
+    id === "earth"
+      ? new T.DodecahedronGeometry(0.92)
+      : new T.BoxGeometry(0.55, 0.52, 0.85),
+    stone,
+    17,
+  );
+  const stonePose = new T.Object3D();
   for (let i = 0; i < 17; i++) {
-    const a = (i * Math.PI) / 16;
-    const rock = new T.Mesh(
-      id === "earth"
-        ? new T.DodecahedronGeometry(0.92, 0)
-        : new T.BoxGeometry(0.55, 0.52, 0.85),
-      stone,
+    const angle = (i * Math.PI) / 16;
+    stonePose.position.set(
+      Math.cos(angle) * 2.8,
+      0.25 + Math.sin(angle) * 3.5,
+      0,
     );
-    rock.position.set(Math.cos(a) * 2.8, 0.25 + Math.sin(a) * 3.5, 0);
-    rock.rotation.z = a;
-    rock.castShadow = true;
-    gate.add(rock);
+    stonePose.rotation.z = angle;
+    stonePose.updateMatrix();
+    arch.setMatrixAt(i, stonePose.matrix);
   }
+  arch.castShadow = true;
+  gate.add(arch);
   for (const x of [-2.8, 2.8]) fixed.push({ x, z: -32, w: 1.5, d: 2 });
   const ring = new T.Mesh(
     new T.TorusGeometry(2.15, 0.037, 6, 64, Math.PI),
@@ -49,7 +57,16 @@ export function runtime(id: Id) {
   gate.add(ring);
   gate.position.set(0, height(id, 0, -32), -32);
   scene.add(gate);
-  const loaded = new Map<string, Tile[]>();
+  const loaded = new Map<
+    string,
+    { x: number; z: number; near: boolean; tiles: Tile[] }
+  >();
+  function retire(tiles: Tile[]) {
+    for (const tile of tiles) {
+      scene.remove(tile.group);
+      tile.dispose();
+    }
+  }
   let blocks = fixed,
     last = "",
     pending: { key: string; x: number; z: number; near: boolean }[] = [];
@@ -57,6 +74,7 @@ export function runtime(id: Id) {
     const i = cell(id, x),
       j = cell(id, z),
       address = i + "," + j;
+    let dirty = false;
     if (address !== last) {
       last = address;
       const want = new Set<string>();
@@ -67,43 +85,51 @@ export function runtime(id: Id) {
             Z = b * 100 + 50;
           if (Math.max(Math.abs(X), Math.abs(Z)) > worlds[id].extent) continue;
           const near = Math.max(Math.abs(a - i), Math.abs(b - j)) <= 1,
-            key = [a, b, near].join();
+            key = [a, b].join();
           want.add(key);
-          if (!loaded.has(key)) pending.push({ key, x: X, z: Z, near });
+          if (loaded.get(key)?.near !== near)
+            pending.push({ key, x: X, z: Z, near });
         }
-      for (const [k, tiles] of loaded)
+      for (const [k, chunk] of loaded)
         if (!want.has(k)) {
-          for (const t of tiles) {
-            scene.remove(t.group);
-            t.dispose();
-          }
+          retire(chunk.tiles);
+          dirty ||= chunk.near;
           loaded.delete(k);
         }
       pending.sort(
         (a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z),
       );
     }
-    if (!pending.length) return;
-    do {
+    while (pending.length) {
       const t = pending.shift()!;
       const tiles = layers.map((l) => l.tile(t.x, t.z, t.near));
       for (const tile of tiles) scene.add(tile.group);
-      loaded.set(t.key, tiles);
-    } while (
-      pending.length &&
-      Math.hypot(pending[0].x - x, pending[0].z - z) < 115
-    );
-    blocks = fixed.concat(
-      ...Array.from(loaded, ([key, tiles]) =>
-        key.endsWith("true") ? tiles.flatMap((t) => t.blocks) : [],
-      ),
-    );
+      const previous = loaded.get(t.key);
+      // Keep the old level visible until the replacement is ready.
+      if (previous) retire(previous.tiles);
+      dirty ||= t.near || !!previous?.near;
+      loaded.set(t.key, { ...t, tiles });
+      if (
+        !pending.length ||
+        Math.hypot(pending[0].x - x, pending[0].z - z) >= 115
+      )
+        break;
+    }
+    if (dirty) {
+      blocks = fixed.slice();
+      for (const chunk of loaded.values())
+        if (chunk.near)
+          for (const tile of chunk.tiles) blocks.push(...tile.blocks);
+    }
   }
   return {
     scene,
     stream,
     get blocks() {
       return blocks;
+    },
+    get rain() {
+      return air.rain;
     },
     get cells() {
       return loaded.size;
@@ -124,10 +150,8 @@ export function runtime(id: Id) {
       throw Error("No clear landing");
     },
     update(t: number, x: number, z: number, low: boolean) {
-      for (const [key, tiles] of loaded) {
-        const [a, b] = key.split(",").map(Number);
-        const visible =
-          !low || Math.hypot(a * 100 + 50 - x, b * 100 + 50 - z) < 185;
+      for (const { x: a, z: b, tiles } of loaded.values()) {
+        const visible = !low || Math.hypot(a - x, b - z) < 185;
         for (const tile of tiles) {
           tile.group.visible = visible;
           tile.setLow?.(low);
@@ -137,10 +161,11 @@ export function runtime(id: Id) {
       for (const l of layers) l.update(t, x, z);
     },
     dispose() {
-      for (const tiles of loaded.values())
+      for (const { tiles } of loaded.values())
         for (const tile of tiles) tile.dispose();
       for (const l of layers) l.dispose();
       air.dispose();
+      arch.dispose();
       gate.children.forEach((c) => (c as T.Mesh).geometry.dispose());
       stone.dispose();
       rim.dispose();

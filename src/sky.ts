@@ -272,6 +272,9 @@ export function sky(scene: T.Scene, id: Id) {
   }
   return {
     update,
+    get rain() {
+      return shower.material.uniforms.rain.value as number;
+    },
     dispose() {
       scene.remove(dome, hemi, sun, sun.target, particles, shower);
       shower.material.dispose();

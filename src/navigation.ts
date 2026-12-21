@@ -59,13 +59,14 @@ export function safe(id: Id, x: number, z: number, blocks: Block[]) {
     (height(id, x, z) < 0.04 && id === "earth")
   )
     return false;
-  return !blocks.some(
-    (b) =>
-      Math.hypot(
-        Math.max(0, Math.abs(x - b.x) - b.w / 2),
-        Math.max(0, Math.abs(z - b.z) - b.d / 2),
-      ) < 0.35,
-  );
+  for (const b of blocks) {
+    const dx = Math.abs(x - b.x) - b.w / 2;
+    if (dx >= 0.35) continue;
+    const dz = Math.abs(z - b.z) - b.d / 2;
+    if (dz >= 0.35) continue;
+    if (dx <= 0 || dz <= 0 || dx * dx + dz * dz < 0.35 * 0.35) return false;
+  }
+  return true;
 }
 export function move(id: Id, p: Pose, dx: number, dz: number, blocks: Block[]) {
   for (const k of ["x", "z"] as const) {

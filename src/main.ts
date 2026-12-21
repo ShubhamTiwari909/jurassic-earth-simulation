@@ -68,22 +68,24 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     keys.clear();
     controls.reset();
   }
-  let arrived = false;
+  let arrived = false,
+    stageFailed = false;
   let staging: ReturnType<typeof runtime> | undefined;
   function cancelStage() {
     staging?.dispose();
     staging = undefined;
   }
   function prepare(distance: number) {
-    if (distance > 12) arrived = false;
+    if (distance > 12) arrived = stageFailed = false;
     if (distance > 15) cancelStage();
     if (arrived) return;
-    if (distance >= 11 || staging) return;
+    if (distance >= 11 || staging || stageFailed) return;
     try {
       staging = runtime(worlds[id].exit);
       staging.stream(0, -27);
     } catch {
       cancelStage();
+      stageFailed = true;
     } // The crossing can still retry synchronously.
   }
   function resize() {
@@ -201,8 +203,16 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     veil.style.opacity = "0";
     busy = false;
     if (!ok) {
+      // Return outside the trigger even when localStorage is unavailable.
+      p.x = 0;
+      p.z = -27;
+      p.yaw = 0;
+      p.pitch = 0;
+      y = height(id, p.x, p.z);
+      speed = vy = 0;
       pause();
-      msg.textContent = "Unable to cross. Choose a landmark to retry.";
+      msg.textContent =
+        "Crossing interrupted. Resume and walk forward to retry.";
     }
   }
   canvas.onclick = lock;
@@ -334,8 +344,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         String(minutes % 60).padStart(2, "0");
     } else if (!started && !reduced) preview += dt;
     env.stream(p.x, p.z);
-    audio?.update(id, p.x, p.z, p.yaw, sound);
     draw();
+    audio?.update(id, p.x, p.z, p.yaw, sound, env.rain, p.time);
   }
   Object.assign(window, {
     diagnostics: () => ({
@@ -352,6 +362,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   });
   if (change(id, read(id)) || change(id, initial()))
     renderer.setAnimationLoop(frame);
+  else
+    ui.setState({ error: "This scene could not load. Reload to try again." });
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     pause();
@@ -376,6 +388,16 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           time: p.time,
           x,
           z,
+          pitch:
+            name === "Transit exchange"
+              ? 0.58
+              : name === "City library"
+                ? 0.27
+                : name === "Reading room"
+                  ? 0.15
+                  : name === "Mist gorge"
+                    ? 0.16
+                    : 0,
           yaw:
             name === "Mist gorge" || name === "River crossing"
               ? -Math.PI / 2

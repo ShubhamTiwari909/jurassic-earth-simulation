@@ -1,3 +1,4 @@
+import { track, schedule } from "./transit";
 import { river } from "./geo";
 import type { Id } from "./types";
 export function ambience() {
@@ -17,12 +18,59 @@ export function ambience() {
   source.loop = true;
   source.connect(filter);
   source.start();
+  // Independent centered rain bed and moving rail source.
+  const rain = ctx.createGain(),
+    motor = ctx.createOscillator(),
+    rail = ctx.createGain(),
+    direction = ctx.createStereoPanner();
+  rain.gain.value = rail.gain.value = 0;
+  source.connect(rain).connect(ctx.destination);
+  motor.type = "triangle";
+  motor.connect(rail).connect(direction).connect(ctx.destination);
+  motor.start();
   let next = 0;
-  const update = (id: Id, x: number, z: number, yaw: number, on: boolean) => {
+  const update = (
+    id: Id,
+    x: number,
+    z: number,
+    yaw: number,
+    on: boolean,
+    shower: number,
+    t: number,
+  ) => {
     const now = ctx.currentTime,
       earth = id === "earth",
       offset = earth ? river(z) - x : -100 - z;
-    filter.frequency.value = earth ? 2700 : 450;
+    const sheltered =
+      !earth &&
+      ((Math.abs(x) < 15 && Math.abs(z) < 22) ||
+        (Math.abs(x - 33) < 13 && Math.abs(z + 33) < 11));
+    rain.gain.setTargetAtTime(
+      on ? shower * (sheltered ? 0.12 : 0.44) : 0,
+      now,
+      0.2,
+    );
+    let volume = 0;
+    if (!earth && on) {
+      const trip = schedule(t),
+        pos = track(trip.d),
+        dx = pos.x - x,
+        dz = pos.y - z;
+      const distance = Math.hypot(dx, dz, 9);
+      direction.pan.setTargetAtTime(
+        (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / distance,
+        now,
+        0.08,
+      );
+      volume = (sheltered ? 0.012 : 0.055) * Math.exp(-distance / 42);
+      motor.frequency.setTargetAtTime(
+        52 + Math.min(1, Math.abs(schedule(t + 0.1).d - trip.d) / 1.5) * 38,
+        now,
+        0.12,
+      );
+    }
+    rail.gain.setTargetAtTime(volume, now, 0.1);
+    filter.frequency.value = earth ? 2700 : sheltered ? 260 : 450;
     master.gain.setTargetAtTime(
       on ? 0.16 + 0.5 / (1 + Math.abs(offset) * 0.14) : 0,
       now,

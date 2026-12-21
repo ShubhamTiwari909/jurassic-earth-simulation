@@ -26,7 +26,7 @@ path.absarc(560, -560, 40, 0, -Math.PI / 2, true);
 path.lineTo(500, -600);
 const half = path.getLength();
 // One half circuit ends where the reflected path starts.
-function track(d: number) {
+export function track(d: number) {
   d = (d + 2 * half) % (2 * half);
   const p = path.getPoint((d % half) / half);
   if (d >= half) p.set(500 - p.x, -700 - p.y);

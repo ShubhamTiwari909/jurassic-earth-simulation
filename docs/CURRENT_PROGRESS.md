@@ -31,3 +31,7 @@ Added stepped towers, an enterable library, a rebuilt rail exchange, crowd spaci
 ## Local progress and mobile controls
 
 Added browser-session metadata to the existing per-world saves, automatic active refresh, reset position, a storage warning, and independent walk/look touch gestures. Playwright exercised both worlds, multi-touch, rotation and reset. Rechecked the landscape frame after waiting for resize. The library now has warm shelf lighting, oak flooring and an unobstructed sign. Day/night stills verified in Chromium. Real phone testing pending.
+
+## Runtime improvements
+
+Replaced 17 individual arch draws with a shared instance batch. Keep outgoing terrain detail while replacements load and reject distant collision boxes before checking corners. Audio now follows scheduled train positions and rain. Type checks, 15 unit and route tests and both production journeys passed. Added safe retreat when a destination fails and a dedicated fault-injection test for the next full run.
