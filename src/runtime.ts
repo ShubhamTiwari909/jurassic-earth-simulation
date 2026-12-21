@@ -177,6 +177,7 @@ export function runtime(id: Id) {
     land(p: Pose, low = false) {
       motors?.sync(p);
       stream(p.x, p.z, low);
+      if (p.mount === "sky") return;
       if (
         p.rail !== undefined ||
         p.express ||

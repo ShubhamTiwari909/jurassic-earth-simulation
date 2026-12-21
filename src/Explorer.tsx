@@ -287,6 +287,7 @@ function Expedition() {
       <div id="walk" aria-label="Walk" hidden={!playing || !touch}>
         <div />
       </div>
+      <button id="mount" hidden />
       <button id="jump" hidden>
         Jump
       </button>

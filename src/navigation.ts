@@ -63,6 +63,7 @@ export function cell(id: Id, x: number, axis: "x" | "z" = "x") {
 export const initial = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0 });
 export type Pose = ReturnType<typeof initial> & {
   bond?: Bond;
+  mount?: "sky" | "fern";
   deck?: Deck;
   rail?: number;
   elevation?: number;
@@ -81,6 +82,10 @@ export function restore(id: Id, data: string | null): Pose {
     const { version, p } = JSON.parse(data || "{}");
     if (
       version === 1 &&
+      (p.mount === undefined ||
+        (id === "earth" &&
+          (p.mount === "sky" ||
+            (p.mount === "fern" && p.bond?.trust === 3)))) &&
       (p.bond === undefined || (id === "earth" && validBond(p.bond, p.time))) &&
       Object.keys(initial()).every((k) => Number.isFinite(p[k])) &&
       Math.abs(p.pitch) <= 1.5 &&

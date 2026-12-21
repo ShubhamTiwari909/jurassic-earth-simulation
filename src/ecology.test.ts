@@ -29,3 +29,18 @@ it("earns Fern's trust over spaced feedings and saves follow or stay", () => {
   expect(p.bond?.x).toBe(-91);
   expect(restore("earth", JSON.stringify({ version: 1, p }))).toEqual(p);
 });
+import { toggleMount } from "./mounts";
+it("flies, refuses an obstructed landing and mounts a trusted dinosaur", () => {
+  const p: Pose = { ...initial(), x: -430, z: 310 };
+  toggleMount(p, []);
+  expect(p.mount).toBe("sky");
+  toggleMount(p, [{ x: p.x, z: p.z, w: 3, d: 3 }]);
+  expect(p.mount).toBe("sky");
+  toggleMount(p, []);
+  expect(p.mount).toBeUndefined();
+  p.x = -95;
+  p.z = -36;
+  p.bond = { x: -91, z: -36, trust: 3, fed: 0, stay: true };
+  toggleMount(p, []);
+  expect(p.mount).toBe("fern");
+});

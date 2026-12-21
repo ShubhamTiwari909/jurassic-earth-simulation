@@ -1,3 +1,4 @@
+import { toggleMount, mountLabel } from "./mounts";
 import { befriend, follow } from "./bond";
 import { railAction, regionalTrain, lines } from "./regional";
 import { expressStops } from "./metro";
@@ -41,6 +42,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     veil = host.querySelector<HTMLElement>("#veil")!,
     clock = host.querySelector("aside span")!;
   const ride = host.querySelector<HTMLButtonElement>("#ride")!;
+  const mountButton = host.querySelector<HTMLButtonElement>("#mount")!;
   const jump = host.querySelector<HTMLButtonElement>("#jump")!;
   const gauge = host.querySelector<HTMLElement>("#gauge")!;
   let handBrake = false;
@@ -173,6 +175,16 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       );
       camera.rotation.set(-0.26 - (1 - back / desired) * 0.68, p.yaw, 0, "YXZ");
     }
+    if (p.mount) {
+      const sky = p.mount === "sky",
+        back = sky ? 10 : 5;
+      camera.position.set(
+        p.x + Math.sin(p.yaw) * back,
+        height("earth", p.x, p.z) + (sky ? 49 : 3.3),
+        p.z + Math.cos(p.yaw) * back,
+      );
+      camera.rotation.set(p.pitch - 0.17, p.yaw, 0, "YXZ");
+    }
     renderer.render(env.scene, camera);
     dirty = false;
     rendered++;
@@ -301,6 +313,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   function interact() {
     if (!playing || busy || lost) return;
     if (id === "earth") {
+      if (p.mount) return;
       (feedAction(p) ?? befriend(p))?.run();
       refreshRide();
       save();
@@ -344,11 +357,15 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         });
     } else if (panel) ui.setState({ elevator: undefined });
     const action =
-      playing && id === "earth"
+      playing && id === "earth" && !p.mount
         ? (feedAction(p) ?? befriend(p))
         : playing && id === "city"
           ? cityAction()
           : undefined;
+    const labelMount =
+      playing && id === "earth" ? mountLabel(p, env.blocks) : "";
+    mountButton.hidden = !labelMount;
+    mountButton.textContent = (touch ? "" : "R · ") + labelMount;
     jump.hidden =
       !touch ||
       !playing ||
@@ -391,6 +408,14 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     signal,
   });
   jump.addEventListener("click", hop, { signal });
+  function rideAnimal() {
+    if (playing && id === "earth" && !busy) {
+      toggleMount(p, env.blocks);
+      refreshRide();
+      save();
+    }
+  }
+  mountButton.addEventListener("click", rideAnimal, { signal });
   ride.addEventListener("click", interact, { signal });
   canvas.onclick = lock;
   let locked = false;
@@ -416,6 +441,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         else if (!e.repeat) hop();
         return;
       }
+      if (e.code === "KeyR" && !e.repeat) rideAnimal();
       if (e.code === "KeyE" && !e.repeat) {
         interact();
         return;
@@ -501,6 +527,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         : key("ShiftLeft") || key("ShiftRight")
           ? 3.8
           : 1.5;
+    if (p.mount && len) speed = p.mount === "sky" ? 25 : 8;
     const d = (dt * speed) / (len || 1),
       c = Math.cos(p.yaw),
       s = Math.sin(p.yaw);
@@ -508,6 +535,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       z = p.z,
       dx = d * (r * c - f * s),
       dz = d * (-r * s - f * c);
+    if (p.mount === "sky") {
+      p.x = Math.max(-1498, Math.min(1498, p.x + dx));
+      p.z = Math.max(-1498, Math.min(1498, p.z + dz));
+      y = height("earth", p.x, p.z);
+      return;
+    }
     if (p.express) {
       moveLookout(p, dt, dx, dz, reduced);
       y = altitude(p.express);

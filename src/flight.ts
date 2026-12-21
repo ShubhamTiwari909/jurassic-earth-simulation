@@ -13,7 +13,7 @@ export function flight(i: number, t: number, x: number, z: number) {
   return new T.Vector3(px, y, pz);
 }
 
-export function fliers(scene: T.Scene) {
+export function fliers(scene: T.Scene, mount = false) {
   const material = new T.MeshStandardMaterial({
     vertexColors: true,
     side: T.DoubleSide,
@@ -96,7 +96,7 @@ export function fliers(scene: T.Scene) {
   }
   geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   const meshes: T.Mesh[] = [];
-  const pair = [0, 1].map((i) => {
+  const pair = (mount ? [0] : [0, 1]).map((i) => {
     const g = geometry.clone();
     const pos = new T.Float32BufferAttribute(points, 3).setUsage(
       T.DynamicDrawUsage,
@@ -110,7 +110,7 @@ export function fliers(scene: T.Scene) {
     return (t: number, x: number, z: number) => {
       const p = flight(i, t, x, z);
       mesh.visible = Math.hypot(x - p.x, z - p.z) < 115;
-      if (!mesh.visible) return;
+      if (!mesh.visible && !mount) return;
       const a = flight(i, t - 0.06, x, z),
         b = flight(i, t + 0.06, x, z);
       const tangent = b.clone().sub(a);
@@ -137,6 +137,7 @@ export function fliers(scene: T.Scene) {
     };
   });
   return {
+    mesh: meshes[0],
     update(t: number, x: number, z: number) {
       pair.forEach((fn) => fn(t, x, z));
     },

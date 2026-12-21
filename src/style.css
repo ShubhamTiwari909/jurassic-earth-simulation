@@ -610,3 +610,14 @@ canvas,
   padding: 7px;
   color: #ffd095;
 }
+#mount {
+  position: fixed;
+  z-index: 3;
+  right: 18px;
+  bottom: 36%;
+  background: #143c34ed;
+  border: 1px solid #dfcd8a;
+  color: #fff1c3;
+  border-radius: 24px;
+  padding: 12px;
+}

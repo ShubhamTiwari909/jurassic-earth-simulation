@@ -1,3 +1,4 @@
+import { fliers } from "./flight";
 import * as T from "three";
 import { clearings, height } from "./geo";
 
@@ -174,11 +175,32 @@ export function ecology(scene: T.Scene) {
     pack: territory(x, z),
     rigs: Array.from({ length: 6 }, (_, i) => runner(scene, !i)),
   }));
+  const sky = fliers(scene, true);
+  sky.mesh.scale.setScalar(3);
   const companion = runner(scene);
   companion.root.scale.setScalar(1);
   let last = 0;
   return {
     friend(p: import("./navigation").Pose) {
+      const flight = p.mount === "sky";
+      const x = flight ? p.x : -430,
+        z = flight ? p.z : 306;
+      sky.update(p.time * 0.52, x, z);
+      sky.mesh.visible = flight || Math.hypot(x - p.x, z - p.z) < 70;
+      sky.mesh.position.set(x, height("earth", x, z) + (flight ? 45 : 1.1), z);
+      sky.mesh.rotation.set(
+        flight ? p.pitch * 0.25 : 0,
+        flight ? p.yaw : Math.PI,
+        0,
+        "YXZ",
+      );
+      if (p.mount === "fern") {
+        companion.root.visible = true;
+        companion.root.position.set(p.x, height("earth", p.x, p.z), p.z);
+        companion.root.rotation.y = p.yaw;
+        companion.animate(p.time, true, false);
+        return;
+      }
       const a = p.bond ?? { x: -90, z: -36, fed: -10 };
       const o = companion.root,
         d = range(p, a);
@@ -218,6 +240,7 @@ export function ecology(scene: T.Scene) {
       }
     },
     dispose() {
+      sky.dispose();
       companion.dispose();
       sites.forEach((s) => s.rigs.forEach((r) => r.dispose()));
     },

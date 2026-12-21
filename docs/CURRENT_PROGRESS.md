@@ -204,3 +204,6 @@ Three local groups graze, scatter, regroup and repopulate. Predators rest after 
 
 ### Befriend Fern at Amber prairie
 Offer shoots three times at three-second intervals to earn trust. E toggles stay and follow. Tested save restoration and following. Companion follows directly without pathfinding.
+
+### Ride Fern and fly a pterosaur from High fern downs
+R or touch to mount and dismount. Flight tracks terrain at 45 m. Landing checks for clear ground. Reuses the procedural flier. Mount tests passed.
