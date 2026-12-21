@@ -128,3 +128,16 @@ test("successive bosses charge, unleash a pulse, and accelerate when wounded", (
     expect(g.player.wave).toBe(wave + 1);
   }
 });
+test("seventh night invasion, midnight titan and dawn reward", () => {
+  const g = outbreak(() => 0.5);
+  const tick = (time: number) => {
+    g.player.elapsed = time - 0.01;
+    g.step(0.02, 0, 0, false, 0, 0);
+  };
+  tick(792);
+  expect(g.enemies.length).toBe(420);
+  tick(816);
+  expect(g.boss?.name).toBe("Crimson Titan");
+  tick(840);
+  expect(g.ammo[7]).toBe(5);
+});

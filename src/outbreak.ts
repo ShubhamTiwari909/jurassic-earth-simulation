@@ -75,12 +75,32 @@ export function district() {
   return ruins;
 }
 export const waveSize = (wave: number) => Math.min(600, 240 + (wave - 1) * 60);
+export function daylight(seconds: number) {
+  const day = 1 + Math.floor(seconds / 120),
+    phase = seconds % 120;
+  return {
+    day,
+    night: phase >= 72,
+    blood: phase >= 72 && day % 7 === 0,
+    light: Math.min(1, phase / 8, Math.max(0, (76 - phase) / 12)),
+    phase,
+  };
+}
 export function outbreak(
   random = Math.random,
   cue: (event: string, gun: number) => void = () => {},
 ) {
   const walls = district(),
-    player = { x: 0, z: 0, hp: 100, gun: 0, kills: 0, wave: 1 };
+    player = {
+      elapsed: 8,
+      moons: 0,
+      x: 0,
+      z: 0,
+      hp: 100,
+      gun: 0,
+      kills: 0,
+      wave: 1,
+    };
   const blocked = new Uint8Array(width * width),
     next = new Int32Array(width * width),
     queue = new Int32Array(width * width);
@@ -229,7 +249,7 @@ export function outbreak(
     }
   }
   const targetHeight = (e: (typeof enemies)[number]) =>
-    strains[e.kind].height * (boss ? 2.2 : 1);
+    strains[e.kind].height * (boss?.enemy === e ? 2.2 : 1);
   let waveAge = 0,
     hordeStart = Infinity;
   // Reinforcements arrive together on a clear street, even if the player
@@ -373,7 +393,7 @@ export function outbreak(
           enemies.some(
             (e) =>
               e.hp > 0 &&
-              distance(e, a) < (boss ? 1.15 : 0.62) &&
+              distance(e, a) < (boss?.enemy === e ? 1.15 : 0.62) &&
               a.y < targetHeight(e),
           )
         )
@@ -435,7 +455,8 @@ export function outbreak(
           e.hp > 0 &&
           t > 0 &&
           t < nearest &&
-          Math.abs(x * dz - z * dx) < (boss ? 1 : e.kind === 1 ? 0.56 : 0.39) &&
+          Math.abs(x * dz - z * dx) <
+            (boss?.enemy === e ? 1 : e.kind === 1 ? 0.56 : 0.39) &&
           h > 0 &&
           h < targetHeight(e)
         ) {
@@ -448,7 +469,7 @@ export function outbreak(
   }
   // Link each live actor to its one-metre cell for local separation.
   const heads = new Int32Array(width * width),
-    links = new Int32Array(waveSize(10) + 15);
+    links = new Int32Array(waveSize(10) + 215);
   const neighbors = [
     -width - 1,
     -width,
@@ -469,6 +490,31 @@ export function outbreak(
     pitch: number,
   ) {
     if (!player.hp) return;
+    const before = daylight(player.elapsed);
+    player.elapsed += dt;
+    const sky = daylight(player.elapsed);
+    if (sky.blood && !before.blood) {
+      cue("horde", player.gun);
+      if (!boss)
+        for (let i = 0; i < 180; i++) enemies.push(spawn(enemies.length, 2));
+    }
+    if (sky.blood && before.phase < 96 && sky.phase >= 96) {
+      if (!boss) {
+        const survivors = enemies.filter((e) => e.hp > 0);
+        boss = finale(yaw);
+        enemies.push(...survivors);
+      }
+      boss.name = "Crimson Titan";
+      boss.max += 1200;
+      boss.enemy.hp += 1200;
+      cue("boss", player.gun);
+    }
+    if (before.blood && !sky.blood) {
+      player.moons++;
+      ammo[rocket] += 5;
+      player.hp = 100;
+      cue("victory", player.gun);
+    }
     move(player, dx * dt, dz * dt);
     cooldown -= dt;
     hurt -= dt;
@@ -502,7 +548,7 @@ export function outbreak(
         );
       }
     }
-    if (boss) attack(boss, dt);
+    if (boss && boss.enemy.hp > 0) attack(boss, dt);
     paths();
     heads.fill(-1);
     enemies.forEach((e, i) => {
@@ -514,11 +560,11 @@ export function outbreak(
     for (const e of enemies) {
       if (e.hp <= 0) continue;
       const d = distance(e, player);
-      if (d < (boss ? 2 : 1.2)) {
+      if (d < (boss?.enemy === e ? 2 : 1.2)) {
         if (hurt <= 0) {
           player.hp = Math.max(
             0,
-            player.hp - (boss ? 32 : e.kind === 1 ? 22 : 12),
+            player.hp - (boss?.enemy === e ? 32 : e.kind === 1 ? 22 : 12),
           );
           cue("hurt", player.gun);
           hurt = 0.95;
@@ -535,7 +581,10 @@ export function outbreak(
       const x = (d < 2 ? player.x : (n % width) - edge) - e.x,
         z = (d < 2 ? player.z : Math.floor(n / width) - edge) - e.z;
       const s =
-        ((boss?.speed ?? strains[e.kind].speed) * dt) /
+        ((boss?.enemy === e
+          ? boss.speed
+          : strains[e.kind].speed * (sky.blood ? 1.8 : sky.night ? 1.32 : 1)) *
+          dt) /
         Math.max(0.01, Math.hypot(x, z));
       move(e, x * s, z * s);
       const cell = index(e.x, e.z);

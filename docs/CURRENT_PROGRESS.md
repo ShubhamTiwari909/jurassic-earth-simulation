@@ -183,3 +183,6 @@ Drivers check exits for nearby fixed obstacles, parked vehicles, walkers, the pl
 Three 180-second simulations at 20 Hz near (200, 200), (2400, 1600) and (-700, -400) with a stationary vehicle recorded 481 turn starts and 42 distinct merging vehicles. No NPC pairs overlapped by more than 1 cm on both horizontal axes in those samples. Inspected a rendered right turn in Chromium. The indicators use original procedural geometry. No third-party assets or dependencies added.
 
 All 141 Vitest tests passed, along with type checking, production and offline builds, and four production Chromium driving and regional rail checks.
+
+### Introduce the seventh-night Blood Moon in Dead Streets
+Two-minute cycles with faster night pursuit, invasion siren, 180 attackers and a midnight Titan. Dawn restores health and awards five rockets. Tested cycle transitions.

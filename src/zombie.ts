@@ -3,6 +3,7 @@ import * as T from "three";
 import { touchControls } from "./controls";
 import {
   outbreak,
+  daylight,
   weapons,
   strains,
   waveSize,
@@ -28,6 +29,15 @@ export function mountZombie(host: HTMLDivElement) {
     camera = new T.PerspectiveCamera(68, 1, 0.028, 220);
   scene.add(camera);
   ruins(scene, game.walls);
+  const sun = scene.children.find(
+    (o) => o instanceof T.DirectionalLight,
+  ) as T.DirectionalLight;
+  const skyColor = new T.Color(0xe7af86);
+  const moon = new T.Mesh(
+    new T.SphereGeometry(8, 24, 16),
+    new T.MeshBasicMaterial({ fog: false }),
+  );
+  scene.add(moon);
   const gun = new T.Group();
   camera.add(gun);
   const guns = weapons.map((_, i) => weapon(gun, i));
@@ -54,7 +64,7 @@ export function mountZombie(host: HTMLDivElement) {
   const crowd = new T.InstancedMesh(
     new T.DodecahedronGeometry(1),
     new T.MeshStandardMaterial(),
-    (waveSize(10) + 15) * 7,
+    (waveSize(10) + 215) * 7,
   );
   crowd.frustumCulled = false;
   scene.add(crowd);
@@ -234,6 +244,15 @@ export function mountZombie(host: HTMLDivElement) {
   }
   function draw() {
     const { flash, hit, hurt } = game.effects();
+    const sky = daylight(p.elapsed);
+    const color = scene.background as T.Color;
+    color.setHex(sky.blood ? 0x7d1018 : 0x101932).lerp(skyColor, sky.light);
+    (scene.fog as T.FogExp2).color.copy(color);
+    sun.color.setHex(sky.blood ? 0xff3830 : sky.night ? 0x91aeff : 0xffcf8b);
+    sun.intensity = 0.6 + 2 * sky.light;
+    moon.visible = sky.night;
+    moon.material.color.setHex(sky.blood ? 0xff3522 : 0xffedbd);
+    moon.position.set(p.x + 12, 42, p.z - 125);
     camera.position.set(p.x, 1.55, p.z);
     camera.rotation.set(pitch, yaw, 0, "YXZ");
     gun.position.set(
@@ -296,7 +315,7 @@ export function mountZombie(host: HTMLDivElement) {
         closest = d;
         pan = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(0.01, d);
       }
-      if (boss) {
+      if (boss?.enemy === e) {
         const k = boss.variant;
         if (!monsters[k]) {
           monsters[k] = infected(e.kind, false, k);
@@ -411,7 +430,9 @@ export function mountZombie(host: HTMLDivElement) {
             weapons[near.gun].name +
             (near.gun >= grenade ? " +5" : ""));
     status.textContent =
-      "♥ " +
+      (sky.blood ? "BLOOD MOON " : sky.night ? "Night " : "Day ") +
+      sky.day +
+      " · ♥ " +
       p.hp +
       "　 " +
       weapons[p.gun].name +
