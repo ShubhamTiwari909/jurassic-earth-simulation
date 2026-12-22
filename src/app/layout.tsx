@@ -8,7 +8,6 @@ export const metadata: Metadata = {
       "QHN42C4GPvNSzyb94M39T8B2di6_nusIW_6Ec_A3sVU",
     ],
   },
-  icons: { icon: "data:," },
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
