@@ -165,9 +165,7 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
   });
   function resize() {
     renderer.setPixelRatio(
-      (graphics.tier === "ultra"
-        ? Math.max(1.25, Math.min(devicePixelRatio, 2))
-        : Math.min(graphics.ratio, devicePixelRatio)) * budget.scale,
+      budget.ratio(graphics, touch, innerWidth, innerHeight, devicePixelRatio),
     );
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;

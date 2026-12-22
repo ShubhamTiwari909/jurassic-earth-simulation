@@ -268,12 +268,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   function resize() {
     dirty = true;
     renderer.setPixelRatio(
-      Math.max(
-        0.5,
-        (graphics.tier === "ultra"
-          ? Math.max(1.25, Math.min(devicePixelRatio, 2))
-          : Math.min(graphics.ratio, devicePixelRatio)) * budget.scale,
-      ),
+      budget.ratio(graphics, touch, innerWidth, innerHeight, devicePixelRatio),
     );
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
