@@ -127,6 +127,12 @@ export function ground(
  float porous=texture2D(roughnessMap,vMapUv*.23).b;
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.21,.18,.15)*(.55+porous),steep*.64);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.095,.39,.61)*(.8+.3*porous),frozen*.78);
+ if(frozen>.0){
+ vec2 slab=groundXZ+vec2(.5*porous,.12*sin(groundXZ.x*3.));
+ float crack=min(abs(sin(dot(slab,vec2(.71,.28)))),abs(sin(dot(slab,vec2(-.23,1.17))+.87*sin(slab.x))));
+ float line=1.-smoothstep(.002,.022+fwidth(crack),crack);
+ diffuseColor.rgb+=vec3(.35,.48,.52)*line*frozen*(1.-smoothstep(8.,36.,length(vViewPosition)));
+ }
  roughnessFactor=mix(roughnessFactor,.13+.08*porous,frozen);`,
       );
     };

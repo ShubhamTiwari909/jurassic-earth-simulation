@@ -122,3 +122,20 @@ test("shadow target snaps to light space and preserves depth", () => {
   expect(p.dot(sun)).toBeCloseTo(depth, 8);
   expect(p.dot(right) * 8).toBeCloseTo(Math.round(p.dot(right) * 8), 7);
 });
+import { mirror, mirrored } from "./mirror";
+test("water skips submerged and sky-only views", () => {
+  const eye = new T.PerspectiveCamera(60, 1, 0.1, 100);
+  const reflection = mirror(),
+    scene = new T.Scene();
+  for (const y of [-1, 2]) {
+    eye.position.y = y;
+    eye.rotation.x = y > 0 ? Math.PI / 2 : 0;
+    reflection.render({} as T.WebGLRenderer, scene, eye, {
+      level: 0,
+      power: 1,
+      materials: [],
+    });
+    expect(mirrored.mirrorPower.value).toBe(0);
+  }
+  reflection.dispose();
+});

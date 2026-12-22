@@ -35,13 +35,20 @@ export function mirror() {
     ) {
       camera.updateMatrixWorld();
       const from = camera.position;
-      mirrored.mirrorPower.value = from.y > level + 0.05 ? power : 0;
+      camera.getWorldDirection(look);
+      const halfFov = Math.atan(
+        (Math.tan(T.MathUtils.degToRad(camera.fov * 0.5)) *
+          Math.hypot(1, camera.aspect)) /
+          camera.zoom,
+      );
+      mirrored.mirrorPower.value =
+        from.y > level + 0.05 && look.y < Math.sin(halfFov) ? power : 0;
       // Every other frame is enough. The stored matrix keeps it in place.
       if (mirrored.mirrorPower.value <= 0) {
         turn = 0;
         return;
       }
-      if (turn++ % 2) return;
+      if (turn++ % 2 && mirrored.mirrorMap.value === target.texture) return;
       renderer.getDrawingBufferSize(size);
       const w = Math.min(960, Math.round(size.x * 0.5)),
         h = Math.max(1, Math.round((w * size.y) / size.x));
@@ -84,13 +91,18 @@ export function mirror() {
       eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
       const shadows = renderer.shadowMap.autoUpdate;
       renderer.shadowMap.autoUpdate = false;
-      for (const m of materials) m.visible = false;
-      renderer.setRenderTarget(target);
-      renderer.clear();
-      renderer.render(scene, eye);
-      renderer.setRenderTarget(null);
-      for (const m of materials) m.visible = true;
-      renderer.shadowMap.autoUpdate = shadows;
+      const previous = renderer.getRenderTarget();
+      const visible = materials.map((m) => m.visible);
+      try {
+        for (const m of materials) m.visible = false;
+        renderer.setRenderTarget(target);
+        renderer.clear();
+        renderer.render(scene, eye);
+      } finally {
+        renderer.setRenderTarget(previous);
+        materials.forEach((m, i) => (m.visible = visible[i]));
+        renderer.shadowMap.autoUpdate = shadows;
+      }
       mirrored.mirrorMap.value = target.texture;
     },
     dispose() {
