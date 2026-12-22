@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as T from "three";
 import { circuits, course, ghostAt, race, readBest } from "./race";
+import { motion, obstructed } from "./driving";
+import { bump } from "./rivals";
 import { create as city } from "./city";
 import { finish, front, line, paceAt, surf } from "./surf";
 import { begin, end, escape, hazards, rides } from "./escape";
@@ -60,8 +62,8 @@ describe("street racing", () => {
     });
   }, 60000);
   // A careful driver following the corners.
-  function lap(i: number, model: number, laps: number) {
-    const g = race(i, model),
+  function lap(i: number, model: number, laps: number, level?: number) {
+    const g = race(i, model, undefined, () => {}, level),
       s = g.state;
     let t = 0;
     while (s.lap < laps && t < 400) {
@@ -100,6 +102,89 @@ describe("street racing", () => {
     const q = ghostAt(back.trace, back.lap / 2);
     expect(Number.isFinite(q.x + q.z + q.yaw)).toBe(true);
     expect(readBest('{"lap":1}')).toBeUndefined();
+  });
+  it.each([0, 1, 2])(
+    "rivals race circuit %i without touching a wall",
+    (i) => {
+      // The fastest and the heaviest fields, wet and dry.
+      for (const [model, level, rain] of [
+        [2, 2, 0],
+        [1, 0, 1],
+      ]) {
+        const g = race(i, model, undefined, () => {}, level),
+          { cars } = g.rivals!;
+        g.state.count = 0;
+        Object.assign(g.state, { x: -4000, z: -4000 });
+        let walls = 0,
+          lifted = 0,
+          t = 0;
+        const was = cars.map(({ x, z }) => ({ x, z }));
+        while (cars.some((c) => !c.done) && t < 460) {
+          g.step(dt, 0, 0, false, blocks[i], rain);
+          t += dt;
+          cars.forEach((c, k) => {
+            if (c.v.impact > 2) walls++;
+            if (Math.hypot(c.x - was[k].x, c.z - was[k].z) > 3) lifted++;
+            was[k] = { x: c.x, z: c.z };
+          });
+        }
+        expect([walls, lifted, cars.map((c) => c.lap)]).toEqual([
+          0,
+          0,
+          cars.map(() => circuits[i].laps),
+        ]);
+      }
+    },
+    60000,
+  );
+  it("ranks a careful driver between easy and hard rivals", () => {
+    const places = [0, 2].map((level) => {
+      const { state, order, margin, rivals, standings } = lap(0, 0, 3, level);
+      expect(state.done).toBe(true);
+      const list = order(),
+        place = list.indexOf(undefined);
+      expect(list).toHaveLength(4);
+      for (const [k, r] of list.entries())
+        if (r) expect(Math.sign(margin(r))).toBe(k < place ? -1 : 1);
+      expect(rivals!.cars.filter((c) => c.done)).toHaveLength(place);
+      expect(standings()).toMatch(
+        level ? /^1 Mara −\d+\.\d s .* 4 You$/ : /^1 You · 2 Mara \+\d/,
+      );
+      return place + 1;
+    });
+    expect(places).toEqual([1, 4]);
+  }, 60000);
+  it("starts the player last and holds the grid until the signal", () => {
+    const g = race(0, 0, undefined, () => {}, 1),
+      { cars } = g.rivals!;
+    expect(g.order().indexOf(undefined)).toBe(3);
+    const x = cars.map((c) => c.x);
+    g.step(dt, 1, 0, false, []);
+    expect(cars.map((c) => c.x)).toEqual(x);
+    expect(race(0, 0).order()).toEqual([undefined]);
+  });
+  it("shares a shunt between two cars and leaves them apart", () => {
+    const car = (x: number, z: number, yaw: number, speed: number) => ({
+      x,
+      z,
+      yaw,
+      v: { ...motion(), speed },
+    });
+    // Rear-ended: the one behind slows and the one in front is pushed on.
+    const a = car(0, 0, 0, 20),
+      b = car(0.4, -4.3, 0, 10);
+    expect(bump(a, b, 0)).toBeCloseTo(10);
+    expect(a.v.speed).toBeLessThan(16);
+    expect(b.v.speed).toBeGreaterThan(14);
+    expect(a.v.speed + b.v.speed).toBeCloseTo(30);
+    expect(bump(a, b, 0)).toBe(0);
+    // Beside a wall only the free car moves, and it never enters the wall.
+    const wall = [{ x: 3, z: 0, w: 2, d: 40 }],
+      c = car(0.9, 0, 0, 10),
+      d = car(-0.6, 0, 0, 10);
+    bump(d, c, 0, wall);
+    expect(obstructed(c, 0, wall)).toBe(false);
+    expect(c.x - d.x).toBeGreaterThan(1.9);
   });
   it("scores a handbrake slide and loses the chain in a crash", () => {
     const g = race(0, 0);
