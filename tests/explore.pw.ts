@@ -55,7 +55,7 @@ test("entry, saved movement, landmarks and repeated passage", async ({
     if (i === 0) {
       await click("#go");
       await page.keyboard.press("m");
-      await click("#map button:nth-child(2)");
+      await click('#map [data-place="Fern passage"]');
       expect((await info()).z).toBe(-25);
     }
     await page.keyboard.down("Shift");

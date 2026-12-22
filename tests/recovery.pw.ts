@@ -23,7 +23,7 @@ test("failed destination preserves the source and allows a walk-in retry", async
     page.evaluate((id) => document.querySelector<HTMLElement>(id)!.click(), id);
   await click("#go");
   await page.keyboard.press("m");
-  await click("#map button:nth-child(2)");
+  await click('#map [data-place="Fern passage"]');
   // Fail the first city sign texture during preparation and synchronous retry.
   await page.evaluate(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
