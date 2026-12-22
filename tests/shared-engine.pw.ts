@@ -44,7 +44,7 @@ test("Dead Streets restores a storm", async ({ page }) => {
     (raw) => localStorage.setItem("wb-run", raw),
     g.snapshot(0, 0),
   );
-  await page.goto("/?world=zombie");
+  await page.goto("/?world=zombie&quality=low");
   await page.locator("#go").click({ timeout: 60000 });
   await expect(page.locator("#vitals")).toHaveAttribute(
     "data-weather",

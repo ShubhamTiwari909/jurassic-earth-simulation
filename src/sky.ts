@@ -5,6 +5,7 @@ import { forecast } from "./weather";
 import { destinations } from "./downtown";
 import { venues, floorCount } from "./venues";
 import * as T from "three";
+import { distantShadow } from "./shade";
 import type { Id } from "./types";
 import { ventDistance, hash, height, noise, ramp } from "./geo";
 
@@ -33,7 +34,7 @@ export function clouds() {
 const skyFragment = `
 varying vec3 ray;
 uniform vec3 sunDir, haze, zenith, radiance;
-uniform float time, day, storm;
+uniform float time, day, storm, moonlight;
 uniform sampler2D field;
 ${celestial}
 void main() {
@@ -48,7 +49,7 @@ void main() {
   float seed=fract(sin(dot(floor(star),vec2(5.72,66.41)))*1593.321);
   float spark=step(.997,seed)*(1.-smoothstep(.02,.24,length(fract(star)-.5)));
   float moon=max(0.,dot(d,-sunDir));
-  c+=(1.-day)*vec3(.68,.82,1.)*(spark*.7+.24*pow(moon,360.)+smoothstep(.99981,.99986,moon));
+  c+=(1.-day)*vec3(.68,.82,1.)*(spark*.7+.24*pow(moon,360.)+moonlight*smoothstep(.99981,.99986,moon));
   ${skyObjects}
   // Parallax from the observer beneath a drifting cloud deck.
   vec2 uv=.24*d.xz/(elevation+.06)+cameraPosition.xz*.00045+vec2(time*.0012,0.);
@@ -127,7 +128,18 @@ export function rainfall(
   return shower;
 }
 
-export function sky(scene: T.Scene, id: Id) {
+// Other modes bring their own clock, weather and haze.
+export type Mood = {
+  weather: ReturnType<typeof forecast>;
+  clock: number;
+  // Night of the blood moon, 0 to 1.
+  blood: number;
+};
+export function sky(
+  scene: T.Scene,
+  id: Id,
+  arena?: { haze: number; fog: number },
+) {
   const forest = id === "earth";
   let probe: T.DataTexture | undefined;
   const fog = new T.FogExp2(0xb9d8da, forest ? 0.004 : 0.0026);
@@ -157,6 +169,7 @@ export function sky(scene: T.Scene, id: Id) {
     time: { value: 0 },
     day: { value: 1 },
     storm: { value: 0 },
+    moonlight: { value: arena ? 0 : 1 },
     haze: { value: fog.color },
     zenith: { value: new T.Color() },
     radiance: { value: new T.Color() },
@@ -165,14 +178,14 @@ export function sky(scene: T.Scene, id: Id) {
     new T.SphereGeometry(2000, 32, 16),
     new T.ShaderMaterial({
       uniforms: u,
-      defines: forest ? {} : { CITY: 1 },
+      defines: forest || arena ? {} : { CITY: 1 },
       side: T.BackSide,
       depthWrite: false,
       vertexShader: `
       varying vec3 ray;
       void main(){
         ray=position;
-        gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);
+        gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*ray,1.)).xyww;
       }`,
       fragmentShader: skyFragment,
     }),
@@ -214,8 +227,10 @@ export function sky(scene: T.Scene, id: Id) {
     }),
   );
   particles.frustumCulled = false;
-  const shower = rainfall(!forest, u.time, u.day);
+  const shower = rainfall(!forest && !arena, u.time, u.day);
   scene.add(dome, hemi, sun, sun.target, particles, shower);
+  // Added after the sun: the shader expects the wide map second.
+  const wide = distantShadow(scene);
   const overcast = new T.Color(0x99aabb);
   const stormSky = new T.Color(0x687c96);
   const twilight = new T.Color(0xe5b69a);
@@ -225,7 +240,9 @@ export function sky(scene: T.Scene, id: Id) {
     sunset = new T.Color(0xff9555),
     night = new T.Color(0xb5d3ff),
     nightHaze = new T.Color(0x435e80);
-  const haze = new T.Color(forest ? 0xc7dfdb : 0xc3def2);
+  const haze = new T.Color(arena?.haze ?? (forest ? 0xc7dfdb : 0xc3def2));
+  const blood = new T.Color(0x7c1420),
+    clot = new T.Color(0x2c0710);
   const dusk = new T.Color(0xf3a889);
   const blue = new T.Color(forest ? 0x438cc4 : 0x307bbe);
   let weather = forecast(id, 0, 0, 0);
@@ -235,6 +252,7 @@ export function sky(scene: T.Scene, id: Id) {
     z: number,
     low = false,
     reduced = false,
+    mood?: Mood,
   ) {
     const phase = Math.PI * (seconds / 600 + 1 / 6);
     const dir = u.sunDir.value.set(
@@ -246,7 +264,7 @@ export function sky(scene: T.Scene, id: Id) {
     const warmth = ramp(0.35, 0.02, dir.y);
     // One shower window per half-day, with seeded shifts in timing and
     // strength. Absolute world time makes the weather resume after a save.
-    weather = forecast(id, seconds, x, z);
+    weather = mood?.weather ?? forecast(id, seconds, x, z);
     const { rain, storm, gust, mist } = weather;
     const flash = reduced ? 0 : weather.flash;
     shower.material.uniforms.gustPower.value = gust;
@@ -257,7 +275,7 @@ export function sky(scene: T.Scene, id: Id) {
     particles.visible = storm < 0.8 || snow > 0.4;
     u.storm.value = storm;
     u.day.value = day;
-    u.time.value = seconds;
+    u.time.value = mood?.clock ?? seconds;
     fog.color
       .copy(haze)
       .lerp(skylight, snow * 0.65)
@@ -305,6 +323,13 @@ export function sky(scene: T.Scene, id: Id) {
       .set(forest ? 0x8c8864 : 0xb6a193)
       .lerp(night, 0.66 * (1 - day));
 
+    if (arena) fog.density = arena.fog + mist * 0.003 + rain * 0.005;
+    if (mood?.blood) {
+      fog.color.lerp(blood, mood.blood * 0.9);
+      u.zenith.value.lerp(clot, mood.blood * 0.9);
+      sun.color.lerp(blood, mood.blood * 0.6);
+      hemi.color.lerp(blood, mood.blood * 0.5);
+    }
     // Keep nearby terrain inside the shadow volume in the highlands.
     const unit = 70 / shadow.mapSize.x;
     sun.target.position.set(
@@ -315,9 +340,15 @@ export function sky(scene: T.Scene, id: Id) {
     sun.position
       .copy(sun.target.position)
       .addScaledVector(dir, dir.y < 0 ? -130 : 130);
+    wide.update(sun.target.position, dir, low);
   }
   return {
     update,
+    // Direction towards the sun, below the horizon at night.
+    sun: u.sunDir.value,
+    get day() {
+      return u.day.value;
+    },
     get weather() {
       return weather;
     },
@@ -337,6 +368,7 @@ export function sky(scene: T.Scene, id: Id) {
       particles.geometry.dispose();
       particles.material.dispose();
       sun.dispose();
+      wide.dispose();
       hemi.dispose();
     },
   };

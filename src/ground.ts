@@ -186,8 +186,8 @@ export function ground(
       geo.computeVertexNormals();
     }
     const mesh = new T.Mesh(geo, material);
-    mesh.position.set(cx, distant ? (city ? -0.04 : -22) : 0, cz);
-    mesh.receiveShadow = !distant;
+    mesh.position.set(cx, distant && !city ? -22 : 0, cz);
+    mesh.receiveShadow = city || !distant;
     return mesh;
   }
   const group = new T.Group();
@@ -198,7 +198,13 @@ export function ground(
     city ? 1 : 400,
     true,
   );
-  if (city) horizon.scale.z = cityBounds.z / cityBounds.x;
+  // Flat city streets need no tiles. One plane avoids overlapping surfaces,
+  // seams beside the camera and a draw call for every lot.
+  if (city) {
+    horizon.scale.z = cityBounds.z / cityBounds.x;
+    const { uv } = horizon.geometry.attributes;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * horizon.scale.z);
+  }
   group.add(horizon);
   const spare = new Map<string, ReturnType<typeof patch>>();
   return {
@@ -211,9 +217,9 @@ export function ground(
     },
     tile(x, z, near) {
       const group = new T.Group();
-      const key = [x, z, city || near].join();
-      const mesh =
-        spare.get(key) ?? patch(x, z, 100, city ? 1 : near ? 80 : 40);
+      if (city) return { group, blocks: [], dispose() {} };
+      const key = [x, z, near].join();
+      const mesh = spare.get(key) ?? patch(x, z, 100, near ? 80 : 40);
       spare.delete(key);
       group.add(mesh);
       return {

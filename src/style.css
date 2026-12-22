@@ -467,6 +467,12 @@ canvas,
 #outbreak main {
   background: linear-gradient(90deg, #170e0be8, #24170e44);
 }
+#outbreak.hunt {
+  --gold: #c8e27a;
+}
+#outbreak.hunt main {
+  background: linear-gradient(90deg, #0b160ce8, #1a2a1444);
+}
 #outbreak section {
   max-width: 480px;
   line-height: 1.55;
@@ -781,5 +787,292 @@ output.bout::after {
 @media (any-pointer: coarse) and (max-height: 420px) {
   #mount.boutExit {
     bottom: 152px;
+  }
+}
+
+#stunts {
+  position: fixed;
+  z-index: 3;
+  right: 18px;
+  bottom: calc(36% + 50px);
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 8px;
+}
+#stunts button {
+  background: #102321d9;
+  color: #fff;
+  border: 1px solid #fff6;
+  border-radius: 24px;
+  padding: 12px 14px;
+}
+#stunts #stunt {
+  border-color: #ffb765;
+  color: #ffe2bd;
+}
+#guide {
+  max-width: 560px;
+  margin: 8px 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+#guide summary {
+  color: var(--gold);
+  cursor: pointer;
+  padding: 6px 0;
+}
+#guide ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#guide li {
+  padding: 4px 0;
+  opacity: 0.72;
+}
+#guide li b:before {
+  content: "○ ";
+}
+#guide li.found {
+  opacity: 1;
+}
+#guide li.found b:before {
+  content: "● ";
+  color: var(--gold);
+}
+#photoMode {
+  margin-left: 14px;
+  border: 1px solid #fff6;
+  border-radius: 32px;
+  padding: 13px 20px;
+}
+#photo {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 12px;
+  width: max-content;
+  max-width: min(94vw, 760px);
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: #0b1b1ddb;
+  color: #fff;
+  font-size: 13px;
+}
+#photo[hidden] {
+  display: none;
+}
+#photo span {
+  width: 100%;
+  text-align: center;
+  color: var(--gold);
+}
+#photo span:empty {
+  display: none;
+}
+#photo button {
+  color: inherit;
+  padding: 8px 11px;
+  border: 1px solid #fff4;
+  border-radius: 14px;
+}
+#photo button[aria-pressed="true"] {
+  background: #ffffff2e;
+  border-color: var(--gold);
+}
+#photo #shutter {
+  background: var(--gold);
+  color: #12221e;
+  font-weight: 600;
+}
+#photo label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#photo input {
+  width: 110px;
+}
+.framing #ride,
+.framing #stunts,
+.framing #mount,
+.framing #jump,
+.framing #gauge,
+.framing #jobs,
+.framing #perspective,
+.framing #crouch,
+.framing .radar,
+.framing .unlock,
+.framing aside,
+.framing output {
+  visibility: hidden;
+}
+@media (pointer: coarse) {
+  .framing #walk {
+    bottom: 150px;
+  }
+}
+#modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+#modes button {
+  border: 1px solid #fff5;
+  border-radius: 20px;
+  padding: 9px 15px;
+  font-size: 13px;
+  background: #06181566;
+}
+#arcade {
+  --gold: #8fe9ff;
+}
+#arcade.escape {
+  --gold: #ffad77;
+}
+#arcade section {
+  max-width: 540px;
+  margin-top: 4vh;
+  line-height: 1.5;
+}
+#arcade h1 {
+  font-size: min(11vh, 84px);
+  margin: 12px 0;
+}
+#arcade aside {
+  max-width: calc(100vw - 150px);
+  display: flex;
+  align-items: center;
+  background: #0b1b22d9;
+  border-radius: 32px;
+  padding-right: 16px;
+}
+#arcade aside[hidden],
+#arcade output[hidden] {
+  display: none;
+}
+#arcade output {
+  top: 20%;
+  bottom: auto;
+  font-size: 24px;
+  pointer-events: none;
+}
+#arcade .leave {
+  margin-left: 18px;
+  text-decoration: underline;
+}
+#arcade #newRun {
+  margin-left: 18px;
+}
+#arcade .swipes {
+  display: none;
+}
+#results h2 {
+  color: var(--gold);
+  margin: 0 0 6px;
+}
+#results p {
+  margin: 2px 0;
+}
+#results:not(:empty) ~ p {
+  display: none;
+}
+#choices div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 0;
+  font-size: 13px;
+}
+#choices span {
+  width: 62px;
+  color: var(--gold);
+}
+#choices button {
+  border: 1px solid #fff4;
+  border-radius: 16px;
+  padding: 7px 12px;
+  background: #06181566;
+}
+#choices button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #ffffff2b;
+}
+#meters {
+  position: fixed;
+  z-index: 1;
+  top: 82px;
+  left: 26px;
+  font-size: 12px;
+  text-shadow: 0 1px 4px #000;
+}
+#meters label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 5px 0;
+}
+#meters label {
+  justify-content: space-between;
+}
+#meters progress {
+  width: 150px;
+  height: 8px;
+  accent-color: var(--gold);
+}
+#flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--flash, 0);
+  box-shadow: inset 0 0 130px #e8421c;
+}
+@media (any-pointer: coarse) {
+  #arcade .keys {
+    display: none;
+  }
+  #arcade .swipes {
+    display: block;
+  }
+  #arcade aside {
+    font-size: 12px;
+  }
+  #modes button {
+    min-height: 44px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  /* Choices sit beside the title so Start stays on screen. */
+  #arcade section {
+    position: relative;
+    max-width: 46%;
+    margin: 8px 0;
+  }
+  #arcade h1 {
+    font-size: 40px;
+    margin: 6px 0;
+  }
+  #arcade p {
+    margin: 6px 0;
+    font-size: 13px;
+  }
+  #arcade .side {
+    position: absolute;
+    top: 0;
+    left: 108%;
+    width: 104%;
+  }
+  #arcade .side #go {
+    margin-top: 10px;
   }
 }

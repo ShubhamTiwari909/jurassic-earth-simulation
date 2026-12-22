@@ -29,7 +29,7 @@ test("ride, reload on board and skip to North Terminal", async ({
   await ready();
   await click("#go");
   await page.keyboard.press("m");
-  await click("#map button:nth-child(3)");
+  await click('#map [data-place="Transit exchange"]');
   await tick();
   await page.keyboard.press("e");
   await tick();

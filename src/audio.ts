@@ -56,7 +56,49 @@ export function ambience() {
   bass.type = "triangle";
   bass.connect(bassLevel).connect(ventPan);
   bass.start();
-  let next = 0;
+  let next = 0,
+    nextCall = 3;
+  // Synthesized calls: runner, stegosaurus, long neck, raptor, hatchling,
+  // pterosaur and hoofbeats. Each is [wave, start Hz, end Hz, seconds, notes].
+  const calls = [
+    ["sawtooth", 420, 610, 0.16, 3],
+    ["sawtooth", 118, 74, 0.85, 1],
+    ["sawtooth", 74, 46, 1.9, 1],
+    ["square", 510, 250, 0.34, 2],
+    ["triangle", 1250, 1680, 0.09, 3],
+    ["sawtooth", 1420, 760, 0.42, 1],
+    ["sine", 88, 40, 0.13, 2],
+  ] as const;
+  function call(kind: number, gain: number, side: number) {
+    const [wave, from, to, length, notes] = calls[kind],
+      throat = ctx.createBiquadFilter(),
+      place = ctx.createStereoPanner();
+    throat.type = "lowpass";
+    throat.frequency.value = Math.max(260, from * 2.6);
+    throat.Q.value = 3;
+    place.pan.value = Math.max(-1, Math.min(1, side));
+    throat.connect(place).connect(ctx.destination);
+    for (let i = 0; i < notes; i++) {
+      const o = ctx.createOscillator(),
+        g = ctx.createGain(),
+        at = ctx.currentTime + i * length * 1.25,
+        bend = 0.92 + Math.random() * 0.16;
+      o.type = wave;
+      o.frequency.setValueAtTime(from * bend, at);
+      o.frequency.exponentialRampToValueAtTime(to * bend, at + length);
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(gain, at + length * 0.2);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + length);
+      o.connect(g).connect(throat);
+      o.start(at);
+      o.stop(at + length + 0.02);
+      if (i === notes - 1)
+        o.onended = () => {
+          throat.disconnect();
+          place.disconnect();
+        };
+    }
+  }
   const update = (
     id: Id,
     x: number,
@@ -67,6 +109,7 @@ export function ambience() {
     t: number,
     speed?: number,
     localTime = t,
+    voices: () => { x: number; z: number; kind: number }[] = () => [],
   ) => {
     const now = ctx.currentTime,
       earth = id === "earth",
@@ -164,6 +207,26 @@ export function ambience() {
       now,
       0.12,
     );
+    if (earth && on && now > nextCall) {
+      const near = voices(),
+        v = near[Math.floor(Math.random() * near.length)];
+      if (v) {
+        const dx = v.x - x,
+          dz = v.z - z,
+          d = Math.hypot(dx, dz, 4);
+        call(
+          v.kind,
+          0.34 / (1 + d * 0.055),
+          (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d,
+        );
+      }
+      // A running herd calls almost continuously.
+      nextCall =
+        now +
+        (near.some((q) => q.kind === 6)
+          ? 0.16 + Math.random() * 0.2
+          : 2.5 + Math.random() * 5);
+    }
     if (on && now > next) {
       const o = ctx.createOscillator(),
         g = ctx.createGain();

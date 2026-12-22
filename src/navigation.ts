@@ -202,7 +202,7 @@ export function restore(id: Id, data: string | null): Pose {
           p.elevation === undefined &&
           Number.isFinite(p.streetY) &&
           p.streetY >= 0 &&
-          p.streetY < 4)) &&
+          p.streetY < 320)) &&
       (p.elevation !== undefined || p.lift === undefined) &&
       (p.elevation === undefined ||
         (id === "city" &&

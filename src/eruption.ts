@@ -14,7 +14,24 @@ function loadSeed() {
   return seed;
 }
 let browserSeed: number | undefined;
-export function activity(t: number, seed = (browserSeed ??= loadSeed())) {
+type Event = {
+  age: number;
+  duration: number;
+  warning: number;
+  blast: number;
+  power: number;
+  surge: number;
+};
+// Eruption Escape holds one long eruption. Exploration never sets this.
+let held: Event | undefined;
+export function hold(event?: Event) {
+  held = event;
+}
+export function activity(
+  t: number,
+  seed = (browserSeed ??= loadSeed()),
+): Event {
+  if (held) return held;
   // Offset the slot boundary so the final evacuation always finishes before the next warning.
   const slot = Math.floor((t - 3) / 48);
   const start = slot * 48 + 8 + hash(slot, seed) * 15;

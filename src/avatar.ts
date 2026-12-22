@@ -75,6 +75,8 @@ export function rig(root: T.Object3D) {
     }
   };
 }
+// Whole-body motion for rolls and gliding. roll and bank are in radians.
+export type Stunt = { roll: number; bank: number; gliding: boolean };
 export function explorer() {
   let animate: ReturnType<typeof rig> | undefined,
     loading = false,
@@ -98,6 +100,7 @@ export function explorer() {
       crouch: boolean,
       air: boolean,
       seat?: T.Vector3,
+      stunt?: Stunt,
     ) {
       body.visible = false;
       if (
@@ -160,19 +163,45 @@ export function explorer() {
         bend = u;
       } else {
         entry = undefined;
-        const back = cameraDistance(p, 3.7, blocks);
+        const back = cameraDistance(
+          p,
+          stunt?.gliding ? 8.2 : stunt ? 5 : 3.7,
+          blocks,
+          feet,
+        );
         if (back < 0.95) return;
         const pitch = T.MathUtils.clamp(p.pitch - 0.22, -0.95, 0.27);
         camera.rotation.x = pitch;
         camera.position.set(
           p.x + Math.sin(p.yaw) * back * Math.cos(pitch),
-          feet + Math.max(0.65, 1.31 - bend * 0.32 - Math.sin(pitch) * back),
+          feet +
+            Math.max(
+              0.65,
+              (stunt?.gliding ? 2.6 : 1.31) -
+                bend * 0.32 -
+                Math.sin(pitch) * back,
+            ),
           p.z + Math.cos(p.yaw) * back * Math.cos(pitch),
         );
       }
       body.position.y +=
         Math.abs(Math.cos(phase)) * 0.035 * Math.min(1, speed) - bend * 0.24;
       body.visible = true;
+      if (stunt) {
+        // Turn about the waist, not the feet.
+        body.rotation.set(stunt.roll, p.yaw + Math.PI, -stunt.bank, "YXZ");
+        body.position.y += stunt.gliding ? 1.05 : 0.55;
+        body.translateY(stunt.gliding ? -1.05 : -0.75);
+        animate(
+          0,
+          0,
+          stunt.gliding ? 0.15 : 1,
+          true,
+          p.time,
+          stunt.gliding ? 2.1 : 0.9,
+        );
+        return;
+      }
       animate(phase, speed, bend, air, p.time, reach);
     },
     dispose() {

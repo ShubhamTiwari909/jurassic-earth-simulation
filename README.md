@@ -1,6 +1,6 @@
 # Worlds Beyond
 
-Explore two landscapes or play a separate zombie survival mode in a WebGL 2 browser. No server-side data, accounts, external assets or API keys are required.
+Explore two landscapes or play five separate game modes in a WebGL 2 browser. No server-side data, accounts, external assets or API keys are required.
 
 ![Jurassic Earth](docs/views/river-bend.jpg)
 ![Future Civilization](docs/views/conservatory.jpg)
@@ -48,7 +48,7 @@ Open the map with **M** or **☰** after entering the world. Tap the on-screen a
 - Enter gold-striped warehouses from the north or south. Gold crates give eight scrap, restore up to 25 health and service the closest vehicle. They refill after 90 seconds. Side aisles have explosives.
 - Aim toward clear ground. **B** spends two scrap on a barricade. **T** spends three on a single-use proximity trap. Infected can break barricades. Build up to 24 defenses at a time.
 - The north-up minimap marks enemies red, weapons green, supplies gold, cars with blue icons and defenses white. Gray car icons need fuel or repairs. In exploration, look for gold landmarks, the green companion and blue traffic.
-- The pause menu tracks ten achievements across all three modes. Dead Streets saves a living run to local browser storage every three seconds and on pause or page exit. Death ends the run. Achievements survive death and new runs. In-flight projectiles, short effects and vehicle velocity reset on resume.
+- The pause menu tracks twenty achievements across all modes. Dead Streets saves a living run to local browser storage every three seconds and on pause or page exit. Death ends the run. Achievements survive death and new runs. In-flight projectiles, short effects and vehicle velocity reset on resume.
 
 Dead Streets starts with 240 zombies and adds 60 each wave up to 600, plus the tougher pack. The remaining count is shown beside kills. Toggle **Sound** on the start or pause menu. Headphones help locate nearby growls.
 
@@ -62,6 +62,31 @@ Dead Streets starts with 240 zombies and adds 60 each wave up to 600, plus the t
 | Future Civilization | **Skyline Tower** | Press E or tap the express lift to reach the 260 m observation deck. Walk around the rooftop. Return to the dark landing on its north edge to ride down. |
 
 [Dead Streets](docs/views/dead-streets.jpg) · [Feeding bank](docs/views/feeding-bank.jpg) · [Solstice GT](docs/views/solstice.jpg) · [Volt](docs/views/volt.jpg) · [Skyline Tower by day](docs/views/skyline.jpg) · [At night](docs/views/skyline-night.jpg) · [Mobile view](docs/views/skyline-mobile.jpg)
+
+## Game modes
+
+Open the menu in either world and pick a mode. Each has its own records in this browser and leaves your exploration saves alone.
+
+| Mode | Goal | Controls |
+| --- | --- | --- |
+| [Street Racing](docs/views/mode-race.jpg) `?world=race` | Three city circuits, four vehicles, day, sunset or night. Your best lap returns as a ghost. Hold a slide to build a drift chain and straighten up to bank it. | Drive with WASD or the stick. **Space** or **Drift** is the handbrake. **R** returns to the last gate. |
+| [Train Surfer](docs/views/mode-surf.jpg) `?world=surf` | Run 9.3 km over three tracks with three lives. Ramps lead onto carriage roofs. | **A/D** change track, **W** jumps, **S** slides. Swipe on touch. |
+| [Eruption Escape](docs/views/mode-escape.jpg) `?world=escape` | Ride a raptor, a runner or a Stegosaurus from the rim of Ember Peak to safety ahead of the lava. | **W** sprints, **A/D** steer, **S** slows, **Space** or **Jump** jumps, **R** looks back. |
+| [Dino Survival](docs/views/mode-hunt.jpg) `?world=hunt` | Raptor waves in a jungle clearing, using the Dead Streets weapons, walls and traps. There are no vehicles. | Same as Dead Streets. |
+| Dead Streets `?world=zombie` | Zombie waves in a ruined district. | See the survival guide above. |
+
+## Stunts, photos and the field guide
+
+| Action | How |
+| --- | --- |
+| Jump out of a moving vehicle or train | **F** or the orange button. From a train you land on the track behind it. |
+| Run on the railway | Leave a train, step off a loop platform, or press **F** at a regional stop for the stairs. Trains knock you clear. |
+| Glide | **F** on the Skyline Tower lookout, on any roof or while falling. **W** dives, **S** flares, **A/D** turn. |
+| Grapple | Look at a building within 130 m and press **G** or tap Grapple. |
+| Gorge ring run | Travel to **Mist gorge** and press **F**. |
+| Photo mode | **P**, or Photo mode in the menu. WASD, **E** and **Q** move the camera. |
+
+Photographs of wildlife fill the field guide in the Jurassic Earth menu. Wait at **Ember Peak** for an eruption to see the stampede.
 
 ## Ride the elevated train
 
@@ -169,7 +194,7 @@ Place self-contained GLBs in `public/models` and record provenance and redistrib
 ### Explorer controls
 On foot in Jurassic Earth or Future Civilization press **V** to toggle third person and **C** to crouch or stand. Touch players can use View and Crouch. Hold Shift to run, press Space to jump and move forward while jumping toward low city ledges to scramble up. Use E beside a vehicle. Third person returns to an eye-level view in tight spaces. Start directly with `?world=city&view=third`.
 
-High quality adds HDR environment reflections and filtered sunlight shadows. Wet paving darkens during storms. Ground contact shading is available in both city presets.
+High quality adds HDR environment reflections and filtered sunlight shadows. Wet paving darkens during storms. Ground contact shading is available in both city presets. It also adds glow around lava, lamps and lit windows, mirrored water, shadows out to 150 m and lamps and headlights that light nearby walls. If your device struggles these effects switch off on their own. Switch quality in the menu to try again, or add `?quality=high` to keep them.
 
 ### Downtown
 From the city menu, visit **Orchard Grocer**, **Cobalt Records**, **Harbor Apartments** or **Canal Parking**. Walk straight ahead from each landmark to enter. The garage faces the street to its south and has a wide central drive aisle. These are open ground floors with fixed exhibits. Upper apartments and parking decks are decorative.

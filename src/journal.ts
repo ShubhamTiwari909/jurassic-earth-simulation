@@ -78,6 +78,16 @@ const achievements = [
   "River diver",
   "Motorist",
   "Rail traveller",
+  "Leap of faith",
+  "Track runner",
+  "Base jumper",
+  "Field naturalist",
+  "Gorge ace",
+  "Stampede witness",
+  "Street racer",
+  "Train surfer",
+  "Eruption survivor",
+  "Apex predator",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,

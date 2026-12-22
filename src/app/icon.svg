@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs>
+    <radialGradient id="night" cx=".35" cy=".25" r="1">
+      <stop stop-color="#27534f" />
+      <stop offset="1" stop-color="#081718" />
+    </radialGradient>
+  </defs>
+  <rect width="48" height="48" rx="11" fill="url(#night)" />
+  <ellipse cx="24" cy="24" rx="21" ry="7.5" transform="rotate(-33 24 24)" fill="none" stroke="#ffdf9c" stroke-width="3" />
+  <path d="M24 4L28.5 19.5L44 24L28.5 28.5L24 44L19.5 28.5L4 24L19.5 19.5Z" fill="#ffdf9c" stroke="#0d2322" stroke-width="2.4" stroke-linejoin="round" paint-order="stroke" />
+</svg>

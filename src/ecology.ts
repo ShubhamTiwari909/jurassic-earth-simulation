@@ -11,6 +11,14 @@ import {
 import { grazer } from "./grazers";
 import { fliers } from "./flight";
 import * as T from "three";
+import { fuse } from "./fuse";
+import { skinMaterial } from "./hide";
+import { nursery } from "./nests";
+import { count, runner as stampeder } from "./stampede";
+import { gates } from "./rings";
+import type { Subject } from "./guide";
+import { route, herd as sauropods } from "./wildlife";
+import { flight } from "./flight";
 import { clearings, height } from "./geo";
 
 type Point = { x: number; z: number };
@@ -30,8 +38,24 @@ export function territory(x: number, z: number) {
     flee: false,
   }));
   let rest = 0;
-  function step(t: number, dt: number) {
+  function step(t: number, dt: number, panic = false) {
     rest -= dt;
+    if (panic) {
+      // Everyone circles the clearing together, predator included.
+      const a = t * 0.42;
+      herd.forEach((q, i) => {
+        q.flee = true;
+        const r = 17 + (i % 3) * 2.4,
+          lead = a - i * 0.19;
+        approach(
+          q,
+          { x: x + r * Math.cos(lead), z: center.z + r * Math.sin(lead) },
+          dt * 8.6,
+        );
+      });
+      approach(hunter, { x: x - 30, z: center.z - 22 }, dt * 6);
+      return;
+    }
     const prey = herd
       .filter((q) => q.hidden <= 0)
       .sort((a, b) => range(a, hunter) - range(b, hunter))[0];
@@ -78,7 +102,7 @@ export function territory(x: number, z: number) {
 }
 
 // Local forward is -Z. Each thigh and shin swings around its own joint.
-export function runner(scene: T.Scene, hunter = false) {
+export function runner(scene: T.Object3D, hunter = false) {
   const root = new T.Group();
   scene.add(root);
   const geo = new T.SphereGeometry(1, 12, 9);
@@ -158,9 +182,12 @@ export function runner(scene: T.Scene, hunter = false) {
     return { s, thigh, shin };
   });
   root.scale.setScalar(hunter ? 1.24 : 0.78);
+  const skin = skinMaterial(),
+    fused = fuse(root, skin);
   return {
     root,
     trunk,
+    skin,
     animate(t: number, running: boolean, grazing: boolean) {
       const phase = t * (running ? 10 : 4);
       trunk.position.y = 1.22 + 0.045 * Math.sin(phase * 2);
@@ -177,12 +204,14 @@ export function runner(scene: T.Scene, hunter = false) {
       root.removeFromParent();
       geo.dispose();
       mats.forEach((m) => m.dispose());
+      fused.forEach((g) => g.dispose());
+      skin.dispose();
     },
   };
 }
 import { roost } from "./soaring";
 export function ecology(scene: T.Scene) {
-  const ridge: ReturnType<typeof runner>[] = [];
+  const ridge: ReturnType<typeof grazer>[] = [];
   const sites = Object.values(clearings).map(([x, z]) => ({
     x,
     z,
@@ -192,13 +221,92 @@ export function ecology(scene: T.Scene) {
   const sky = fliers(scene, true),
     seat = new T.Vector3();
   sky.mesh.scale.setScalar(3);
-  const companions = new Map<number, ReturnType<typeof runner>>();
+  const young = nursery(scene, (kind) =>
+    kind === 0 ? runner(scene) : grazer(scene, kind === 2),
+  );
+  const course = gates(scene);
+  const wild: { rig: ReturnType<typeof grazer>; x: number; z: number }[] = [];
+  let fleeing = false;
+  const companions = new Map<number, ReturnType<typeof grazer>>();
   const previous = new T.Vector2();
   const roaming: Footprint[] = [];
   let barriers: Footprint[] = [];
   let last = 0;
   return {
     seat,
+    course,
+    get stampede() {
+      return fleeing;
+    },
+    // Animals and events a camera can record, in field guide order.
+    subjects(p: import("./navigation").Pose): Subject[] {
+      const list: Subject[] = [];
+      const add = (
+        id: number,
+        x: number,
+        z: number,
+        up: number,
+        size: number,
+      ) => list.push({ id, x, z, y: height("earth", x, z) + up, size });
+      sauropods.forEach((a, i) => {
+        const q = route(i, p.time - (p.delays?.[i] ?? 0));
+        add(0, q.center, q.z, 3.5 * a.size, 6 * a.size);
+      });
+      homes.forEach(({ kind }, i) => {
+        const a = resident(p, i),
+          at = rider(p) === i ? p : a;
+        add(1 + kind, at.x, at.z, 1.3, kind === 2 ? 3.6 : 2);
+      });
+      for (const { rigs } of sites)
+        rigs.forEach((r, i) => {
+          const o = r.root;
+          if (o.visible) add(i ? 1 : 4, o.position.x, o.position.z, 1, 1.7);
+        });
+      for (let i = 0; i < 2; i++) {
+        const a = flight(i, p.time, p.x, p.z);
+        list.push({ id: 5, x: a.x, y: a.y, z: a.z, size: 1.6 });
+      }
+      if (sky.mesh.visible) {
+        const { x, y, z } = sky.mesh.position;
+        list.push({ id: 5, x, y, z, size: 3 });
+      }
+      for (const s of young.near(p)) {
+        add(7, s.x, s.z, 0.2, 1.5);
+        for (const c of s.brood.chicks) add(6, c.x, c.z, 0.35, 0.8);
+      }
+      if (fleeing) for (const a of wild) add(8, a.x, a.z, 1.2, 2.4);
+      if (activity(p.time).power > 0.2)
+        list.push({
+          id: 9,
+          x: caldera.x,
+          y: caldera.rim + 40,
+          z: caldera.z,
+          size: 700,
+          range: 9000,
+        });
+      return list;
+    },
+    // Nearby animals able to call, with the kinds used by audio.ts.
+    voices(p: import("./navigation").Pose) {
+      const list: { x: number; z: number; kind: number }[] = [];
+      homes.forEach(({ kind }, i) => {
+        const a = resident(p, i);
+        if (range(p, a) < 80) list.push({ x: a.x, z: a.z, kind });
+      });
+      sauropods.forEach((_, i) => {
+        const q = route(i, p.time - (p.delays?.[i] ?? 0));
+        if (Math.hypot(q.center - p.x, q.z - p.z) < 100)
+          list.push({ x: q.center, z: q.z, kind: 2 });
+      });
+      for (const s of young.near(p))
+        list.push(...s.brood.chicks.map((c) => ({ x: c.x, z: c.z, kind: 4 })));
+      for (let i = 0; i < 2; i++) {
+        const a = flight(i, p.time, p.x, p.z);
+        if (range(p, a) < 90) list.push({ x: a.x, z: a.z, kind: 5 });
+      }
+      if (fleeing) list.push(...wild.map(({ x, z }) => ({ x, z, kind: 6 })));
+      return list;
+    },
     roaming,
     friend(p: import("./navigation").Pose, spar: import("./spar").Spar) {
       barriers = [];
@@ -313,6 +421,38 @@ export function ecology(scene: T.Scene) {
         for (let i = 0; i < 6; i++)
           ridge.push(i % 3 ? runner(scene) : grazer(scene, false));
       const event = activity(t);
+      young.update(t, dt, { x, z });
+      for (const nest of young.near({ x, z }))
+        for (const chick of nest.brood.chicks)
+          roaming.push({ x: chick.x, z: chick.z, radius: 0.45 });
+      // Reuse one distance test for the whole stampeding herd.
+      const lane =
+        Math.hypot(x - caldera.x - caldera.lookout + 15, z - caldera.z) < 190;
+      if (lane && !wild.length)
+        for (let i = 0; i < count; i++)
+          wild.push({ rig: grazer(scene, i % 4 === 3), x: 0, z: 0 });
+      fleeing = false;
+      wild.forEach((a, i) => {
+        const o = a.rig.root;
+        o.visible = lane;
+        if (!lane) return;
+        const q = stampeder(i, t, { x, z }, event),
+          before = stampeder(i, t - 0.05, { x, z });
+        occupy(o, q, i % 4 === 3 ? 2.45 : 1.95);
+        a.x = q.x;
+        a.z = q.z;
+        fleeing ||= q.fleeing;
+        o.position.set(q.x, height("earth", q.x, q.z), q.z);
+        o.rotation.y =
+          q.fleeing || q.returning
+            ? Math.atan2(before.x - q.x, before.z - q.z)
+            : Math.PI / 2 + Math.sin(i * 3);
+        a.rig.animate(
+          t * (q.fleeing ? 2.1 : 1.1) + i,
+          q.fleeing || q.returning,
+          !q.fleeing && !q.returning,
+        );
+      });
       ridge.forEach((animal, i) => {
         const o = animal.root;
         o.visible = nearby;
@@ -331,7 +471,7 @@ export function ecology(scene: T.Scene) {
       for (const site of sites) {
         const { pack, rigs } = site;
         const close = range(site, { x, z }) < 96;
-        if (close) pack.step(t, dt);
+        if (close) pack.step(t, dt, event.power > 0.05);
         rigs.forEach((rig, i) => {
           const a = pack.herd[i - 1],
             p = a ?? pack.hunter;
@@ -345,7 +485,7 @@ export function ecology(scene: T.Scene) {
           o.position.set(p.x, height("earth", p.x, p.z), p.z);
           rig.animate(
             t + i,
-            a ? a.flee : !pack.resting,
+            a ? a.flee : !pack.resting || event.power > 0.05,
             a ? !a.flee : pack.resting,
           );
         });
@@ -353,6 +493,9 @@ export function ecology(scene: T.Scene) {
     },
     dispose() {
       ridge.forEach((r) => r.dispose());
+      young.dispose();
+      course.dispose();
+      wild.forEach((a) => a.rig.dispose());
       sky.dispose();
       companions.forEach((r) => r.dispose());
       sites.forEach((s) => s.rigs.forEach((r) => r.dispose()));

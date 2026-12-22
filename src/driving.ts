@@ -127,11 +127,17 @@ for (let z = -cityBounds.z + 200; z < cityBounds.z; z += 200) {
     );
   }
 }
-export function cameraDistance(p: Driver, back: number, blocks: Block[]) {
+export function cameraDistance(
+  p: Driver,
+  back: number,
+  blocks: Block[],
+  feet = 0,
+) {
   const s = Math.sin(p.yaw),
     c = Math.cos(p.yaw);
   for (const b of blocks) {
-    if ((b.h ?? 5.1) + (b.base ?? 0) < 1.6 || (b.base ?? 0) > 3.7) continue;
+    if ((b.h ?? 5.1) + (b.base ?? 0) < feet + 1.6 || (b.base ?? 0) > feet + 3.7)
+      continue;
     const x = b.x - p.x,
       z = b.z - p.z;
     if (
@@ -198,6 +204,7 @@ export function drive(
   dt: number,
   blocks: Block[],
   district = false,
+  hand = false,
 ) {
   if (dt <= 0) return;
   v.impact = 0;
@@ -215,7 +222,8 @@ export function drive(
   const force = braking
     ? 0
     : Math.min(car.thrust, car.power / Math.max(1, a)) * clamp(throttle, 1);
-  const drag = resistance / car.mass + (braking ? grip * 0.94 : 0);
+  const drag =
+    resistance / car.mass + (braking ? grip * 0.94 : hand ? grip * 0.24 : 0);
   let speed = clamp(u + clamp(force / car.mass, grip) * dt, car.top);
   speed = Math.max(
     -8,
@@ -230,7 +238,8 @@ export function drive(
   // Load transfer changes how much lateral force the rear axle can provide.
   const cg = [0.48, 0.73, 0.61, 0.56, 1.17][i];
   v.frontLoad = 0.52 - clamp((v.acceleration * cg) / (car.base * 9.81), 0.36);
-  const slide = brake && i < 2 && a > 5;
+  // The handbrake locks only the rear wheels, so a slide costs less speed.
+  const slide = (brake || hand) && i < 2 && a > 5;
   const traction =
     ((1 - rain * 0.38) * (slide ? 0.24 : 1) * (1 - v.frontLoad)) / 0.48;
   const yawRate = rate * (slide ? 1.45 : 1);

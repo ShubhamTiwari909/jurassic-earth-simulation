@@ -10,12 +10,6 @@ import {
 } from "./outbreak";
 
 export function ruins(scene: T.Scene, walls: Ruin[]) {
-  scene.background = new T.Color(0xe7af86);
-  scene.fog = new T.FogExp2(0xd5a283, 0.012);
-  scene.add(new T.HemisphereLight(0xffebd2, 0x857889, 1.85));
-  const sun = new T.DirectionalLight(0xffcf8b, 2.6);
-  sun.position.set(28, 18, -50);
-  scene.add(sun);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const ctx = canvas.getContext("2d")!;
@@ -38,6 +32,7 @@ export function ruins(scene: T.Scene, walls: Ruin[]) {
     new T.PlaneGeometry(710, 710),
     new T.MeshStandardMaterial({ map: texture }),
   );
+  road.receiveShadow = true;
   road.rotation.x = -Math.PI / 2;
   scene.add(road);
   const batches = new Map<string, ReturnType<typeof parts>>();
@@ -171,7 +166,10 @@ export function ruins(scene: T.Scene, walls: Ruin[]) {
     batch(0, 0).box(337 * s, 3, 0, 2, 6, 676, 0x565249);
     batch(0, 0).box(0, 3, 337 * s, 676, 6, 2, 0x565249);
   }
-  for (const b of batches.values()) b.finish();
+  for (const b of batches.values()) {
+    const mesh = b.finish();
+    mesh.castShadow = mesh.receiveShadow = true;
+  }
   // Faded wayfinding at intersections.
   for (const [i, name] of [
     "MERCY  +",
@@ -382,6 +380,9 @@ export function infected(kind: number, member: boolean, mutation?: number) {
       );
     }
   }
+  root.traverse((o) => {
+    if (o instanceof T.Mesh) o.castShadow = o.receiveShadow = true;
+  });
   return { root, animate, member, material };
 }
 export function weapon(parent: T.Object3D, i: number) {

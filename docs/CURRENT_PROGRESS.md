@@ -314,6 +314,48 @@ Passengers can take over the central loop, Meridian and Crosstown. The service c
 
 TypeScript, production and offline builds and all 204 unit tests passed. Two Chromium checks passed, covering regional takeover and refresh in motion, braking and passenger handoff, and a central loop takeover with emulated touch at 800 × 480. No physical phone tests or new art assets.
 
+## Conservatory and city ground repairs
+
+Junction signals now skip the central crossing, where the conservatory stands and no traffic runs. src/signals.test.ts covers the crossing and its neighbours. The city floor is one plane in place of a base plane plus a quad for every 100 m lot. SwiftShader in Chromium 159 drew those quads over nearby objects when they crossed the camera plane. A bare Three.js scene with a floor and a box shows the same fault, so hardware renderers are probably unaffected, though that has not been checked. Long road slabs can still cover their lane markings in software renders.
+
+Three browser tests chose landmarks by menu position and had failed since the volcano landmarks were added. They now select by name.
+
+## Stunts, wildlife and photography
+
+- **Leaving vehicles and trains.** F jumps out of any moving vehicle, which rolls on and parks itself, or out of a train at any point on the line. Falls and jumps end in a roll, never in death. Runaway speed is capped at 20 m/s for the thrown player.
+- **Railway running.** src/tracks.ts describes the loop and both regional decks as solid surfaces. Stairs at regional stops and the two loop platforms lead onto them. A train that catches a runner throws them clear.
+- **Glider and grapple.** src/aerial.ts holds both. The glider opens from the tower, a roof or a fall. G runs a line up to 130 m to the roof edge of the building in view. Upper storeys now have collision, matching the drawn tiers. The skyline overview follows the player above 25 m instead of only existing around Skyline Tower.
+- **Wildlife.** Five nests hold hatchlings that greet a calm visitor and hide during a tremor. Packs circle their clearings and nine animals run the lava-free lane at the Ember Peak lookout during an eruption. Calls are synthesized and positioned. Runner and grazer parts are merged per joint, from about forty draw calls an animal to seven.
+- **Gorge ring run.** Thirteen rings above the river at Mist gorge, flown on the pterosaur. A miss adds four seconds. The best time is stored in this browser.
+- **Photo mode and field guide.** P freezes the world and frees the camera within 45 m. Five looks apply to the view and to the saved JPEG. Ten guide entries are filled by photographing the subject.
+
+Checked by src/stunts.test.ts, src/adventure.test.ts and tests/stunts.pw.ts. Glide performance and the gorge times come from simulated flights, not from play on a phone.
+
+## Game modes
+
+[Street Racing](views/mode-race.jpg), [Train Surfer](views/mode-surf.jpg), [Eruption Escape](views/mode-escape.jpg) and [Dino Survival](views/mode-hunt.jpg) start from the menu. Exploration still has no combat or progression. The first three share one shell for menus, controls, pause, results and records (`src/arcade.ts`). Their rules are plain modules without rendering (`race.ts`, `surf.ts`, `escape.ts`), so tests can drive them. They reuse the streamed worlds with wildlife, traffic and transit switched off. Dino Survival passes its own map, pack and save key to the Dead Streets rules.
+
+Scripted drivers finish all three circuits, the train line can be completed from many random starts, and each mount can outrun the lava. Tests also check that the viaduct and the circuits are clear of buildings, that a raptor pack reaches the player through the trees and that every supply crate stands on open ground. Cooled crust now breaks up the lava on Ember Peak in exploration too.
+
+Reviewing renders exposed raptors walking backwards, crates inside trunks, faint road arrows and a Start button below the fold on short phone screens. All four are fixed. Type checking, 243 unit tests, the production build and all 39 production Chromium tests passed. Rendering used software WebGL, so frame rates on real devices are not measured.
+
+## Graphics pass
+
+- **Dead Streets and Dino Survival** now use the exploration sky, sun, moon, clouds and rain (`src/sky.ts`) with ACES tone mapping and shadows. `sunClock` maps their two-minute day onto the world clock. A torch comes on after dark and each shot lights the street. Both accept `?quality=low` and start on Low on touch devices.
+- **High quality effects** (`src/display.ts`). The scene is drawn into a half-float target, then contact shading from the depth buffer, bloom and tone mapping follow. Lava, lamps, lit windows and the moon glow. If a device cannot hold its frame rate the effects switch off until quality is chosen again. `?quality=high` keeps them on.
+- **Night lighting** (`src/night.ts`). Street lamps now line both street directions. Every lamp and headlight near the visitor paints a pool of light on the ground, on Low too. On High the six closest lamps and the first two vehicles also light walls, people and cars.
+- **Water** (`src/mirror.ts`). The river and the conservatory pools mirror their surroundings on High within about 90 m. The picture is half size and refreshed every other frame.
+- **Shadows** (`src/shade.ts`). A second, coarser shadow map continues past the sharp 35 m area to 150 m. It is redrawn every 12 frames. This edits a Three.js shader chunk, and a unit test fails if a future version no longer matches.
+- **Dinosaur skin** (`src/hide.ts`). Rideable and grazing dinosaurs share the herd's scale texture, sized in metres, with mottled coats and darker backs.
+
+Views: [night street](views/night-street.jpg), [river reflection](views/river-mirror.jpg), [Dead Streets after dark](views/dead-streets-night.jpg), [raptor skin](views/raptor-skin.jpg). No new assets or licences.
+
+Reviewing renders exposed a torch that lit the gun, lamp halls that washed out, reflections hidden by haze and striped contact shading on flat ground. All are fixed. Type checking, 249 unit tests, the production build and all 45 production Chromium tests passed, including one High quality run of each world and mode with no shader errors. Frame rates on real devices are not measured.
+
+## Icon
+
+Browser tabs, bookmarks and phone home screens show the menu's orbit and star emblem. `src/app/icon.svg` is the source. `favicon.ico` (16, 32 and 48 px) and `apple-icon.png` (180 px) are rendered from it and need to be exported again if it changes. Original artwork, no new licences.
+
 ### Ice Age valley and dinosaur encounters
 
 The frozen lake lies 900 m east of Floodplain in Jurassic Earth. Frost and Tundra use the existing companion save format. Ground mounts stop against other dinosaurs using torso footprints. Heads and tails may visually overlap. Sparring with named animals is voluntary, uses independent stamina and ends on withdrawal or reload. The snow, ice cliffs and dinosaurs use procedural geometry and existing materials. No new assets, dependencies or licenses.
