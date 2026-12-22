@@ -457,6 +457,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         : rolling > 0
           ? { roll: reduced ? 0.4 : spin }
           : undefined,
+      id === "earth" ? (x, z) => height("earth", x, z) : undefined,
     );
     // Lean a little with the wing.
     if (wing && !reduced && !photo.active) camera.rotation.z = wing.bank * 0.22;

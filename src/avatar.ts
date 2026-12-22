@@ -1,3 +1,4 @@
+import { contact, flex, type Surface } from "./footing";
 import { captured } from "./stride";
 import * as T from "three";
 import { model } from "./assets";
@@ -37,6 +38,7 @@ export function rig(root: T.Object3D) {
     nod = 0,
     gesture = 0,
     seated = false,
+    ground?: { surface: Surface; body: T.Group },
   ) => {
     const stride = Math.min(1, speed / 1.4),
       run = Math.min(1, Math.max(0, (speed - 1.6) / 2)),
@@ -47,6 +49,16 @@ export function rig(root: T.Object3D) {
       seated || air ? 0 : 0.035 * stride * Math.cos(phase),
     );
     joints.get("Head")?.(-0.08 - bend * 0.3 + nod, -swing * 0.12 + look, 0);
+    const legs = ground
+      ? ([] as {
+          side: string;
+          hip: number;
+          knee: number;
+          foot: number;
+          rise: number;
+          pitch: number;
+        }[])
+      : undefined;
     for (const side of ["L", "R"]) {
       const sign = side === "L" ? 1 : -1,
         step = sign * swing,
@@ -59,15 +71,32 @@ export function rig(root: T.Object3D) {
         clip.knee,
         weight,
       );
-      joints.get("UpperLeg" + side)?.(
-        T.MathUtils.lerp(
-          -knee * 0.5 - step * (0.32 + run * 0.28),
-          clip.hip,
-          weight,
-        ),
-        0,
-        seated ? sign * 0.86 : 0,
+      const hip = T.MathUtils.lerp(
+        -knee * 0.5 - step * (0.32 + run * 0.28),
+        clip.hip,
+        weight,
       );
+      if (ground && legs) {
+        const { body, surface } = ground;
+        const { x, z } = body.position;
+        legs.push({
+          side,
+          hip,
+          knee,
+          foot: -knee * 0.5 + step * 0.24,
+          ...contact(
+            surface,
+            x,
+            z,
+            body.rotation.y - Math.PI,
+            sign,
+            hip,
+            knee,
+            surface(x, z),
+          ),
+        });
+      }
+      joints.get("UpperLeg" + side)?.(hip, 0, seated ? sign * 0.86 : 0);
       joints.get("LowerLeg" + side)?.(knee, 0, 0);
       joints.get("Foot" + side)?.(-knee * 0.5 + step * 0.24, 0, 0);
       joints.get("UpperArm" + side)?.(
@@ -99,6 +128,16 @@ export function rig(root: T.Object3D) {
           ),
         0,
       );
+    }
+    if (ground && legs) {
+      const drop = Math.min(0, legs[0].rise, legs[1].rise);
+      ground.body.position.y += drop;
+      for (const leg of legs) {
+        const a = flex(leg.hip, leg.knee, leg.rise - drop);
+        joints.get("UpperLeg" + leg.side)?.(a.hip, 0, 0);
+        joints.get("LowerLeg" + leg.side)?.(a.knee, 0, 0);
+        joints.get("Foot" + leg.side)?.(leg.foot + a.ankle + leg.pitch, 0, 0);
+      }
     }
   };
   // Direct control of single joints, in the same bind-space axes.
@@ -181,6 +220,7 @@ export function explorer() {
       air: boolean,
       seat?: T.Vector3,
       stunt?: Stunt,
+      surface?: Surface,
     ) {
       body.visible = false;
       if (
@@ -286,7 +326,21 @@ export function explorer() {
         animate(0, 0, 1, true, p.time, 0.9);
         return;
       }
-      animate(phase, speed, bend, air, p.time, reach);
+      animate(
+        phase,
+        speed,
+        bend,
+        air,
+        p.time,
+        reach,
+        0,
+        0,
+        0,
+        false,
+        surface && !air && !p.mount && p.vehicle === undefined
+          ? { surface, body }
+          : undefined,
+      );
     },
     dispose() {
       disposed = true;
