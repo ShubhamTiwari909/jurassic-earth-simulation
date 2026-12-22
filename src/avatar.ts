@@ -1,3 +1,4 @@
+import { captured } from "./stride";
 import * as T from "three";
 import { model } from "./assets";
 import { cameraDistance } from "./driving";
@@ -50,34 +51,52 @@ export function rig(root: T.Object3D) {
       const sign = side === "L" ? 1 : -1,
         step = sign * swing,
         lift = Math.max(0, sign * Math.cos(phase)) * stride;
-      const knee =
-        0.1 + lift * (0.55 + run * 0.6) + bend * 1.3 + (air ? 0.72 : 0);
+      const clip = captured(phase, run, sign < 0);
+      const weight = air || seated ? 0 : stride * Math.max(0, 1 - bend * 2);
+      const arms = gesture || reach ? 0 : weight;
+      const knee = T.MathUtils.lerp(
+        0.1 + lift * (0.55 + run * 0.6) + bend * 1.3 + (air ? 0.72 : 0),
+        clip.knee,
+        weight,
+      );
       joints.get("UpperLeg" + side)?.(
-        -knee * 0.5 - step * (0.32 + run * 0.28),
+        T.MathUtils.lerp(
+          -knee * 0.5 - step * (0.32 + run * 0.28),
+          clip.hip,
+          weight,
+        ),
         0,
         seated ? sign * 0.86 : 0,
       );
       joints.get("LowerLeg" + side)?.(knee, 0, 0);
       joints.get("Foot" + side)?.(-knee * 0.5 + step * 0.24, 0, 0);
       joints.get("UpperArm" + side)?.(
-        step * (0.42 + 0.16 * run) +
-          (air || seated || reach
-            ? 0
-            : 0.035 * (1 - stride) * Math.sin(t * 2.1 + sign)) -
-          0.1 -
-          bend * 0.3 -
-          reach -
-          (side === "R" ? gesture : 0),
+        T.MathUtils.lerp(
+          step * (0.42 + 0.16 * run) +
+            (air || seated || reach
+              ? 0
+              : 0.035 * (1 - stride) * Math.sin(t * 2.1 + sign)) -
+            0.1 -
+            bend * 0.3 -
+            reach -
+            (side === "R" ? gesture : 0),
+          clip.shoulder - 0.12,
+          arms,
+        ),
         0,
         -sign * (air ? 0.96 : 1.39),
       );
       joints.get("LowerArm" + side)?.(
         0,
         -sign *
-          (0.24 +
-            run * 0.85 +
-            reach * 0.4 +
-            (side === "R" ? gesture * 0.85 : 0)),
+          T.MathUtils.lerp(
+            0.24 +
+              run * 0.85 +
+              reach * 0.4 +
+              (side === "R" ? gesture * 0.85 : 0),
+            Math.min(1.85, clip.elbow),
+            arms,
+          ),
         0,
       );
     }
