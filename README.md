@@ -170,3 +170,5 @@ From the city menu, visit **Orchard Grocer**, **Cobalt Records**, **Harbor Apart
 
 ### Street life
 Look beside the Conservatory pools or outside Orchard Grocer for people chatting. Nearby street walkers and building visitors use animated human rigs. They turn toward passing visitors and raise an arm in heavy rain. Conversations are silent. On stairs the dedicated foot-placement system takes over.
+
+**Vehicle dynamics** • Use Space while turning to slide the rear of a car. Release the brake and ease the steering to regain grip. Wet pavement increases stopping distance.

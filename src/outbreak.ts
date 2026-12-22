@@ -510,8 +510,11 @@ export function outbreak(
         Math.hypot(car.x - x, car.z - z) *
           (0.055 + Math.min(1, Math.abs(gas)) * 0.015),
     );
-    if (speed > 4 && !engine.speed) {
-      car.hull = Math.max(0, car.hull - Math.min(25, Math.round(speed * 2)));
+    if (engine.impact > 4) {
+      car.hull = Math.max(
+        0,
+        car.hull - Math.min(25, Math.round(engine.impact * 2)),
+      );
       cue("hurt", 0);
     }
     player.x = car.x;

@@ -270,3 +270,6 @@ Two CC0 Quaternius pedestrian models share source geometry and use per-instance 
 Corrected a regression test that assumed a fixed first speaker. A browser check also found a startup race with the Dead Streets sound control. The button now waits until its listener is ready. Tested the standalone document over local HTTP with touch emulation because Chromium blocked file URLs.
 
 All 168 unit tests, type checks and both builds passed. Production Chromium passed touch navigation, survival and crowd tests. The standalone touch test also loaded the player and nearby rigs.
+
+### Milestone 7 — Model chassis springs, weight transfer and sliding impacts
+Shared city and survival physics use damped pitch and roll, a load-sensitive slip angle and swept glancing contacts. Planar motion remains an approximation without independent wheel travel or rollover. No new assets. Type checks, both builds, 36 driving and survival tests and Chromium driving, braking and exit passed.
