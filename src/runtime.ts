@@ -91,7 +91,10 @@ export function runtime(id: Id) {
   let blocks = fixed,
     last = "",
     pending: { key: string; x: number; z: number; near: boolean }[] = [];
-  function stream(x: number, z: number, low = false) {
+  let idle: number | undefined,
+    streamMs = 0;
+  function stream(x: number, z: number, low = false, background = false) {
+    const start = performance.now();
     // Low draws centers within 185 m. A third ring starts at 250 m.
     const radius = low ? 2 : 3;
     const i = cell(id, x),
@@ -127,7 +130,23 @@ export function runtime(id: Id) {
         (a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z),
       );
     }
+    // Collision-critical tiles always have priority. Idle work reads the current queue.
     while (pending.length) {
+      if (
+        !pending[0].near &&
+        !background &&
+        typeof requestIdleCallback === "function"
+      ) {
+        if (idle === undefined)
+          idle = requestIdleCallback(
+            () => {
+              idle = undefined;
+              if (address === last) stream(x, z, low, true);
+            },
+            { timeout: 100 },
+          );
+        break;
+      }
       const t = pending.shift()!;
       const tiles = layers.map((l) => l.tile(t.x, t.z, t.near));
       for (const tile of tiles) scene.add(tile.group);
@@ -142,6 +161,7 @@ export function runtime(id: Id) {
       )
         break;
     }
+    streamMs = performance.now() - start;
     if (dirty) {
       blocks = fixed.slice();
       for (const chunk of loaded.values())
@@ -173,6 +193,12 @@ export function runtime(id: Id) {
     },
     get rain() {
       return air.rain;
+    },
+    get pending() {
+      return pending.length;
+    },
+    get streamMs() {
+      return streamMs;
     },
     get cells() {
       return loaded.size;
@@ -237,6 +263,7 @@ export function runtime(id: Id) {
       for (const l of layers) l.update(t, x, z, delays, meal);
     },
     dispose() {
+      if (idle !== undefined) cancelIdleCallback(idle);
       platform?.geometry.dispose();
       platform?.material.dispose();
       pool?.dispose();

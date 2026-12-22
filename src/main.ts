@@ -1,3 +1,4 @@
+import { FrameBudget } from "./performance";
 import { soar } from "./soaring";
 import { journal } from "./journal";
 import { dive, swim } from "./lagoon";
@@ -131,9 +132,19 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       stageFailed = true;
     } // The crossing can still retry synchronously.
   }
+  const budget = new FrameBudget();
+  const meter = document.createElement("div");
+  meter.style.cssText =
+    "position:fixed;left:12px;top:72px;z-index:8;pointer-events:none;color:white;background:#071721cf;padding:6px;font:12px monospace";
+  if (params.has("stats")) host.append(meter);
   function resize() {
     dirty = true;
-    renderer.setPixelRatio(low ? 0.65 : Math.min(1.5, devicePixelRatio));
+    renderer.setPixelRatio(
+      Math.max(
+        0.5,
+        (low ? 0.65 : Math.min(1.5, devicePixelRatio)) * budget.scale,
+      ),
+    );
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -655,6 +666,19 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     last = now;
     if (busy) return;
     if (playing) {
+      if (budget.sample(dt)) resize();
+      if (meter.isConnected)
+        meter.textContent =
+          budget.fps +
+          " fps · " +
+          renderer.info.render.calls +
+          " draws · " +
+          env.cells +
+          " cells · " +
+          env.pending +
+          " queued · " +
+          Math.round(renderer.getPixelRatio() * 100) +
+          "%";
       frames.push(dt * 1000);
       if (frames.length > 240) frames.shift();
       elapsed += Math.min(0.18, dt);
@@ -769,6 +793,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       lost,
       rendered,
       cells: env.cells,
+      fps: budget.fps,
+      pending: env.pending,
+      pixelRatio: renderer.getPixelRatio(),
+      streamMs: env.streamMs,
       feet: y,
       velocity: env.motors?.v.speed,
       pedestrians: env.physics?.snapshot(),
@@ -907,6 +935,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       env?.dispose();
       audio?.dispose();
       renderer.dispose();
+      meter.remove();
       canvas.remove();
       Reflect.deleteProperty(window, "diagnostics");
     },
