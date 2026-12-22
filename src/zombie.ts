@@ -15,21 +15,32 @@ import {
   rocket,
   lengths,
 } from "./outbreak";
-import { ruins, infected, weapon } from "./ruins";
+import { clearing, jungle, outline, raptor } from "./jungle";
+import { ruins, infected as undead, weapon } from "./ruins";
 import { parts } from "./parts";
 
-export function mountZombie(host: HTMLDivElement) {
+export function mountZombie(host: HTMLDivElement, hunt = false) {
+  // Dino Survival shares the rules and screens with its own arena and save.
+  const saveKey = hunt ? "wb-hunt" : "wb-run",
+    arena = hunt ? jungle() : undefined,
+    pack = arena?.strains ?? strains,
+    size = arena?.size ?? waveSize,
+    infected = hunt ? raptor : undead;
   const get = (s: string) => host.querySelector<HTMLElement>(s)!;
   let audio: ReturnType<typeof survivalAudio> | undefined,
     sound = true;
-  const game = outbreak(Math.random, (event, gun) => {
-      if (sound) audio?.play(event, gun);
-    }),
+  const game = outbreak(
+      Math.random,
+      (event, gun) => {
+        if (sound) audio?.play(event, gun);
+      },
+      arena,
+    ),
     p = game.player;
   const log = journal(host);
   let restored;
   try {
-    restored = game.resume(localStorage.getItem("wb-run"));
+    restored = game.resume(localStorage.getItem(saveKey));
   } catch {}
   const renderer = new T.WebGLRenderer({ antialias: true });
   const canvas = renderer.domElement;
@@ -41,11 +52,11 @@ export function mountZombie(host: HTMLDivElement) {
     shower = rainfall(false, rainTime, light);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   scene.add(camera, shower);
-  ruins(scene, game.walls);
+  (hunt ? clearing : ruins)(scene, game.walls);
   const sun = scene.children.find(
     (o) => o instanceof T.DirectionalLight,
   ) as T.DirectionalLight;
-  const skyColor = new T.Color(0xe7af86);
+  const skyColor = new T.Color(hunt ? 0x9fc4ad : 0xe7af86);
   const moon = new T.Mesh(
     new T.SphereGeometry(8, 24, 16),
     new T.MeshBasicMaterial({ fog: false }),
@@ -85,7 +96,7 @@ export function mountZombie(host: HTMLDivElement) {
   const crowd = new T.InstancedMesh(
     new T.DodecahedronGeometry(1),
     new T.MeshStandardMaterial(),
-    (waveSize(10) + 215) * 7,
+    (size(10) + 215) * 7,
   );
   crowd.frustumCulled = false;
   scene.add(crowd);
@@ -155,8 +166,8 @@ export function mountZombie(host: HTMLDivElement) {
   function saveRun() {
     if (!began || discard) return;
     try {
-      if (p.hp) localStorage.setItem("wb-run", game.snapshot(yaw, pitch));
-      else localStorage.removeItem("wb-run");
+      if (p.hp) localStorage.setItem(saveKey, game.snapshot(yaw, pitch));
+      else localStorage.removeItem(saveKey);
     } catch {}
   }
   window.addEventListener("pagehide", saveRun, { signal });
@@ -166,7 +177,7 @@ export function mountZombie(host: HTMLDivElement) {
       if (!confirm("Discard this run and start again?")) return;
       discard = true;
       try {
-        localStorage.removeItem("wb-run");
+        localStorage.removeItem(saveKey);
       } catch {}
       location.reload();
     },
@@ -437,11 +448,11 @@ export function mountZombie(host: HTMLDivElement) {
         actor.animate(t * (boss.speed > 4 ? 1.65 : 0.85), d < 2.6);
         return;
       }
-      const type = e.kind + (member ? strains.length : 0),
+      const type = e.kind + (member ? pack.length : 0),
         slot = used.get(type) ?? 0;
       if (d < 12 && slot < 4) {
         used.set(type, slot + 1);
-        const id = type + slot * strains.length * 2;
+        const id = type + slot * pack.length * 2;
         if (!actors[id]) {
           actors[id] = infected(e.kind, member);
           scene.add(actors[id].root);
@@ -453,7 +464,7 @@ export function mountZombie(host: HTMLDivElement) {
         actor.animate(t, d < 1.8);
         return;
       }
-      const { height, coat } = strains[e.kind],
+      const { height, coat } = pack[e.kind],
         scale = height / 1.82,
         c = Math.cos(angle),
         s = Math.sin(angle);
@@ -477,6 +488,10 @@ export function mountZombie(host: HTMLDivElement) {
         part.updateMatrix();
         crowd.setMatrixAt(instances, part.matrix);
         crowd.setColorAt(instances++, tint.setHex(color));
+      }
+      if (hunt) {
+        for (const a of outline(coat, t, member)) limb(...a);
+        return;
       }
       limb(0, 1.18, 0.05, 0.33, 0.5, 0.22, coat, 0.24);
       limb(0, 1.63, 0.2, 0.17, 0.2, 0.18, 0x848b68);
@@ -569,7 +584,9 @@ export function mountZombie(host: HTMLDivElement) {
       action.textContent =
         (touch ? "" : "E · ") +
         (near.gun === -2
-          ? "Salvage + service nearest car"
+          ? hunt
+            ? "Supplies · scrap and first aid"
+            : "Salvage + service nearest car"
           : near.gun < 0
             ? "Heal"
             : "Take " +
@@ -588,7 +605,13 @@ export function mountZombie(host: HTMLDivElement) {
         game.car.hull +
         "% · ♥ " +
         p.hp
-      : (sky.blood ? "BLOOD MOON " : sky.night ? "Night " : "Day ") +
+      : (sky.blood
+          ? hunt
+            ? "EMBER NIGHT "
+            : "BLOOD MOON "
+          : sky.night
+            ? "Night "
+            : "Day ") +
         sky.day +
         " · ♥ " +
         p.hp +
@@ -603,13 +626,14 @@ export function mountZombie(host: HTMLDivElement) {
         alive +
         " left" +
         (horde ? " · HORDE " + horde : "");
-    if (game.rally > 0) status.textContent += " · SIREN";
+    if (game.rally > 0)
+      status.textContent += hunt ? " · PACK CALL" : " · SIREN";
     get("#aim").textContent = hit > 0 ? "✕" : "+";
     get("#aim").style.boxShadow = hurt > 0.67 ? "inset 0 0 100px #d32e19" : "";
     if (!paused) {
       if (p.kills >= 10) log.unlock(0);
       if (game.defenses.length) log.unlock(1);
-      if (p.wave > 1) log.unlock(2);
+      if (p.wave > 1) log.unlock(hunt ? 19 : 2);
       if (p.moons) log.unlock(3);
     }
     log.draw("zombie", p, yaw, !paused, () => [
@@ -649,7 +673,11 @@ export function mountZombie(host: HTMLDivElement) {
   }
   resize();
   draw();
-  start.textContent = restored ? "Resume wave " + p.wave : "Enter district";
+  start.textContent = restored
+    ? "Resume wave " + p.wave
+    : hunt
+      ? "Enter clearing"
+      : "Enter district";
   get("#newRun").hidden = !restored;
   start.removeAttribute("disabled");
   window.addEventListener(

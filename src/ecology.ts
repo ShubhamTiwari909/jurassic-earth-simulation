@@ -94,7 +94,7 @@ export function territory(x: number, z: number) {
 }
 
 // Local forward is -Z. Each thigh and shin swings around its own joint.
-export function runner(scene: T.Scene, hunter = false) {
+export function runner(scene: T.Object3D, hunter = false) {
   const root = new T.Group();
   scene.add(root);
   const geo = new T.SphereGeometry(1, 12, 9);
@@ -182,6 +182,7 @@ export function runner(scene: T.Scene, hunter = false) {
   return {
     root,
     trunk,
+    skin,
     animate(t: number, running: boolean, grazing: boolean) {
       const phase = t * (running ? 10 : 4);
       trunk.position.y = 1.22 + 0.045 * Math.sin(phase * 2);
@@ -205,7 +206,7 @@ export function runner(scene: T.Scene, hunter = false) {
 }
 import { roost } from "./soaring";
 export function ecology(scene: T.Scene) {
-  const ridge: ReturnType<typeof runner>[] = [];
+  const ridge: ReturnType<typeof grazer>[] = [];
   const sites = Object.values(clearings).map(([x, z]) => ({
     x,
     z,
@@ -221,7 +222,7 @@ export function ecology(scene: T.Scene) {
   const course = gates(scene);
   const wild: { rig: ReturnType<typeof grazer>; x: number; z: number }[] = [];
   let fleeing = false;
-  const companions = new Map<number, ReturnType<typeof runner>>();
+  const companions = new Map<number, ReturnType<typeof grazer>>();
   const previous = new T.Vector2();
   let last = 0;
   return {

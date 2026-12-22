@@ -17,21 +17,26 @@ import { height } from "./geo";
 import { cell, worlds, safe, type Pose } from "./navigation";
 import type { Block, Tile, Id } from "./types";
 
-export function runtime(id: Id) {
+// Quiet worlds keep the scenery and drop traffic, crowds and wildlife.
+export function runtime(id: Id, quiet = false) {
   const scene = new T.Scene(),
     land = ground(id),
     air = sky(scene, id);
   scene.add(land.group);
   const ao = id === "city" ? contacts(scene) : undefined;
   const pool = id === "earth" ? lagoon(scene) : undefined;
-  const wild = id === "earth" ? ecology(scene) : undefined;
-  const motors = id === "city" ? motorPool(scene) : undefined;
-  const physics = id === "city" ? new CityPhysics(scene) : undefined;
+  const wild = id === "earth" && !quiet ? ecology(scene) : undefined;
+  const motors = id === "city" && !quiet ? motorPool(scene) : undefined;
+  const physics = id === "city" && !quiet ? new CityPhysics(scene) : undefined;
   const layers = [
     land,
     ...(id === "earth"
-      ? [forest(scene), herd(scene)]
-      : [city(scene), transit(scene, physics), regional(scene)]),
+      ? [forest(scene), ...(quiet ? [] : [herd(scene)])]
+      : [
+          city(scene),
+          ...(quiet ? [] : [transit(scene, physics)]),
+          regional(scene),
+        ]),
   ];
   const platform = motors
     ? new T.Mesh(

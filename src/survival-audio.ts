@@ -43,7 +43,25 @@ export function survivalAudio() {
   }
   let next = 0,
     lastThunder = -1;
+  // A steady engine or rumble whose pitch and level follow the player.
+  let drone: { voice: OscillatorNode; level: GainNode } | undefined;
   return {
+    hum(hz: number, level: number) {
+      if (!drone) {
+        const voice = ctx.createOscillator(),
+          body = ctx.createBiquadFilter(),
+          gain = ctx.createGain();
+        voice.type = "sawtooth";
+        body.type = "lowpass";
+        body.frequency.value = 420;
+        gain.gain.value = 0;
+        voice.connect(body).connect(gain).connect(mix);
+        voice.start();
+        drone = { voice, level: gain };
+      }
+      drone.voice.frequency.setTargetAtTime(hz, ctx.currentTime, 0.06);
+      drone.level.gain.setTargetAtTime(level, ctx.currentTime, 0.1);
+    },
     storm(time: number, thunder: number, pan: number) {
       const slot = Math.floor(time / 16);
       if (thunder > 0.12 && slot !== lastThunder) {
@@ -82,6 +100,14 @@ export function survivalAudio() {
         sound(185, 400, 1.7, 0.24);
       } else if (event === "pickup") sound(390, 1330, 0.32, 0.25);
       else if (event === "hit") sound(1100, 230, 0.14, 0.55, true);
+      else if (event === "coin") sound(980, 1650, 0.1, 0.14);
+      else if (event === "gate") sound(520, 780, 0.2, 0.24);
+      else if (event === "tick") sound(440, 430, 0.16, 0.3);
+      else if (event === "go") sound(880, 870, 0.5, 0.34);
+      else if (event === "jump") sound(240, 420, 0.18, 0.12);
+      else if (event === "lost") sound(330, 90, 0.4, 0.2);
+      else if (event === "scrape") sound(2600, 500, 0.25, 0.3, true);
+      else if (event === "bomb") sound(1500, 260, 1.7, 0.1);
     },
     ambience(time: number, distance: number, pan: number) {
       if (time < next) return;
