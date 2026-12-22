@@ -178,3 +178,5 @@ Look beside the Conservatory pools or outside Orchard Grocer for people chatting
 **Weather** • Watch the clock for local conditions. Switch on Sound in the menu for gusts, thunder, and vehicle engine tones. Pavement stays slippery after showers. Reduced motion disables flashes.
 
 **Daily routines** • Meet Kai outside Orchard Grocer around 08:45, Mira at Cobalt Records and Alex at Harbor Apartments. Approach on foot to see their activity. Rain can delay the afternoon delivery.
+
+**City jobs** • Press J or tap Jobs to start or cancel a route. Follow the pink marker and compass distance. Spend 120 credits per property for 25 extra credits per job. Deeds and progress stay in this browser.

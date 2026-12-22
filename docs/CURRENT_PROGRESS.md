@@ -282,3 +282,6 @@ Seeded gusts, mist, lightning, delayed thunder and surface drying follow world t
 
 ### Milestone 10 — Give downtown residents schedules and traffic-aware reactions
 Three named residents follow repeating 20-minute days including errands, shopping and work. Scheduled activity text represents intent. Gestures and collision avoidance use nearby vehicle motion. Other citizens retain the existing timetable. No new assets. Type checks, both builds, 25 tests and the Chromium delivery-route check passed.
+
+### Milestone 11 — Add city jobs, credits and property deeds
+Three optional checkpoint routes include a vehicle-only taxi run. Two deeds provide rental income per job. Ownership is economic only. Fast travel is allowed and the career is stored locally, separate from position resets. Type checks, production and offline builds, 19 tests and a Chromium delivery, purchase and refresh passed.
