@@ -1109,3 +1109,25 @@ footer .presets {
   margin: 0;
   line-height: 1;
 }
+
+/* Keep the road and the instrument cluster clear in short desktop windows. */
+@media (pointer: fine) and (max-height: 580px) {
+  body:has(#gauge:not([hidden])) #ride {
+    bottom: 10px;
+    right: 10px;
+    left: auto;
+    transform: none;
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+  body:has(#gauge:not([hidden])) output {
+    top: auto;
+    bottom: 10px;
+    left: 10px;
+    transform: none;
+    width: max-content;
+    max-width: calc(100vw - 190px);
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+}

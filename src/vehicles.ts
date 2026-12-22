@@ -15,6 +15,7 @@ import {
   drive,
   models,
   motion,
+  wheelRadius,
   obstructed,
 } from "./driving";
 import { safe, type Pose } from "./navigation";
@@ -58,12 +59,13 @@ export function build(index: number, coat?: number) {
   for (const end of [-1, 1]) {
     for (const side of bike ? [0] : [-1, 1]) {
       const wheel = new T.Group();
-      body.add(wheel);
+      // Chassis pitch and roll compress the suspension above grounded axles.
+      (bike ? body : root).add(wheel);
       wheels.push(wheel);
-      const r = bus ? 0.52 : 0.35;
+      const r = wheelRadius(index);
       wheel.position.set(
         side * (bus ? 1.1 : suv ? 0.91 : 0.85),
-        r + 0.025,
+        r + 0.006,
         (end * axles) / 2,
       );
       const tire = new T.Mesh(
@@ -85,10 +87,34 @@ export function build(index: number, coat?: number) {
           (j * Math.PI) / 5,
         );
       spokes.box(0, 0, 0, bus ? 0.4 : 0.29, 0.15, 0.15, 0x727d82);
+      for (let j = 0; j < 16; j++) {
+        const angle = (j * Math.PI) / 8;
+        spokes.box(
+          0,
+          0.76 * r * Math.cos(angle),
+          0.76 * r * Math.sin(angle),
+          bus ? 0.385 : bike ? 0.212 : 0.283,
+          0.028,
+          r * 0.31,
+          0x859198,
+          angle,
+        );
+      }
       spokes.finish();
     }
   }
+  const cabin = new T.Group();
+  body.add(cabin);
+  const trim = parts(cabin);
   if (bus) {
+    for (const s of [-1, 1]) {
+      box(s * 1.33, 2.51, -4.86, 0.36, 0.055, 0.09, dark);
+      box(s * 1.47, 2.28, -4.86, 0.16, 0.48, 0.14, dark);
+      trim.box(s * 1.47, 2.28, -4.78, 0.13, 0.42, 0.025, chrome);
+    }
+    for (let j = 0; j < 6; j++)
+      box(0, 0.44 + 0.072 * j, 5.04, 1.15, 0.037, 0.03, dark);
+    trim.box(-0.61, 1.81, -4.61, 1.14, 0.23, 0.43, dark);
     rounded(0, 0.84, 0, 2.5, 1.07, 10, 0.16, 0xe5eee6);
     rounded(0, 2.84, 0, 2.5, 0.47, 10, 0.14, 0xe5eee6);
     box(0, 1.99, 0.99, 2.52, 1.22, 8.04, glass);
@@ -123,6 +149,9 @@ export function build(index: number, coat?: number) {
       box(0.264 * s, 0.45, 0.52, 0.114, 0.114, 0.96, chrome, -0.15);
     }
     for (const s of [-1, 1]) {
+      for (let j = 0; j < 6; j++)
+        trim.box(s * 0.205, 0.49 + 0.05 * j, 0, 0.085, 0.024, 0.42, chrome);
+      trim.box(s * 0.34, 1.38, -0.602, 0.137, 0.086, 0.013, chrome);
       box(0.34 * s, 1.11, -0.55, 0.157, 0.076, 0.086, dark);
       box(0.3 * s, 1.24, -0.63, 0.019, 0.29, 0.025, chrome);
       box(0.34 * s, 1.38, -0.63, 0.155, 0.105, 0.045, glass);
@@ -179,6 +208,34 @@ export function build(index: number, coat?: number) {
     });
     const eye = suv ? 1.52 : 1.255;
     box(0, eye + 0.088, 0.2, w - 0.41, 0.033, suv ? 2.79 : 1.77, dark);
+    for (const s of [-1, 1]) {
+      trim.box((s * w) / 2, h + 0.14, -0.744, 0.197, 0.11, 0.014, chrome);
+      for (let i = 0; i < 4; i++)
+        trim.box(
+          s * 0.69,
+          eye - 0.31 - i * 0.021,
+          -0.65,
+          0.195,
+          0.008,
+          0.022,
+          0x788897,
+        );
+      for (let i = 0; i < 5; i++)
+        trim.box(
+          s * 0.405,
+          eye - 0.52 + i * 0.08,
+          0.3,
+          0.42,
+          0.014,
+          0.02,
+          0x615552,
+          -0.16,
+        );
+      box(s * (w / 2 + 0.002), 0.755, 0.32, 0.008, 0.31, 0.014, dark);
+      box((s * w) / 2, 0.39, 0, 0.036, 0.074, 1.93, dark);
+    }
+    trim.box(0, eye + 0.028, -0.73, 0.29, 0.066, 0.038, dark);
+    trim.box(0, eye + 0.028, -0.708, 0.264, 0.051, 0.012, chrome);
     box(0, eye - 0.367, -0.85, 1.78, 0.26, 0.38, dark);
     box(0, eye - 0.266, -0.65, 1.68, 0.025, 0.025, chrome);
     box(0, eye - 0.35, -0.636, 0.41, 0.168, 0.04, glass);
@@ -193,8 +250,8 @@ export function build(index: number, coat?: number) {
         i === 2 ? 0xf3ae45 : chrome,
       );
     for (const s of [-1, 1]) {
-      box(s * 0.405, eye - 0.36, 0.41, 0.57, 0.64, 0.145, 0x343139, -0.16);
-      box(s * 0.405, eye + 0.026, 0.45, 0.345, 0.2, 0.119, dark);
+      trim.box(s * 0.405, eye - 0.36, 0.41, 0.57, 0.64, 0.145, 0x343139, -0.16);
+      trim.box(s * 0.405, eye + 0.026, 0.45, 0.345, 0.2, 0.119, dark);
       box(s * 0.87, eye - 0.01, -0.99, 0.079, 0.76, 0.105, paint, -0.48);
       box(
         s * 0.84,
@@ -249,6 +306,24 @@ export function build(index: number, coat?: number) {
   }
   finish().castShadow = true;
   lights.finish();
+  trim.finish();
+  const stops = parts(body, true);
+  for (const s of [-1, 1])
+    stops.box(
+      s * (bike ? 0.085 : bus ? 0.88 : 0.62),
+      bike ? 0.74 : 0.81,
+      bike ? 1.014 : models[index].d / 2 + 0.075,
+      bike ? 0.165 : bus ? 0.42 : 0.51,
+      bike ? 0.09 : 0.142,
+      0.022,
+      0xff6553,
+    );
+  const stop = stops.finish();
+  stop.visible = false;
+  function detail(distance: number, braking: boolean) {
+    cabin.visible = distance < 32;
+    stop.visible = braking && distance < 85;
+  }
   const indicators = [-1, 1].map((side) => {
     const blink = parts(body, true);
     const x = side * (bus ? 1.12 : bike ? 0.205 : models[index].w * 0.43);
@@ -286,6 +361,9 @@ export function build(index: number, coat?: number) {
     body,
     wheels,
     indicators,
+    detail,
+    cabin,
+    stop,
     rider: body.getObjectByName("rider"),
   };
 }
@@ -329,7 +407,7 @@ export function motorPool(scene: T.Scene) {
     const r = runaway!,
       q = locations[r.i];
     r.speed = Math.max(0, r.speed - dt * 5);
-    r.roll -= (r.speed * dt) / 0.35;
+    r.roll -= (r.speed * dt) / wheelRadius(q.model);
     const next = {
       x: q.x - Math.sin(q.yaw) * r.speed * dt,
       z: q.z - Math.cos(q.yaw) * r.speed * dt,
@@ -511,6 +589,7 @@ export function motorPool(scene: T.Scene) {
     }
     return roadBlocks;
   }
+  let braking = false;
   function step(
     p: Pose,
     dt: number,
@@ -562,6 +641,7 @@ export function motorPool(scene: T.Scene) {
         .filter((a) => a.deck === undefined)
         .map((a) => ({ x: a.x, z: a.z, w: 0.75, d: 0.75 })),
     );
+    braking = brake || throttle * v.speed < 0;
     drive(p, p.vehicle, v, throttle, turn, brake, rain, dt, nearest);
     Object.assign(locations[active!], { x: p.x, z: p.z, yaw: p.yaw });
   }
@@ -580,6 +660,7 @@ export function motorPool(scene: T.Scene) {
         pool.push(build(a.model));
         scene.add(pool[slot].root);
       }
+      pool[slot].detail(Math.hypot(x - a.x, z - a.z), driving && braking);
       const { root, body, wheels, rider } = pool[slot];
       root.visible = true;
       root.position.set(a.x, 0, a.z);
@@ -603,6 +684,7 @@ export function motorPool(scene: T.Scene) {
         scene.add(rig.root);
         pool.push(rig);
       }
+      pool[count[b.model]].detail(Math.hypot(x - b.x, z - b.z), !!b.braking);
       const { root, wheels, indicators } = pool[count[b.model]++];
       const out = b.turn?.out ?? b.plan?.out;
       const direction = b.merge
@@ -624,7 +706,7 @@ export function motorPool(scene: T.Scene) {
           w.position.z < 0 && b.turn
             ? (b.vertical ? 1 : -1) * b.sign * b.turn.out * 0.3
             : 0;
-        w.rotation.x = -(b.distance ?? 0) / (b.model === 4 ? 0.52 : 0.34);
+        w.rotation.x = -(b.distance ?? 0) / wheelRadius(b.model);
       }
     }
     busModels.forEach((pool, i) =>

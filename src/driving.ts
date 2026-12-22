@@ -67,6 +67,7 @@ export const garages = Object.fromEntries(
     [home(i).x + 2.5, home(i).z + 2.7] as const,
   ]),
 );
+export const wheelRadius = (model: number) => (model === 4 ? 0.52 : 0.35);
 export const motion = () => ({
   speed: 0,
   steer: 0,
@@ -264,7 +265,7 @@ export function drive(
       h;
     v.pitch += v.pitchRate * h;
   }
-  const radius = i === 4 ? 0.52 : 0.35;
+  const radius = wheelRadius(i);
   const steps = Math.max(1, Math.ceil((a * dt) / 0.25));
   for (let j = 0; j < steps; j++) {
     const yaw = p.yaw + (yawRate * dt) / steps,
