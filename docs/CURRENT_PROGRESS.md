@@ -330,3 +330,11 @@ Three browser tests chose landmarks by menu position and had failed since the vo
 - **Photo mode and field guide.** P freezes the world and frees the camera within 45 m. Five looks apply to the view and to the saved JPEG. Ten guide entries are filled by photographing the subject.
 
 Checked by src/stunts.test.ts, src/adventure.test.ts and tests/stunts.pw.ts. Glide performance and the gorge times come from simulated flights, not from play on a phone.
+
+## Game modes
+
+[Street Racing](views/mode-race.jpg), [Train Surfer](views/mode-surf.jpg), [Eruption Escape](views/mode-escape.jpg) and [Dino Survival](views/mode-hunt.jpg) start from the menu. Exploration still has no combat or progression. The first three share one shell for menus, controls, pause, results and records (`src/arcade.ts`). Their rules are plain modules without rendering (`race.ts`, `surf.ts`, `escape.ts`), so tests can drive them. They reuse the streamed worlds with wildlife, traffic and transit switched off. Dino Survival passes its own map, pack and save key to the Dead Streets rules.
+
+Scripted drivers finish all three circuits, the train line can be completed from many random starts, and each mount can outrun the lava. Tests also check that the viaduct and the circuits are clear of buildings, that a raptor pack reaches the player through the trees and that every supply crate stands on open ground. Cooled crust now breaks up the lava on Ember Peak in exploration too.
+
+Reviewing renders exposed raptors walking backwards, crates inside trunks, faint road arrows and a Start button below the fold on short phone screens. All four are fixed. Type checking, 243 unit tests, the production build and all 39 production Chromium tests passed. Rendering used software WebGL, so frame rates on real devices are not measured.
