@@ -103,3 +103,12 @@ test("the short day carries the sun up, over and down", () => {
   expect(angle(119)).toBeLessThan(360);
   expect(angle(120) - 360).toBeCloseTo(angle(0), 4);
 });
+import { relief } from "./surfaces";
+test("paver joints use linear, repeating relief without changing albedo", () => {
+  const t = relief(true);
+  expect(t.colorSpace).toBe(T.NoColorSpace);
+  expect(t.wrapS).toBe(T.RepeatWrapping);
+  expect(t.image.data[0]).toBeLessThan(t.image.data[4 * 257]);
+  expect(t.image.data[1]).toBeGreaterThan(t.image.data[4 * 257 + 1]);
+  t.dispose();
+});

@@ -381,3 +381,9 @@ Simulated races covered every circuit, vehicle and level. All rivals finished wi
 Added persistent Auto through Ultra choices and fixedQuality profiling. Ten changes and reload passed in Chromium. Short baseline on SwiftShader at 832 × 468 had six measured intervals per scene, median 333 ms city and 417 ms Earth. No device tier is certified. Effects currently adapt as a group.
 
 Tests 10 passed (10). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
+
+### Add relief, wet asphalt and biome-specific terrain materials
+
+Introduced packed linear height, roughness and porosity maps, slope and ice shading, and rain-sensitive wheel tracks. Both city and Earth rendered on Low. Generated materials avoid runtime downloads. KTX2 distribution and device memory profiling remain open.
+
+Tests 18 passed (18). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
