@@ -195,18 +195,15 @@ export function runner(scene: T.Object3D, hunter = false) {
   const tail = new T.Group();
   trunk.add(tail);
   tail.position.z = 0.63;
-  for (let j = 0; j < 6; j++)
-    oval(
-      tail,
-      j % 2 ? hide : 0x584932,
-      0,
-      0.04 * j,
-      j * 0.35,
-      0.27 - j * 0.04,
-      0.27 - j * 0.04,
-      0.55,
-      -0.1,
-    );
+  const tendon = sculpt(tail, hide, [
+    [-0.24, 0.03, 0, 0],
+    [0, 0.04, 0.31, 0.285],
+    [0.43, 0.095, 0.239, 0.22],
+    [1, 0.117, 0.175, 0.158],
+    [1.58, 0.185, 0.088, 0.095],
+    [2.17, 0.31, 0.033, 0.041],
+    [2.32, 0.36, 0, 0],
+  ]);
   const legs = [-1, 1].map((s) => {
     oval(neck, 0x542d21, s * 0.206, 0.815, -0.722, 0.056, 0.057, 0.146, -0.22);
     oval(neck, 0xf8b335, s * 0.235, 0.761, -0.757, 0.034, 0.048, 0.052);
@@ -253,6 +250,7 @@ export function runner(scene: T.Object3D, hunter = false) {
     fused = fuse(root, skin);
   torso();
   skull();
+  tendon();
   return {
     root,
     trunk,

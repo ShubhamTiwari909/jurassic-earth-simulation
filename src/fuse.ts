@@ -30,6 +30,7 @@ export function fuse(root: T.Object3D, material: T.Material) {
       const { r, g: green, b } = m.material.color,
         n = g.attributes.position.count,
         colors = new Float32Array(n * 3);
+      let plane = 0;
       for (let i = 0; i < n; i++) {
         const x = at.getX(i),
           y = at.getY(i),
@@ -37,16 +38,28 @@ export function fuse(root: T.Object3D, material: T.Material) {
           up = facing.getY(i);
         // Project the scales from the closest side, then mottle the coat and
         // darken the back as on a living animal.
-        const side = Math.abs(facing.getX(i)),
-          end = Math.abs(facing.getZ(i));
-        if (side >= end && side >= Math.abs(up))
-          uv.setXY(i, z / scale, y / scale);
-        else if (end >= Math.abs(up)) uv.setXY(i, x / scale, y / scale);
+        // Project a whole triangle onto one plane to avoid stretching across seams.
+        if (i % 3 === 0) {
+          const side = Math.abs(
+            facing.getX(i) + facing.getX(i + 1) + facing.getX(i + 2),
+          );
+          const end = Math.abs(
+            facing.getZ(i) + facing.getZ(i + 1) + facing.getZ(i + 2),
+          );
+          const top = Math.abs(up + facing.getY(i + 1) + facing.getY(i + 2));
+          plane = side >= end && side >= top ? 0 : end >= top ? 1 : 2;
+        }
+        if (plane === 0) uv.setXY(i, z / scale, y / scale);
+        else if (plane === 1) uv.setXY(i, x / scale, y / scale);
         else uv.setXY(i, x / scale, z / scale);
         const coat =
           (0.86 + 0.34 * noise(x * 3.1 + y * 1.7 + 40, z * 2.3 + y + 40)) *
           (1.04 - 0.24 * Math.max(0, up));
-        colors.set([r * coat, green * coat, b * coat], i * 3);
+        const flank = Math.max(0, Math.min(1, 0.55 + y * 1.65));
+        const bands =
+          Math.max(0, Math.sin(z * 14 + 2.8 * y + Math.cos(z * 4))) ** 2;
+        const pattern = coat * (1 - 0.48 * bands * flank);
+        colors.set([r * pattern, green * pattern, b * pattern], i * 3);
       }
       g.setAttribute("color", new T.BufferAttribute(colors, 3));
       return g;

@@ -62,3 +62,23 @@ export function stride() {
     return { phase, amount };
   };
 }
+
+// A thin, leaf-shaped stegosaur plate with a raised medial ridge.
+export function dorsalPlate() {
+  const g = new T.SphereGeometry(1, 12, 9),
+    p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i),
+      t = (y + 1) / 2;
+    p.setXYZ(
+      i,
+      x * (0.44 + 0.75 * (1 - t) + 0.27 * Math.exp(-16 * z * z)),
+      y,
+      z * (1.14 - 0.61 * t) + 0.35 * t * t,
+    );
+  }
+  g.computeVertexNormals();
+  return g;
+}
