@@ -456,3 +456,9 @@ Tests 18 passed (18). TypeScript, Next production build and standalone bundle pa
 Six pooled Verlet ragdolls share the crowd draw for two seconds. Ground contact only, no gameplay collisions. Skip bosses, Dino Survival, Low, reduced motion and adaptive pressure. Verified a Medium street kill and tested settling and expiry.
 
 Tests 25 passed (25). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.
+
+### Bound touch display render targets and react sooner to overload
+
+Apply per-tier pixel limits across modes and reduce resolution sooner under severe load. Verified Medium stays within 1.1 million pixels on a simulated 1366 × 1024 tablet at DPR 2. Mobile interactions, presets, avatar and tablet browser tests passed. Static export and standalone localhost smoke passed. Physical phone thermal and frame-time checks remain open.
+
+Tests 282 passed (282). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.
