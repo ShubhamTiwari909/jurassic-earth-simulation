@@ -1,3 +1,4 @@
+import { roadSurface } from "./surfaces";
 import { frontage, downtown } from "./downtown";
 import { cityBounds, isExpress } from "./metro";
 import { spire, towerX, towerZ, roof } from "./lookout";
@@ -99,6 +100,7 @@ function librarySign(title = "A R C   /   C I T Y   L I B R A R Y") {
   return sign;
 }
 export function create(scene: T.Scene): World {
+  const asphalt = roadSurface();
   const solid = new T.MeshStandardMaterial({
     roughness: 0.57,
     metalness: 0.07,
@@ -149,6 +151,7 @@ export function create(scene: T.Scene): World {
     simple = bladeGeometry(true);
   const prototypes: Record<string, [T.BufferGeometry, T.Material]> = {
     box: [box, solid],
+    asphalt: [box, asphalt.material],
     interior: [box, readingRoomMaterial()],
     lobby: [box, lobbyMaterial()],
     contact: [
@@ -398,6 +401,7 @@ export function create(scene: T.Scene): World {
       overview.visible = enabled;
     },
     update(t, x, z) {
+      asphalt.damp.value = scene.userData.wet ?? 0;
       tower.userData.clock.value = t;
       ripple.value = t;
       glow.color.setScalar(1 + (scene.userData.glow ?? 0));
@@ -516,7 +520,7 @@ export function create(scene: T.Scene): World {
           y: number,
         ) {
           put(
-            "box",
+            width >= 15 ? "asphalt" : "box",
             color,
             vertical ? axis + offset : along + at,
             y,
