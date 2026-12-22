@@ -1,3 +1,4 @@
+import { explorer } from "./avatar";
 import { FrameBudget } from "./performance";
 import { soar } from "./soaring";
 import { journal } from "./journal";
@@ -53,6 +54,20 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   const gauge = host.querySelector<HTMLElement>("#gauge")!;
   let handBrake = false;
   const params = new URLSearchParams(location.search);
+  const avatar = explorer(),
+    viewButton = host.querySelector<HTMLButtonElement>("#perspective")!,
+    crouchButton = host.querySelector<HTMLButtonElement>("#crouch")!;
+  let third = params.get("view") === "third",
+    crouch = false;
+  function switchView() {
+    third = !third;
+  }
+  function duck() {
+    crouch = !crouch;
+    crouchButton.textContent = crouch ? "Stand" : "Crouch";
+  }
+  viewButton.addEventListener("click", switchView, { signal });
+  crouchButton.addEventListener("click", duck, { signal });
   const touch =
     matchMedia("(any-pointer: coarse)").matches || navigator.maxTouchPoints > 0;
   const lowStart =
@@ -249,6 +264,28 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         color: "#7ac9ff",
       })),
     ]);
+    const walking =
+      playing &&
+      !p.mount &&
+      p.depth === undefined &&
+      p.vehicle === undefined &&
+      !p.deck &&
+      !p.express &&
+      p.rail === undefined;
+    viewButton.hidden = crouchButton.hidden = !touch || !walking;
+    if (walking && crouch) camera.position.y -= 0.44;
+    avatar.update(
+      env.scene,
+      p,
+      camera,
+      env.blocks,
+      y,
+      phase,
+      speed,
+      third && started,
+      crouch,
+      env.physics?.airborne ?? vy !== 0,
+    );
     renderer.render(env.scene, camera);
     dirty = false;
     rendered++;
@@ -392,6 +429,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     }
     const action = cityAction();
     if (!action) return;
+    if (action.label.startsWith("Drive ")) avatar.board(p);
     action.run();
     if (p.express) {
       release();
@@ -462,8 +500,20 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     if (ride.textContent !== label) ride.textContent = label;
   }
   function hop() {
-    if (playing && !busy && !lost && !p.express && p.vehicle === undefined)
-      env.physics?.jump();
+    if (playing && !busy && !lost && !p.express && p.vehicle === undefined) {
+      if (p.mount || p.depth !== undefined || p.rail !== undefined) return;
+      if (env.physics) {
+        const climb = env.blocks.some(
+          (b) =>
+            b.h &&
+            b.h > 0.55 &&
+            b.h <= 1.14 &&
+            Math.abs(p.x - Math.sin(p.yaw) - b.x) < b.w / 2 + 0.25 &&
+            Math.abs(p.z - Math.cos(p.yaw) - b.z) < b.d / 2 + 0.25,
+        );
+        env.physics.jump(climb);
+      } else if (vy === 0) vy = 3.85;
+    }
   }
   jump.addEventListener(
     "pointerdown",
@@ -506,6 +556,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         chooseFloor(Number(e.code.slice(-1)) - 1);
         return;
       }
+      if (playing && !e.repeat && e.code === "KeyV") switchView();
+      if (playing && !e.repeat && e.code === "KeyC") duck();
       if (e.code === "Space" && playing) {
         e.preventDefault();
         if (p.vehicle !== undefined) keys.add(e.code);
@@ -605,6 +657,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       vy = 0;
       return;
     }
+    if (crouch && !p.mount) speed *= 0.45;
     if (p.mount && len) speed = pace[homes[rider(p)].kind];
     const d = (dt * speed) / (len || 1),
       c = Math.cos(p.yaw),
@@ -792,6 +845,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       busy,
       lost,
       rendered,
+      third,
+      crouch,
+      avatarVisible: avatar.body.visible,
       cells: env.cells,
       fps: budget.fps,
       pending: env.pending,
@@ -935,6 +991,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       env?.dispose();
       audio?.dispose();
       renderer.dispose();
+      avatar.dispose();
       meter.remove();
       canvas.remove();
       Reflect.deleteProperty(window, "diagnostics");

@@ -70,3 +70,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Adventurer, Modular Men by Quaternius (CC0 1.0)
+https://quaternius.com/
+https://github.com/trebeljahr/quaternius-showcase/blob/main/public/glb/modular_men/Adventurer.glb
+https://creativecommons.org/publicdomain/zero/1.0/
+Joint poses and camera controller written for Worlds Beyond.

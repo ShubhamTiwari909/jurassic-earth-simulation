@@ -159,3 +159,6 @@ Open either exploration world with `?stats=1` (or append `&stats=1`) to see samp
 
 ### Adding GLB assets
 Place self-contained GLBs in `public/models` and record provenance and redistribution terms in THIRD_PARTY_NOTICES.txt. Call `model("reef")` for a fresh instance with shared materials and geometry. Clone materials before editing them. Repack the [CC0 source](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish/glTF-Binary) with `python3 scripts/pack-fish.py BarramundiFish.glb` (Pillow). The offline build embeds these models.
+
+### Explorer controls
+On foot in Jurassic Earth or Future Civilization press **V** to toggle third person and **C** to crouch or stand. Touch players can use View and Crouch. Hold Shift to run, press Space to jump and move forward while jumping toward low city ledges to scramble up. Use E beside a vehicle. Third person returns to an eye-level view in tight spaces. Start directly with `?world=city&view=third`.
