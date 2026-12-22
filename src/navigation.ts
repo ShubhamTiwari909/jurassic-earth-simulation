@@ -1,3 +1,4 @@
+import { validCab } from "./rail-clock";
 import { destinations } from "./downtown";
 import { type Air, validAir } from "./soaring";
 import { type Bond, validBond, homes } from "./bond";
@@ -70,6 +71,8 @@ export function cell(id: Id, x: number, axis: "x" | "z" = "x") {
 }
 export const initial = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0 });
 export type Pose = ReturnType<typeof initial> & {
+  cab?: { speed: number; hold: number };
+  offsets?: number[];
   air?: Air;
   perch?: { x: number; z: number };
   depth?: number;
@@ -146,6 +149,8 @@ export function restore(id: Id, data: string | null): Pose {
       Math.abs(p.pitch) <= 1.5 &&
       p.time >= 0 &&
       p.time < 1e9 &&
+      ((p.cab === undefined && p.offsets === undefined) ||
+        (id === "city" && validCab(p))) &&
       (p.rail === undefined || (id === "city" && validRail(p))) &&
       (p.express === undefined || (id === "city" && validExpress(p))) &&
       (p.trafficVehicle === undefined ||

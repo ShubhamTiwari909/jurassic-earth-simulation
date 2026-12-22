@@ -66,6 +66,7 @@ export function ambience() {
     weather: ReturnType<typeof forecast>,
     t: number,
     speed?: number,
+    localTime = t,
   ) => {
     const now = ctx.currentTime,
       earth = id === "earth",
@@ -132,7 +133,7 @@ export function ambience() {
     }
     let volume = 0;
     if (!earth && on) {
-      const trip = schedule(t),
+      const trip = schedule(localTime),
         pos = track(trip.d),
         dx = pos.x - x,
         dz = pos.y - z;
@@ -144,7 +145,9 @@ export function ambience() {
       );
       volume = (sheltered ? 0.012 : 0.055) * Math.exp(-distance / 42);
       motor.frequency.setTargetAtTime(
-        52 + Math.min(1, Math.abs(schedule(t + 0.1).d - trip.d) / 1.5) * 38,
+        52 +
+          Math.min(1, Math.abs(schedule(localTime + 0.1).d - trip.d) / 1.5) *
+            38,
         now,
         0.12,
       );

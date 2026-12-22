@@ -1,3 +1,4 @@
+import { service, localLine } from "./rail-clock";
 import type { Pose } from "./navigation";
 import { schedule, track, period } from "./transit";
 
@@ -18,8 +19,9 @@ function car(time: number) {
 }
 export function moveDeck(p: Pose, dx: number, dz: number, dt: number) {
   if (p.deck === "train") {
-    const now = car(p.time),
-      before = car(p.time - dt);
+    const t = service(p, localLine, p.time),
+      now = car(t),
+      before = car(t - dt);
     const change = now.yaw - before.yaw;
     p.yaw += Math.atan2(Math.sin(change), Math.cos(change));
     p.x = now.x;
@@ -48,7 +50,7 @@ function platform(p: Pose, index: 0 | 1) {
   });
 }
 export function transitAction(p: Pose) {
-  const { segment, local, open } = schedule(p.time);
+  const { segment, local, open } = schedule(service(p, localLine, p.time));
   const current = segment === 0 ? 0 : 1;
   const next = current === 0 ? 1 : 0;
   if (p.deck === "train") {
@@ -92,7 +94,10 @@ export function transitAction(p: Pose) {
       return {
         label: "Board for " + stops[next].name,
         run: () => {
-          Object.assign(p, car(p.time), { deck: "train", pitch: 0 });
+          Object.assign(p, car(service(p, localLine, p.time)), {
+            deck: "train",
+            pitch: 0,
+          });
         },
       };
     return {

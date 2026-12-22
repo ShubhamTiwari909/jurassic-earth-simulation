@@ -65,6 +65,10 @@ Dead Streets starts with 240 zombies and adds 60 each wave up to 600, plus the t
 
 In Future Civilization, choose **Transit exchange** or **North Terminal** from the menu. Press **E** or tap the action button to take the lift. Stay near the platform center to wait or fast-forward to boarding. Board when the doors open. Look around during the ride, then exit when the doors open at the next stop. You can also skip the trip after departure. Fast-forward and skip advance the city clock. Walk toward either end of the platform to take the street lift. Refreshing remembers your platform or carriage.
 
+### Drive a train
+
+Choose **West rail** for Crosstown, **North rail** for Meridian or **Transit exchange** for the central loop. Board with **E** or the action button. Once aboard, press **R** or tap **Drive train**. Hold **W** or push the stick forward for power. **S** slows the train and **Space** or **Brake** applies stronger braking. **V** or **View** switches between the front and chase cameras. The display shows speed and distance to the next station. Trains follow the tracks and brake automatically for each stop. Allow three seconds at a station before departing. **E** exits at a station. **R** restores passenger mode at any time.
+
 ## Saved visits
 
 Your browser saves the active world, coordinates, viewing direction and clock automatically every 1.5 seconds while playing and on travel, pause, backgrounding or exit. Refresh resumes an active walk. Click the scene to capture the mouse again. A paused visit stays paused. Reopening the site offers Resume. Each world keeps its own save. The arch has a small safety zone where saves move to the path outside the trigger.

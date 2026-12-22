@@ -1,3 +1,5 @@
+import { cabStatus, cabView, driveTrain, toggleCab } from "./cab";
+import { service, onboard, localLine } from "./rail-clock";
 import { activity, exposure } from "./eruption";
 import { ventDistance } from "./geo";
 import { explorer } from "./avatar";
@@ -69,7 +71,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     crouch = false;
   let seated = false;
   function switchView() {
-    if (p.vehicle !== undefined) {
+    if (p.cab || p.vehicle !== undefined) {
       seated = !seated;
       return;
     }
@@ -197,6 +199,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     env.scene.userData.carSpeed =
       p.vehicle === undefined ? 0 : env.motors?.v.speed;
     env.scene.userData.carYaw = p.yaw;
+    env.scene.userData.offsets = p.offsets;
     env.update(
       time,
       p.x,
@@ -231,6 +234,16 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         p.z + Math.cos(p.yaw) * back,
       );
       camera.rotation.set(-0.26 - (1 - back / desired) * 0.68, p.yaw, 0, "YXZ");
+    }
+    if (p.cab) {
+      const front = cabView(p),
+        back = seated ? 45 : 0;
+      camera.position.set(
+        front.x + Math.sin(front.yaw) * back,
+        y + (seated ? 10 : 2.25),
+        front.z + Math.cos(front.yaw) * back,
+      );
+      camera.rotation.set(seated ? -0.28 : -0.13, front.yaw, 0, "YXZ");
     }
     if (p.depth !== undefined) camera.position.y = -p.depth;
     if (p.mount) {
@@ -300,7 +313,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       !p.express &&
       p.rail === undefined;
     viewButton.hidden =
-      !touch || (!walking && !(playing && p.vehicle !== undefined));
+      !touch || (!walking && !(playing && (p.cab || p.vehicle !== undefined)));
     crouchButton.hidden = !touch || !walking;
     env.motors?.driverView(camera, seated ? p.vehicle : undefined);
     if (walking && crouch) camera.position.y -= 0.44;
@@ -433,6 +446,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     }
   }
   function cityAction() {
+    if (p.cab && !cabStatus(p).docked) return;
     if (p.express) return lookoutAction(p);
     const regional = railAction(p);
     if (regional) return regional;
@@ -463,6 +477,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     if (!action) return;
     if (action.label.startsWith("Drive ")) avatar.board(p);
     action.run();
+    if (p.cab && !onboard(p)) {
+      delete p.cab;
+      seated = false;
+    }
     if (p.express) {
       release();
       save();
@@ -504,7 +522,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           ? cityAction()
           : undefined;
     const labelMount =
-      playing && id === "earth" ? mountLabel(p, env.blocks) : "";
+      playing && onboard(p)
+        ? p.cab
+          ? "Passenger mode"
+          : "Drive train"
+        : playing && id === "earth"
+          ? mountLabel(p, env.blocks)
+          : "";
     mountButton.hidden = !labelMount;
     mountButton.textContent = (touch ? "" : "R · ") + labelMount;
     jump.hidden =
@@ -513,9 +537,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       id !== "city" ||
       !!env?.physics?.interior ||
       !!p.express ||
-      p.rail !== undefined ||
-      p.deck === "train";
-    const driving = p.vehicle !== undefined;
+      (!p.cab && onboard(p));
+    const driving = p.vehicle !== undefined || !!p.cab;
     gauge.hidden = !playing || !driving;
     if (playing && p.vehicle !== undefined) {
       const velocity = env.motors!.v.speed;
@@ -526,6 +549,16 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         " km/h  ·  " + (velocity < -0.01 ? "R" : velocity > 0.01 ? "D" : "P");
       gauge.querySelector("small")!.textContent = models[p.vehicle].name;
     }
+    if (playing && p.cab) {
+      const a = cabStatus(p);
+      gauge.querySelector("strong")!.textContent = String(
+        Math.round(p.cab.speed * 3.6),
+      );
+      gauge.querySelector("span")!.textContent = " km/h";
+      gauge.querySelector("small")!.textContent =
+        a.next + " · " + a.remaining + " m";
+    }
+    mountButton.classList.toggle("railSwitch", !!p.cab);
     jump.textContent = driving ? "Brake" : "Jump";
     ride.hidden = !action;
     const label = action ? (touch ? "" : "E · ") + action.label : "";
@@ -550,7 +583,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   jump.addEventListener(
     "pointerdown",
     (e) => {
-      if (p.vehicle !== undefined) {
+      if (p.vehicle !== undefined || p.cab) {
         jump.setPointerCapture(e.pointerId);
         handBrake = true;
       }
@@ -561,14 +594,22 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     signal,
   });
   jump.addEventListener("click", hop, { signal });
-  function rideAnimal() {
+  function toggleRide() {
+    if (playing && !busy && onboard(p)) {
+      toggleCab(p);
+      seated = false;
+      release();
+      refreshRide();
+      save();
+      return;
+    }
     if (playing && id === "earth" && !busy) {
       toggleMount(p, env.blocks);
       refreshRide();
       save();
     }
   }
-  mountButton.addEventListener("click", rideAnimal, { signal });
+  mountButton.addEventListener("click", toggleRide, { signal });
   ride.addEventListener("click", interact, { signal });
   canvas.onclick = lock;
   let locked = false;
@@ -594,11 +635,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       if (playing && !e.repeat && e.code === "KeyC") duck();
       if (e.code === "Space" && playing) {
         e.preventDefault();
-        if (p.vehicle !== undefined) keys.add(e.code);
+        if (p.vehicle !== undefined || p.cab) keys.add(e.code);
         else if (!e.repeat) hop();
         return;
       }
-      if (e.code === "KeyR" && !e.repeat) rideAnimal();
+      if (e.code === "KeyR" && !e.repeat) toggleRide();
       if (e.code === "KeyE" && !e.repeat) {
         interact();
         return;
@@ -713,8 +754,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       if (!p.express) env.physics?.reset(p, env.blocks);
       return;
     }
+    if (p.cab) {
+      driveTrain(p, dt, f, handBrake || keys.has("Space"));
+      speed = 0;
+      return;
+    }
     if (p.rail !== undefined) {
-      const q = regionalTrain(p.rail, p.time);
+      const q = regionalTrain(p.rail, service(p, p.rail, p.time));
       p.x = q.x;
       p.z = q.z;
       y = lines[p.rail].y;
@@ -845,7 +891,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
             ] +
             " · Lift on north edge";
       if (p.rail !== undefined) {
-        const t = regionalTrain(p.rail, p.time);
+        const t = regionalTrain(p.rail, service(p, p.rail, p.time));
         msg.textContent =
           lines[p.rail].name + " · Next stop " + (t.from + t.dir + 1);
       }
@@ -854,6 +900,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           Math.abs(p.x - (p.deck === 0 ? 0 : 500)) >= 9
             ? "Walk to the center to board"
             : "Walk to either end for the street lift";
+      if (p.cab)
+        msg.textContent =
+          p.cab.hold > 0
+            ? "Station stop · " + Math.ceil(p.cab.hold) + " s"
+            : touch
+              ? "Stick to accelerate · Brake to slow"
+              : "W · Power   S / Space · Brake   V · View";
       const room = env.physics?.interior;
       if (room && p.elevation !== undefined) {
         if (room.lift) {
@@ -930,7 +983,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       sound && playing,
       env.weather,
       p.time,
-      p.vehicle === undefined ? undefined : env.motors?.v.speed,
+      p.cab?.speed ??
+        (p.vehicle === undefined ? undefined : env.motors?.v.speed),
+      service(p, localLine, p.time),
     );
   }
   Object.assign(window, {

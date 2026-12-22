@@ -308,3 +308,8 @@ TypeScript, production and standalone builds passed. All 197 unit tests passed, 
 Ember Peak moved west to keep the original valley intact. The streamed bounds are now 12.8 × 5 km. A graded 3.76 km walking trail links River bend to the rim via the lookout. The 1,260 m rim and 4.7 km footprint are ten times the original. The dry trail and rim are excluded from lava damage. The old volcano coordinates are now ordinary terrain. Other off-trail slopes may still be too steep.
 
 TypeScript, both builds and 201 tests passed, including 360 outward departure checks, a high-altitude flight with reload, and the 7.52 km round trip with streamed collisions. Chromium passed two eruption tests plus a summit movement and refresh check. Procedural geometry and materials only.
+
+### Manual train operation
+Passengers can take over the central loop, Meridian and Crosstown. The service clock for the driven line follows throttle and braking. Trains stay on their existing tracks, stop automatically at stations and reverse at regional terminals. The driver can return to passenger mode. The current cab, service offsets and speed survive refresh. The forward view is a nose camera. Traffic signals and free steering do not apply to trains.
+
+TypeScript, production and offline builds and all 204 unit tests passed. Two Chromium checks passed, covering regional takeover and refresh in motion, braking and passenger handoff, and a central loop takeover with emulated touch at 800 × 480. No physical phone tests or new art assets.

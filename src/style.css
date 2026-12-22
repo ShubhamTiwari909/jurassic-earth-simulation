@@ -738,3 +738,9 @@ canvas,
 #jobs button:enabled:hover {
   background: #315154;
 }
+@media (any-pointer: coarse) {
+  #mount.railSwitch {
+    bottom: 155px;
+    right: 4vw;
+  }
+}
