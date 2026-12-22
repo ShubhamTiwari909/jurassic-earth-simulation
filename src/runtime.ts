@@ -193,6 +193,9 @@ export function runtime(id: Id) {
     get blocks() {
       return obstacles();
     },
+    get weather() {
+      return air.weather;
+    },
     get rain() {
       return air.rain;
     },
@@ -241,6 +244,7 @@ export function runtime(id: Id) {
       delays?: number[],
       meal?: import("./wildlife").Meal,
       altitude = 0,
+      reduced = false,
     ) {
       const high = altitude > 25;
       for (const l of layers) l.overview?.(high);
@@ -256,8 +260,8 @@ export function runtime(id: Id) {
       wild?.update(t, x, z);
       motors?.update(x, z, t);
       ao?.update(blocks);
-      air.update(t, x, z, low);
-      land.wet(air.rain);
+      air.update(t, x, z, low, reduced);
+      land.wet(air.weather.wet);
       scene.userData.low = low;
       scene.userData.rain = air.rain;
       if (altitude > 0 && scene.fog instanceof T.FogExp2)
