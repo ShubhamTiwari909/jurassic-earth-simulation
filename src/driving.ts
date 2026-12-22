@@ -46,10 +46,23 @@ export const models = [
     thrust: 1860,
     top: 42,
   },
+  {
+    name: "City bus",
+    paint: 0x118381,
+    w: 2.6,
+    d: 10,
+    base: 6.1,
+    mass: 12400,
+    power: 245000,
+    thrust: 34500,
+    top: 26,
+  },
 ];
+// Only the original four models have permanent bays. Preserve legacy indices.
+const parkedModels = models.slice(0, 4);
 export const home = (i: number) => ({ x: 104 + i * 100, z: 67, yaw: 0 });
 export const garages = Object.fromEntries(
-  models.map(({ name }, i) => [
+  parkedModels.map(({ name }, i) => [
     name,
     [home(i).x + 2.5, home(i).z + 2.7] as const,
   ]),
@@ -78,12 +91,12 @@ export function bounds(p: Driver, i: number): Block {
     z: p.z,
     w: w * c + d * s,
     d: d * c + w * s,
-    h: i === 1 ? 1.8 : 1.4,
+    h: i === 4 ? 3.3 : i === 1 ? 1.8 : 1.4,
   };
 }
 // Stable bay indices keep an occupied vehicle distinct from others of
 // the same model after reload. First four retain the original saves.
-export const bays = models.map((_, model) => ({ ...home(model), model }));
+export const bays = parkedModels.map((_, model) => ({ ...home(model), model }));
 for (let row = -9; row <= 9; row++) {
   for (let col = -10; col < 10; col++) {
     const x = col * 100 + 50,
@@ -161,7 +174,7 @@ export function obstructed(
     const x = b.x - p.x,
       z = b.z - p.z;
     if (
-      (b.base ?? 0) > 1.85 ||
+      (b.base ?? 0) > (i === 4 ? 3.3 : 1.85) ||
       Math.abs(x) * 2 >= broad.w + b.w ||
       Math.abs(z) * 2 >= broad.d + b.d
     )
@@ -189,14 +202,15 @@ export function drive(
   if (dt <= 0) return;
   v.impact = 0;
   const car = models[i],
-    bike = i >= 2;
+    bike = i === 2 || i === 3;
   const u = v.speed,
     a = Math.abs(u),
     grip = 9.81 * ((bike ? 1.04 : 0.95) - 0.32 * rain);
   const target =
     (clamp(-steering, 1) * (bike ? 0.5 : 0.59)) / (1 + 0.0028 * u * u);
   v.steer += clamp(target - v.steer, dt * 1.8);
-  const resistance = 0.015 * car.mass * 9.81 + (bike ? 0.25 : 0.44) * a * a;
+  const resistance =
+    0.015 * car.mass * 9.81 + (bike ? 0.25 : i === 4 ? 3.8 : 0.44) * a * a;
   const braking = brake || throttle * u < 0;
   const force = braking
     ? 0
@@ -214,9 +228,9 @@ export function drive(
     lateral / Math.max(0.1, a),
   );
   // Load transfer changes how much lateral force the rear axle can provide.
-  const cg = [0.48, 0.73, 0.61, 0.56][i];
+  const cg = [0.48, 0.73, 0.61, 0.56, 1.17][i];
   v.frontLoad = 0.52 - clamp((v.acceleration * cg) / (car.base * 9.81), 0.36);
-  const slide = brake && !bike && a > 5;
+  const slide = brake && i < 2 && a > 5;
   const traction =
     ((1 - rain * 0.38) * (slide ? 0.24 : 1) * (1 - v.frontLoad)) / 0.48;
   const yawRate = rate * (slide ? 1.45 : 1);
@@ -241,6 +255,7 @@ export function drive(
       h;
     v.pitch += v.pitchRate * h;
   }
+  const radius = i === 4 ? 0.52 : 0.35;
   const steps = Math.max(1, Math.ceil((a * dt) / 0.25));
   for (let j = 0; j < steps; j++) {
     const yaw = p.yaw + (yawRate * dt) / steps,
@@ -267,7 +282,7 @@ export function drive(
         else fraction = mid;
       }
       Object.assign(p, at(fraction));
-      v.spin -= (distance * fraction) / 0.35;
+      v.spin -= (distance * fraction) / radius;
       // Preserve tangential motion on shallow scrapes. Never slide into another collider.
       const dx = next.x - p.x,
         dz = next.z - p.z;
@@ -286,7 +301,7 @@ export function drive(
       break;
     }
     Object.assign(p, next);
-    v.spin -= distance / 0.35;
+    v.spin -= distance / radius;
   }
   v.speed = speed;
 }

@@ -25,6 +25,7 @@ import { ambience } from "./audio";
 // Landmark cameras use pitch and yaw in radians. Unlisted stops face north.
 const views: Record<string, [number, number]> = {
   "Transit exchange": [0.58, 0],
+  "East bus crossing": [-0.05, Math.PI],
   "City library": [0.27, 0],
   "Sol Café": [0.27, 0],
   "Tide Gallery": [0.27, 0],
@@ -217,11 +218,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       "YXZ",
     );
     if (p.vehicle !== undefined) {
-      const desired = p.vehicle < 2 ? 7.5 : 5.4;
+      const desired = p.vehicle === 4 ? 13 : p.vehicle < 2 ? 7.5 : 5.4;
       const back = cameraDistance(p, desired, env.blocks);
       camera.position.set(
         p.x + Math.sin(p.yaw) * back,
-        p.vehicle < 2 ? 3.55 : 2.7,
+        p.vehicle === 4 ? 5.65 : p.vehicle < 2 ? 3.55 : 2.7,
         p.z + Math.cos(p.yaw) * back,
       );
       camera.rotation.set(-0.26 - (1 - back / desired) * 0.68, p.yaw, 0, "YXZ");

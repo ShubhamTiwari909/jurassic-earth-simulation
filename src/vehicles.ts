@@ -14,6 +14,7 @@ import {
   drive,
   models,
   motion,
+  obstructed,
 } from "./driving";
 import { safe, type Pose } from "./navigation";
 import type { Block } from "./types";
@@ -87,8 +88,14 @@ export function build(index: number) {
     }
   }
   if (bus) {
-    rounded(0, 1.7, 0, 2.5, 2.75, 10, 0.22, 0xe5eee6);
-    box(0, 1.99, 0, 2.52, 1.22, 10.02, glass);
+    rounded(0, 0.84, 0, 2.5, 1.07, 10, 0.16, 0xe5eee6);
+    rounded(0, 2.84, 0, 2.5, 0.47, 10, 0.14, 0xe5eee6);
+    box(0, 1.99, 0.99, 2.52, 1.22, 8.04, glass);
+    box(0, 1.5, -4.64, 2.5, 0.42, 0.71, dark);
+    for (const s of [-1, 1]) {
+      box(s * 1.2, 2, -4.94, 0.11, 1.36, 0.12, dark);
+      box(s * 1.2, 1.42, -4, 0.11, 0.4, 2, paint);
+    }
     box(0, 0.83, 0, 2.54, 0.67, 10.03, paint);
     for (let z = -4; z <= 4; z++) box(0, 2, z, 2.55, 1.26, 0.082, dark);
     box(0, 3.17, 0, 1.85, 0.22, 5, chrome);
@@ -281,6 +288,21 @@ export function build(index: number) {
     rider: body.getObjectByName("rider"),
   };
 }
+function clearance(
+  p: Pose,
+  q: { x: number; z: number; model: number },
+  yaw: number,
+) {
+  const { w, d } = models[q.model],
+    x = p.x - q.x,
+    z = p.z - q.z,
+    c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  return Math.hypot(
+    Math.max(0, Math.abs(x * c - z * s) - w / 2),
+    Math.max(0, Math.abs(x * s + z * c) - d / 2),
+  );
+}
 export function motorPool(scene: T.Scene) {
   const locations = bays.map((q) => ({ ...q }));
   // Reuse the nearest visible vehicles instead of building hundreds of rigs.
@@ -313,8 +335,14 @@ export function motorPool(scene: T.Scene) {
       parking.push(bounds(q, q.model));
     });
   }
-  function sync(p: Pose) {
+  function sync(p: Pose, slot?: number) {
     active = p.vehicleBay ?? p.vehicle;
+    // Transferred vehicles have no permanent bay. On reload reconstruct only
+    // the occupied vehicle. Never overwrite a matching model in a real garage.
+    if (p.vehicle !== undefined && (p.trafficVehicle || p.vehicle === 4)) {
+      active = slot ?? locations.length;
+      locations[active] = { model: p.vehicle, x: p.x, z: p.z, yaw: p.yaw };
+    }
     Object.assign(v, motion());
     if (active !== undefined)
       Object.assign(locations[active], { x: p.x, z: p.z, yaw: p.yaw });
@@ -332,14 +360,32 @@ export function motorPool(scene: T.Scene) {
         range = 4.2;
       for (const j of nearby) {
         const q = locations[j],
-          dist = Math.hypot(q.x - p.x, q.z - p.z);
+          dist =
+            j >= bays.length
+              ? clearance(p, q, q.yaw)
+              : Math.hypot(q.x - p.x, q.z - p.z);
         if (dist < range) {
           range = dist;
           i = j;
         }
       }
-      if (i < 0) return;
-      const { model, x, z, yaw } = locations[i];
+      // Measure to the rotated body, so a player can board at either end of a bus.
+      let npc: (typeof buses)[number] | undefined;
+      for (const q of buses) {
+        const yaw = q.yaw ?? heading(q);
+        const dist = clearance(p, q, yaw);
+        if (
+          dist < Math.min(3.25, range) &&
+          !obstructed({ x: q.x, z: q.z, yaw }, q.model, blocks)
+        ) {
+          range = dist;
+          npc = q;
+        }
+      }
+      if (i < 0 && !npc) return;
+      const { model, x, z } = npc ?? locations[i];
+      const yaw = npc ? (npc.yaw ?? heading(npc)) : locations[i].yaw;
+      const transferred = !!npc || i >= bays.length;
       return {
         label: "Drive " + models[model].name,
         run() {
@@ -349,9 +395,12 @@ export function motorPool(scene: T.Scene) {
             yaw,
             pitch: 0,
             vehicle: model,
-            vehicleBay: i,
+            vehicleBay: transferred ? undefined : i,
+            trafficVehicle: transferred ? true : undefined,
           });
-          sync(p);
+          if (npc) buses = buses.filter((b) => b !== npc);
+          sync(p, npc ? undefined : i);
+          if (npc) v.speed = npc.speed;
         },
       };
     }
@@ -371,6 +420,7 @@ export function motorPool(scene: T.Scene) {
           run() {
             delete p.vehicle;
             delete p.vehicleBay;
+            delete p.trafficVehicle;
             Object.assign(p, { x, z, pitch: 0 });
             sync(p);
           },
