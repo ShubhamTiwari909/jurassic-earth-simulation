@@ -18,3 +18,18 @@ it.each(models.map((_, i) => i))(
     expect(rig.stop.visible).toBe(false);
   },
 );
+import * as T from "three";
+it("shares mapped tread across vehicles and keeps the tire radius", () => {
+  const tires = models.map((m, i) => {
+    const wheel = build(i).wheels[0];
+    const tire = wheel.getObjectByName("Radial") as T.Mesh<
+      T.LatheGeometry,
+      T.MeshStandardMaterial
+    >;
+    tire.geometry.computeBoundingBox();
+    expect(tire.geometry.boundingBox!.max.x).toBeCloseTo(wheelRadius(i));
+    expect(tire.material.map?.image.width).toBe(512);
+    return tire.material.map;
+  });
+  expect(new Set(tires).size).toBe(1);
+});
