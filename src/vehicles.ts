@@ -1,3 +1,4 @@
+import { cockpit } from "./cockpit";
 import { heading } from "./maneuvers";
 import { signals } from "./signals";
 import { fleet, advanceFleet } from "./fleet";
@@ -113,6 +114,11 @@ export function build(index: number) {
       box(0.145 * s, 0.41, 0.45, 0.08, 0.111, 0.83, dark);
       box(0.264 * s, 0.45, 0.52, 0.114, 0.114, 0.96, chrome, -0.15);
     }
+    for (const s of [-1, 1]) {
+      box(0.34 * s, 1.11, -0.55, 0.157, 0.076, 0.086, dark);
+      box(0.3 * s, 1.24, -0.63, 0.019, 0.29, 0.025, chrome);
+      box(0.34 * s, 1.38, -0.63, 0.155, 0.105, 0.045, glass);
+    }
     const rider = new T.Group();
     body.add(rider);
     rider.name = "rider";
@@ -139,8 +145,16 @@ export function build(index: number) {
   } else {
     const { w, d } = models[index],
       h = suv ? 1.1 : 0.91;
-    rounded(0, 0.64, 0, w, h - 0.21, d, 0.19, paint);
-    rounded(
+    rounded(0, 0.46, 0, w, 0.43, d, 0.135, paint);
+    rounded(0, 0.68, -d / 4 - 0.47, w, h - 0.31, d / 2 - 0.94, 0.105, paint);
+    rounded(0, 0.68, d / 4 + 0.55, w, h - 0.31, d / 2 - 1.1, 0.095, paint);
+    for (const side of [-1, 1]) {
+      box(side * (w / 2 - 0.046), 0.78, 0, 0.092, h - 0.51, 2.24, paint);
+      box(side * (w / 2 - 0.103), 0.771, 0, 0.046, h - 0.51, 2.21, dark);
+      box(side * 0.405, 0.721, 0, 0.605, 0.12, 0.78, 0x26292d);
+    }
+    box(0, 0.757, 0, 0.18, 0.2, 1.4, dark);
+    const windows = rounded(
       0,
       h + 0.19,
       0.16,
@@ -150,6 +164,55 @@ export function build(index: number) {
       0.31,
       glass,
     );
+    Object.assign(windows.material, {
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    });
+    const eye = suv ? 1.52 : 1.255;
+    box(0, eye + 0.088, 0.2, w - 0.41, 0.033, suv ? 2.79 : 1.77, dark);
+    box(0, eye - 0.367, -0.85, 1.78, 0.26, 0.38, dark);
+    box(0, eye - 0.266, -0.65, 1.68, 0.025, 0.025, chrome);
+    box(0, eye - 0.35, -0.636, 0.41, 0.168, 0.04, glass);
+    for (let i = 0; i < 6; i++)
+      box(
+        -0.13 + i * 0.05,
+        eye - 0.34,
+        -0.609,
+        0.031,
+        0.019,
+        0.02,
+        i === 2 ? 0xf3ae45 : chrome,
+      );
+    for (const s of [-1, 1]) {
+      box(s * 0.405, eye - 0.36, 0.41, 0.57, 0.64, 0.145, 0x343139, -0.16);
+      box(s * 0.405, eye + 0.026, 0.45, 0.345, 0.2, 0.119, dark);
+      box(s * 0.87, eye - 0.01, -0.99, 0.079, 0.76, 0.105, paint, -0.48);
+      box(
+        s * 0.84,
+        eye - 0.01,
+        suv ? 1.54 : 1.28,
+        0.115,
+        0.81,
+        0.16,
+        paint,
+        0.3,
+      );
+      box(s * 0.462, 0.56, d / 2 + 0.02, 0.32, 0.13, 0.046, 0x131924);
+      for (let j = 0; j < 3; j++)
+        lights.box(
+          s * (0.5 + j * 0.126),
+          0.772,
+          d / 2 + 0.024,
+          0.076,
+          0.133,
+          0.039,
+          0xff3129,
+        );
+    }
+    for (let j = -5; j <= 5; j++)
+      box(j * 0.092, 0.575, -d / 2 - 0.03, 0.022, 0.182, 0.026, chrome);
+
     rounded(
       0,
       h + (suv ? 0.617 : 0.506),
@@ -177,6 +240,7 @@ export function build(index: number) {
     if (!suv) box(0, 1.16, 1.89, 1.76, 0.07, 0.237, paint);
   }
   finish().castShadow = true;
+  lights.finish();
   const indicators = [-1, 1].map((side) => {
     const blink = parts(body, true);
     const x = side * (bus ? 1.12 : bike ? 0.205 : models[index].w * 0.43);
@@ -230,6 +294,7 @@ export function motorPool(scene: T.Scene) {
     () => [],
   );
   const v = motion();
+  let cabin: ReturnType<typeof cockpit> | undefined;
   let active: number | undefined;
   let parking: Block[] = [];
   let anchorX = Infinity,
@@ -448,6 +513,15 @@ export function motorPool(scene: T.Scene) {
   }
   return {
     v,
+    driverView(camera: T.PerspectiveCamera, index?: number) {
+      cabin?.root.removeFromParent();
+      if (index === undefined) return;
+      const current = cars[index][0];
+      if (!current) return;
+      if (current.rider) current.rider.visible = false;
+      cabin ??= cockpit();
+      cabin.update(current.body, index, v, camera);
+    },
     get buses() {
       return buses;
     },
@@ -469,6 +543,7 @@ export function motorPool(scene: T.Scene) {
       }
     },
     dispose() {
+      cabin?.dispose();
       for (const { root } of [...cars.flat(), ...busModels.flat(), lights]) {
         root.removeFromParent();
         root.traverse((m) => {

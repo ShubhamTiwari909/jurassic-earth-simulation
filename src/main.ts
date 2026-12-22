@@ -59,7 +59,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     crouchButton = host.querySelector<HTMLButtonElement>("#crouch")!;
   let third = params.get("view") === "third",
     crouch = false;
+  let seated = false;
   function switchView() {
+    if (p.vehicle !== undefined) {
+      seated = !seated;
+      return;
+    }
     third = !third;
   }
   function duck() {
@@ -272,7 +277,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       !p.deck &&
       !p.express &&
       p.rail === undefined;
-    viewButton.hidden = crouchButton.hidden = !touch || !walking;
+    viewButton.hidden =
+      !touch || (!walking && !(playing && p.vehicle !== undefined));
+    crouchButton.hidden = !touch || !walking;
+    env.motors?.driverView(camera, seated ? p.vehicle : undefined);
     if (walking && crouch) camera.position.y -= 0.44;
     avatar.update(
       env.scene,
@@ -847,6 +855,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       lost,
       rendered,
       third,
+      seated,
       crouch,
       rigged: env.scene.userData.rigged,
       avatarVisible: avatar.body.visible,
