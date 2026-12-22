@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { forecast, sheltered } from "./weather";
-it.each(["city", "earth"] as const)(
+it.each(["city", "earth", "zombie"] as const)(
   "restores storms and delays thunder in %s",
   (id) => {
     const sample = (t: number) => forecast(id, t, 0, 0);

@@ -1,3 +1,5 @@
+import { rainfall } from "./sky";
+import { forecast } from "./weather";
 import { journal } from "./journal";
 import { build } from "./vehicles";
 import { survivalAudio } from "./survival-audio";
@@ -34,7 +36,11 @@ export function mountZombie(host: HTMLDivElement) {
   host.appendChild(canvas);
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(68, 1, 0.028, 220);
-  scene.add(camera);
+  const rainTime = { value: 0 },
+    light = { value: 0 },
+    shower = rainfall(false, rainTime, light);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  scene.add(camera, shower);
   ruins(scene, game.walls);
   const sun = scene.children.find(
     (o) => o instanceof T.DirectionalLight,
@@ -302,12 +308,25 @@ export function mountZombie(host: HTMLDivElement) {
   }
   function draw() {
     const { flash, hit, hurt } = game.effects();
-    const sky = daylight(p.elapsed);
+    const sky = daylight(p.elapsed),
+      weather = forecast("zombie", p.elapsed, p.x, p.z);
+    rainTime.value = p.elapsed;
+    light.value = sky.light;
+    shower.visible = weather.rain > 0.001;
+    shower.material.uniforms.rain.value = weather.rain;
+    shower.material.uniforms.gustPower.value = weather.gust;
+    const lightning = reduced.matches ? 0 : weather.flash;
+    if (!paused && sound) audio?.storm(p.elapsed, weather.thunder, weather.pan);
+    status.dataset.weather = weather.label;
     const color = scene.background as T.Color;
     color.setHex(sky.blood ? 0x7d1018 : 0x101932).lerp(skyColor, sky.light);
-    (scene.fog as T.FogExp2).color.copy(color);
+    color.multiplyScalar(1 - 0.32 * weather.storm).addScalar(lightning * 0.45);
+    const fog = scene.fog as T.FogExp2;
+    fog.color.copy(color);
+    fog.density = 0.012 + weather.mist * 0.003 + weather.rain * 0.005;
     sun.color.setHex(sky.blood ? 0xff3830 : sky.night ? 0x91aeff : 0xffcf8b);
-    sun.intensity = 0.6 + 2 * sky.light;
+    sun.intensity =
+      0.6 + 2 * sky.light * (1 - 0.6 * weather.storm) + lightning * 2;
     moon.visible = sky.night;
     moon.material.color.setHex(sky.blood ? 0xff3522 : 0xffedbd);
     moon.position.set(p.x + 12, 42, p.z - 125);
@@ -661,6 +680,8 @@ export function mountZombie(host: HTMLDivElement) {
     scene.traverse((o) => {
       if (o instanceof T.Mesh) dispose(o);
     });
+    shower.geometry.dispose();
+    shower.material.dispose();
     renderer.dispose();
     canvas.remove();
   };

@@ -306,9 +306,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       y,
       phase,
       speed,
-      third && started,
+      (third || !!p.mount) && started,
       crouch,
       env.physics?.airborne ?? vy !== 0,
+      env.wild?.seat,
     );
     renderer.toneMappingExposure = low ? 1 : 0.94 + 0.1 * env.rain;
     renderer.render(env.scene, camera);
