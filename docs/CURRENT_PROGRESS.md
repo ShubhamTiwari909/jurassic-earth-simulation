@@ -415,3 +415,15 @@ Tests 36 passed (36). TypeScript, Next production build and standalone bundle pa
 Added brick and limestone piers, glazing silhouettes, striped shades, library lamps, lift lobby slats and Skyline Tower bracing. Inspected Sol Café and the reading room. Existing cell streaming and collision layouts retained.
 
 Tests 44 passed (44). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
+
+### Ground vehicle axles and improve cockpit detail and braking cues
+
+Added distance-limited cabin trim, mirrors, wheel rims and brake lamps for city traffic and driving. Matched wheel travel to tire radius. Checked GT cockpit and chase cameras and corrected short desktop HUD overlap. Production browser driving and bike swap passed. Door poses and cosmetic crash damage remain follow-ups.
+
+Tests 69 passed (69). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
+
+### Prioritize nearby threats and animate pedestrian strides and zombie reactions
+
+Updated gait and pedestrian proportions, throttled distant poses and reserved detailed rigs for the nearest enemies in each group. Added attack and damage reactions independent of simulation state. Tested priority with 1,200 targets. Four browser tests passed for shooting, rockets, wreck exit and the explorer camera. Static export and localhost standalone city smoke passed. No ragdolls or new motion capture.
+
+Tests 275 passed (275). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
