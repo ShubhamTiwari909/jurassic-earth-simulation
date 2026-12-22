@@ -44,11 +44,13 @@ export function cockpit() {
       v: ReturnType<typeof motion>,
       cam: T.PerspectiveCamera,
     ) {
-      const bike = index >= 2;
+      const bike = index === 2 || index === 3,
+        bus = index === 4;
+      root.position.z = bus ? -4.08 : 0;
       body.add(root);
-      const eye = bike ? 1.58 : index ? 1.52 : 1.255;
-      const x = bike ? 0 : -0.4;
-      cam.position.set(x, eye, bike ? 0.19 : 0.15);
+      const eye = bus ? 2.15 : bike ? 1.58 : index ? 1.52 : 1.255;
+      const x = bus ? -0.61 : bike ? 0 : -0.4;
+      cam.position.set(x, eye, bus ? -3.93 : bike ? 0.19 : 0.15);
       body.localToWorld(cam.position);
       body.getWorldQuaternion(cam.quaternion);
       cam.rotateX(bike ? -0.31 : -0.19);

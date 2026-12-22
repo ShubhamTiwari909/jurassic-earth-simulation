@@ -41,6 +41,7 @@ export const worlds = {
       Conservatory: [0, 0],
       "Garden passage": [0, -25],
       "Transit exchange": [0, -89],
+      "East bus crossing": [502.25, 15],
       "Skyline Tower": [133, 118],
       ...destinations,
       ...garages,
@@ -81,6 +82,7 @@ export type Pose = ReturnType<typeof initial> & {
   items?: Items;
   vehicle?: number;
   vehicleBay?: number;
+  trafficVehicle?: true;
   express?: Express;
   delays?: number[];
   meal?: import("./wildlife").Meal;
@@ -131,6 +133,10 @@ export function restore(id: Id, data: string | null): Pose {
       p.time < 1e9 &&
       (p.rail === undefined || (id === "city" && validRail(p))) &&
       (p.express === undefined || (id === "city" && validExpress(p))) &&
+      (p.trafficVehicle === undefined ||
+        (p.trafficVehicle === true &&
+          p.vehicle !== undefined &&
+          p.vehicleBay === undefined)) &&
       (p.vehicleBay === undefined ||
         (Number.isInteger(p.vehicleBay) &&
           p.vehicle !== undefined &&

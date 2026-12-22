@@ -288,3 +288,8 @@ Three optional checkpoint routes include a vehicle-only taxi run. Two deeds prov
 
 ### Milestone 12 — Animate Jurassic riders and bring storms to Dead Streets
 Mounted explorers follow animated trunks and bank in flight. Dead Streets shares rain, fog, reduced-motion lightning, delayed thunder and wet tyre response. Type checks, both builds, 181 unit tests and 3 Chromium checks passed including mounted travel and a seeded storm. Rider poses are procedural and may clip on wide backs.
+
+### City traffic takeover
+Use E or tap Drive near an NPC car, motorcycle or city bus. The vehicle keeps its heading and speed. Stop before leaving it. Parked transfers remain in the active city session. Refresh restores the currently occupied vehicle at rest. Bus driving uses a 6.1 m wheelbase, a taller clearance envelope and a separate cab viewpoint. East bus crossing is a convenient place to try it. Traffic arrival times vary.
+
+TypeScript, production and offline builds, 189 unit tests and four production Chromium driving tests passed. A separate 700 × 410 Chromium run verified the map shortcut, speedometer placement and cab view. No physical phone test.
