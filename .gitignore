@@ -6,6 +6,7 @@ test-results
 next-env.d.ts
 *.tsbuildinfo
 
+out/
 .open-next/
 .wrangler/
 .dev.vars*

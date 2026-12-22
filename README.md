@@ -20,7 +20,7 @@ Use the address Next.js prints (port 3000 by default). In Cloud, request a priva
 
 ## Deploy to Cloudflare
 
-Connect the repository under **Settings → Builds** of the `jurassic-earth-simulation` Worker, with production branch `main`, build command `npm run build:cloudflare` and deploy command `npm run deploy:cloudflare`. Each push to `main` then goes live. Run `npm run preview:cloudflare` to try the same build locally.
+Connect the repository under **Settings → Builds** of the `jurassic-earth-simulation` Worker, with production branch `main` and the default deploy command `npx wrangler deploy`. Each push to `main` then goes live. No build command is needed. Run `npm run preview:cloudflare` to try the same build locally.
 
 ## Visit
 
