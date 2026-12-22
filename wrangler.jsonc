@@ -2,10 +2,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   // Must match the Worker's name in the Cloudflare dashboard.
   "name": "jurassic-earth-simulation",
-  "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
-  // Variables set in the dashboard survive a deployment.
-  "keep_vars": true,
+  // Every page is prerendered, so Cloudflare serves files and runs no code.
+  // Wrangler runs this build itself, whatever commands the dashboard uses.
+  "build": { "command": "npm run build:cloudflare" },
+  "assets": { "directory": "out", "not_found_handling": "404-page" },
 }

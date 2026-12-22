@@ -11,9 +11,9 @@
     "preview": "next start",
     "offline": "node scripts/offline.mjs",
     "start": "next start",
-    "build:cloudflare": "opennextjs-cloudflare build",
-    "deploy:cloudflare": "opennextjs-cloudflare deploy",
-    "preview:cloudflare": "npm run build:cloudflare && opennextjs-cloudflare preview"
+    "build:cloudflare": "STATIC_EXPORT=1 next build",
+    "deploy:cloudflare": "wrangler deploy",
+    "preview:cloudflare": "wrangler dev"
   },
   "dependencies": {
     "cannon-es": "0.20.0",
@@ -24,7 +24,6 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
-    "@opennextjs/cloudflare": "1.21.2",
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
