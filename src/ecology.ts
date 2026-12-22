@@ -1,3 +1,4 @@
+import { sculpt, stride } from "./anatomy";
 import { alarm, activity, escapeRoute } from "./eruption";
 import { caldera } from "./geo";
 import {
@@ -133,14 +134,53 @@ export function runner(scene: T.Object3D, hunter = false) {
   const trunk = new T.Group();
   trunk.position.y = 1.22;
   root.add(trunk);
-  oval(trunk, hide, 0, 0, 0, 0.43, 0.49, 1.02);
+  const torso = sculpt(trunk, hide, [
+    [-1, 0.12, 0, 0],
+    [-0.72, 0.04, 0.33, 0.36],
+    [-0.37, 0, 0.43, 0.49],
+    [0.08, 0.02, 0.46, 0.47],
+    [0.57, 0.08, 0.355, 0.355],
+    [1, 0.1, 0.12, 0.15],
+    [1.18, 0.1, 0, 0],
+  ]);
+  const gait = stride();
   oval(trunk, belly, 0, -0.19, -0.12, 0.38, 0.33, 0.83);
   const neck = new T.Group();
   trunk.add(neck);
   neck.position.set(0, 0.1, -0.57);
   oval(neck, hide, 0, 0.32, -0.28, 0.22, 0.6, 0.27, -0.78);
-  oval(neck, hide, 0, 0.7, -0.78, 0.25, 0.22, hunter ? 0.54 : 0.34);
-  oval(neck, belly, 0, 0.6, -0.83, 0.22, 0.12, hunter ? 0.52 : 0.32);
+  const muzzle = hunter ? -1.34 : -1.14;
+  const skull = sculpt(neck, hide, [
+    [muzzle, 0.668, 0, 0],
+    [muzzle + 0.065, 0.7, 0.125, 0.082],
+    [-0.95, 0.724, 0.181, 0.126],
+    [-0.72, 0.736, 0.246, 0.187],
+    [-0.48, 0.686, 0.19, 0.174],
+    [-0.32, 0.58, 0, 0],
+  ]);
+  const jaw = new T.Group();
+  jaw.position.set(0, 0.62, -0.57);
+  neck.add(jaw);
+  oval(
+    jaw,
+    dark,
+    0,
+    0,
+    hunter ? -0.37 : -0.26,
+    0.181,
+    0.039,
+    hunter ? 0.366 : 0.272,
+  );
+  oval(
+    jaw,
+    belly,
+    0,
+    -0.055,
+    hunter ? -0.37 : -0.26,
+    0.172,
+    0.078,
+    hunter ? 0.35 : 0.26,
+  );
   for (let j = 0; j < 6; j++)
     oval(
       trunk,
@@ -168,7 +208,22 @@ export function runner(scene: T.Object3D, hunter = false) {
       -0.1,
     );
   const legs = [-1, 1].map((s) => {
-    oval(neck, dark, s * 0.225, 0.75, -0.74, 0.04, 0.045, 0.05);
+    oval(neck, 0x542d21, s * 0.206, 0.815, -0.722, 0.056, 0.057, 0.146, -0.22);
+    oval(neck, 0xf8b335, s * 0.235, 0.761, -0.757, 0.034, 0.048, 0.052);
+    oval(neck, dark, s * 0.262, 0.762, -0.765, 0.016, 0.035, 0.021);
+    oval(neck, dark, s * 0.132, 0.728, muzzle + 0.119, 0.018, 0.022, 0.039);
+    if (hunter)
+      for (let i = 0; i < 5; i++)
+        oval(
+          neck,
+          0xf3dfbb,
+          s * (0.119 + i * 0.012),
+          0.611,
+          -1.19 + i * 0.087,
+          0.016,
+          0.047,
+          0.019,
+        );
     oval(trunk, hide, s * 0.31, -0.27, -0.65, 0.09, 0.31, 0.1, 0.6);
     const thigh = new T.Group(),
       shin = new T.Group();
@@ -179,25 +234,51 @@ export function runner(scene: T.Object3D, hunter = false) {
     shin.position.set(0, -0.57, -0.19);
     oval(shin, belly, 0, -0.27, 0.09, 0.083, 0.37, 0.1, -0.3);
     oval(shin, dark, 0, -0.54, 0, 0.13, 0.085, 0.29);
+    for (let toe = -1; toe <= 1; toe++)
+      oval(
+        shin,
+        0x392d21,
+        toe * 0.085,
+        -0.556,
+        -0.22 + 0.055 * Math.abs(toe),
+        0.042,
+        0.036,
+        0.177,
+        0.08,
+      );
     return { s, thigh, shin };
   });
   root.scale.setScalar(hunter ? 1.24 : 0.78);
   const skin = skinMaterial(),
     fused = fuse(root, skin);
+  torso();
+  skull();
   return {
     root,
     trunk,
     skin,
-    animate(t: number, running: boolean, grazing: boolean) {
-      const phase = t * (running ? 10 : 4);
-      trunk.position.y = 1.22 + 0.045 * Math.sin(phase * 2);
+    animate(
+      t: number,
+      running: boolean,
+      grazing: boolean,
+      distance?: number,
+      bite = 0,
+    ) {
+      const { phase, amount } = gait(t, running, 10, distance);
+      trunk.position.y =
+        1.22 + amount * 0.045 * Math.sin(phase * 2) + 0.013 * Math.sin(t * 2);
+      jaw.rotation.x =
+        -0.38 * bite - (grazing ? 0.16 + 0.13 * Math.sin(t * 8) : 0.022);
+      neck.rotation.y = 0.095 * Math.sin(t * 1.6) * (1 - amount);
+      trunk.rotation.z = 0.04 * amount * Math.cos(phase);
       neck.rotation.x = grazing
         ? -1.35 + 0.1 * Math.sin(t * 3)
-        : 0.05 * Math.sin(phase);
-      tail.rotation.y = 0.19 * Math.cos(phase);
+        : 0.05 * Math.sin(phase) - 0.29 * bite;
+      tail.rotation.y =
+        0.16 * amount * Math.cos(phase) + 0.084 * Math.sin(t * 1.72);
       for (const { s, thigh, shin } of legs) {
-        thigh.rotation.x = s * Math.sin(phase) * (running ? 0.68 : 0.24);
-        shin.rotation.x = -Math.max(0, s * Math.cos(phase)) * 0.55;
+        thigh.rotation.x = s * Math.sin(phase) * amount * 0.62;
+        shin.rotation.x = -Math.max(0, s * Math.cos(phase)) * 0.57 * amount;
       }
     },
     dispose() {
@@ -333,8 +414,8 @@ export function ecology(scene: T.Scene) {
         "YXZ",
       );
       if (flight) sky.mesh.localToWorld(seat.set(0, 0.115, 0));
-      const moving =
-        previous.distanceToSquared(new T.Vector2(p.x, p.z)) > 0.00001;
+      const distance = previous.distanceTo(new T.Vector2(p.x, p.z));
+      const moving = distance > 0.003 && distance < 5;
       previous.set(p.x, p.z);
       homes.forEach(({ kind }, i) => {
         const a = resident(p, i),
@@ -367,14 +448,18 @@ export function ecology(scene: T.Scene) {
           : mounted
             ? p.yaw
             : Math.atan2(a.x - p.x, a.z - p.z) + (a.trust === 3 ? 0 : 0.8);
+        const opponent = spar.foe === i;
+        const pulse = (at: number) =>
+          Math.sin(Math.min(1, (p.time - at) / 0.38) * Math.PI);
         rig.animate(
           p.time,
           mounted ? moving : fleeing || (d > 3.2 && !a.stay && a.trust === 3),
           !mounted && !fleeing && p.time - a.fed < 3,
+          mounted ? distance : undefined,
+          spar.active && (mounted || opponent)
+            ? pulse(mounted ? spar.strike : spar.hit)
+            : 0,
         );
-        const opponent = spar.foe === i;
-        const pulse = (at: number) =>
-          Math.sin(Math.min(1, (p.time - at) / 0.38) * Math.PI);
         rig.trunk.rotation.x = 0;
         if (spar.active && (mounted || opponent)) {
           if (opponent) o.rotation.y = Math.atan2(a.x - p.x, a.z - p.z);

@@ -399,3 +399,9 @@ Tests 12 passed (12). TypeScript, Next production build and standalone bundle pa
 Layer snow and wind across instanced plants, align flowing water with the channel and skip sky-only reflections. Verified Ice Age valley on Low and River bend on High. Water uses shader motion and the original traversal surface.
 
 Tests 19 passed (19). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
+
+### Sculpt dinosaur profiles and animate feeding, bites and mounted strides
+
+Original ring meshes and fused articulated parts add head, foot and torso detail. Gait follows mount travel and wing tips fold in landing. Touch sparring passed in production Chromium. Rigs remain procedural with no external animation clips or terrain IK.
+
+Tests 36 passed (36). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
