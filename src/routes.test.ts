@@ -261,3 +261,13 @@ it("streams the ten-kilometre expressway without retaining the whole map", async
     env.dispose();
   }
 }, 30000);
+
+it("walks from River bend through Ember Peak to the summit and back", () => {
+  const places = worlds.earth.places;
+  walk("earth", places["River bend"], [
+    places["Ember Peak"],
+    places["Ember summit"],
+    places["Ember Peak"],
+    places["River bend"],
+  ]);
+}, 120000);

@@ -1,3 +1,4 @@
+import { validCab } from "./rail-clock";
 import { destinations } from "./downtown";
 import { type Air, validAir } from "./soaring";
 import { type Bond, validBond, homes } from "./bond";
@@ -11,15 +12,16 @@ import { venues, type Venue } from "./venues";
 import { validItems, type Items } from "./storey";
 import { clearOfHerd, herd } from "./wildlife";
 import { validDeck, type Deck } from "./journey";
-import { clearings, height, river } from "./geo";
+import { caldera, earthBounds, clearings, height, river } from "./geo";
 import type { Id, Block } from "./types";
 export const worlds = {
   earth: {
     name: "Jurassic Earth",
-    extent: { x: 1500, z: 1500 },
+    extent: earthBounds,
     exit: "city",
     places: {
-      "Ember Peak": [-750, -380],
+      "Ember Peak": [caldera.x + caldera.lookout, caldera.z],
+      "Ember summit": [caldera.x + caldera.lip, caldera.z],
       "River bend": [0, 0],
       "Fern passage": [0, -25],
       "Conifer uplands": [-950, -850],
@@ -69,6 +71,8 @@ export function cell(id: Id, x: number, axis: "x" | "z" = "x") {
 }
 export const initial = () => ({ x: 0, z: 0, yaw: 0, pitch: 0, time: 0 });
 export type Pose = ReturnType<typeof initial> & {
+  cab?: { speed: number; hold: number };
+  offsets?: number[];
   air?: Air;
   perch?: { x: number; z: number };
   depth?: number;
@@ -108,9 +112,10 @@ export function restore(id: Id, data: string | null): Pose {
       (p.perch === undefined ||
         (id === "earth" &&
           p.perch &&
-          [p.perch.x, p.perch.z].every(
-            (v) => Number.isFinite(v) && Math.abs(v) < 1510,
-          ))) &&
+          Math.abs(p.perch.x) < earthBounds.x + 10 &&
+          Math.abs(p.perch.z) < earthBounds.z + 10 &&
+          Number.isFinite(p.perch.x) &&
+          Number.isFinite(p.perch.z))) &&
       (p.air === undefined || (p.mount === "sky" && validAir(p.air))) &&
       (p.depth === undefined ||
         (id === "earth" &&
@@ -144,6 +149,8 @@ export function restore(id: Id, data: string | null): Pose {
       Math.abs(p.pitch) <= 1.5 &&
       p.time >= 0 &&
       p.time < 1e9 &&
+      ((p.cab === undefined && p.offsets === undefined) ||
+        (id === "city" && validCab(p))) &&
       (p.rail === undefined || (id === "city" && validRail(p))) &&
       (p.express === undefined || (id === "city" && validExpress(p))) &&
       (p.trafficVehicle === undefined ||
@@ -195,7 +202,9 @@ export function restore(id: Id, data: string | null): Pose {
           validLift(p))) &&
       (p.items === undefined || (id === "city" && validItems(p.items))) &&
       (p.depth !== undefined ||
-        (p.mount === "sky" && Math.max(Math.abs(p.x), Math.abs(p.z)) <= 1499) ||
+        (p.mount === "sky" &&
+          Math.abs(p.x) <= earthBounds.x - 1 &&
+          Math.abs(p.z) <= earthBounds.z - 1) ||
         safe(id, p.x, p.z, [])) &&
       (p.deck === undefined || (id === "city" && validDeck(p))) &&
       Math.hypot(p.x, p.z + 32) > 3

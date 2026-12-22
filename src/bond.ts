@@ -1,5 +1,5 @@
 import { alarm } from "./eruption";
-import { caldera, ventDistance, river } from "./geo";
+import { earthBounds, caldera, ventDistance, river } from "./geo";
 import type { Pose } from "./navigation";
 export type Bond = {
   x: number;
@@ -17,7 +17,10 @@ export function validBond(b: Bond, t: number) {
     Number.isFinite(b.fed) &&
     b.fed <= t &&
     typeof b.stay === "boolean" &&
-    [b.x, b.z].every((v) => Number.isFinite(v) && Math.abs(v) < 1510)
+    Number.isFinite(b.x) &&
+    Number.isFinite(b.z) &&
+    Math.abs(b.x) < earthBounds.x + 10 &&
+    Math.abs(b.z) < earthBounds.z + 10
   );
 }
 
@@ -119,7 +122,7 @@ export function follow(p: Pose, dt: number) {
     }
     if (alarm(b.x, b.z, p.time)) {
       const r = ventDistance(b.x, b.z);
-      if (r < 196) {
+      if (r < 1960) {
         b.x += dt * 8 * (r ? (b.x - caldera.x) / r : 1);
         b.z += dt * 8 * (r ? (b.z - caldera.z) / r : 0);
       }

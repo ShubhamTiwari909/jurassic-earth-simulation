@@ -17,7 +17,7 @@ export function lava(
       s.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
- vent=(modelMatrix*vec4(position,1.)).xz-vec2(${caldera.x}.0,${caldera.z}.0);`,
+ vent=((modelMatrix*vec4(position,1.)).xz-vec2(${caldera.x}.0,${caldera.z}.0))/${caldera.scale}.0;`,
       );
     s.fragmentShader =
       "varying vec2 vent;uniform float lavaTime,surge;\n" +
@@ -35,7 +35,8 @@ export function lava(
  float core=(1.-smoothstep(.45+1.4*surge,2.4+1.4*surge,edge))*stream;
  float melt=max(core,1.-smoothstep(10.,14.,radius));
  float heat=exp(-edge*.24)*stream;
- totalEmissiveRadiance+=heat*(1.+surge)*vec3(.55,.028,.002)+melt*vec3(3.8,.18+.79*pulse,.016+.07*pulse);
+ float dry=max(1.-smoothstep(.75,1.2,abs(radius-14.)),step(14.,vent.x)*(1.-smoothstep(.7,1.2,abs(vent.y))));
+ totalEmissiveRadiance+=(1.-dry)*(heat*(1.+surge)*vec3(.55,.028,.002)+melt*vec3(3.8,.18+.79*pulse,.016+.07*pulse));
  }`,
       );
   };
@@ -44,7 +45,8 @@ export function lava(
 
 export function eruption(scene: T.Scene) {
   const plume = new T.Group();
-  plume.position.set(caldera.x, caldera.rim - 8, caldera.z);
+  plume.position.set(caldera.x, caldera.rim - 62, caldera.z);
+  plume.scale.setScalar(caldera.scale);
   scene.add(plume);
   const ashCount = 46,
     count = 150;
@@ -86,6 +88,7 @@ export function eruption(scene: T.Scene) {
   cloud.onBeforeRender = (renderer, scene, camera) => {
     scale.value =
       0.5 *
+      caldera.scale *
       renderer.getDrawingBufferSize(viewport).y *
       camera.projectionMatrix.elements[5];
   };
@@ -93,9 +96,9 @@ export function eruption(scene: T.Scene) {
   return {
     update(t: number, x: number, z: number) {
       const distance = Math.hypot(x - caldera.x, z - caldera.z);
-      plume.visible = distance < 420;
+      plume.visible = distance < 3000;
       if (!plume.visible) return;
-      const fade = ramp(420, 260, distance);
+      const fade = ramp(3000, 2090, distance);
 
       for (let i = 0; i < count; i++) {
         const angle = hash(i, 1) * Math.PI * 2;

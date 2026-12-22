@@ -65,6 +65,10 @@ Dead Streets starts with 240 zombies and adds 60 each wave up to 600, plus the t
 
 In Future Civilization, choose **Transit exchange** or **North Terminal** from the menu. Press **E** or tap the action button to take the lift. Stay near the platform center to wait or fast-forward to boarding. Board when the doors open. Look around during the ride, then exit when the doors open at the next stop. You can also skip the trip after departure. Fast-forward and skip advance the city clock. Walk toward either end of the platform to take the street lift. Refreshing remembers your platform or carriage.
 
+### Drive a train
+
+Choose **West rail** for Crosstown, **North rail** for Meridian or **Transit exchange** for the central loop. Board with **E** or the action button. Once aboard, press **R** or tap **Drive train**. Hold **W** or push the stick forward for power. **S** slows the train and **Space** or **Brake** applies stronger braking. **V** or **View** switches between the front and chase cameras. The display shows speed and distance to the next station. Trains follow the tracks and brake automatically for each stop. Allow three seconds at a station before departing. **E** exits at a station. **R** restores passenger mode at any time.
+
 ## Saved visits
 
 Your browser saves the active world, coordinates, viewing direction and clock automatically every 1.5 seconds while playing and on travel, pause, backgrounding or exit. Refresh resumes an active walk. Click the scene to capture the mouse again. A paused visit stays paused. Reopening the site offers Resume. Each world keeps its own save. The arch has a small safety zone where saves move to the path outside the trigger.
@@ -186,3 +190,5 @@ Look beside the Conservatory pools or outside Orchard Grocer for people chatting
 **Skywatching** • Open the map with M or ☰. In Jurassic Earth, choose **Ember Peak** for the active crater or **River bend** to see the Milky Way after dark. In Future Civilization, **Planet avenue** faces a ringed giant, an icy blue planet and a red planet. Visibility changes with clouds. Nights are brighter in both worlds and Dead Streets.
 
 **Ember Peak eruptions** • Turn Sound on and visit Ember Peak from the Jurassic map. The lookout is safe. Listen for tremors and watch the herd scatter. Eruptions last 8–14 seconds and push lava farther downhill. The bright channels can burn you even between eruptions. Leave the lava for four seconds to start healing. If health reaches zero, you return to the lookout with your dinosaur bonds intact.
+
+**Walk to Ember summit** • From River bend, follow the tan trail due west for 2.20 km to Ember Peak lookout, then another 1.56 km up to the crater. The trail circles the rim. Return east along the same path. Both stops are on the map. The peak reaches 1,260 m and the volcanic terrain spans 4.7 km, west of the original valley.

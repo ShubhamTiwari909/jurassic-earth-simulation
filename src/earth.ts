@@ -2,7 +2,14 @@ import { homes } from "./bond";
 import * as T from "three";
 import type { Block, World } from "./types";
 import { eruption } from "./volcano";
-import { ventDistance, height, river, noise, clearings } from "./geo";
+import {
+  trailDistance,
+  ventDistance,
+  height,
+  river,
+  noise,
+  clearings,
+} from "./geo";
 
 function random(seed: number) {
   return () => {
@@ -561,8 +568,9 @@ export function create(_scene: T.Scene): World {
       }
       function clear(x: number, z: number) {
         return (
-          ventDistance(x, z) < 144 ||
-          Math.hypot(x + 750, z + 380) < 29 ||
+          ventDistance(x, z) < 1490 ||
+          trailDistance(x, z) < 10 ||
+          Math.hypot(x + 2200, z) < 30 ||
           (Math.abs(x) < 4 && z > -45 && z < 10) ||
           (x > -40 && x < 10 && z > -55 && z < -10) ||
           Object.values(clearings).some(
@@ -614,7 +622,8 @@ export function create(_scene: T.Scene): World {
             () => {
               const { x, y, z } = sample();
               if (
-                ventDistance(x, z) < 140 ||
+                ventDistance(x, z) < 1400 ||
+                trailDistance(x, z) < 3 ||
                 y < -0.21 ||
                 (rush && y > 0.69) ||
                 (!rush && y < 0.17)

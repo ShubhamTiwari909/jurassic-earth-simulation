@@ -265,7 +265,8 @@ export function ecology(scene: T.Scene) {
     update(t: number, x: number, z: number) {
       const dt = Math.max(0, Math.min(t - last, 0.15));
       last = t;
-      const nearby = Math.hypot(x - caldera.x, z - caldera.z - 168) < 115;
+      const nearby =
+        Math.hypot(x - caldera.x - caldera.lookout, z - caldera.z) < 115;
       if (nearby && !ridge.length)
         for (let i = 0; i < 6; i++)
           ridge.push(i % 3 ? runner(scene) : grazer(scene, false));

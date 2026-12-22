@@ -32,10 +32,15 @@ export function activity(t: number, seed = (browserSeed ??= loadSeed())) {
 
 // Match the ground shader's molten core, excluding the reflected orange glow.
 export function molten(x: number, z: number, surge: number) {
-  const r = ventDistance(x, z);
+  const r = ventDistance(x, z) / caldera.scale;
   if (r < 12) return true;
-  if (r > 148) return false;
-  const a = Math.atan2(x - caldera.x, z - caldera.z + 0.0001);
+  if (
+    r > 148 ||
+    Math.abs(r - 14) < 0.75 ||
+    (x > caldera.x && r > 14 && Math.abs(z) < 7)
+  )
+    return false;
+  const a = Math.atan2(x - caldera.x, z - caldera.z + 0.001);
   const phase =
     a * 5 + 0.43 * Math.sin(0.14 * r + a * 3) + 0.21 * Math.sin(r * 0.41);
   const edge = Math.abs(Math.sin(phase)) * r * 0.2;
@@ -44,7 +49,7 @@ export function molten(x: number, z: number, surge: number) {
 }
 export function alarm(x: number, z: number, t: number) {
   const range = ventDistance(x, z);
-  if (range > 235) return false;
+  if (range > caldera.radius) return false;
   const e = activity(t);
   return e.warning > 0 || e.power > 0 || e.surge > 0.2;
 }
@@ -76,13 +81,14 @@ export function escapeRoute(i: number, t: number, event = activity(t)) {
     event.age,
   );
   const progress = flee * (1 - back);
-  const x =
-    caldera.x +
-    side * (4 + Math.floor(i / 2) * 3.6 + progress * 15) +
-    0.7 * Math.sin(t * 0.54 + i);
   const z =
     caldera.z +
-    155 +
+    side * (4 + Math.floor(i / 2) * 3.6 + progress * 15) +
+    0.7 * Math.sin(t * 0.54 + i);
+  const x =
+    caldera.x +
+    caldera.lookout -
+    15 +
     (i % 3) * 1.7 +
     progress * 18 +
     0.6 * Math.cos(t * 0.4 + i);

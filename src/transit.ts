@@ -27,7 +27,7 @@ path.absarc(560, -140, 40, Math.PI / 2, 0, true);
 path.lineTo(600, -560);
 path.absarc(560, -560, 40, 0, -Math.PI / 2, true);
 path.lineTo(500, -600);
-const half = path.getLength();
+export const half = path.getLength();
 // One half circuit ends where the reflected path starts.
 export function track(d: number) {
   d = (d + 2 * half) % (2 * half);
@@ -104,6 +104,7 @@ export function pedestrians(
   z: number,
   range: number,
   deck?: number | "train",
+  stationTime = t,
 ) {
   const list: Pedestrian[] = residents(t, x, z, range);
   for (let i = 0; i < 18; i++) {
@@ -116,7 +117,7 @@ export function pedestrians(
         speed: i < 10 ? 1.27 : 1.35,
       });
   }
-  const { segment, local } = schedule(t);
+  const { segment, local } = schedule(stationTime);
   for (let i = 0; i < 12; i++) {
     const station = i % 2,
       sign = station ? -1 : 1,
@@ -128,7 +129,8 @@ export function pedestrians(
     // Three groups rotate between the train and the two stations. Once the
     // train departs, arrivals walk over to the queue for the next service.
     const group =
-      (Math.floor(t / period) + (station !== segment ? 2 : boarding ? 1 : 0)) %
+      (Math.floor(stationTime / period) +
+        (station !== segment ? 2 : boarding ? 1 : 0)) %
       3;
     const rejoin = boarding ? 0 : clamp((local - 12) / 3);
     const crossing = rejoin > 0 && rejoin < 1;
@@ -714,7 +716,7 @@ export function create(
     },
     update(t, x, z) {
       train.count = people.count = 0;
-      const { d, open } = schedule(t);
+      const { d, open } = schedule(t + (scene.userData.offsets?.[2] ?? 0));
       for (const offset of [-11, 0, 11]) {
         const p = track(d + offset),
           q = track(d + offset + 0.1);
@@ -810,7 +812,14 @@ export function create(
         }
       }
       const list: WalkerView[] = [...(physics?.guests ?? [])];
-      for (const target of pedestrians(t, x, z, 90, physics?.deck)) {
+      for (const target of pedestrians(
+        t,
+        x,
+        z,
+        90,
+        physics?.deck,
+        t + (scene.userData.offsets?.[2] ?? 0),
+      )) {
         const person = physics?.pose(target.id, t) ?? target;
         list.push({
           ...person,

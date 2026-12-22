@@ -1,3 +1,4 @@
+import { service } from "./rail-clock";
 import * as T from "three";
 import type { Pose } from "./navigation";
 import type { World, Block } from "./types";
@@ -55,7 +56,7 @@ export function validRail(p: Pose) {
     p.streetY !== undefined
   )
     return false;
-  const q = regionalTrain(p.rail, p.time);
+  const q = regionalTrain(p.rail, service(p, p.rail, p.time));
   return Math.hypot(q.x - p.x, q.z - p.z) < 0.01;
 }
 export function railAction(p: Pose) {
@@ -69,7 +70,7 @@ export function railAction(p: Pose) {
   if (p.rail !== undefined) {
     const line = p.rail,
       l = lines[line],
-      t = regionalTrain(line, p.time);
+      t = regionalTrain(line, service(p, line, p.time));
     const exit = t.local < 8,
       index = exit ? t.from : t.from + t.dir;
     return {
@@ -91,11 +92,11 @@ export function railAction(p: Pose) {
       run() {
         let time = p.time;
         for (let k = 0; k < 2 * l.count; k++) {
-          const t = regionalTrain(line, time);
+          const t = regionalTrain(line, service(p, line, time));
           if (t.from === index && t.local < 8) break;
           time += period - t.local + 1;
         }
-        const { x, z } = regionalTrain(line, time);
+        const { x, z } = regionalTrain(line, service(p, line, time));
         Object.assign(p, {
           rail: line,
           time,
@@ -129,7 +130,7 @@ export function regional(scene: T.Scene): World {
   return {
     update(t) {
       cars.forEach((car, i) => {
-        const q = regionalTrain(i, t);
+        const q = regionalTrain(i, t + (scene.userData.offsets?.[i] ?? 0));
         car.position.set(q.x, lines[i].y, q.z);
       });
     },

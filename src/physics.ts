@@ -284,9 +284,14 @@ export class CityPhysics {
     }
   }
   private sync(p: Pose) {
-    const goals = pedestrians(p.time, p.x, p.z, activeRange, p.deck).filter(
-      (g) => g.deck === p.deck,
-    );
+    const goals = pedestrians(
+      p.time,
+      p.x,
+      p.z,
+      activeRange,
+      p.deck,
+      p.time + (p.offsets?.[2] ?? 0),
+    ).filter((g) => g.deck === p.deck);
     for (const [id, a] of this.agents)
       if (!goals.some((g) => g.id === id)) {
         this.world.removeBody(a.body);

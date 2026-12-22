@@ -18,13 +18,13 @@ it("widens molten channels while keeping Ember Peak safe", () => {
   let spread = 0;
   for (let x = -30; x < 30; x += 0.1) {
     if (
-      molten(caldera.x + x, caldera.z + 119, 1) &&
-      !molten(caldera.x + x, caldera.z + 119, 0)
+      molten(caldera.x + x * 10, caldera.z + 1190, 1) &&
+      !molten(caldera.x + x * 10, caldera.z + 1190, 0)
     )
       spread++;
   }
   expect(spread).toBeGreaterThan(0);
-  expect(molten(caldera.x, caldera.z + 170, 1)).toBe(false);
+  expect(molten(caldera.x, caldera.z + 1700, 1)).toBe(false);
 });
 it("applies contact damage, saves injuries and recovers away from lava", () => {
   const p: Pose = { ...initial(), x: caldera.x, z: caldera.z, time: start + 6 };
@@ -36,7 +36,7 @@ it("applies contact damage, saves injuries and recovers away from lava", () => {
   expect(exposure(p, 104, 104, 0.2)).toBe(true);
   expect(p.health).toBeLessThan(95);
   expect(restore("earth", JSON.stringify({ version: 1, p }))).toEqual(p);
-  p.z += 170;
+  p.z += 1700;
   const health = p.health;
   exposure(p, 0, 0, 1);
   expect(p.health).toBe(health);

@@ -39,7 +39,24 @@ export const clearings = {
   "High fern downs": [-430, 310],
 } as const;
 
-export const caldera = { x: -750, z: -550, rim: 126 };
+export const earthBounds = { x: 6400, z: 2500 } as const;
+export const caldera = {
+  x: -3900,
+  z: 0,
+  rim: 1260,
+  scale: 10,
+  radius: 2350,
+  lookout: 1700,
+  lip: 140,
+} as const;
+// East ridge trail runs west from River bend and circles the crater.
+export function trailDistance(x: number, z: number) {
+  const r = ventDistance(x, z);
+  return Math.min(
+    Math.abs(r - caldera.lip),
+    x >= caldera.x + caldera.lip && x <= 0 ? Math.abs(z) : Infinity,
+  );
+}
 export function ventDistance(x: number, z: number) {
   return Math.hypot(x - caldera.x, z - caldera.z);
 }
@@ -73,23 +90,35 @@ export function height(id: Id, x: number, z: number) {
     ridge +
     (0.2 + valley) * noise(x / 9, z / 9) * ramp(16, 40, bank);
   const r = ventDistance(x, z);
-  if (r >= 235) return ground;
-  const a = Math.atan2(x - caldera.x, z - caldera.z);
+  if (r >= caldera.radius && !(x < 0 && x > caldera.x && Math.abs(z) < 100))
+    return ground;
+  const trail = trailDistance(x, z);
+  const shoulder = ramp(95, 5, trail) * ramp(16, 90, -x);
+  const foothills = mix(
+    ground,
+    14 + 66 * ramp(60, 600, -x) + 8 * Math.sin(x / 120),
+    shoulder,
+  );
+  if (r >= caldera.radius) return foothills;
+  // Broad rounded rim and bounded radial grade. Fade fluting out at the lip
+  // so it cannot trap the walker between steep ridges.
+  const angle = Math.atan2(x - caldera.x, z - caldera.z);
   const folds =
-    Math.sin(13 * a + 0.05 * r) * 3 +
-    Math.sin(23 * a) * 1.7 +
-    6 * (noise(x / 7, z / 7) - 0.5);
+    (Math.sin(13 * angle + 0.003 * r) * 19 +
+      Math.sin(23 * angle) * 9 +
+      12 * (noise(x / 95, z / 95) - 0.5)) *
+    ramp(190, 970, r) *
+    (1 - shoulder);
   const cone =
     caldera.rim -
-    22 * ramp(14, 6, r) -
-    Math.max(0, r - 14) * 0.66 +
-    folds * ramp(5, 28, r);
-  // A remnant of the outer rim gives a clear view over the southern lava field.
+    65 * ramp(130, 25, r) -
+    Math.max(0, r - caldera.lip) * 0.69 +
+    folds;
   const lookout =
-    35 * ramp(68, 12, Math.hypot(x - caldera.x, z - caldera.z - 170));
+    275 * ramp(490, 32, Math.hypot(x - caldera.x - caldera.lookout, z));
   return mix(
-    ground,
-    Math.max(26 + 5 * hills + lookout, cone),
-    ramp(235, 171, r),
+    foothills,
+    Math.max(75 + lookout, cone),
+    ramp(caldera.radius, 1950, r),
   );
 }
