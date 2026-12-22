@@ -1,3 +1,4 @@
+import { model } from "./assets";
 import * as T from "three";
 import { river, height } from "./geo";
 import type { Pose } from "./navigation";
@@ -60,6 +61,8 @@ export function lagoon(scene: T.Scene) {
     o.scale.set(w, h, d);
     return o;
   }
+  let requested = false,
+    disposed = false;
   const animals = Array.from({ length: 28 }, (_, i) => {
     const body = new T.Group();
     group.add(body);
@@ -96,6 +99,23 @@ export function lagoon(scene: T.Scene) {
     update(p: Pose) {
       group.visible = p.depth !== undefined;
       if (!group.visible) return;
+      if (!requested) {
+        requested = true;
+        model("reef")
+          .then(({ root }) => {
+            if (disposed) return;
+            const box = new T.Box3().setFromObject(root);
+            root.position.sub(box.getCenter(new T.Vector3()));
+            for (const { body } of animals.slice(3)) {
+              body.clear();
+              const pivot = new T.Group();
+              pivot.add(root.clone());
+              pivot.scale.setScalar(4 / box.getSize(new T.Vector3()).z);
+              body.add(pivot);
+            }
+          })
+          .catch(() => console.warn("Using simple fish"));
+      }
       light.position.set(p.x, -1, p.z);
       if (scene.fog instanceof T.FogExp2) {
         scene.fog.color.setHex(0x155261);
@@ -111,7 +131,8 @@ export function lagoon(scene: T.Scene) {
         const dz = Math.cos(t) * (i < 3 ? 21 : 12),
           dx = (river(z + 0.1) - river(z - 0.1)) * 5 * dz - 2.7 * Math.sin(t);
         body.position.set(x, -4.5 + 1.8 * Math.sin(t * 2 + i), z);
-        body.rotation.y = Math.atan2(-dx, -dz);
+        body.rotation.y =
+          Math.atan2(-dx, -dz) + (i >= 3 ? 0.13 * Math.sin(p.time * 6 + i) : 0);
         tail.rotation.y = 0.65 * Math.sin(p.time * 5 + i);
         fins.forEach(
           (f, j) =>
@@ -120,6 +141,7 @@ export function lagoon(scene: T.Scene) {
       });
     },
     dispose() {
+      disposed = true;
       group.removeFromParent();
       grass.dispose();
       geo.dispose();

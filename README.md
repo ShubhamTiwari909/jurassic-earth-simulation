@@ -156,3 +156,6 @@ Cannon-es 0.20.0 handles city movement and collisions with two 3D physics steps 
 
 ### Performance tools
 Open either exploration world with `?stats=1` (or append `&stats=1`) to see sampled FPS, draw calls, loaded cells, queued cells and drawing-buffer scale. In the console, `window.diagnostics()` also reports the latest streaming time in milliseconds and up to 240 frame times. Both graphics presets adapt resolution under sustained load. The simulation still advances in fixed steps.
+
+### Adding GLB assets
+Place self-contained GLBs in `public/models` and record provenance and redistribution terms in THIRD_PARTY_NOTICES.txt. Call `model("reef")` for a fresh instance with shared materials and geometry. Clone materials before editing them. Repack the [CC0 source](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish/glTF-Binary) with `python3 scripts/pack-fish.py BarramundiFish.glb` (Pillow). The offline build embeds these models.
