@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 const {
   outputFiles: [bundle],
 } = await build({
@@ -10,7 +10,20 @@ const {
     resolveDir: process.cwd(),
     loader: "tsx",
   },
-  define: { "process.env.NODE_ENV": '"production"' },
+  define: {
+    embeddedModels: JSON.stringify(
+      Object.fromEntries(
+        readdirSync("public/models")
+          .filter((f) => f.endsWith(".glb"))
+          .map((f) => [
+            f.slice(0, -4),
+            "data:model/gltf-binary;base64," +
+              readFileSync("public/models/" + f).toString("base64"),
+          ]),
+      ),
+    ),
+    "process.env.NODE_ENV": '"production"',
+  },
   jsx: "automatic",
   bundle: true,
   write: false,
@@ -36,5 +49,6 @@ writeFileSync(
 <title>Worlds Beyond</title><link rel="icon" href="data:,"><style>${css}</style>
 </head><body><div id="app"></div>
 <script>${bundle.text.replaceAll("</script", "<\\/script")}</script>
-<!-- ${credits} --></body></html>`,
+<!-- ${credits}
+${readFileSync("THIRD_PARTY_NOTICES.txt", "utf8").replaceAll("--", "—")} --></body></html>`,
 );

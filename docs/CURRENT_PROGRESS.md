@@ -239,3 +239,8 @@ All 161 unit tests passed, including prolonged boss contact, a 60 m/s collision 
 Kept the existing instanced scenery and two geometric detail tiers. Nearby terrain and collision data have priority over idle-time distant generation. Browsers without idle callbacks keep incremental loading. A bounded cache holds up to 12 retired terrain meshes per world. The optional stats display and adaptive resolution apply to both exploration modes. No new artwork or dependencies. Idle work still uses the main thread. Software WebGL timings do not predict device frame rates.
 
 Type checks, production and offline builds, 162 tests and Chromium walking passed. The software renderer measured 5 fps with 111 draws and 15 loaded cells during the city sample.
+
+### Milestone 2 — shared GLB pipeline
+Blue Reach uses Microsoft's CC0 BarramundiFish as an artistic stand-in for small schooling fish. The original procedural fish remain the error fallback. The loader caches promises, shares geometry and PBR textures, clones skeletons per instance and supports Meshopt. The standalone exporter embeds local models. Textures use JPEG compression for transfer, so decoded GPU memory still matters. Cache lifetime is the page lifetime and is intended for the current small catalog.
+
+Type checks, 162 tests and both builds passed. Chromium downloaded the 320 KiB GLB on demand and rendered the school at 4 m depth.
