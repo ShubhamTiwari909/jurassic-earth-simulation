@@ -276,3 +276,6 @@ Shared city and survival physics use damped pitch and roll, a load-sensitive sli
 
 ### Milestone 8 — Build car interiors and first-person bike and car controls
 Split vehicle shells, translucent glass, custom lighting details and procedural instruments reuse Three.js. The city cockpit displays actual speed, estimated gear and simulated revs. Mirrors remain decorative. Type checks, both builds, 25 tests and Chromium GT and Volt cabin checks passed.
+
+### Milestone 9 — Synchronize storm lighting, wet roads and spatial weather audio
+Seeded gusts, mist, lightning, delayed thunder and surface drying follow world time. The weather and vehicle audio is synthesized. Reduced motion disables lightning. Type checks, both builds, 18 tests and the sound-enabled Chromium storm check passed. Audio quality needs listening on hardware.

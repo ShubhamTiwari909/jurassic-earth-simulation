@@ -1,4 +1,6 @@
 import { radiance } from "./lighting";
+import { forecast } from "./weather";
+import { destinations } from "./downtown";
 import { venues, floorCount } from "./venues";
 import * as T from "three";
 import type { Id } from "./types";
@@ -78,16 +80,16 @@ function rainfall(
       drops[i + j] = drops[i + j + 3] = hash(i, j) * 28;
   geometry.setAttribute("position", new T.BufferAttribute(drops, 3));
   const material = new T.ShaderMaterial({
-    uniforms: { time, day, rain: { value: 0 } },
+    uniforms: { time, day, gustPower: { value: 0 }, rain: { value: 0 } },
     defines: city ? { CITY: 1 } : {},
     transparent: true,
     depthWrite: false,
     vertexShader: `
-      uniform float time,rain;
+      uniform float time,rain,gustPower;
       varying float alpha;
       void main(){
         float tail=float(gl_VertexID % 2);
-        float gust=.7*sin(.43*time+position.z*.1);
+        float gust=(.7+gustPower*2.8)*sin(.43*time+position.z*.1);
         vec3 velocity=vec3(1.5,-7.-position.z*.11,.54);
         vec3 center=position+time*velocity+vec3(gust,0.,0.);
         vec3 offset=mod(center-cameraPosition+14.,28.)-14.;
@@ -97,9 +99,15 @@ function rainfall(
           vec3 world=cameraPosition+offset;
           if(abs(world.z)<22. && length(vec2(world.x,max(0.,world.y-3.)))<15.) alpha=0.;
           ${venues.map((v) => `if(all(lessThan(abs(world.xz-vec2(${v.x}.,${v.z}.)),vec2(11.,10.))) && world.y<${(floorCount(v) * 5.1).toFixed(1)}) alpha=0.;`).join("\n")}
+          ${Object.values(destinations)
+            .map(
+              ([x, z]) =>
+                `if(all(lessThan(abs(world.xz-vec2(${x}.,${z - 17}.)),vec2(11.,10.5)))&&world.y<4.7)alpha=0.;`,
+            )
+            .join("\n")}
           if(abs(world.x-33.)<13. && abs(world.z+33.)<11. && world.y<8.) alpha=0.;
         #endif
-        gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+offset-tail*velocity*.018,1.);
+        gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+offset-tail*(velocity+vec3(4.*gustPower,0.,0.))*.021,1.);
       }`,
     fragmentShader: `
       varying float alpha;
@@ -214,7 +222,14 @@ export function sky(scene: T.Scene, id: Id) {
   const haze = new T.Color(forest ? 0xc7dfdb : 0xc3def2);
   const dusk = new T.Color(0xf3a889);
   const blue = new T.Color(forest ? 0x438cc4 : 0x307bbe);
-  function update(seconds: number, x: number, z: number, low = false) {
+  let weather = forecast(id, 0, 0, 0);
+  function update(
+    seconds: number,
+    x: number,
+    z: number,
+    low = false,
+    reduced = false,
+  ) {
     const phase = Math.PI * (seconds / 600 + 1 / 6);
     const dir = u.sunDir.value.set(
       Math.cos(phase) * 0.6,
@@ -225,15 +240,10 @@ export function sky(scene: T.Scene, id: Id) {
     const warmth = ramp(0.35, 0.02, dir.y);
     // One shower window per half-day, with seeded shifts in timing and
     // strength. Absolute world time makes the weather resume after a save.
-    const cycle = Math.floor(seconds / 600);
-    const seed = forest ? 97 : 131;
-    const delta = (seconds % 600) - (310 + hash(cycle, seed) * 55);
-    const storm =
-      ramp(-109, -34, delta) *
-      ramp(108, 29, delta) *
-      (0.82 + 0.18 * hash(cycle, seed + 1));
-    const rain =
-      ramp(0.64, 0.9, storm) * (0.7 + 0.3 * noise(seconds * 0.18, seed));
+    weather = forecast(id, seconds, x, z);
+    const { rain, storm, gust, mist } = weather;
+    const flash = reduced ? 0 : weather.flash;
+    shower.material.uniforms.gustPower.value = gust;
     shower.visible = rain > 0.001;
     shower.material.uniforms.rain.value = rain;
     particles.visible = storm < 0.8;
@@ -271,7 +281,10 @@ export function sky(scene: T.Scene, id: Id) {
     scene.environment = low ? null : (probe ??= radiance(!forest));
     scene.environmentIntensity = 0.065 + day * (0.42 - 0.21 * storm);
     hemi.intensity = 0.43 + (low ? 1.45 : 1.16) * day;
-    fog.density *= 1 + 0.19 * warmth;
+    fog.density *= 1 + 0.19 * warmth + mist * 1.6;
+    fog.color.addScalar(0.21 * flash);
+    u.zenith.value.addScalar(0.45 * flash);
+    hemi.intensity += flash * 1.7;
     hemi.groundColor
       .set(forest ? 0x8c8864 : 0xb6a193)
       .lerp(night, 0.66 * (1 - day));
@@ -289,6 +302,9 @@ export function sky(scene: T.Scene, id: Id) {
   }
   return {
     update,
+    get weather() {
+      return weather;
+    },
     get rain() {
       return shower.material.uniforms.rain.value as number;
     },

@@ -1,3 +1,4 @@
+import { forecast, sheltered as indoors } from "./weather";
 import { track, schedule } from "./transit";
 import { river } from "./geo";
 import type { Id } from "./types";
@@ -28,6 +29,22 @@ export function ambience() {
   motor.type = "triangle";
   motor.connect(rail).connect(direction).connect(ctx.destination);
   motor.start();
+  const boom = ctx.createBiquadFilter(),
+    wind = ctx.createBiquadFilter(),
+    rumble = ctx.createGain(),
+    windLevel = ctx.createGain(),
+    roll = ctx.createStereoPanner();
+  const engine = ctx.createOscillator(),
+    engineLevel = ctx.createGain();
+  engine.type = "triangle";
+  engine.start();
+  engineLevel.gain.value = windLevel.gain.value = rumble.gain.value = 0;
+  engine.connect(engineLevel).connect(ctx.destination);
+  boom.frequency.value = 95;
+  wind.type = "bandpass";
+  wind.Q.value = 0.7;
+  source.connect(boom).connect(rumble).connect(roll).connect(ctx.destination);
+  source.connect(wind).connect(windLevel).connect(ctx.destination);
   let next = 0;
   const update = (
     id: Id,
@@ -35,16 +52,30 @@ export function ambience() {
     z: number,
     yaw: number,
     on: boolean,
-    shower: number,
+    weather: ReturnType<typeof forecast>,
     t: number,
+    speed?: number,
   ) => {
     const now = ctx.currentTime,
       earth = id === "earth",
       offset = earth ? river(z) - x : -100 - z;
-    const sheltered =
-      !earth &&
-      ((Math.abs(x) < 15 && Math.abs(z) < 22) ||
-        (Math.abs(x - 33) < 13 && Math.abs(z + 33) < 11));
+    const sheltered = !earth && indoors(x, z);
+    const { rain: shower, thunder, gust } = weather;
+    const outside = on ? (sheltered ? 0.23 : 1) : 0;
+    roll.pan.setTargetAtTime(Math.sin(yaw + weather.pan * Math.PI), now, 0.12);
+    rumble.gain.setTargetAtTime(outside * thunder * 2.1, now, 0.08);
+    wind.frequency.setTargetAtTime(290 + gust * 390, now, 0.4);
+    windLevel.gain.setTargetAtTime(outside * gust * 0.48, now, 0.21);
+    engine.frequency.setTargetAtTime(
+      47 + Math.abs(speed ?? 0) * 3.8,
+      now,
+      0.12,
+    );
+    engineLevel.gain.setTargetAtTime(
+      on && speed !== undefined ? 0.041 : 0,
+      now,
+      0.07,
+    );
     rain.gain.setTargetAtTime(
       on ? shower * (sheltered ? 0.12 : 0.44) : 0,
       now,

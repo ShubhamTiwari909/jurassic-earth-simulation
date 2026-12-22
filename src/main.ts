@@ -186,7 +186,16 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   }
   function draw() {
     const time = p.time + (started ? 0 : preview);
-    env.update(time, p.x, p.z, low, p.delays, p.meal, altitude(p.express));
+    env.update(
+      time,
+      p.x,
+      p.z,
+      low,
+      p.delays,
+      p.meal,
+      altitude(p.express),
+      reduced,
+    );
     env.wild?.friend(p);
     env.pool?.update(p);
     if (p.rail !== undefined) y = lines[p.rail].y;
@@ -637,7 +646,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         key("KeyW") - key("KeyS") + controls.movement.forward,
         key("KeyD") - key("KeyA") + controls.movement.right,
         handBrake || keys.has("Space"),
-        env.rain,
+        env.weather.wet,
         env.blocks,
       );
       if (p.vehicle !== undefined) return;
@@ -840,11 +849,21 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         "　" +
         String(Math.floor(minutes / 60)).padStart(2, "0") +
         ":" +
-        String(minutes % 60).padStart(2, "0");
+        String(minutes % 60).padStart(2, "0") +
+        (env.weather.label === "Clear" ? "" : " · " + env.weather.label);
     } else if (!started && !reduced) preview += dt;
     env.stream(p.x, p.z, low);
     draw();
-    audio?.update(id, p.x, p.z, p.yaw, sound, env.rain, p.time);
+    audio?.update(
+      id,
+      p.x,
+      p.z,
+      p.yaw,
+      sound,
+      env.weather,
+      p.time,
+      p.vehicle === undefined ? undefined : env.motors?.v.speed,
+    );
   }
   Object.assign(window, {
     diagnostics: () => ({
@@ -854,6 +873,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       busy,
       lost,
       rendered,
+      weather: env.weather,
       third,
       seated,
       crouch,

@@ -174,3 +174,5 @@ Look beside the Conservatory pools or outside Orchard Grocer for people chatting
 **Vehicle dynamics** • Use Space while turning to slide the rear of a car. Release the brake and ease the steering to regain grip. Wet pavement increases stopping distance.
 
 **Driver view** • Press V or tap View in a city car or motorcycle to switch cameras. The instrument cluster shows road speed, estimated gear and a simulated rev bar.
+
+**Weather** • Watch the clock for local conditions. Switch on Sound in the menu for gusts, thunder, and vehicle engine tones. Pavement stays slippery after showers. Reduced motion disables flashes.
