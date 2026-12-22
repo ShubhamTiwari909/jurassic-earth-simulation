@@ -319,14 +319,17 @@ export function mountZombie(host: HTMLDivElement) {
     if (!paused && sound) audio?.storm(p.elapsed, weather.thunder, weather.pan);
     status.dataset.weather = weather.label;
     const color = scene.background as T.Color;
-    color.setHex(sky.blood ? 0x7d1018 : 0x101932).lerp(skyColor, sky.light);
+    color.setHex(sky.blood ? 0x912d38 : 0x344d72).lerp(skyColor, sky.light);
     color.multiplyScalar(1 - 0.32 * weather.storm).addScalar(lightning * 0.45);
     const fog = scene.fog as T.FogExp2;
     fog.color.copy(color);
     fog.density = 0.012 + weather.mist * 0.003 + weather.rain * 0.005;
     sun.color.setHex(sky.blood ? 0xff3830 : sky.night ? 0x91aeff : 0xffcf8b);
     sun.intensity =
-      0.6 + 2 * sky.light * (1 - 0.6 * weather.storm) + lightning * 2;
+      0.6 +
+      0.65 * (1 - sky.light) +
+      2 * sky.light * (1 - 0.6 * weather.storm) +
+      lightning * 2;
     moon.visible = sky.night;
     moon.material.color.setHex(sky.blood ? 0xff3522 : 0xffedbd);
     moon.position.set(p.x + 12, 42, p.z - 125);

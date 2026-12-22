@@ -1,7 +1,8 @@
 import { cityBounds } from "./metro";
 import * as T from "three";
 import type { Id, World } from "./types";
-import { hash, noise, height, ramp, river } from "./geo";
+import { lava } from "./volcano";
+import { ventDistance, hash, noise, height, ramp, river } from "./geo";
 
 // A tileable albedo/bump map baked once per biome. Procedural aggregate
 // catches grazing sunlight on paving stones and the leaf litter.
@@ -95,6 +96,9 @@ export function ground(
     color: city ? 0xdedcce : 0xffffff,
     roughness: city ? 0.53 : 0.96,
   });
+  const clock = { value: 0 },
+    basalt = new T.Color(0x504445);
+  if (!city) lava(material, clock);
   function patch(
     cx: number,
     cz: number,
@@ -142,6 +146,7 @@ export function ground(
         )
         .lerp(gravel, ramp(11, 7, Math.abs(x - river(z)) + 2 * fleck))
         .lerp(mud, ramp(0.6, 0, y))
+        .lerp(basalt, ramp(158, 115, ventDistance(x, z) + 12 * cover))
         .multiplyScalar(0.68 + 0.48 * fleck + 0.41 * cover);
       colors.setXYZ(i, tint.r, tint.g, tint.b);
     }
@@ -194,7 +199,9 @@ export function ground(
         },
       };
     },
-    update() {},
+    update(t) {
+      clock.value = t;
+    },
     dispose() {
       spare.forEach((m) => m.geometry.dispose());
       spare.clear();

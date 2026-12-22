@@ -1,7 +1,8 @@
 import { homes } from "./bond";
 import * as T from "three";
 import type { Block, World } from "./types";
-import { height, river, noise, clearings } from "./geo";
+import { eruption } from "./volcano";
+import { ventDistance, height, river, noise, clearings } from "./geo";
 
 function random(seed: number) {
   return () => {
@@ -473,13 +474,16 @@ export function create(_scene: T.Scene): World {
     gl_FragColor=vec4(.83,.96,1.,opacity*(1.-smoothstep(.0,.25,dot(delta,delta))));
    }`,
   });
-  const cascade = curtain();
+  const cascade = curtain(),
+    vent = eruption(_scene);
 
   return {
-    update(t) {
+    update(t, x, z) {
+      vent.update(t, x, z);
       clock.value = t;
     },
     dispose() {
+      vent.dispose();
       for (const x of [
         ...Object.values(shapes),
         cascade,
@@ -557,6 +561,8 @@ export function create(_scene: T.Scene): World {
       }
       function clear(x: number, z: number) {
         return (
+          ventDistance(x, z) < 144 ||
+          Math.hypot(x + 750, z + 380) < 29 ||
           (Math.abs(x) < 4 && z > -45 && z < 10) ||
           (x > -40 && x < 10 && z > -55 && z < -10) ||
           Object.values(clearings).some(
@@ -607,7 +613,12 @@ export function create(_scene: T.Scene): World {
             rush ? 900 : 630,
             () => {
               const { x, y, z } = sample();
-              if (y < -0.21 || (rush && y > 0.69) || (!rush && y < 0.17))
+              if (
+                ventDistance(x, z) < 140 ||
+                y < -0.21 ||
+                (rush && y > 0.69) ||
+                (!rush && y < 0.17)
+              )
                 return false;
               const s = (rush ? 0.35 : 0.72) + r() ** 2 * 1.25;
               obj.scale.set(s, s * (clear(x, z) ? 0.41 : 1), s);

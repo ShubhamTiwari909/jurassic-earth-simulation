@@ -39,6 +39,10 @@ export const clearings = {
   "High fern downs": [-430, 310],
 } as const;
 
+export const caldera = { x: -750, z: -550, rim: 126 };
+export function ventDistance(x: number, z: number) {
+  return Math.hypot(x - caldera.x, z - caldera.z);
+}
 export function height(id: Id, x: number, z: number) {
   if (id === "city") return 0;
   const bank = Math.abs(x - river(z));
@@ -63,10 +67,29 @@ export function height(id: Id, x: number, z: number) {
       hills * 10 +
       ridges ** 2 * (62 + 78 * crags) +
       noise(x / 16, z / 16) * 5);
-  return (
+  const ground =
     shore +
     valley * 7 * hills +
     ridge +
-    (0.2 + valley) * noise(x / 9, z / 9) * ramp(16, 40, bank)
+    (0.2 + valley) * noise(x / 9, z / 9) * ramp(16, 40, bank);
+  const r = ventDistance(x, z);
+  if (r >= 235) return ground;
+  const a = Math.atan2(x - caldera.x, z - caldera.z);
+  const folds =
+    Math.sin(13 * a + 0.05 * r) * 3 +
+    Math.sin(23 * a) * 1.7 +
+    6 * (noise(x / 7, z / 7) - 0.5);
+  const cone =
+    caldera.rim -
+    22 * ramp(14, 6, r) -
+    Math.max(0, r - 14) * 0.66 +
+    folds * ramp(5, 28, r);
+  // A remnant of the outer rim gives a clear view over the southern lava field.
+  const lookout =
+    39 * ramp(54, 5, Math.hypot(x - caldera.x, z - caldera.z - 170));
+  return mix(
+    ground,
+    Math.max(26 + 5 * hills + lookout, cone),
+    ramp(235, 171, r),
   );
 }

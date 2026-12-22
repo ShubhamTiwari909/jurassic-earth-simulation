@@ -24,6 +24,8 @@ import { ambience } from "./audio";
 
 // Landmark cameras use pitch and yaw in radians. Unlisted stops face north.
 const views: Record<string, [number, number]> = {
+  "Ember Peak": [0.29, 0],
+  "Planet avenue": [0.43, 0],
   "Transit exchange": [0.58, 0],
   "East bus crossing": [-0.05, Math.PI],
   "City library": [0.27, 0],

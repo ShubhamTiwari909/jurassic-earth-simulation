@@ -182,3 +182,5 @@ Look beside the Conservatory pools or outside Orchard Grocer for people chatting
 **City jobs** • Press J or tap Jobs to start or cancel a route. Follow the pink marker and compass distance. Spend 120 credits per property for 25 extra credits per job. Deeds and progress stay in this browser.
 
 **Across worlds** • Your explorer rides along on dinosaurs and pterosaurs. In Dead Streets, storms reduce visibility and traction. Allow extra braking distance after rain.
+
+**Skywatching** • Open the map with M or ☰. In Jurassic Earth, choose **Ember Peak** for the active crater or **River bend** to see the Milky Way after dark. In Future Civilization, **Planet avenue** faces a ringed giant, an icy blue planet and a red planet. Visibility changes with clouds. Nights are brighter in both worlds and Dead Streets.
