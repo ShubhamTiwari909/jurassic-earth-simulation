@@ -139,3 +139,18 @@ test("water skips submerged and sky-only views", () => {
   }
   reflection.dispose();
 });
+
+import { sky } from "./sky";
+test("cloud integration is opt-in and released with the sky", () => {
+  const scene = new T.Scene(),
+    air = sky(scene, "earth");
+  expect(scene.userData.cloudVolume.value).toBe(false);
+  scene.userData.cloudVolume.value = true;
+  const dome = scene.children.find((m) => m.renderOrder === 999) as T.Mesh<
+    T.BufferGeometry,
+    T.ShaderMaterial
+  >;
+  expect(dome.material.uniforms.volume.value).toBe(true);
+  air.dispose();
+  expect(scene.userData.cloudVolume).toBeUndefined();
+});

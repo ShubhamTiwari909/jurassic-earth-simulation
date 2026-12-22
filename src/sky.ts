@@ -37,6 +37,14 @@ varying vec3 ray;
 uniform vec3 sunDir, haze, zenith, radiance;
 uniform float time, day, storm, moonlight;
 uniform sampler2D field;
+uniform bool volume;
+// Sample a 3D density field inside the cloud layer. The envelope tapers at both boundaries.
+float density(vec2 q,float h){
+ float base=textureLod(field,q,0.).r;
+ float billow=textureLod(field,q*3.1+vec2(h*.13,-h*.09)+time*.001,0.).r;
+ float edge=4.*h*(1.-h);
+ return smoothstep(.50,.69,base*.73+billow*.27+.21*storm-.19*(1.-edge))*edge;
+}
 ${celestial}
 void main() {
   vec3 d=normalize(ray);
@@ -67,7 +75,24 @@ void main() {
   float thickness=(wisps-.5)*.105+vapor+storm*(.13+.34*scud);
   cloud=mix(cloud,haze*(1.05-.64*scud),storm);
   float horizon=smoothstep(.015,.19,elevation);
-  c=mix(c,cloud,smoothstep(.49,.68,thickness)*horizon);
+  if(volume && elevation>.015){
+    vec3 scatter=vec3(0.);
+    float transmission=1.;
+    float path=1./(elevation+.2);
+    for(int i=0;i<10;i++){
+      float h=(float(i)+.5)*.1;
+      vec2 q=uv+d.xz*(h-.5)*.074*path;
+      float rho=density(q,h);
+      if(rho<.002)continue;
+      float blocked=density(q+.024*sunDir.xz,min(1.,h+.24*max(sunDir.y,0.)));
+      float opacity=1.-exp(-rho*.68*path);
+      vec3 lit=cloud*(.64+.43*h)+radiance*(.24+.48*pow(shine,6.))*exp(-blocked*2.4);
+      scatter+=transmission*opacity*lit;
+      transmission*=1.-opacity;
+      if(transmission<.018)break;
+    }
+    c=mix(c,c*transmission+scatter,horizon);
+  }else c=mix(c,cloud,smoothstep(.49,.68,thickness)*horizon);
   // Thin high clouds catch light long after the sun reaches the horizon.
   float cirrus=smoothstep(.56,.77,texture2D(field,uv*vec2(1.6,5.)+time*.002).r);
   c+=cirrus*horizon*radiance*.23*(1.-smoothstep(.5,.65,thickness));
@@ -169,6 +194,7 @@ export function sky(
 
   const texture = clouds();
   const u = {
+    volume: { value: false },
     field: { value: texture },
     sunDir: { value: new T.Vector3() },
     time: { value: 0 },
@@ -195,6 +221,7 @@ export function sky(
       fragmentShader: skyFragment,
     }),
   );
+  scene.userData.cloudVolume = u.volume;
   dome.frustumCulled = false;
   // Draw after opaque surfaces so occluded fragments skip the sky shader.
   dome.renderOrder = 999;
@@ -360,6 +387,7 @@ export function sky(
       return shower.material.uniforms.rain.value as number;
     },
     dispose() {
+      delete scene.userData.cloudVolume;
       scene.remove(dome, hemi, sun, sun.target, particles, shower);
       shower.material.dispose();
       shower.geometry.dispose();
