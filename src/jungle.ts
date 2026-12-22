@@ -74,12 +74,6 @@ function speckled(base: string, marks: string[], repeat: number) {
   return map;
 }
 export function clearing(scene: T.Scene, walls: Ruin[]) {
-  scene.background = new T.Color(0x9fc4ad);
-  scene.fog = new T.FogExp2(0x8fb49c, 0.02);
-  scene.add(new T.HemisphereLight(0xe2f3d8, 0x55603c, 1.7));
-  const sun = new T.DirectionalLight(0xffe2ab, 2.5);
-  sun.position.set(28, 34, -40);
-  scene.add(sun);
   const floor = new T.Mesh(
     new T.PlaneGeometry(710, 710),
     new T.MeshStandardMaterial({
@@ -207,7 +201,8 @@ export function clearing(scene: T.Scene, walls: Ruin[]) {
       });
     }
   }
-  b.finish();
+  const ruin = b.finish();
+  ruin.castShadow = ruin.receiveShadow = true;
   for (let i = 0; i < 2600; i++) {
     const s = 0.5 + hash(i, 503) ** 3 * 2.4;
     ferns.push({

@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 test("third mode starts independently and fires at the street target", async ({
   page,
 }) => {
-  await page.goto("/?world=zombie");
+  await page.goto("/?world=zombie&quality=low");
   await page.locator("#survivalSound").click();
   await expect(page.locator("#survivalSound")).toHaveText("Sound off");
   await page.locator("#survivalSound").click();
@@ -16,7 +16,7 @@ test("third mode starts independently and fires at the street target", async ({
   await expect(page.locator("#go")).toHaveText("Resume");
 });
 test("collect rockets, shoot and cycle back", async ({ page }) => {
-  await page.goto("/?world=zombie");
+  await page.goto("/?world=zombie&quality=low");
   await page.locator("#go").click({ timeout: 60000 });
   await page.keyboard.down("d");
   await expect(page.locator("#ride")).toContainText("Rocket launcher +5", {
@@ -47,7 +47,7 @@ test("WASD moves the survivor after leaving an angled wreck", async ({
     (raw) => localStorage.setItem("wb-run", raw),
     g.snapshot(Math.PI / 4, 0),
   );
-  await page.goto("/?world=zombie");
+  await page.goto("/?world=zombie&quality=low");
   await page.locator("#go").click({ timeout: 60000 });
   await expect(page.locator("#ride")).toContainText("Exit car");
   await page.keyboard.press("e");

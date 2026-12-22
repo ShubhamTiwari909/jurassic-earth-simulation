@@ -25,3 +25,4 @@
 - Train Surfer uses its own viaduct above the southern streets. Its trains, ramps and barriers are simplified models, and no animation shows the runner climbing a ramp.
 - Eruption Escape treats the slope as a 60 m wide corridor. The fleeing herd is decorative and has no collision. Lava, bombs and cracks are approximations, not a flow simulation.
 - Dino Survival shares pathfinding with Dead Streets. Animals can overlap in tight gaps, and tails can clip through trunks. Distant raptors are drawn as simple boxes.
+- The High effects were checked only with software WebGL. Their cost on real graphics cards and the threshold for switching them off have not been measured. Reflections cover the river and the conservatory pools, not wet paving or glass. Only the six closest lamps light walls. In software renders the city floor can cover road slabs near the camera.

@@ -1,4 +1,5 @@
 import { homes } from "./bond";
+import { mirrored, mirrorCode } from "./mirror";
 import * as T from "three";
 import type { Block, World } from "./types";
 import { eruption } from "./volcano";
@@ -380,6 +381,7 @@ export function create(_scene: T.Scene): World {
   });
   water.onBeforeCompile = (s) => {
     s.uniforms.time = clock;
+    Object.assign(s.uniforms, mirrored);
     s.uniforms.field = { value: mineral };
     s.uniforms.pool = {
       value: falls.map((z) => new T.Vector2(river(z) + 3.3, z)),
@@ -394,6 +396,7 @@ export function create(_scene: T.Scene): World {
  `,
       );
     s.fragmentShader =
+      mirrorCode +
       "uniform float time; uniform vec2 pool[2]; uniform sampler2D field; varying vec3 wp;\n" +
       s.fragmentShader.replace(
         "#include <normal_fragment_maps>",
@@ -414,8 +417,17 @@ export function create(_scene: T.Scene): World {
  vec3 reflection=mix(vec3(.022,.076,.048),vec3(.43,.61,.73),sky);
  float margin=smoothstep(2.8,5.3,abs(wp.y)+a.r);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.22,.137),margin);
- diffuseColor.rgb=mix(diffuseColor.rgb,reflection,.21+.73*fres);
+ float share=.21+.73*fres,mirrored=mirrorPower*(1.-.3*margin);
+ diffuseColor.rgb=mix(diffuseColor.rgb,reflection,share*(1.-mirrored));
+ // The mirrored picture is already lit, so it bypasses the lights.
+ if(mirrored>0.){
+   diffuseColor.rgb*=1.-share*.8*mirrored;
+   roughnessFactor=mix(roughnessFactor,.95,mirrored);
+   totalEmissiveRadiance+=mirrorAt(vec3(wp.x,0.,wp.z),slope)*(.26+.72*fres)*mirrored;
+ }
  float froth=smoothstep(.37,.9,impact+.36*a.b+.78*b.r);
+ // Clear reaches show the reflection. Foam stays below the falls.
+ froth*=mix(1.,smoothstep(.04,.5,impact),mirrored);
  diffuseColor.rgb+=vec3(.63,.79,.81)*froth;
  `,
       );
@@ -485,6 +497,7 @@ export function create(_scene: T.Scene): World {
     vent = eruption(_scene);
 
   return {
+    water: [water],
     update(t, x, z) {
       vent.update(t, x, z);
       clock.value = t;

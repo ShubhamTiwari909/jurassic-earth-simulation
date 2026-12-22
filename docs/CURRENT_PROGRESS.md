@@ -338,3 +338,16 @@ Checked by src/stunts.test.ts, src/adventure.test.ts and tests/stunts.pw.ts. Gli
 Scripted drivers finish all three circuits, the train line can be completed from many random starts, and each mount can outrun the lava. Tests also check that the viaduct and the circuits are clear of buildings, that a raptor pack reaches the player through the trees and that every supply crate stands on open ground. Cooled crust now breaks up the lava on Ember Peak in exploration too.
 
 Reviewing renders exposed raptors walking backwards, crates inside trunks, faint road arrows and a Start button below the fold on short phone screens. All four are fixed. Type checking, 243 unit tests, the production build and all 39 production Chromium tests passed. Rendering used software WebGL, so frame rates on real devices are not measured.
+
+## Graphics pass
+
+- **Dead Streets and Dino Survival** now use the exploration sky, sun, moon, clouds and rain (`src/sky.ts`) with ACES tone mapping and shadows. `sunClock` maps their two-minute day onto the world clock. A torch comes on after dark and each shot lights the street. Both accept `?quality=low` and start on Low on touch devices.
+- **High quality effects** (`src/display.ts`). The scene is drawn into a half-float target, then contact shading from the depth buffer, bloom and tone mapping follow. Lava, lamps, lit windows and the moon glow. If a device cannot hold its frame rate the effects switch off until quality is chosen again. `?quality=high` keeps them on.
+- **Night lighting** (`src/night.ts`). Street lamps now line both street directions. Every lamp and headlight near the visitor paints a pool of light on the ground, on Low too. On High the six closest lamps and the first two vehicles also light walls, people and cars.
+- **Water** (`src/mirror.ts`). The river and the conservatory pools mirror their surroundings on High within about 90 m. The picture is half size and refreshed every other frame.
+- **Shadows** (`src/shade.ts`). A second, coarser shadow map continues past the sharp 35 m area to 150 m. It is redrawn every 12 frames. This edits a Three.js shader chunk, and a unit test fails if a future version no longer matches.
+- **Dinosaur skin** (`src/hide.ts`). Rideable and grazing dinosaurs share the herd's scale texture, sized in metres, with mottled coats and darker backs.
+
+Views: [night street](views/night-street.jpg), [river reflection](views/river-mirror.jpg), [Dead Streets after dark](views/dead-streets-night.jpg), [raptor skin](views/raptor-skin.jpg). No new assets or licences.
+
+Reviewing renders exposed a torch that lit the gun, lamp halls that washed out, reflections hidden by haze and striped contact shading on flat ground. All are fixed. Type checking, 249 unit tests, the production build and all 45 production Chromium tests passed, including one High quality run of each world and mode with no shader errors. Frame rates on real devices are not measured.

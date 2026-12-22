@@ -12,9 +12,13 @@ export type Tile = {
   setLow?: (low: boolean) => void;
   group: Group;
   blocks: Block[];
+  // Street and hall lamps, by bulb height.
+  lamps?: { x: number; y: number; z: number; power?: number }[];
   dispose: () => void;
 };
 export type World = {
+  // Surfaces that carry the mirrored picture.
+  water?: import("three").Material[];
   overview?: (enabled: boolean, x: number, z: number) => void;
   tile: (x: number, z: number, near: boolean) => Tile;
   update: (

@@ -648,6 +648,24 @@ export function motorPool(scene: T.Scene) {
     get parking() {
       return parking;
     },
+    // Moving vehicles with their lights on, the player's first.
+    beams(x: number, z: number) {
+      const list = buses
+        .map((b) => ({
+          x: b.x,
+          z: b.z,
+          yaw: b.yaw ?? heading(b),
+          d: models[b.model].d,
+          away: Math.hypot(b.x - x, b.z - z),
+        }))
+        .filter((b) => b.away < 125)
+        .sort((a, b) => a.away - b.away);
+      if (active !== undefined) {
+        const a = locations[active];
+        list.unshift({ ...a, d: models[a.model].d, away: 0 });
+      }
+      return list;
+    },
     action,
     leap,
     sync,

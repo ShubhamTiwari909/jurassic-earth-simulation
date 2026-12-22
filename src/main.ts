@@ -1,3 +1,4 @@
+import { display } from "./display";
 import { cabStatus, cabView, driveTrain, toggleCab } from "./cab";
 import { service, onboard, localLine } from "./rail-clock";
 import { activity, exposure } from "./eruption";
@@ -128,7 +129,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   renderer.shadowMap.enabled = !lowStart;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  const canvas = renderer.domElement;
+  const canvas = renderer.domElement,
+    screen = display(renderer);
   host.append(canvas);
   const camera = new T.PerspectiveCamera(67, 1, 0.18, 2500);
   let id: Id = visit.id,
@@ -436,7 +438,14 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       camera.updateProjectionMatrix();
     }
     renderer.toneMappingExposure = low ? 1 : 0.94 + 0.1 * env.rain;
-    renderer.render(env.scene, camera);
+    // A struggling device drops the effects before it drops much sharpness.
+    screen.render(
+      env.scene,
+      camera,
+      low,
+      budget.scale,
+      env.water(camera.position),
+    );
     dirty = false;
     rendered++;
   }
@@ -1436,6 +1445,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       fps: budget.fps,
       pending: env.pending,
       pixelRatio: renderer.getPixelRatio(),
+      effects: screen.effects,
       streamMs: env.streamMs,
       feet: y,
       velocity: env.motors?.v.speed,
@@ -1565,6 +1575,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     },
     quality() {
       low = !low;
+      screen.retry();
       renderer.shadowMap.enabled = !low;
       resize();
       menu();
@@ -1588,6 +1599,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       cancelStage();
       env?.dispose();
       audio?.dispose();
+      screen.dispose();
       renderer.dispose();
       avatar.dispose();
       aerials.dispose();
