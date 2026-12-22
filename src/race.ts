@@ -1,4 +1,5 @@
 import { drive, motion } from "./driving";
+import { field, type Rival } from "./rivals";
 import type { Block } from "./types";
 
 // Street circuits run along the hundred-metre grid. Corners are intersections.
@@ -109,9 +110,84 @@ export function race(
   model: number,
   best?: Best,
   cue: Cue = () => {},
+  // Index into the rival levels. Without one the race is a solo time trial.
+  level?: number,
 ) {
   const track = course(i),
-    v = motion();
+    v = motion(),
+    rivals =
+      level === undefined
+        ? undefined
+        : field(track, model, level, circuits[i].laps);
+  // Road distance from the start line to every gate.
+  let road = 0,
+    from: Point = track.start;
+  const marks = track.gates.map((q) => {
+    road += Math.hypot(q.x - from.x, q.z - from.z);
+    from = q;
+    return road;
+  });
+  type Racer = Point & { gate: number; lap: number };
+  const driven = (a: Racer) => {
+    const q = track.gates[a.gate];
+    return (
+      a.lap * track.length + marks[a.gate] - Math.hypot(q.x - a.x, q.z - a.z)
+    );
+  };
+  // True once per gate. A car must meet them in order.
+  function passed(a: Racer) {
+    const q = track.gates[a.gate],
+      line = a.gate === track.gates.length - 1,
+      c = Math.cos(q.yaw),
+      n = Math.sin(q.yaw),
+      ahead = -(a.x - q.x) * n - (a.z - q.z) * c,
+      side = Math.abs((a.x - q.x) * c - (a.z - q.z) * n);
+    if (
+      line
+        ? ahead < 0 || ahead > 12 || side > 13
+        : Math.max(Math.abs(ahead), side) > 13
+    )
+      return false;
+    a.gate = (a.gate + 1) % track.gates.length;
+    if (line) a.lap++;
+    return true;
+  }
+  // The rivals' share of a step. Returns the hardest knock on the player.
+  function traffic(dt: number, blocks: Block[], rain: number) {
+    if (!rivals) return 0;
+    const own = driven(s),
+      hit = rivals.step(dt, s, blocks, rain, (r) => own - driven(r));
+    for (const r of rivals.cars) {
+      const crossed = passed(r) && r.gate === 0;
+      if (!crossed || r.done) continue;
+      rivals.finish(r);
+    }
+    return hit;
+  }
+  // Running order now, first car first. The player is undefined.
+  function order(): (Rival | undefined)[] {
+    const score = (r?: Rival) =>
+      r
+        ? r.done
+          ? 1e6 - r.total
+          : driven(r)
+        : s.done
+          ? 1e6 - s.total
+          : driven(s);
+    // Sorting skips undefined entries, so rank wrapped ones.
+    return [{ car: undefined }, ...(rivals?.cars ?? []).map((car) => ({ car }))]
+      .sort((a, b) => score(b.car) - score(a.car))
+      .map(({ car }) => car);
+  }
+  // Seconds behind the player at the flag. Cars still racing are estimated.
+  function margin(r: Rival) {
+    if (r.done) return r.total - s.total;
+    const left = circuits[i].laps * track.length - driven(r);
+    return Math.max(
+      0.1,
+      r.total - s.total + left / Math.max(12, driven(r) / r.total),
+    );
+  }
   const s = {
     ...track.start,
     yaw: track.yaw,
@@ -143,6 +219,7 @@ export function race(
   ) {
     if (s.done) {
       drive(s, model, v, 0, steering, true, rain, dt, blocks);
+      traffic(dt, blocks, rain);
       return;
     }
     if (s.count > 0) {
@@ -164,7 +241,8 @@ export function race(
     drive(s, model, v, throttle, steering, false, rain, dt, near, false, hand);
     s.time += dt;
     s.total += dt;
-    if (v.impact > 3) {
+    const knock = traffic(dt, blocks, rain);
+    if (v.impact > 3 || knock > 4) {
       if (s.chain) cue("lost");
       s.chain = s.hold = 0;
       cue("hurt");
@@ -178,21 +256,8 @@ export function race(
       if (points > 30) cue("pickup");
       s.chain = 0;
     }
-    const q = track.gates[s.gate],
-      line = s.gate === track.gates.length - 1;
-    const c = Math.cos(q.yaw),
-      n = Math.sin(q.yaw);
-    const ahead = -(s.x - q.x) * n - (s.z - q.z) * c,
-      side = Math.abs((s.x - q.x) * c - (s.z - q.z) * n);
-    if (
-      line
-        ? ahead < 0 || ahead > 12 || side > 13
-        : Math.max(Math.abs(ahead), side) > 13
-    )
-      return;
-    s.gate = (s.gate + 1) % track.gates.length;
-    if (!line) return cue("gate");
-    s.lap++;
+    if (!passed(s)) return;
+    if (s.gate) return cue("gate");
     s.laps.push(s.time);
     if (!s.best || s.time < s.best.lap) {
       s.best = { lap: s.time, trace: s.trace };
@@ -214,5 +279,22 @@ export function race(
     Object.assign(v, motion());
     Object.assign(s, { x: q.x, z: q.z, yaw: q.yaw, chain: 0 });
   }
-  return { state: s, track, step, recover };
+  // One line for the results, such as "1 You · 2 Mara +1.4 s".
+  const standings = () =>
+    order()
+      .map((r, k) => {
+        if (!r) return k + 1 + " You";
+        const gap = margin(r);
+        return (
+          k +
+          1 +
+          " " +
+          r.name +
+          (gap < 0 ? " −" : " +") +
+          Math.abs(gap).toFixed(1) +
+          " s"
+        );
+      })
+      .join(" · ");
+  return { state: s, track, rivals, step, recover, order, margin, standings };
 }

@@ -73,7 +73,7 @@ Open the menu in either world and pick a mode. Each has its own records in this 
 
 | Mode | Goal | Controls |
 | --- | --- | --- |
-| [Street Racing](docs/views/mode-race.jpg) `?world=race` | Three city circuits, four vehicles, day, sunset or night. Your best lap returns as a ghost. Hold a slide to build a drift chain and straighten up to bank it. | Drive with WASD or the stick. **Space** or **Drift** is the handbrake. **R** returns to the last gate. |
+| [Street Racing](docs/views/mode-race.jpg) `?world=race` | Three city circuits, four vehicles, day, sunset or night. Race three computer drivers on Easy, Medium or Hard, or choose Solo to chase the ghost of your best lap. Hold a slide to build a drift chain and straighten up to bank it. | Drive with WASD or the stick. **Space** or **Drift** is the handbrake. **R** returns to the last gate. |
 | [Train Surfer](docs/views/mode-surf.jpg) `?world=surf` | Run 9.3 km over three tracks with three lives. Ramps lead onto carriage roofs. | **A/D** change track, **W** jumps, **S** slides. Swipe on touch. |
 | [Eruption Escape](docs/views/mode-escape.jpg) `?world=escape` | Ride a raptor, a runner or a Stegosaurus from the rim of Ember Peak to safety ahead of the lava. | **W** sprints, **A/D** steer, **S** slows, **Space** or **Jump** jumps, **R** looks back. |
 | [Dino Survival](docs/views/mode-hunt.jpg) `?world=hunt` | Raptor waves in a jungle clearing, using the Dead Streets weapons, walls and traps. There are no vehicles. | Same as Dead Streets. |
@@ -86,7 +86,7 @@ Open the menu in either world and pick a mode. Each has its own records in this 
 | Jump out of a moving vehicle or train | **F** or the orange button. From a train you land on the track behind it. |
 | Run on the railway | Leave a train, step off a loop platform, or press **F** at a regional stop for the stairs. Trains knock you clear. |
 | Glide | **F** on the Skyline Tower lookout, on any roof or while falling. **W** dives, **S** flares, **A/D** turn. |
-| Grapple | Look at a building within 130 m and press **G** or tap Grapple. |
+| Grapple | Look at a building within 130 m and press **G** or tap Grapple. On the rope **W** reels in, **S** hangs on, **A/D** swing. **G** or **Space** lets go and keeps your speed. |
 | Gorge ring run | Travel to **Mist gorge** and press **F**. |
 | Photo mode | **P**, or Photo mode in the menu. WASD, **E** and **Q** move the camera. |
 

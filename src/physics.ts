@@ -139,11 +139,20 @@ export class CityPhysics {
     this.landing = 0;
     return v;
   }
+  // Horizontal momentum survives a jump from a wing or rope until landing.
+  private flung = false;
+  get velocity() {
+    const v = this.visitor?.velocity;
+    return !v || this.interior || this.grounded
+      ? { x: 0, y: 0, z: 0 }
+      : { x: v.x, y: v.y, z: v.z };
+  }
   launch({ vx, vy, vz, tumble }: Launch) {
     if (this.interior || this.deck !== undefined) return;
     this.visitor.type = C.Body.DYNAMIC;
     this.visitor.velocity.set(vx, vy, vz);
     this.tumble = tumble;
+    this.flung = true;
     this.grounded = false;
   }
   private character(x: number, z: number, visitor = false) {
@@ -243,6 +252,7 @@ export class CityPhysics {
     this.world.addBody(ground);
     this.grounded = true;
     this.tumble = this.landing = 0;
+    this.flung = false;
     this.traffic.clear();
     this.agents.clear();
     this.fixtures = [];
@@ -408,7 +418,18 @@ export class CityPhysics {
     const rolling = this.tumble > 0;
     const ax = (rolling ? 0 : dx / dt) - v.x,
       az = (rolling ? 0 : dz / dt) - v.z;
-    const grip = rolling ? (this.grounded ? 6.5 : 0) : dx || dz ? 14 : 20;
+    if (this.grounded) this.flung = false;
+    const grip = rolling
+      ? this.grounded
+        ? 6.5
+        : 0
+      : this.flung
+        ? dx || dz
+          ? 5
+          : 0.8
+        : dx || dz
+          ? 14
+          : 20;
     const amount = Math.min(1, (grip * dt) / (Math.hypot(ax, az) || 1));
     const vx = v.x + ax * amount,
       vz = v.z + az * amount;

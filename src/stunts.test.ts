@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Scene } from "three";
 import { CityPhysics } from "./physics";
 import { initial, restore, type Pose } from "./navigation";
-import { aim, glide, reel, surface, unfold } from "./aerial";
+import { aim, glide, surface, swing, unfold, type Line } from "./aerial";
 import {
   deckTop,
   loopTop,
@@ -185,21 +185,84 @@ describe("gliding", () => {
 
 describe("grapple", () => {
   const tower: Block[] = [{ x: 0, z: -40, w: 24, d: 24, h: 50 }];
-  it("reels to the roof edge and stands there", () => {
+  type At = ReturnType<typeof swing>;
+  const still = { x: 0, z: 0 };
+  function ride(
+    line: Line,
+    p: Pose,
+    y: number,
+    seconds: number,
+    push = still,
+    winch = 0,
+    watch: (at: At) => void = () => {},
+  ) {
+    let at: At = { y, state: "moving" },
+      t = 0;
+    while (at.state === "moving" && t < seconds) {
+      at = swing(line, p, at.y, dt, push, winch, tower);
+      watch(at);
+      t += dt;
+    }
+    return { ...at, t };
+  }
+  it("swings to the wall, runs up it and climbs onto the roof", () => {
     const p = { ...initial(), pitch: 0.6 },
       line = aim(p, 0, tower)!;
     expect(line.land.y).toBe(50);
-    let at = { y: 0, done: false },
-      seconds = 0;
-    while (!at.done && seconds < 10) {
-      at = reel(line, p, dt);
-      seconds += dt;
-    }
-    expect(seconds).toBeLessThan(5);
+    expect(line.edge.y).toBeCloseTo(50.15);
+    expect(Math.abs(line.edge.z + 28)).toBeLessThan(0.2);
+    const seen = new Set<string>();
+    let walls = 0;
+    const at = ride(line, p, 0, 12, still, 0, (a) => {
+      seen.add(line.phase);
+      if (line.wall) walls++;
+      // Never inside the building.
+      if (a.y < 49) expect(p.z).toBeGreaterThan(-27.7);
+    });
+    expect([...seen]).toEqual(["throw", "swing", "vault"]);
+    expect(walls).toBeGreaterThan(20);
+    expect(at.state).toBe("standing");
     expect(surface(p.x, p.z, at.y + 0.1, tower)).toBe(50);
     const { sim, advance } = walker({ ...p, streetY: at.y + 0.05 }, tower);
     advance(0, 0, 1);
     expect(sim.feet).toBeCloseTo(50, 1);
+  });
+  it("hangs like a pendulum and carries speed into the release", () => {
+    const p: Pose = { ...initial(), x: 16, z: 0, yaw: 0.35, pitch: 0.7 };
+    const line = aim(p, 12, tower)!;
+    // Hanging on keeps the rope at one length.
+    line.phase = "swing";
+    line.length = Math.hypot(
+      p.x - line.edge.x,
+      13.1 - line.edge.y,
+      p.z - line.edge.z,
+    );
+    const energy = (y: number) =>
+      9.81 * y + (line.v.x ** 2 + line.v.y ** 2 + line.v.z ** 2) / 2;
+    const before = energy(12),
+      length = line.length;
+    let low = 12,
+      fast = 0;
+    ride(line, p, 12, 1.6, still, -1, (a) => {
+      low = Math.min(low, a.y);
+      fast = Math.max(fast, Math.hypot(line.v.x, line.v.y, line.v.z));
+      expect(
+        Math.hypot(
+          p.x - line.edge.x,
+          a.y + 1.1 - line.edge.y,
+          p.z - line.edge.z,
+        ),
+      ).toBeLessThan(length + 0.05);
+      // Drag may take energy away. Nothing may add any.
+      expect(energy(a.y)).toBeLessThan(before + 1);
+    });
+    expect(low).toBeLessThan(9);
+    expect(fast).toBeGreaterThan(6);
+    expect(line.length).toBeCloseTo(length, 1);
+    const { sim, advance } = walker({ ...p, streetY: 30 });
+    sim.launch({ y: 30, vx: 12, vy: 5, vz: 0, tumble: 0 });
+    advance(0, 0, 1);
+    expect(sim.velocity.x).toBeGreaterThan(10);
   });
   it("ignores open sky, distant walls, low walls and blocked lines", () => {
     expect(aim({ ...initial(), pitch: 1.4 }, 0, tower)).toBeUndefined();

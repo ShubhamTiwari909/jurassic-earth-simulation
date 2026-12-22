@@ -96,6 +96,8 @@ test("grapples from the street to a roof", async ({ page }) => {
   });
   await expect(page.locator("#hook")).toContainText("Grapple");
   await page.keyboard.press("g");
+  await expect(page.locator("output")).toContainText("Reel in");
+  await expect(page.locator("#hook")).toContainText("Let go");
   await expect
     .poll(async () => (await info(page)).feet, { timeout: 60000 })
     .toBeGreaterThan(20);
@@ -103,6 +105,29 @@ test("grapples from the street to a roof", async ({ page }) => {
     .poll(async () => (await info(page)).grappling, { timeout: 60000 })
     .toBe(false);
   expect((await info(page)).feet).toBeGreaterThan(20);
+  expect(errors).toEqual([]);
+});
+test("lets go of the rope half way and falls free", async ({ page }) => {
+  const errors = await start(page, "city", {
+    x: 102,
+    z: 48,
+    yaw: 0.5,
+    pitch: 0.45,
+  });
+  await expect(page.locator("#hook")).toContainText("Grapple");
+  await page.keyboard.press("g");
+  await expect
+    .poll(async () => (await info(page)).feet, { timeout: 60000 })
+    .toBeGreaterThan(3);
+  await page.keyboard.press("Space");
+  await expect
+    .poll(async () => (await info(page)).grappling, { timeout: 15000 })
+    .toBe(false);
+  // Speed from the swing carries on, so the landing may be on a lower roof.
+  await expect
+    .poll(async () => (await info(page)).airborne, { timeout: 60000 })
+    .toBe(false);
+  expect((await info(page)).feet).toBeLessThan(40);
   expect(errors).toEqual([]);
 });
 test("photographs a nest into the field guide and starts a gorge run", async ({

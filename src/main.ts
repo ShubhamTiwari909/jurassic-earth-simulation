@@ -24,7 +24,7 @@ import {
 import { cameraDistance, models } from "./driving";
 import { level } from "./storey";
 import { feedAction, muzzle, yieldToVisitor } from "./wildlife";
-import { aim, glide, reel, unfold, type Glide, type Line } from "./aerial";
+import { aim, glide, swing, unfold, type Glide, type Line } from "./aerial";
 import { aerialView } from "./aerial-view";
 import { framed, photoMode } from "./photo";
 import { loadGuide, saveGuide, species } from "./guide";
@@ -424,7 +424,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     crouchButton.hidden = !touch || !walking;
     env.motors?.driverView(camera, seated ? p.vehicle : undefined);
     const rolling = env.physics?.tumbling ?? 0;
-    aerials.update(env.scene, p, y, wing, line);
+    aerials.update(env.scene, p, y, p.time, wing, line, reduced);
     if (walking && crouch) camera.position.y -= 0.44;
     avatar.update(
       env.scene,
@@ -440,15 +440,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       env.physics?.airborne ?? vy !== 0,
       env.wild?.seat,
       wing || line
-        ? {
-            roll: wing ? 0.75 : 0.25,
-            bank: wing?.bank ?? 0,
-            gliding: true,
-          }
+        ? { roll: 0, hang: aerials.hang }
         : rolling > 0
-          ? { roll: reduced ? 0.4 : spin, bank: 0, gliding: false }
+          ? { roll: reduced ? 0.4 : spin }
           : undefined,
     );
+    // Lean a little with the wing.
+    if (wing && !reduced && !photo.active) camera.rotation.z = wing.bank * 0.22;
     env.wild?.course.update(course, time);
     if (photo.active) {
       camera.position.set(photo.x, photo.y, photo.z);
@@ -674,7 +672,14 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       y = roof;
     }
     line = undefined;
-    wing = unfold(yaw, y + 1.4, Math.max(11, speed * 2), vy < 0 ? 0 : 4.5);
+    const v = env.physics?.velocity,
+      pace = Math.max(speed * 2, v ? Math.hypot(v.x, v.z) : 0);
+    wing = unfold(
+      yaw,
+      y + 1.4,
+      Math.max(11, Math.min(26, pace)),
+      vy < 0 ? 0 : 4.5,
+    );
     p.streetY = wing.y;
     p.pitch = -0.1;
     if (wing.y > 100) log.unlock(12);
@@ -767,18 +772,44 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     if (p.deck === undefined && y > 12)
       return { label: "Open glider", run: fly };
   }
+  // Leave the rope with whatever speed the swing has built up.
+  function letGo() {
+    const { v, phase } = line!,
+      still = phase === "vault";
+    toss({
+      y,
+      vx: still ? 0 : v.x,
+      vy: still ? 0 : v.y,
+      vz: still ? 0 : v.z,
+      tumble: 0,
+    });
+  }
   function hook() {
     if (!playing || busy || lost || id !== "city") return;
     if (line) {
-      toss({ y, vx: 0, vy: 0, vz: 0, tumble: 0 });
+      letGo();
       return;
     }
     if (!target) return;
+    const v = wing
+      ? {
+          x: -Math.sin(wing.heading) * wing.speed,
+          y: wing.rise,
+          z: -Math.cos(wing.heading) * wing.speed,
+        }
+      : env.physics?.velocity;
     line = aim(p, wing?.y ?? y, env.blocks);
     if (!line) return;
+    Object.assign(line.v, v);
     release();
     wing = undefined;
     refreshRide();
+    say(
+      touch
+        ? "Stick up to reel in, down to hang, sides to swing"
+        : "W · Reel in   S · Hang   A / D · Swing   Space · Let go",
+      5,
+    );
   }
   function scan() {
     const free =
@@ -882,6 +913,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     if (ride.textContent !== label) ride.textContent = label;
   }
   function hop() {
+    if (line && playing && !busy && !lost) return letGo();
     if (wing || line) return;
     if (playing && !busy && !lost && !p.express && p.vehicle === undefined) {
       if (spar.active) {
@@ -1153,10 +1185,28 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       return;
     }
     if (line) {
-      const at = reel(line, p, dt);
+      // Forward winds in, back hangs on, and any direction leans the swing.
+      const s = Math.sin(p.yaw),
+        c = Math.cos(p.yaw),
+        k = 1 / Math.max(1, len);
+      const at = swing(
+        line,
+        p,
+        y,
+        dt,
+        { x: (r * c - f * s) * k, z: (-r * s - f * c) * k },
+        f,
+        env.blocks,
+      );
       p.streetY = y = at.y;
       speed = 0;
-      if (at.done) toss({ y: at.y + 0.05, vx: 0, vy: 0, vz: 0, tumble: 0 });
+      vy = line.v.y;
+      if (at.state === "standing")
+        toss({ y: at.y + 0.05, vx: 0, vy: 0, vz: 0, tumble: 0 });
+      if (at.state === "slipped") {
+        letGo();
+        say("The hook slipped");
+      }
       return;
     }
     if (crouch && !p.mount) speed *= 0.45;
@@ -1501,6 +1551,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       velocity: env.motors?.v.speed,
       gliding: !!wing,
       grappling: !!line,
+      airborne: !!env.physics?.airborne,
       hook: !!target,
       framing: photo.active,
       course,

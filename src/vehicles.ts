@@ -21,14 +21,14 @@ import { safe, type Pose } from "./navigation";
 import type { Block } from "./types";
 import { pedestrians } from "./transit";
 
-export function build(index: number) {
+export function build(index: number, coat?: number) {
   const root = new T.Group(),
     body = new T.Group();
   root.add(body);
   const bus = index === 4,
     bike = index === 2 || index === 3,
     suv = index === 1;
-  const paint = bus ? 0x118381 : models[index].paint;
+  const paint = coat ?? (bus ? 0x118381 : models[index].paint);
   const glass = 0x1c3544,
     dark = 0x1c2025,
     chrome = 0xc1d4d9;

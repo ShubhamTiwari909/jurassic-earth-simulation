@@ -2,6 +2,7 @@ import * as T from "three";
 import { model } from "./assets";
 import { cameraDistance } from "./driving";
 import type { Pose } from "./navigation";
+import type { Hang } from "./aerial-view";
 import type { Block } from "./types";
 
 // Express rotations in bind-space axes so left and right bones can have different rolls.
@@ -24,7 +25,7 @@ export function rig(root: T.Object3D) {
         .multiply(rest),
     );
   });
-  return (
+  const pose = (
     phase: number,
     speed: number,
     bend: number,
@@ -74,9 +75,62 @@ export function rig(root: T.Object3D) {
       );
     }
   };
+  // Direct control of single joints, in the same bind-space axes.
+  const set = (name: string, x: number, y: number, z: number) =>
+    joints.get(name)?.(x, y, z);
+  return Object.assign(pose, { set, hold: grasp(root) });
 }
-// Whole-body motion for rolls and gliding. roll and bank are in radians.
-export type Stunt = { roll: number; bank: number; gliding: boolean };
+// Bend an arm so that its hand reaches a point in the world. The elbow drops
+// towards the given direction.
+function grasp(root: T.Object3D) {
+  const bone = (n: string) => root.getObjectByName(n);
+  const arms = ["L", "R"].map((s) =>
+    ["UpperArm", "LowerArm", "Hand"].map((n) => bone(n + s)),
+  );
+  const [s, e, h, to, pole, was, now] = Array.from(
+      { length: 7 },
+      () => new T.Vector3(),
+    ),
+    q = new T.Quaternion(),
+    basis = new T.Quaternion(),
+    inv = new T.Quaternion();
+  // Turn a bone in world space so that one direction becomes another.
+  function swing(b: T.Object3D, from: T.Vector3, into: T.Vector3) {
+    q.setFromUnitVectors(from.normalize(), into.normalize());
+    b.parent!.getWorldQuaternion(basis);
+    inv.copy(basis).invert();
+    b.quaternion.premultiply(basis).premultiply(q).premultiply(inv);
+    b.updateWorldMatrix(false, true);
+  }
+  return (side: 0 | 1, target: T.Vector3, down: T.Vector3) => {
+    const [upper, lower, hand] = arms[side];
+    if (!upper || !lower || !hand) return;
+    upper.updateWorldMatrix(true, true);
+    s.setFromMatrixPosition(upper.matrixWorld);
+    e.setFromMatrixPosition(lower.matrixWorld);
+    h.setFromMatrixPosition(hand.matrixWorld);
+    const a = s.distanceTo(e),
+      b = e.distanceTo(h);
+    to.subVectors(target, s);
+    const d = Math.min((a + b) * 0.995, Math.max(0.12, to.length()));
+    to.normalize();
+    pole.copy(down).addScaledVector(to, -down.dot(to)).normalize();
+    const along = (a * a - b * b + d * d) / (2 * d),
+      out = Math.sqrt(Math.max(0, a * a - along * along));
+    now.copy(to).multiplyScalar(along).addScaledVector(pole, out);
+    swing(upper, was.subVectors(e, s), now);
+    e.setFromMatrixPosition(lower.matrixWorld);
+    h.setFromMatrixPosition(hand.matrixWorld);
+    swing(
+      lower,
+      was.subVectors(h, e),
+      now.copy(s).addScaledVector(to, d).sub(e),
+    );
+  };
+}
+// Whole-body motion for rolls in radians, or a body hung from a wing or rope.
+export type Stunt = { roll: number; hang?: Hang };
+const elbows = new T.Vector3();
 export function explorer() {
   let animate: ReturnType<typeof rig> | undefined,
     loading = false,
@@ -165,7 +219,7 @@ export function explorer() {
         entry = undefined;
         const back = cameraDistance(
           p,
-          stunt?.gliding ? 8.2 : stunt ? 5 : 3.7,
+          stunt?.hang ? 8.6 : stunt ? 5 : 3.7,
           blocks,
           feet,
         );
@@ -177,9 +231,7 @@ export function explorer() {
           feet +
             Math.max(
               0.65,
-              (stunt?.gliding ? 2.6 : 1.31) -
-                bend * 0.32 -
-                Math.sin(pitch) * back,
+              (stunt?.hang ? 2.5 : 1.31) - bend * 0.32 - Math.sin(pitch) * back,
             ),
           p.z + Math.cos(p.yaw) * back * Math.cos(pitch),
         );
@@ -188,18 +240,24 @@ export function explorer() {
         Math.abs(Math.cos(phase)) * 0.035 * Math.min(1, speed) - bend * 0.24;
       body.visible = true;
       if (stunt) {
+        const { hang } = stunt;
+        if (hang) {
+          body.position.copy(hang.at);
+          body.quaternion.copy(hang.turn);
+          hang.limbs(animate.set);
+          for (const side of [0, 1] as const) {
+            const grip = hang.hands[side];
+            // Elbows fall outwards and down, away from the chest.
+            elbows.set(side ? -0.7 : 0.7, -1, -0.25).applyQuaternion(hang.turn);
+            if (grip) animate.hold(side, grip, elbows);
+          }
+          return;
+        }
         // Turn about the waist, not the feet.
-        body.rotation.set(stunt.roll, p.yaw + Math.PI, -stunt.bank, "YXZ");
-        body.position.y += stunt.gliding ? 1.05 : 0.55;
-        body.translateY(stunt.gliding ? -1.05 : -0.75);
-        animate(
-          0,
-          0,
-          stunt.gliding ? 0.15 : 1,
-          true,
-          p.time,
-          stunt.gliding ? 2.1 : 0.9,
-        );
+        body.rotation.set(stunt.roll, p.yaw + Math.PI, 0, "YXZ");
+        body.position.y += 0.55;
+        body.translateY(-0.75);
+        animate(0, 0, 1, true, p.time, 0.9);
         return;
       }
       animate(phase, speed, bend, air, p.time, reach);

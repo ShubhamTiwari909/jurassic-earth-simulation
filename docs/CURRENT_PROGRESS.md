@@ -362,6 +362,16 @@ The frozen lake lies 900 m east of Floodplain in Jurassic Earth. Frost and Tundr
 
 TypeScript, production and offline builds passed. All 210 unit tests passed, including both Floodplain routes, river herd clearance, strike timing, blocking and withdrawal. Two selected Chromium production tests passed in 48.4 s, covering Ember's save and reload and a Frost vs Tundra encounter with emulated touch. Inspected the lake and side camera on software WebGL. The standalone build reached Frost over local HTTP. The managed browser blocks direct file URLs. Physical mobile devices remain untested.
 
+## Rope, hang glider and racing rivals
+
+- **Grapple** (`src/aerial.ts`). The hook takes time to fly, then the rope acts as a length limit under gravity, so the climber lifts off, swings, meets the wall feet first, runs up it and climbs over the edge. The winch eases off in open air to leave room for the swing, and carries part of the weight while the rope is too long to clear the street. Forward reels in, back hangs, and the sides pump the swing. Speed carries into the swing from a glide or a fall, and out of it on release.
+- **Hang glider** (`src/aerial-view.ts`). A 9 m sail with battens, airframe, wires and control bar replaces the flat triangles. It unfolds on opening, bends under load and ripples with speed. The pilot hangs prone in a harness, shifts their weight into turns, pulls the bar in to dive, pushes it out to flare and lowers their legs to land. Arms are bent by a small two-bone solver in `src/avatar.ts`, so hands stay on the bar, the rope and the roof edge.
+- **Racing rivals** (`src/rivals.ts`). Three drivers start ahead of the player and use the player's own car physics along an outside-apex-outside line, with braking points worked out from grip. They overtake, avoid and collide with other cars. Easy, Medium and Hard change how much grip, power and braking they use. The display shows the running order, the radar shows their colours and the results list the gaps.
+
+Views: [hang glider](views/glider.jpg), [grapple](views/grapple.jpg), [racing rivals](views/race-rivals.jpg). No new assets, dependencies or licences.
+
+Simulated races covered every circuit, vehicle and level. All rivals finished without hitting a wall or needing a reset. A careful scripted driver beat Easy, fought closely with Medium and usually finished behind Hard. Simulated grapples in the city centre took a median of 6.4 s, or 4.9 s when reeling in. Type checking, 262 unit tests, the production build and all 48 production Chromium tests passed. Rendering used software WebGL, so frame rates and handling on real devices are not measured.
+
 ## Cloudflare deployment
 
 `wrangler.jsonc` serves a static export of the site from Cloudflare Workers. Every page is prerendered, so no server code, storage or adapter is involved. Wrangler runs `npm run build:cloudflare` itself, so the default dashboard commands work. The first version used the OpenNext adapter. It failed in Cloudflare because the default deploy command does not run that adapter's build. `STATIC_EXPORT` switches on the export, and Vercel and `npm start` still run Next.js. Server features such as API routes would need the adapter again. New development package: `wrangler`, which never reaches the browser.

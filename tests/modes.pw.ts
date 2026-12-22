@@ -27,12 +27,25 @@ test("races from the menu with a chosen car, pauses and restarts", async ({
   await expect(page.locator("#go")).toHaveText("Resume");
   const held = await info(page);
   expect(held.x).toBeGreaterThan(350);
+  // Three rivals start ahead and drive off on their own.
+  expect(held.rivals).toHaveLength(3);
+  for (const r of held.rivals) expect(r.speed).toBeGreaterThan(2);
+  expect(held.place).toBeGreaterThan(0);
+  await expect(page.locator("#vitals")).toContainText(/\d(st|nd|rd|th) of 4/);
   await page.waitForTimeout(700);
   expect((await info(page)).x).toBe(held.x);
   await page.locator("#newRun").click();
   await expect
     .poll(async () => (await info(page)).x, { timeout: 20000 })
     .toBe(350);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Solo" }).click();
+  await expect(page.locator("#go")).toHaveText("Start", { timeout: 60000 });
+  await page.locator("#go").click();
+  await expect
+    .poll(async () => (await info(page)).rivals.length, { timeout: 20000 })
+    .toBe(0);
+  await expect(page.locator("#vitals")).not.toContainText("of 4");
   await page.reload();
   await expect(page.getByRole("button", { name: "Night" })).toHaveAttribute(
     "aria-pressed",
