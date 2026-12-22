@@ -40,8 +40,13 @@ vec3 roomLight(vec2 st, vec3 ray, float seed, float day) {
   float floorPanel=step(hit.y,.001);
   float strip=ceiling*smoothstep(.40,.46,hit.x)*(1.-smoothstep(.54,.6,hit.x))*step(.14,hit.z)*step(hit.z,.92);
   float divider=back*step(.35,hit.x)*step(hit.x,.7)*step(hit.y,.72);
-  float brightness=.47+.28*hit.y+.13*back-.21*divider-.28*floorPanel;
+  // Interior silhouettes are projected onto the back wall at window depth.
+  float cabinet=back*step(hit.x,.26)*step(hit.y,.54);
+  float shelves=cabinet*step(.18,fract(hit.y*12.));
+  float desk=back*step(.44,hit.x)*step(hit.x,.95)*step(hit.y,.28);
+  float brightness=.47+.28*hit.y+.13*back-.21*divider-.28*floorPanel-.27*desk-.23*shelves;
   float blind=step(1.-.63*seed*seed,st.y);
+  blind*=.69+.31*smoothstep(.02,.16,fract(st.y*19.));
   float occupied=smoothstep(.49,.57,fract(seed*9.7));
   vec3 lamp=mix(vec3(1.,.60,.30),vec3(.62,.88,1.),step(.74,seed));
   return lamp*(brightness+strip*1.9)*occupied*mix(.81,.19,day)*(1.-.62*blind)
@@ -91,6 +96,22 @@ if(abs(outward.y)<.5){
   float gasket=1.-smoothstep(.044-aa.x,.044+aa.x,edge.x);
   vec3 alloy=mix(vec3(.16,.22,.24),vec3(.74,.76,.72),smoothstep(.01,.021,edge.x));
   vec3 pane=diffuseColor.rgb*(.17+seed*.22);
+  // Alternate recessed brick piers, pale limestone and glass curtain walls.
+  float style=facadeHash(floor(facadeSeed));
+  float pier=1.-smoothstep(.106-aa.x,.106+aa.x,edge.x);
+  if(style<.63){
+   float masonry=max(pier,spandrel);
+   vec2 brick=vec2(bay.x*5.5,bay.y*38.);
+   brick.x+=.5*mod(floor(brick.y),2.);
+   vec2 mortar=abs(fract(brick)-.5);
+   float closeWall=1.-smoothstep(22.,75.,length(vViewPosition));
+   float joint=smoothstep(.414,.49,max(mortar.x,mortar.y));
+   vec3 finish=style<.33?vec3(.43,.157,.077):vec3(.74,.65,.49);
+   finish*=1.+closeWall*(.24*(facadeHash(floor(brick))-.5)+.24*joint);
+   finish*=.78+.22*smoothstep(.01,.07,st.y);
+   alloy=mix(alloy,finish,masonry);
+   frame=max(frame,masonry);
+  }
   diffuseColor.rgb=mix(pane*(1.-.7*gasket),alloy,frame);
   vec3 glass=skyline*(.46+.45*fresnel)*(.82+.18*seed)+room*(1.-fresnel);
   totalEmissiveRadiance+=glass*(1.-frame)*(1.-.82*spandrel)*(1.-.65*gasket);
