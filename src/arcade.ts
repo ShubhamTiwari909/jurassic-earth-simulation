@@ -1,3 +1,4 @@
+import { nitroControl } from "./nitro";
 import { settings, watch } from "./quality";
 import * as T from "three";
 import { display } from "./display";
@@ -8,7 +9,12 @@ import { survivalAudio } from "./survival-audio";
 import type { Id } from "./types";
 import type { ModeKey } from "./modes";
 
-export type Input = { forward: number; right: number; hold: boolean };
+export type Input = {
+  forward: number;
+  right: number;
+  hold: boolean;
+  boost?: boolean;
+};
 export type Setup = {
   low: boolean;
   reduced: boolean;
@@ -26,6 +32,7 @@ export type Stage = {
   draw(camera: T.PerspectiveCamera, dt: number, playing: boolean): void;
   hud(): {
     left: string;
+    nitro?: import("./nitro").Tank;
     message?: string;
     bars?: { name: string; value: number }[];
     flash?: number;
@@ -112,6 +119,7 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     toggle = get("#survivalSound"),
     choices = get("#choices");
   const keys = new Set<string>();
+  const nitro = nitroControl(host, signal, touch, keys);
   const choice = stage.options.map(() => 0);
   try {
     const saved = JSON.parse(localStorage.getItem("wb-pick-" + key) ?? "[]");
@@ -242,6 +250,7 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     }
     audio?.pause(value || !sound);
     keys.clear();
+    nitro.show();
     pressing = false;
     stick.reset();
     menu.hidden = !value;
@@ -386,6 +395,7 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
           ),
         ),
         hold: keys.has("Space") || pressing,
+        boost: nitro.held(),
       });
       rest -= 1 / 60;
     }
@@ -393,6 +403,7 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     show();
     if (budget.sample(dt)) resize();
     const h = stage.hud();
+    nitro.show(h.nitro);
     status.textContent = h.left;
     if (message.textContent !== (h.message ?? ""))
       message.textContent = h.message ?? "";

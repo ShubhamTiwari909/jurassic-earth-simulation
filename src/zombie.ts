@@ -1,5 +1,6 @@
 import { falls } from "./falls";
 import { nearestRigs, reactions } from "./crowd-detail";
+import { nitroControl } from "./nitro";
 import { settings, watch } from "./quality";
 import { sky } from "./sky";
 import { display } from "./display";
@@ -171,6 +172,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   const touch =
     matchMedia("(any-pointer: coarse)").matches || navigator.maxTouchPoints > 0;
   const keys = new Set<string>();
+  const nitro = nitroControl(host, signal, touch, keys);
   let yaw = restored?.yaw ?? 0,
     pitch = restored?.pitch ?? 0,
     fire = false,
@@ -256,6 +258,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     get("#workbench").hidden = value;
     if (paused) bar.hidden = true;
     keys.clear();
+    nitro.show();
     fire = false;
     stick.reset();
     menu.hidden = !paused;
@@ -359,7 +362,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       s = Math.sin(yaw),
       c = Math.cos(yaw);
     if (game.car) {
-      game.steer(dt, f, r, fire || keys.has("Space"));
+      game.steer(dt, f, r, fire || keys.has("Space"), nitro.held());
       yaw = game.car.yaw;
       pitch = -0.08;
     }
@@ -404,6 +407,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         scene.add(pool[slot].root);
       }
       const rig = pool[slot];
+      rig.jet.visible = a === game.car && game.engine.boosting;
       rig.root.visible = true;
       rig.root.position.set(a.x, 0, a.z);
       rig.root.rotation.y = a.yaw;
@@ -421,6 +425,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         pool[n].root.visible = false;
     });
     gun.visible = !game.car;
+    nitro.show(!paused && game.car ? game.engine : undefined);
     shoot.textContent = game.car ? "Brake" : "Fire";
     camera.position.set(p.x, game.car ? 2.2 : 1.55, p.z);
     camera.rotation.set(pitch, yaw, 0, "YXZ");

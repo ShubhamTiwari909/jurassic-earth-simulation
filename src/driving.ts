@@ -80,6 +80,9 @@ export const motion = () => ({
   slip: 0,
   impact: 0,
   frontLoad: 0.52,
+  nitro: 1,
+  boosting: false,
+  cooldown: 0,
 });
 type Driver = { x: number; z: number; yaw: number };
 const clamp = (n: number, max: number) => Math.max(-max, Math.min(max, n));
@@ -206,6 +209,8 @@ export function drive(
   blocks: Block[],
   district = false,
   hand = false,
+  boost = false,
+  autopilot = false,
 ) {
   if (dt <= 0) return;
   v.impact = 0;
@@ -214,9 +219,41 @@ export function drive(
   const u = v.speed,
     a = Math.abs(u),
     grip = 9.81 * ((bike ? 1.04 : 0.95) - 0.32 * rain);
-  const target =
-    (clamp(-steering, 1) * (bike ? 0.5 : 0.59)) / (1 + 0.0028 * u * u);
-  v.steer += clamp(target - v.steer, dt * 1.8);
+  // Player steering keeps a reserve of lateral grip even under heavy braking.
+  // Bus and AI controllers use the original physical tyre limits.
+  const arcade = !autopilot && i !== 4;
+  v.boosting =
+    arcade &&
+    boost &&
+    !brake &&
+    !hand &&
+    throttle >= 0 &&
+    u >= 0 &&
+    v.nitro > 0;
+  if (v.boosting) {
+    throttle = 1;
+    v.nitro = v.nitro <= dt / 3 + 1e-9 ? 0 : v.nitro - dt / 3;
+    v.cooldown = 1.5;
+  } else {
+    v.cooldown = Math.max(0, v.cooldown - dt);
+    if (!v.cooldown && !boost) v.nitro = Math.min(1, v.nitro + dt / 9);
+  }
+  // At speed, scale the full range of the stick to the usable steering angle.
+  const yawLimit = Math.min(
+    bike ? 2.35 : 1.98,
+    (grip * (bike ? 2.9 : 2.75)) / Math.max(0.1, a),
+  );
+  const target = arcade
+    ? clamp(-steering, 1) *
+      Math.min(
+        bike ? 0.63 : 0.76,
+        Math.atan((car.base * yawLimit) / Math.max(1, a)),
+      )
+    : (clamp(-steering, 1) * (bike ? 0.5 : 0.59)) / (1 + 0.0028 * u * u);
+  v.steer += clamp(
+    target - v.steer,
+    dt * (arcade ? (steering === 0 ? 7 : 5.8) : 1.8),
+  );
   const resistance =
     0.015 * car.mass * 9.81 + (bike ? 0.25 : i === 4 ? 3.8 : 0.44) * a * a;
   const braking = brake || throttle * u < 0;
@@ -224,8 +261,12 @@ export function drive(
     ? 0
     : Math.min(car.thrust, car.power / Math.max(1, a)) * clamp(throttle, 1);
   const drag =
-    resistance / car.mass + (braking ? grip * 0.94 : hand ? grip * 0.24 : 0);
-  let speed = clamp(u + clamp(force / car.mass, grip) * dt, car.top);
+    resistance / car.mass +
+    (braking ? grip * (arcade ? 1.68 : 0.94) : hand ? grip * 0.24 : 0);
+  const power = clamp(force / car.mass, grip) + (v.boosting ? 10 : 0);
+  // Bleed excess speed off gradually as the jet cuts out.
+  const limit = v.boosting ? car.top * 1.28 : Math.max(car.top, u - 5 * dt);
+  let speed = clamp(u + power * dt, limit);
   speed = Math.max(
     -8,
     Math.sign(speed) * Math.max(0, Math.abs(speed) - dt * drag),
@@ -234,7 +275,7 @@ export function drive(
   const lateral = Math.sqrt(Math.max(0, grip ** 2 - v.acceleration ** 2));
   const rate = clamp(
     (speed * Math.tan(v.steer)) / car.base,
-    lateral / Math.max(0.1, a),
+    arcade ? yawLimit * (braking ? 0.93 : 1) : lateral / Math.max(0.1, a),
   );
   // Load transfer changes how much lateral force the rear axle can provide.
   const cg = [0.48, 0.73, 0.61, 0.56, 1.17][i];
@@ -243,16 +284,17 @@ export function drive(
   const slide = (brake || hand) && i < 2 && a > 5;
   const traction =
     ((1 - rain * 0.38) * (slide ? 0.24 : 1) * (1 - v.frontLoad)) / 0.48;
-  const yawRate = rate * (slide ? 1.45 : 1);
+  const yawRate = rate * (slide ? (arcade ? 1.16 : 1.45) : 1);
   // Velocity lags heading when traction breaks. At rest there is no sideslip.
   v.slip = clamp(
-    (v.slip + yawRate * dt) * Math.exp(-dt * (a < 2 ? 35 : traction * 10)),
+    (v.slip + yawRate * dt) *
+      Math.exp(-dt * (a < 2 ? 35 : traction * (arcade && !slide ? 18 : 10))),
     0.55,
   );
   if (!speed) v.slip = 0;
   const lean = bike
-    ? Math.atan((rate * speed) / 9.81)
-    : -cg * 0.012 * rate * speed;
+    ? clamp(Math.atan((rate * speed) / 9.81), 0.82)
+    : clamp(-cg * 0.012 * rate * speed, 0.145);
   // Damped chassis springs, integrated independently of display rate.
   const sub = Math.ceil(dt * 120),
     h = dt / sub;

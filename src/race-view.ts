@@ -184,6 +184,7 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
         input.hold,
         env.blocks,
         env.weather.wet,
+        input.boost,
       );
       // Offer a reset when the car sits still against something.
       lost =
@@ -220,6 +221,7 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
         a.root.visible = true;
         a.root.position.set(s.x, 0, s.z);
         a.root.rotation.y = s.yaw;
+        a.jet.visible = s.v.boosting;
         a.body.rotation.set(s.v.pitch, 0, s.v.lean);
         for (const w of a.wheels) w.rotation.x = s.v.spin;
       });
@@ -281,6 +283,7 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
         c = circuits[pick[0]];
       const cars = game.rivals?.cars.length;
       return {
+        nitro: !s.done ? s.v : undefined,
         left:
           (cars
             ? place(game.order().indexOf(undefined) + 1) +

@@ -361,6 +361,16 @@ export function build(index: number, coat?: number) {
       0.022,
       0xff6553,
     );
+  const jets = parts(body, true);
+  for (const s of [-1, 1]) {
+    const x = s * (bike ? 0.264 : (0.62 * models[index].w) / 2),
+      y = bike ? 0.38 : 0.3,
+      z = bike ? 1 : models[index].d / 2;
+    jets.box(x, y, z + 0.18, 0.079, 0.073, 0.36, 0x97ffff);
+    jets.box(x, y, z + 0.42, 0.047, 0.043, 0.19, 0x248dff);
+  }
+  const jet = jets.finish();
+  jet.visible = false;
   const stop = stops.finish();
   stop.visible = false;
   function detail(distance: number, braking: boolean) {
@@ -407,6 +417,7 @@ export function build(index: number, coat?: number) {
     detail,
     cabin,
     stop,
+    jet,
     rider: body.getObjectByName("rider"),
   };
 }
@@ -641,6 +652,7 @@ export function motorPool(scene: T.Scene) {
     brake: boolean,
     rain: number,
     blocks: Block[],
+    boost = false,
   ) {
     if (Math.abs(p.x - anchorX) > 25 || Math.abs(p.z - anchorZ) > 25)
       park(p.x, p.z);
@@ -685,7 +697,20 @@ export function motorPool(scene: T.Scene) {
         .map((a) => ({ x: a.x, z: a.z, w: 0.75, d: 0.75 })),
     );
     braking = brake || throttle * v.speed < 0;
-    drive(p, p.vehicle, v, throttle, turn, brake, rain, dt, nearest);
+    drive(
+      p,
+      p.vehicle,
+      v,
+      throttle,
+      turn,
+      brake,
+      rain,
+      dt,
+      nearest,
+      false,
+      false,
+      boost,
+    );
     Object.assign(locations[active!], { x: p.x, z: p.z, yaw: p.yaw });
   }
   function update(x: number, z: number, t: number) {
@@ -704,6 +729,7 @@ export function motorPool(scene: T.Scene) {
         scene.add(pool[slot].root);
       }
       pool[slot].detail(Math.hypot(x - a.x, z - a.z), driving && braking);
+      pool[slot].jet.visible = driving && v.boosting;
       const { root, body, wheels, rider } = pool[slot];
       root.visible = true;
       root.position.set(a.x, 0, a.z);

@@ -1131,3 +1131,25 @@ footer .presets {
     font-size: 11px;
   }
 }
+
+#nitro {
+  position: fixed;
+  z-index: 3;
+  bottom: 18px;
+  left: 18px;
+  border-radius: 14px;
+  border: 1px solid #68efff;
+  color: #e2faff;
+  background: linear-gradient(90deg,#116783 var(--fuel),#07182ee8 var(--fuel));
+  padding: 12px;
+  font: bold 13px system-ui;
+  font-variant-numeric: tabular-nums;
+  touch-action: none;
+  user-select: none;
+}
+#nitro.firing { box-shadow: 0 0 20px #1eeeff88; background-color:#056997; color:white }
+#nitro.touchBoost {left:auto; right:calc(6vw + 80px);bottom:max(110px,calc(env(safe-area-inset-bottom) + 78px));}
+@media (max-height:580px){
+ #nitro:not(.touchBoost){ bottom:64px }
+}
+.framing #nitro {display:none}
