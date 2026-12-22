@@ -486,3 +486,20 @@ Tests 35 passed (35). TypeScript, Next production build and standalone bundle pa
 Original ridged plates, layered grazer eyes, tapered runner tail and patterned skin with shared roughness. Fixed UV projection across triangles. Inspected Jurassic start and passed mounted touch sparring. Existing skeletal animation and collision shapes retained.
 
 Tests 28 passed (28). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.
+
+### Driving comparison
+
+Flat, dry simulation starting at 20 m/s with 60 fixed steps per second. Measure coasting at full steering input until heading changes by 90 degrees, then separately apply the brake from the same starting speed to rest. The reference uses the original steering and tyre limits retained by the AI.
+
+| Model | 90° reference | 90° arcade | Stop reference | Stop arcade |
+| --- | ---: | ---: | ---: | ---: |
+| Solstice GT | 3.32 s | 1.23 s | 22.1 m | 12.4 m |
+| Atlas SUV | 3.33 s | 1.23 s | 22.2 m | 12.5 m |
+| Volt sport bike | 2.98 s | 1.07 s | 20.0 m | 11.3 m |
+| Coast cruiser | 3.00 s | 1.07 s | 20.1 m | 11.3 m |
+
+### Tighten car and bike handling and add rechargeable nitro
+
+Added faster steering, stronger brakes, cornering grip under braking and three-second boost with exhaust jets and a charge indicator in city, racing and Dead Streets. Verified keyboard and touch boost, braking and exit in production Chromium. Kept buses and AI on their previous handling limits. No external assets.
+
+Tests 296 passed (296). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.

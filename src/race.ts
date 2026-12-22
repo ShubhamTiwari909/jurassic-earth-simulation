@@ -216,6 +216,7 @@ export function race(
     hand: boolean,
     blocks: Block[],
     rain = 0,
+    boost = false,
   ) {
     if (s.done) {
       drive(s, model, v, 0, steering, true, rain, dt, blocks);
@@ -238,7 +239,20 @@ export function race(
       (b) =>
         Math.abs(b.x - s.x) < b.w / 2 + 9 && Math.abs(b.z - s.z) < b.d / 2 + 9,
     );
-    drive(s, model, v, throttle, steering, false, rain, dt, near, false, hand);
+    drive(
+      s,
+      model,
+      v,
+      throttle,
+      steering,
+      false,
+      rain,
+      dt,
+      near,
+      false,
+      hand,
+      boost,
+    );
     s.time += dt;
     s.total += dt;
     const knock = traffic(dt, blocks, rain);

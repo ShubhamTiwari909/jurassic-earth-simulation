@@ -227,3 +227,9 @@ Look beside the Conservatory pools or outside Orchard Grocer for people chatting
 ### Graphics presets
 
 Use the graphics dropdown in the menu to switch modes. Auto starts on Low for touch devices and Medium otherwise. Medium adds shadows, High enables post-processing and water reflections, and Ultra increases rendering resolution. Preferences are shared between modes. Add `?quality=ultra&fixedQuality` for a fixed-resolution comparison. On a production server at port 3000 run `QUALITY=medium WALK=1 SAMPLES=60 node scripts/profile.mjs` to collect JSON measurements.
+
+### Arcade handling and nitro
+
+Cars and bikes in Future Civilization, Street Racing and Dead Streets turn faster and retain cornering grip while braking. Use **W/S** for throttle and brake/reverse, **A/D** to steer and **Space** to stop in free driving or drift in a race. On touchscreens use the steering stick and Brake or Drift.
+
+Hold **N**, **Shift** or the **Nitro** button for a forward burst. The meter supplies three seconds of boost. Release to recharge after a 1.5 second delay, with a full refill taking nine more seconds. Braking, drifting or reversing interrupts boost. Buses and trains have no boost.

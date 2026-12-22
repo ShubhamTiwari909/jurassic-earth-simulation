@@ -346,6 +346,10 @@ export function field(
           rain,
           dt,
           near(a, blocks),
+          false,
+          false,
+          false,
+          true,
         );
         a.stuck = Math.abs(a.v.speed) < 1.2 || back ? a.stuck + dt : 0;
         // A marshal lifts the car back on to the line, never on to another car.

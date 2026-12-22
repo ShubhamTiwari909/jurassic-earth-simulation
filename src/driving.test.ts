@@ -115,3 +115,61 @@ it("displays direction, road speed and bounded revs", () => {
   expect(instruments(58, false).gear).toBe("6");
   expect(instruments(90, true).rpm).toBeLessThanOrEqual(100);
 });
+
+it.each([0, 1, 2, 3])(
+  "keeps model %i responsive through braking and tight turns",
+  (i) => {
+    const p = home(i),
+      v = { ...motion(), speed: 20 };
+    for (let j = 0; j < 30; j++) drive(p, i, v, 0, -1, false, 0, 1 / 60, []);
+    expect(p.yaw).toBeGreaterThan(0.58);
+    const turn = p.yaw;
+    for (let j = 0; j < 15; j++) drive(p, i, v, 0, -1, true, 0, 1 / 60, []);
+    expect(p.yaw - turn).toBeGreaterThan(0.25);
+    for (let j = 0; j < 75; j++) drive(p, i, v, 0, 0, true, 0, 1 / 60, []);
+    expect(v.speed).toBe(0);
+    expect(v.steer).toBe(0);
+  },
+);
+it.each([0, 1, 2, 3])(
+  "boosts model %i above its normal limit, drains and recharges",
+  (i) => {
+    const p = { x: 200, z: 800, yaw: 0 },
+      v = { ...motion(), speed: models[i].top };
+    for (let j = 0; j < 181; j++)
+      drive(p, i, v, 1, 0, false, 0, 1 / 60, [], false, false, true);
+    expect(v.speed).toBeGreaterThan(models[i].top);
+    expect(v.speed).toBeLessThanOrEqual(models[i].top * 1.28);
+    expect(v.nitro).toBeCloseTo(0);
+    const before = v.speed;
+    drive(p, i, v, 0, 0, false, 0, 1 / 60, []);
+    expect(v.speed).toBeGreaterThan(before - 1);
+    for (let j = 0; j < 660; j++) drive(p, i, v, 0, 0, true, 0, 1 / 60, []);
+    expect(v.nitro).toBe(1);
+  },
+);
+it("locks out jets on buses, in reverse and under braking", () => {
+  for (const [model, speed, brake] of [
+    [4, 10, false],
+    [0, -3, false],
+    [1, 10, true],
+  ] as const) {
+    const v = { ...motion(), speed };
+    drive(
+      home(model),
+      model,
+      v,
+      1,
+      0,
+      brake,
+      0,
+      1 / 60,
+      [],
+      false,
+      false,
+      true,
+    );
+    expect(v.boosting).toBe(false);
+    expect(v.nitro).toBe(1);
+  }
+});

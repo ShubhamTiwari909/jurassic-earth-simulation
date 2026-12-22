@@ -1,3 +1,4 @@
+import { nitroControl } from "./nitro";
 import { settings, watch } from "./quality";
 import { Spar } from "./spar";
 import { display } from "./display";
@@ -156,6 +157,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     dirty = true,
     rendered = 0;
   const keys = new Set<string>();
+  const nitro = nitroControl(host, signal, touch, keys);
   const controls = touchControls(
     host.querySelector<HTMLElement>("#walk")!,
     canvas,
@@ -227,6 +229,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     env?.physics?.stop();
     handBrake = false;
     keys.clear();
+    nitro.show();
     controls.reset();
   }
   let arrived = false,
@@ -897,6 +900,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       (!p.cab && onboard(p));
     const driving = p.vehicle !== undefined || !!p.cab;
     gauge.hidden = !playing || !driving;
+    nitro.show(
+      playing && p.vehicle !== undefined && p.vehicle < 4
+        ? env.motors!.v
+        : undefined,
+    );
     if (playing && p.vehicle !== undefined) {
       const velocity = env.motors!.v.speed;
       gauge.querySelector("strong")!.textContent = String(
@@ -1103,6 +1111,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         handBrake || keys.has("Space"),
         env.weather.wet,
         env.blocks,
+        nitro.held(),
       );
       if (p.vehicle !== undefined) return;
       env.physics?.trackBuses(p, env.motors.buses);
@@ -1561,6 +1570,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       streamMs: env.streamMs,
       feet: y,
       velocity: env.motors?.v.speed,
+      nitro: env.motors?.v.nitro,
+      boosting: env.motors?.v.boosting,
       gliding: !!wing,
       grappling: !!line,
       airborne: !!env.physics?.airborne,

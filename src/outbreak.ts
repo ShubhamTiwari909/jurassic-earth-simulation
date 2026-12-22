@@ -541,7 +541,13 @@ export function outbreak(
           : "Exit blocked";
     if (!nearby() && parked()) return "Drive car";
   }
-  function steer(dt: number, gas: number, turn: number, brake: boolean) {
+  function steer(
+    dt: number,
+    gas: number,
+    turn: number,
+    brake: boolean,
+    boost = false,
+  ) {
     if (!car) return;
     const speed = Math.abs(engine.speed),
       { x, z } = car;
@@ -567,6 +573,8 @@ export function outbreak(
           .map((a) => bounds(a, a.model)),
       ],
       true,
+      false,
+      boost,
     );
     car.fuel = Math.max(
       0,
