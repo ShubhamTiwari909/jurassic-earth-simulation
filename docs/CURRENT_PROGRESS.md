@@ -387,3 +387,9 @@ Tests 10 passed (10). TypeScript, Next production build and standalone bundle pa
 Introduced packed linear height, roughness and porosity maps, slope and ice shading, and rain-sensitive wheel tracks. Both city and Earth rendered on Low. Generated materials avoid runtime downloads. KTX2 distribution and device memory profiling remain open.
 
 Tests 18 passed (18). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
+
+### Stabilize sun shadows and add atmospheric light shafts
+
+Snap both shadow maps in light space, adjust bias across the day, light cloud edges and add Ultra depth-aware sun shafts. Odd plaza subdivisions and removing the paving bump fixed the observed Low start view. Inspected Low and Ultra in Chromium. Full volumetric clouds and hardware profiling remain open.
+
+Tests 12 passed (12). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.

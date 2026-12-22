@@ -104,7 +104,7 @@ export function ground(
     detail = relief(city);
   const material = new T.MeshStandardMaterial({
     map,
-    bumpMap: detail,
+    bumpMap: city ? null : detail,
     roughnessMap: detail,
     bumpScale: city ? 0.006 : 0.014,
     vertexColors: !city,
@@ -215,11 +215,11 @@ export function ground(
     0,
     0,
     city ? cityBounds.x * 2 : earthBounds.x * 2,
-    city ? 1 : 400,
+    city ? 159 : 400,
     true,
   );
-  // Flat city streets need no tiles. One plane avoids overlapping surfaces,
-  // seams beside the camera and a draw call for every lot.
+  // Subdivide the city plane to keep rasterization precise near the camera. Avoid overlaps,
+  // seams and a draw call for every lot.
   if (city) {
     horizon.scale.z = cityBounds.z / cityBounds.x;
     const { uv } = horizon.geometry.attributes;

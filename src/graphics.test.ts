@@ -112,3 +112,13 @@ test("paver joints use linear, repeating relief without changing albedo", () => 
   expect(t.image.data[1]).toBeGreaterThan(t.image.data[4 * 257 + 1]);
   t.dispose();
 });
+import { snapShadow } from "./shade";
+test("shadow target snaps to light space and preserves depth", () => {
+  const p = new T.Vector3(17.123, 8.27, 91.31),
+    sun = new T.Vector3(1, 2, -3).normalize();
+  const depth = p.dot(sun);
+  const right = new T.Vector3(sun.z, 0, -sun.x).normalize();
+  snapShadow(p, sun, 0.125);
+  expect(p.dot(sun)).toBeCloseTo(depth, 8);
+  expect(p.dot(right) * 8).toBeCloseTo(Math.round(p.dot(right) * 8), 7);
+});

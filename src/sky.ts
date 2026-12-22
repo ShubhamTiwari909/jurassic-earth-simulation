@@ -1,3 +1,4 @@
+import { snapShadow } from "./shade";
 import { frost } from "./geo";
 import { celestial, skyObjects } from "./celestial";
 import { radiance } from "./lighting";
@@ -59,7 +60,11 @@ void main() {
   cloud+=radiance*pow(shine,14.)*.81;
   // Low, darker rain clouds move across the prevailing wind.
   float scud=texture2D(field,uv*1.53+vec2(-time*.003,time*.001)).r;
-  float thickness=vapor+storm*(.13+.34*scud);
+  // Erode the sunlit edge with higher frequency cloud detail.
+  float wisps=texture2D(field,uv*6.5+vec2(time*.0017,0.)).r;
+  float backlight=smoothstep(.4,.61,vapor)*(1.-smoothstep(.61,.76,vapor));
+  cloud+=radiance*pow(shine,7.)*backlight*(.45+.35*wisps)*(1.-storm);
+  float thickness=(wisps-.5)*.105+vapor+storm*(.13+.34*scud);
   cloud=mix(cloud,haze*(1.05-.64*scud),storm);
   float horizon=smoothstep(.015,.19,elevation);
   c=mix(c,cloud,smoothstep(.49,.68,thickness)*horizon);
@@ -332,11 +337,10 @@ export function sky(
     }
     // Keep nearby terrain inside the shadow volume in the highlands.
     const unit = 70 / shadow.mapSize.x;
-    sun.target.position.set(
-      Math.round(x / unit) * unit,
-      height(id, x, z),
-      Math.round(z / unit) * unit,
-    );
+    snapShadow(sun.target.position.set(x, height(id, x, z), z), dir, unit);
+    scene.userData.sunDirection = dir;
+    scene.userData.sunStrength = beam * day * (1 - storm);
+    shadow.normalBias = 0.018 + 0.024 * (1 - Math.abs(dir.y));
     sun.position
       .copy(sun.target.position)
       .addScaledVector(dir, dir.y < 0 ? -130 : 130);

@@ -43,7 +43,7 @@ void main(){
 }`;
 const blend = `${shared}
 uniform sampler2D picture,shade;
-uniform vec2 grain;
+uniform vec2 grain;uniform vec3 solar;
 void main(){
   vec4 c=texture2D(picture,at);
   float z=away(at),sum=0.,weight=.0001;
@@ -54,7 +54,18 @@ void main(){
   }
   // Surfaces that shine keep their brightness.
   float open=mix(sum/weight,1.,smoothstep(1.,2.6,max(c.r,max(c.g,c.b))));
-  gl_FragColor=vec4(c.rgb*mix(vec3(.24,.245,.27),vec3(1.),open),1.);
+  vec3 lit=c.rgb*mix(vec3(.24,.245,.27),vec3(1.),open);
+  // Sample the unobstructed sky towards the sun. Short rays stay behind nearby objects.
+  if(solar.z>0.){
+    vec2 delta=solar.xy-at;
+    float scatter=0.;
+    for(int i=1;i<=8;i++){
+      vec2 ray=at+delta*(float(i)*.067);
+      scatter+=smoothstep(.9997,1.,texture2D(depth,ray).r);
+    }
+    lit+=vec3(1.,.79,.53)*solar.z*scatter*.026*smoothstep(3.,32.,z)*(1.-smoothstep(.05,.73,length(delta)));
+  }
+  gl_FragColor=vec4(lit,1.);
 }`;
 
 export type Water = {
@@ -103,6 +114,7 @@ export function display(
         depthTest: false,
         depthWrite: false,
       });
+    const solar = { value: new T.Vector3() };
     const first = new FullScreenQuad(
         material(occlusion, { texel, full: { value: current } }),
       ),
@@ -111,6 +123,7 @@ export function display(
           picture: { value: picture.texture },
           shade: { value: shade.texture },
           grain: texel,
+          solar,
         }),
       );
     const bloom = new UnrealBloomPass(new T.Vector2(1, 1), 0.34, 0.62, 1.3);
@@ -124,6 +137,7 @@ export function display(
       shade,
       mixed,
       lens: lens.value,
+      solar: solar.value,
       texel: texel.value,
       first,
       second,
@@ -177,6 +191,22 @@ export function display(
         kit.bloom.setSize(w, h);
         kit.output.setSize(w, h);
         kit.texel.set(1 / hw, 1 / hh);
+      }
+      const dir = scene.userData.sunDirection;
+      const q = kit.solar;
+      q.set(0, 0, 0);
+      if (dir && profile().tier === "ultra") {
+        camera.updateMatrixWorld();
+        q.copy(dir).transformDirection(camera.matrixWorldInverse);
+        if (q.z < -0.1) {
+          q.applyMatrix4(camera.projectionMatrix)
+            .multiplyScalar(0.5)
+            .addScalar(0.5);
+          q.z =
+            q.x >= 0 && q.x <= 1 && q.y >= 0 && q.y <= 1
+              ? scene.userData.sunStrength
+              : 0;
+        } else q.z = 0;
       }
       const tan = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;
       kit.lens.set(camera.near, camera.far, tan * camera.aspect, tan);
