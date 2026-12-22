@@ -1,3 +1,4 @@
+import { tyreSmoke } from "./tyre-smoke";
 import { falls } from "./falls";
 import { nearestRigs, reactions } from "./crowd-detail";
 import { nitroControl } from "./nitro";
@@ -84,6 +85,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   const canvas = renderer.domElement;
   host.appendChild(canvas);
   const scene = new T.Scene(),
+    smoke = tyreSmoke(scene),
     camera = new T.PerspectiveCamera(68, 1, 0.028, 220);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   scene.add(camera);
@@ -374,6 +376,12 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       yaw,
       pitch,
     );
+    smoke.step(
+      dt,
+      game.car ?? { x: 0, z: 0, yaw: 0 },
+      game.car?.model,
+      game.engine.skid,
+    );
     fallen.tick(dt, allowFalls());
     clock += dt;
   }
@@ -609,6 +617,12 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     crowd.count = instances;
     crowd.instanceMatrix.needsUpdate = true;
     if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
+    if (!paused && sound)
+      audio?.rev(
+        game.car && game.car.hull && game.car.fuel
+          ? { model: game.car.model, v: game.engine }
+          : undefined,
+      );
     if (!paused && sound) audio?.ambience(clock, closest, pan);
     game.crates.forEach((c, i) => {
       const a = caches[i];
@@ -795,6 +809,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     if (!p.hp) pause(true);
   });
   return () => {
+    smoke.dispose();
     audio?.close();
     abort.abort();
     renderer.setAnimationLoop(null);

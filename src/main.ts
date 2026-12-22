@@ -912,7 +912,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       );
       gauge.querySelector("span")!.textContent =
         " km/h  ·  " + (velocity < -0.01 ? "R" : velocity > 0.01 ? "D" : "P");
-      gauge.querySelector("small")!.textContent = models[p.vehicle].name;
+      gauge.querySelector("small")!.textContent =
+        models[p.vehicle].name + (env.motors!.v.skid > 0.04 ? " · Drift" : "");
     }
     if (playing && p.cab) {
       const a = cabStatus(p);
@@ -924,7 +925,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         a.next + " · " + a.remaining + " m";
     }
     mountButton.classList.toggle("railSwitch", !!p.cab);
-    jump.textContent = spar.active ? "Block" : driving ? "Brake" : "Jump";
+    jump.textContent = spar.active
+      ? "Block"
+      : driving
+        ? p.vehicle !== undefined && env.motors!.v.skid > 0.04
+          ? "Drift"
+          : "Brake"
+        : "Jump";
     ride.hidden = !action;
     const label = action ? (touch ? "" : "E · ") + action.label : "";
     if (ride.textContent !== label) ride.textContent = label;
@@ -1419,8 +1426,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
             : "The dinosaur ate your offering";
       if (p.vehicle !== undefined && Math.abs(env.motors!.v.speed) < 0.35)
         msg.textContent = touch
-          ? "Stick to steer and accelerate · Hold Brake to stop"
-          : "W / S · Accelerate / reverse    A / D · Steer    Space · Brake";
+          ? "Brake to stop · Steer and accelerate with Brake to drift"
+          : "W / S · Accelerate / reverse    A / D · Steer    Space · Brake / drift";
       if (p.express)
         msg.textContent = p.express.direction
           ? "Skyline Tower · " + Math.round(y) + " m"
@@ -1536,10 +1543,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       sound && playing,
       env.weather,
       p.time,
-      p.cab?.speed ??
-        (p.vehicle === undefined ? undefined : env.motors?.v.speed),
+      p.cab?.speed,
       service(p, localLine, p.time),
       env.wild ? () => env.wild!.voices(p) : undefined,
+      p.vehicle === undefined
+        ? undefined
+        : { model: p.vehicle, v: env.motors!.v },
     );
   }
   Object.assign(window, {
@@ -1572,6 +1581,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       velocity: env.motors?.v.speed,
       nitro: env.motors?.v.nitro,
       boosting: env.motors?.v.boosting,
+      skid: env.motors?.v.skid,
       gliding: !!wing,
       grappling: !!line,
       airborne: !!env.physics?.airborne,

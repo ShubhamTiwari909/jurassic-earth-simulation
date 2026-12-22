@@ -37,6 +37,7 @@ export type Stage = {
     bars?: { name: string; value: number }[];
     flash?: number;
   };
+  motor?(): import("./powertrain").MotorSound;
   hum?(): [number, number];
   radar?(): {
     id: Id;
@@ -428,6 +429,7 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
       () => map?.pins ?? [],
     );
     if (!map) get(".radar").hidden = true;
+    if (sound && stage.motor) audio?.rev(stage.motor());
     if (sound && stage.hum) audio?.hum(...stage.hum());
     if (stage.result()) {
       // Leave a moment to see how it ended.

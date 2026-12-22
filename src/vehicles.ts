@@ -1,3 +1,4 @@
+import { tyreSmoke } from "./tyre-smoke";
 import { radial, finishMap, contour } from "./coachwork";
 import type { Launch } from "./tracks";
 import { cockpit } from "./cockpit";
@@ -448,6 +449,7 @@ export function motorPool(scene: T.Scene) {
     { length: 5 },
     () => [],
   );
+  const smoke = tyreSmoke(scene);
   const v = motion();
   let cabin: ReturnType<typeof cockpit> | undefined;
   let active: number | undefined;
@@ -684,7 +686,7 @@ export function motorPool(scene: T.Scene) {
       [...streetObstacles(blocks), ...people],
       p.time,
     );
-    if (p.vehicle === undefined) return;
+    if (p.vehicle === undefined) return smoke.step(dt, p);
     const nearest = blocks.filter(
       (b) =>
         Math.abs(p.x - b.x) < b.w / 2 + 6 && Math.abs(p.z - b.z) < b.d / 2 + 6,
@@ -711,6 +713,7 @@ export function motorPool(scene: T.Scene) {
       false,
       boost,
     );
+    smoke.step(dt, p, p.vehicle, v.skid);
     Object.assign(locations[active!], { x: p.x, z: p.z, yaw: p.yaw });
   }
   function update(x: number, z: number, t: number) {
@@ -833,6 +836,7 @@ export function motorPool(scene: T.Scene) {
       }
     },
     dispose() {
+      smoke.dispose();
       cabin?.dispose();
       for (const { root } of [...cars.flat(), ...busModels.flat(), lights]) {
         root.removeFromParent();

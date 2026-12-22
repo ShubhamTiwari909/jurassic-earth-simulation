@@ -1,3 +1,4 @@
+import { powertrain } from "./powertrain";
 // Procedural effects share one noise buffer. Transient nodes expire on their own.
 export function survivalAudio() {
   const ctx = new AudioContext(),
@@ -46,6 +47,7 @@ export function survivalAudio() {
   // A steady engine or rumble whose pitch and level follow the player.
   let drone: { voice: OscillatorNode; level: GainNode } | undefined;
   return {
+    rev: powertrain(ctx),
     hum(hz: number, level: number) {
       if (!drone) {
         const voice = ctx.createOscillator(),

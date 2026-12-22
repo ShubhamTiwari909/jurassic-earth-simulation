@@ -555,7 +555,7 @@ export function outbreak(
       car,
       car.model,
       engine,
-      gas,
+      car.fuel && car.hull ? gas : 0,
       turn,
       brake || !car.fuel || !car.hull,
       forecast("zombie", player.elapsed, x, z).wet,

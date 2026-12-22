@@ -503,3 +503,9 @@ Flat, dry simulation starting at 20 m/s with 60 fixed steps per second. Measure 
 Added faster steering, stronger brakes, cornering grip under braking and three-second boost with exhaust jets and a charge indicator in city, racing and Dead Streets. Verified keyboard and touch boost, braking and exit in production Chromium. Kept buses and AI on their previous handling limits. No external assets.
 
 Tests 296 passed (296). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.
+
+### Powered drifts, tyre smoke and vehicle audio
+
+The city, Street Racing and Dead Streets now share rear-wheel slip, countersteering and world-space smoke for the player. Bikes allow less slip. One 128-instance batch fades over one second, with reduced opacity in rain. Original Web Audio synthesis covers firing harmonics, intake, shifting, tyre squeal and boost onset, whistle and release. No external recordings or art. These are approximations of engine behaviour.
+
+303 unit tests and five production Chromium checks passed, including keyboard and emulated touch nitro, powered drift and recovery, race restart and wreck exit. TypeScript, Next production and standalone builds passed. Inspected the 700 × 410 drift capture at 64 km/h. Six-second 44.1 kHz offline Chromium renders for GT and Volt peaked at 0.291 and 0.271 respectively and returned to silence. Physical speakers and mobile hardware remain unverified.
