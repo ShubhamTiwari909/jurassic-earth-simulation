@@ -33,6 +33,15 @@ export function river(z: number) {
   );
 }
 
+export const glacier = { x: 1850, z: -650 };
+export function frost(x: number, z: number) {
+  return x < 1150
+    ? 0
+    : ramp(690, 430, Math.hypot(x - glacier.x, z - glacier.z));
+}
+export function lake(x: number, z: number) {
+  return Math.hypot((x - glacier.x) / 42, (z - glacier.z + 45) / 31);
+}
 export const clearings = {
   "Amber prairie": [-95, -36],
   "Sunlit basin": [490, -115],
@@ -89,6 +98,19 @@ export function height(id: Id, x: number, z: number) {
     valley * 7 * hills +
     ridge +
     (0.2 + valley) * noise(x / 9, z / 9) * ramp(16, 40, bank);
+  if (x > 950) {
+    const dz = z - glacier.z,
+      dist = Math.hypot(x - glacier.x, dz);
+    const peaks =
+      ramp(73, 210, dist) *
+      ramp(440, 280, dist) *
+      (35 + 122 * noise(x / 55, z / 55) + 30 * noise(x / 14, z / 14));
+    const basin =
+      30 + ramp(1, 2, lake(x, z)) * (3 * noise(x / 23, z / 23) + peaks);
+    const approach =
+      ramp(950, 1040, x) * ramp(115, 20, Math.abs(dz)) * ramp(1840, 1650, x);
+    return mix(mix(ground, basin, frost(x, z)), 30, approach);
+  }
   const r = ventDistance(x, z);
   if (r >= caldera.radius && !(x < 0 && x > caldera.x && Math.abs(z) < 100))
     return ground;

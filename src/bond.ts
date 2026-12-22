@@ -1,3 +1,4 @@
+import { clearOfHerd } from "./wildlife";
 import { alarm } from "./eruption";
 import { earthBounds, caldera, ventDistance, river } from "./geo";
 import type { Pose } from "./navigation";
@@ -43,6 +44,8 @@ export const homes = [
   { name: "Ash", kind: 3, x: 340, z: 765 },
   { name: "Pine", kind: 0, x: -415, z: -595 },
   { name: "Ivy", kind: 2, x: 430, z: -885 },
+  { name: "Frost", kind: 3, x: 1847, z: -654 },
+  { name: "Tundra", kind: 1, x: 1850, z: -663 },
 ];
 export function resident(p: Pose, i: number) {
   const b = i === 0 ? p.bond : p.friends?.[i];
@@ -110,7 +113,7 @@ export function befriend(p: Pose) {
     },
   };
 }
-export function follow(p: Pose, dt: number) {
+export function follow(p: Pose, dt: number, wild: Footprint[] = []) {
   if (p.depth || p.mount === "sky") return;
   homes.forEach((_, i) => {
     const b = resident(p, i);
@@ -120,22 +123,66 @@ export function follow(p: Pose, dt: number) {
       b.z = p.z;
       return;
     }
+    function advance(x: number, z: number) {
+      if (
+        !blockedByAnimal(p, i, b, x, z, wild) &&
+        clearOfHerd(p, x, z, radius(i) - 0.35, b)
+      ) {
+        b.x = x;
+        b.z = z;
+      }
+    }
     if (alarm(b.x, b.z, p.time)) {
       const r = ventDistance(b.x, b.z);
       if (r < 1960) {
-        b.x += dt * 8 * (r ? (b.x - caldera.x) / r : 1);
-        b.z += dt * 8 * (r ? (b.z - caldera.z) / r : 0);
+        advance(
+          b.x + dt * 8 * (r ? (b.x - caldera.x) / r : 1),
+          b.z + dt * 8 * (r ? (b.z - caldera.z) / r : 0),
+        );
       }
       return;
     }
     const d = Math.hypot(p.x - b.x, p.z - b.z);
     if (d > 55) {
-      b.x = p.x - 4 * Math.cos(p.yaw);
-      b.z = p.z + 4 * Math.sin(p.yaw);
+      advance(p.x - 4 * Math.cos(p.yaw), p.z + 4 * Math.sin(p.yaw));
     } else if (d > 3) {
       const step = Math.min(d - 3, dt * 5);
-      b.x += ((p.x - b.x) * step) / d;
-      b.z += ((p.z - b.z) * step) / d;
+      const x = b.x + ((p.x - b.x) * step) / d,
+        z = b.z + ((p.z - b.z) * step) / d;
+      advance(x, z);
     }
   });
+}
+
+// Ground footprints cover the legs and torso, leaving room for tails to swing.
+export const radii = [1.1, 1.95, 2.45, 1.45];
+export function radius(i: number) {
+  return i < 0 ? 0.35 : radii[homes[i].kind];
+}
+export type Footprint = { x: number; z: number; radius: number };
+export function approaching(
+  a: { x: number; z: number },
+  x: number,
+  z: number,
+  b: { x: number; z: number },
+  gap: number,
+) {
+  const d = (x - b.x) ** 2 + (z - b.z) ** 2;
+  return d < gap * gap && d < (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
+}
+export function blockedByAnimal(
+  p: Pose,
+  i: number,
+  from: { x: number; z: number },
+  x: number,
+  z: number,
+  wild: Footprint[],
+) {
+  const r = radius(i);
+  return (
+    homes.some(
+      (_, j) =>
+        i !== j && approaching(from, x, z, resident(p, j), r + radius(j)),
+    ) || wild.some((a) => approaching(from, x, z, a, r + a.radius))
+  );
 }

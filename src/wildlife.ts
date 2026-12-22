@@ -31,13 +31,23 @@ export function clearance(i: number, seconds: number, x: number, z: number) {
   return Math.hypot(end, dx * s + dz * c) - 1.32 * a.size - 0.35;
 }
 
-export function clearOfHerd(clock: HerdClock, x: number, z: number) {
+export function clearOfHerd(
+  clock: HerdClock,
+  x: number,
+  z: number,
+  extra = 0,
+  from?: { x: number; z: number },
+) {
   if (x < -50 || x > 20 || z > 0 || z < -58) return true;
-  return herd.every(
-    (a, i) =>
-      Math.abs(z - a.z) > 5 ||
-      clearance(i, clock.time - (clock.delays?.[i] ?? 0), x, z) >= 0,
-  );
+  return herd.every((a, i) => {
+    if (Math.abs(z - a.z) > 5 + extra) return true;
+    const time = clock.time - (clock.delays?.[i] ?? 0),
+      next = clearance(i, time, x, z);
+    // A newly mounted dinosaur may already overlap the larger contact area.
+    return (
+      next >= extra || (!!from && next > clearance(i, time, from.x, from.z))
+    );
+  });
 }
 
 // Advance the schedule only where the next footprint is safe. Keep the
@@ -45,6 +55,7 @@ export function clearOfHerd(clock: HerdClock, x: number, z: number) {
 export function yieldToVisitor(
   p: HerdClock & { x: number; z: number },
   dt: number,
+  extra = 0,
 ) {
   if (p.meal && p.time - p.meal.start >= 5) delete p.meal;
   for (let i = 0; i < herd.length; i++) {
@@ -56,15 +67,15 @@ export function yieldToVisitor(
     const a = herd[i];
     if (Math.abs(a.z - p.z) > 9 || p.x < -50 || p.x > 20) continue;
     const now = p.time - (p.delays?.[i] ?? 0);
-    const gap = clearance(i, now, p.x, p.z);
+    const gap = clearance(i, now, p.x, p.z) - extra;
     if (gap > 3.5) continue;
-    const next = clearance(i, now + dt, p.x, p.z);
+    const next = clearance(i, now + dt, p.x, p.z) - extra;
     const rate = next < gap ? ramp(0.42, a.size < 0.8 ? 3.4 : 2.6, gap) : 1;
     const advance = rate * dt;
     if (rate === 1) continue;
     p.delays ??= herd.map(() => 0);
     p.delays[i] +=
-      clearance(i, now + advance, p.x, p.z) < 0 ? dt : dt - advance;
+      clearance(i, now + advance, p.x, p.z) < extra ? dt : dt - advance;
   }
 }
 
