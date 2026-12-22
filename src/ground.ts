@@ -1,6 +1,7 @@
 import { cityBounds } from "./metro";
 import * as T from "three";
 import type { Id, World } from "./types";
+import { activity } from "./eruption";
 import { lava } from "./volcano";
 import { ventDistance, hash, noise, height, ramp, river } from "./geo";
 
@@ -98,7 +99,7 @@ export function ground(
   });
   const clock = { value: 0 },
     basalt = new T.Color(0x504445);
-  if (!city) lava(material, clock);
+  const surge = city ? undefined : lava(material, clock);
   function patch(
     cx: number,
     cz: number,
@@ -201,6 +202,7 @@ export function ground(
     },
     update(t) {
       clock.value = t;
+      if (surge) surge.value = activity(t).surge;
     },
     dispose() {
       spare.forEach((m) => m.geometry.dispose());

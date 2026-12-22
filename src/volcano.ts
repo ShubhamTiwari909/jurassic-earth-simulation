@@ -1,3 +1,4 @@
+import { activity } from "./eruption";
 import { clouds } from "./sky";
 import * as T from "three";
 import { hash, ramp, caldera } from "./geo";
@@ -7,8 +8,10 @@ export function lava(
   material: T.MeshStandardMaterial,
   time: { value: number },
 ) {
+  const surge = { value: 0 };
   material.onBeforeCompile = (s) => {
     s.uniforms.lavaTime = time;
+    s.uniforms.surge = surge;
     s.vertexShader =
       "varying vec2 vent;\n" +
       s.vertexShader.replace(
@@ -17,25 +20,26 @@ export function lava(
  vent=(modelMatrix*vec4(position,1.)).xz-vec2(${caldera.x}.0,${caldera.z}.0);`,
       );
     s.fragmentShader =
-      "varying vec2 vent;uniform float lavaTime;\n" +
+      "varying vec2 vent;uniform float lavaTime,surge;\n" +
       s.fragmentShader.replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
  float radius=length(vent);
- if(radius<135.){
+ if(radius<148.){
  float angle=atan(vent.x,vent.y+.0001);
  float phase=angle*5.+.43*sin(.14*radius+angle*3.)+.21*sin(radius*.41);
  float edge=abs(sin(phase))*radius*.2;
  float pulse=.5+.5*sin(.62*radius-lavaTime*3.+sin(radius*1.5)+angle*4.);
- float extent=86.+32.*cos(angle*3.)+7.*sin(angle*8.);
+ float extent=86.+32.*cos(angle*3.)+7.*sin(angle*8.)+22.*surge;
  float stream=(1.-smoothstep(extent-16.,extent,radius));
- float core=(1.-smoothstep(.45,2.4,edge))*stream;
+ float core=(1.-smoothstep(.45+1.4*surge,2.4+1.4*surge,edge))*stream;
  float melt=max(core,1.-smoothstep(10.,14.,radius));
  float heat=exp(-edge*.24)*stream;
- totalEmissiveRadiance+=heat*vec3(.55,.028,.002)+melt*vec3(3.8,.18+.79*pulse,.016+.07*pulse);
+ totalEmissiveRadiance+=heat*(1.+surge)*vec3(.55,.028,.002)+melt*vec3(3.8,.18+.79*pulse,.016+.07*pulse);
  }`,
       );
   };
+  return surge;
 }
 
 export function eruption(scene: T.Scene) {
@@ -92,28 +96,30 @@ export function eruption(scene: T.Scene) {
       plume.visible = distance < 420;
       if (!plume.visible) return;
       const fade = ramp(420, 260, distance);
+
       for (let i = 0; i < count; i++) {
         const angle = hash(i, 1) * Math.PI * 2;
         if (i < ashCount) {
           const u = (i / ashCount + t / 12) % 1,
-            r = (5 + 16 * u) * hash(i, 3);
+            r = (5 + 16 * u) * hash(i, 3),
+            power = activity(t - u * 12).power;
           coords.setXYZ(
             i,
             Math.cos(angle) * r + u * u * 39 + 3 * Math.sin(9 * u + t * 0.3),
-            u * 114,
+            u * 114 * (1 + 0.34 * power),
             Math.sin(angle) * r,
           );
-          shape.setXY(i, (21 + u * 46) * fade, u);
+          shape.setXY(i, (15 + u * 38) * (1 + power * 0.9) * fade, u);
         } else {
-          const age = (t + hash(i, 2) * 7) % 7;
-          const burst = ramp(0.45, 0.98, Math.cos((t - age) * 0.53));
-          const vy = 16 + hash(i, 5) * (8 + 9 * burst),
-            r = age * (1 + hash(i, 6) * 5);
+          const age = (t + hash(i, 2) * 8) % 8;
+          const burst = activity(t - age).power;
+          const vy = 8 + hash(i, 5) * 6 + burst * (16 + 9 * hash(i, 7)),
+            r = age * (1 + hash(i, 6) * (2 + 7 * burst));
           const h = vy * age - 4.905 * age * age;
           coords.setXYZ(i, r * Math.cos(angle), h, r * Math.sin(angle));
           shape.setXY(
             i,
-            (1.1 + 2 * hash(i, 9)) * fade,
+            (1.1 + 2 * hash(i, 9)) * fade * (0.6 + burst),
             -Math.max(0.0001, ramp(-8, 4, h)),
           );
         }

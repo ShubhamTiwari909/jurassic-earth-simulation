@@ -86,7 +86,7 @@ export function height(id: Id, x: number, z: number) {
     folds * ramp(5, 28, r);
   // A remnant of the outer rim gives a clear view over the southern lava field.
   const lookout =
-    39 * ramp(54, 5, Math.hypot(x - caldera.x, z - caldera.z - 170));
+    35 * ramp(68, 12, Math.hypot(x - caldera.x, z - caldera.z - 170));
   return mix(
     ground,
     Math.max(26 + 5 * hills + lookout, cone),

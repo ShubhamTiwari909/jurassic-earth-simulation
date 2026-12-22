@@ -184,3 +184,5 @@ Look beside the Conservatory pools or outside Orchard Grocer for people chatting
 **Across worlds** • Your explorer rides along on dinosaurs and pterosaurs. In Dead Streets, storms reduce visibility and traction. Allow extra braking distance after rain.
 
 **Skywatching** • Open the map with M or ☰. In Jurassic Earth, choose **Ember Peak** for the active crater or **River bend** to see the Milky Way after dark. In Future Civilization, **Planet avenue** faces a ringed giant, an icy blue planet and a red planet. Visibility changes with clouds. Nights are brighter in both worlds and Dead Streets.
+
+**Ember Peak eruptions** • Turn Sound on and visit Ember Peak from the Jurassic map. The lookout is safe. Listen for tremors and watch the herd scatter. Eruptions last 8–14 seconds and push lava farther downhill. The bright channels can burn you even between eruptions. Leave the lava for four seconds to start healing. If health reaches zero, you return to the lookout with your dinosaur bonds intact.

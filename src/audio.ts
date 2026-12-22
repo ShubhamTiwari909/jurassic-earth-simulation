@@ -1,6 +1,7 @@
 import { forecast, sheltered as indoors } from "./weather";
 import { track, schedule } from "./transit";
-import { river } from "./geo";
+import { activity } from "./eruption";
+import { caldera, river } from "./geo";
 import type { Id } from "./types";
 export function ambience() {
   const ctx = new AudioContext(),
@@ -45,6 +46,16 @@ export function ambience() {
   wind.Q.value = 0.7;
   source.connect(boom).connect(rumble).connect(roll).connect(ctx.destination);
   source.connect(wind).connect(windLevel).connect(ctx.destination);
+  const roar = ctx.createBiquadFilter(),
+    level = ctx.createGain(),
+    ventPan = ctx.createStereoPanner(),
+    bass = ctx.createOscillator(),
+    bassLevel = ctx.createGain();
+  level.gain.value = bassLevel.gain.value = 0;
+  source.connect(roar).connect(level).connect(ventPan).connect(ctx.destination);
+  bass.type = "triangle";
+  bass.connect(bassLevel).connect(ventPan);
+  bass.start();
   let next = 0;
   const update = (
     id: Id,
@@ -81,6 +92,44 @@ export function ambience() {
       now,
       0.2,
     );
+    const dx = caldera.x - x,
+      dz = caldera.z - z,
+      range = Math.hypot(dx, dz, 12);
+    if (earth && on && range < 520) {
+      const e = activity(t - range / 343),
+        attenuation = (1 - range / 520) ** 2;
+      const shock = e.blast,
+        rumbling =
+          e.warning * 0.36 + e.power * (0.86 + 0.14 * Math.sin(t * 13));
+      ventPan.pan.setTargetAtTime(
+        (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / range,
+        now,
+        0.08,
+      );
+      roar.frequency.setTargetAtTime(
+        105 + shock * 990 + e.power * 310,
+        now,
+        0.035,
+      );
+      level.gain.setTargetAtTime(
+        attenuation * (1.8 * rumbling + 2.2 * shock + 0.22 * e.surge),
+        now,
+        0.035,
+      );
+      bass.frequency.setTargetAtTime(
+        45 + shock * 63 + 6 * Math.sin(t * 5),
+        now,
+        0.05,
+      );
+      bassLevel.gain.setTargetAtTime(
+        attenuation * (0.11 * rumbling + 0.17 * shock),
+        now,
+        0.04,
+      );
+    } else {
+      level.gain.setTargetAtTime(0, now, 0.03);
+      bassLevel.gain.setTargetAtTime(0, now, 0.03);
+    }
     let volume = 0;
     if (!earth && on) {
       const trip = schedule(t),
