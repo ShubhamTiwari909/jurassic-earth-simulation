@@ -1,3 +1,4 @@
+import { contacts } from "./lighting";
 import { lagoon } from "./lagoon";
 import { ecology } from "./ecology";
 import { regional } from "./regional";
@@ -21,6 +22,7 @@ export function runtime(id: Id) {
     land = ground(id),
     air = sky(scene, id);
   scene.add(land.group);
+  const ao = id === "city" ? contacts(scene) : undefined;
   const pool = id === "earth" ? lagoon(scene) : undefined;
   const wild = id === "earth" ? ecology(scene) : undefined;
   const motors = id === "city" ? motorPool(scene) : undefined;
@@ -253,7 +255,9 @@ export function runtime(id: Id) {
       }
       wild?.update(t, x, z);
       motors?.update(x, z, t);
-      air.update(t, x, z);
+      ao?.update(blocks);
+      air.update(t, x, z, low);
+      land.wet(air.rain);
       if (altitude > 0 && scene.fog instanceof T.FogExp2)
         scene.fog.density *= 1 - 0.825 * Math.min(1, altitude / 155);
       if (platform) {
@@ -273,6 +277,7 @@ export function runtime(id: Id) {
       for (const { tiles } of loaded.values())
         for (const tile of tiles) tile.dispose();
       for (const l of layers) l.dispose();
+      ao?.dispose();
       air.dispose();
       arch.dispose();
       gate.children.forEach((c) => (c as T.Mesh).geometry.dispose());

@@ -249,3 +249,10 @@ Type checks, 162 tests and both builds passed. Chromium downloaded the 320 KiB G
 Added a CC0 Quaternius Adventurer with procedural joint animation, a retractable chase camera, lower crouch view and slower movement, jump pose, assisted jumps at low city obstacles and a reach-and-lower vehicle entry. Entry is a visual transition, doors remain static. Crouch retains the standing collider and ledges use the existing rigid-body contacts. There is no free climbing or motion capture. First person stays the default. The survival camera is unchanged.
 
 Type checks, 162 unit tests and both builds passed. In Chromium the V and C toggles and forward movement worked with the rig visible in the city.
+
+### Milestone 4 — light and atmosphere
+The High preset uses a generated half-float sky with an HDR sun patch for roughness-dependent environment reflections. Sky lighting responds to storms and daylight. Shadow targeting is quantized to texel-sized steps, with softer PCF shadows and warm ground bounce. A single instanced pass approximates occlusion around ground-level city footprints. Rain lowers paving roughness. The Low preset skips HDR reflections and directional shadow maps. Reflections approximate the horizon and do not show moving traffic. No new external assets.
+
+The first High preset Chromium sample produced 130 draw calls and 399,018 triangles. SwiftShader frames sometimes exceeded one second, revealing a sampling problem. The budget now measures sub-1 FPS rendering and still rejects long pauses of five seconds or more.
+
+Rerun passed 163 tests, type checks and both builds. High-quality Chromium exploration rendered without shader errors and scaled to 65 percent at 1.2 fps on software WebGL.

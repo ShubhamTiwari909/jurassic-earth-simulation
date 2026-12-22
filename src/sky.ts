@@ -1,3 +1,4 @@
+import { radiance } from "./lighting";
 import { venues, floorCount } from "./venues";
 import * as T from "three";
 import type { Id } from "./types";
@@ -116,6 +117,7 @@ function rainfall(
 
 export function sky(scene: T.Scene, id: Id) {
   const forest = id === "earth";
+  let probe: T.DataTexture | undefined;
   const fog = new T.FogExp2(0xb9d8da, forest ? 0.004 : 0.0026);
   scene.fog = fog;
   const hemi = new T.HemisphereLight(0xd5ebff, forest ? 0x8c8864 : 0xacb6c4);
@@ -133,7 +135,8 @@ export function sky(scene: T.Scene, id: Id) {
   });
   shadow.camera.updateProjectionMatrix();
   shadow.bias = -0.00018;
-  shadow.normalBias = 0.038;
+  shadow.normalBias = 0.023;
+  shadow.radius = 2;
 
   const texture = clouds();
   const u = {
@@ -211,7 +214,7 @@ export function sky(scene: T.Scene, id: Id) {
   const haze = new T.Color(forest ? 0xc7dfdb : 0xc3def2);
   const dusk = new T.Color(0xf3a889);
   const blue = new T.Color(forest ? 0x438cc4 : 0x307bbe);
-  function update(seconds: number, x: number, z: number) {
+  function update(seconds: number, x: number, z: number, low = false) {
     const phase = Math.PI * (seconds / 600 + 1 / 6);
     const dir = u.sunDir.value.set(
       Math.cos(phase) * 0.6,
@@ -265,9 +268,21 @@ export function sky(scene: T.Scene, id: Id) {
       .lerp(twilight, warmth * 0.54)
       .lerp(night, 1 - day)
       .lerp(overcast, storm * 0.38);
-    hemi.intensity = 0.43 + 1.45 * day;
+    scene.environment = low ? null : (probe ??= radiance(!forest));
+    scene.environmentIntensity = 0.065 + day * (0.42 - 0.21 * storm);
+    hemi.intensity = 0.43 + (low ? 1.45 : 1.16) * day;
+    fog.density *= 1 + 0.19 * warmth;
+    hemi.groundColor
+      .set(forest ? 0x8c8864 : 0xb6a193)
+      .lerp(night, 0.66 * (1 - day));
+
     // Keep nearby terrain inside the shadow volume in the highlands.
-    sun.target.position.set(x, height(id, x, z), z);
+    const unit = 70 / shadow.mapSize.x;
+    sun.target.position.set(
+      Math.round(x / unit) * unit,
+      height(id, x, z),
+      Math.round(z / unit) * unit,
+    );
     sun.position
       .copy(sun.target.position)
       .addScaledVector(dir, dir.y < 0 ? -130 : 130);
@@ -282,6 +297,8 @@ export function sky(scene: T.Scene, id: Id) {
       shower.material.dispose();
       shower.geometry.dispose();
       if (scene.fog === fog) scene.fog = null;
+      scene.environment = null;
+      probe?.dispose();
       texture.dispose();
       dome.geometry.dispose();
       dome.material.dispose();
