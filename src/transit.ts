@@ -1,3 +1,4 @@
+import { crowd, type WalkerView } from "./street-life";
 import { stairFoot } from "./gait";
 import {
   Group,
@@ -152,6 +153,25 @@ export function pedestrians(
       speed: crossing ? 0.6 : r < 1 ? 1.375 : 0,
     });
   }
+  // Pairs beside the planters and outside Orchard, clear of the entrance.
+  for (const [id, px, pz] of [
+    [90, 4.15, -6],
+    [92, -171, 81],
+  ]) {
+    for (let i = 0; i < 2; i++) {
+      const az = pz - i * 1.42;
+      if (Math.hypot(px - x, az - z) < range)
+        list.push({
+          id: id + i,
+          x: px,
+          z: az,
+          yaw: i ? -Math.PI / 2 : Math.PI / 2,
+          phase: 0,
+          speed: 0,
+          deck: undefined,
+        });
+    }
+  }
   return list;
 }
 
@@ -159,6 +179,7 @@ export function create(
   scene: Scene,
   physics?: import("./physics").CityPhysics,
 ): World {
+  const residents = crowd(scene);
   const group = new Group();
   scene.add(group);
   const boxes = new BoxGeometry(),
@@ -786,35 +807,38 @@ export function create(
           }
         }
       }
-      for (const g of physics?.guests ?? [])
-        passenger(
-          g.id,
-          g.x,
-          g.y,
-          g.z,
-          g.yaw,
-          g.phase,
-          g.speed,
-          Math.hypot(g.x - x, g.z - z) < 16,
-          t,
-          g.stairZ,
-          g.slope,
-          g.glance,
-        );
+      const list: WalkerView[] = [...(physics?.guests ?? [])];
       for (const target of pedestrians(t, x, z, 90, physics?.deck)) {
         const person = physics?.pose(target.id, t) ?? target;
-        passenger(
-          target.id,
-          person.x,
-          target.deck === undefined ? 0 : 9.4,
-          person.z,
-          person.yaw,
-          person.phase,
-          person.speed,
-          Math.hypot(person.x - x, person.z - z) < 16,
-          t,
-        );
+        list.push({
+          ...person,
+          id: target.id,
+          y: target.deck === undefined ? 0 : 9.4,
+        });
       }
+      residents.draw(
+        list,
+        t,
+        x,
+        z,
+        scene.userData.rain ?? 0,
+        scene.userData.low ?? false,
+        (g) =>
+          passenger(
+            g.id,
+            g.x,
+            g.y,
+            g.z,
+            g.yaw,
+            g.phase,
+            g.speed,
+            Math.hypot(g.x - x, g.z - z) < 16,
+            t,
+            g.stairZ,
+            g.slope,
+            g.glance,
+          ),
+      );
       for (const b of [train, people]) {
         b.instanceMatrix.needsUpdate = true;
         if (b.instanceColor) b.instanceColor.needsUpdate = true;
@@ -827,6 +851,7 @@ export function create(
         sign.material.dispose();
         sign.geometry.dispose();
       }
+      residents.dispose();
       lighting.dispose();
       luminous.dispose();
       for (const mesh of [people, train, fixed]) mesh.dispose();

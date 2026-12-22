@@ -60,3 +60,16 @@ it("keeps each passenger on a single path through queue changes", () => {
   }
   expect(previous.length).toBeGreaterThan(18);
 });
+import { expression } from "./street-life";
+it("takes turns gesturing, glances at a passerby and shields from rain", () => {
+  const people = pedestrians(0, 4, -6, 4)
+    .filter((p) => p.id >= 90)
+    .map((p) => ({ ...p, y: 0 }));
+  expect(people).toHaveLength(2);
+  const pose = (i: number, t: number, rain = 0) =>
+    expression(people[i], t, 4.7, -6.6, rain);
+  const difference = (t: number) => pose(0, t).gesture - pose(1, t).gesture;
+  expect(difference(0) * difference(Math.PI / 1.36)).toBeLessThan(0);
+  expect(Math.abs(pose(0, 0).look)).toBeGreaterThan(0.2);
+  expect(pose(0, 0, 1).gesture).toBeGreaterThan(0.8);
+});

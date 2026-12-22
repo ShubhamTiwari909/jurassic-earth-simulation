@@ -31,6 +31,9 @@ export function rig(root: T.Object3D) {
     air: boolean,
     t: number,
     reach = 0,
+    look = 0,
+    nod = 0,
+    gesture = 0,
   ) => {
     const stride = Math.min(1, speed / 1.4),
       run = Math.min(1, Math.max(0, (speed - 1.6) / 2)),
@@ -40,7 +43,7 @@ export function rig(root: T.Object3D) {
       swing * 0.13,
       0,
     );
-    joints.get("Head")?.(-0.08 - bend * 0.3, -swing * 0.12, 0);
+    joints.get("Head")?.(-0.08 - bend * 0.3 + nod, -swing * 0.12 + look, 0);
     for (const side of ["L", "R"]) {
       const sign = side === "L" ? 1 : -1,
         step = sign * swing,
@@ -55,13 +58,17 @@ export function rig(root: T.Object3D) {
       joints.get("LowerLeg" + side)?.(knee, 0, 0);
       joints.get("Foot" + side)?.(-knee * 0.5 + step * 0.24, 0, 0);
       joints.get("UpperArm" + side)?.(
-        step * 0.42 - 0.1 - bend * 0.3 - reach,
+        step * 0.42 - 0.1 - bend * 0.3 - reach - (side === "R" ? gesture : 0),
         0,
         -sign * (air ? 0.96 : 1.39),
       );
       joints.get("LowerArm" + side)?.(
         0,
-        -sign * (0.24 + run * 0.85 + reach * 0.4),
+        -sign *
+          (0.24 +
+            run * 0.85 +
+            reach * 0.4 +
+            (side === "R" ? gesture * 0.85 : 0)),
         0,
       );
     }

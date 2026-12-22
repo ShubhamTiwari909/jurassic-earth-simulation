@@ -38,7 +38,7 @@ function Zombie() {
         <div className="awards" />
         <header>
           WORLDS BEYOND　 /　 SURVIVAL
-          <button id="survivalSound" aria-pressed="true">
+          <button id="survivalSound" aria-pressed="true" disabled>
             Sound on
           </button>
         </header>

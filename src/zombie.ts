@@ -133,6 +133,7 @@ export function mountZombie(host: HTMLDivElement) {
   }
   const stick = touchControls(pad, canvas, signal, look);
   const toggle = get("#survivalSound");
+  toggle.removeAttribute("disabled");
   toggle.addEventListener(
     "click",
     () => {
