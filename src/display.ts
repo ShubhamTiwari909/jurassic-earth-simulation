@@ -191,6 +191,8 @@ export function display(
     ) {
       if (!keep) tired = scale <= 0.75 || (tired && scale < 1);
       const effects = profile().effects && !low && !tired;
+      const volume = scene.userData.cloudVolume;
+      if (volume) volume.value = false;
       renderer.info.reset();
       if (effects && water && water.power > 0) {
         pond ??= mirror();
@@ -201,6 +203,7 @@ export function display(
         renderer.render(scene, camera);
         return;
       }
+      if (volume) volume.value = profile().tier === "ultra";
       kit ??= build();
       renderer.getDrawingBufferSize(size);
       const { x: w, y: h } = size;
