@@ -474,3 +474,9 @@ Tests 39 passed (39). TypeScript, Next production build and standalone bundle pa
 Original fluted piers, travertine masonry with metre-scaled joints and relief, brass bands and woven scalloped valances. Uses streamed near geometry with existing far silhouettes. Verified Sol Café frontage and interior routes. No imported assets.
 
 Tests 56 passed (56). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.
+
+### Model flared trunks and texture palms, conifers and fern fronds
+
+Original bark atlas and tapered tree bases in Jurassic, swept leaf edges, ringed city palm stems and cutout fronds. Kept existing wind, snow and distant geometry paths. Checked city and Jurassic renders plus volcano and Ice Age routes. No external assets.
+
+Tests 35 passed (35). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.

@@ -7,6 +7,7 @@ import { level } from "./storey";
 import { venues } from "./venues";
 import { publicTower, lobbyMaterial, panorama } from "./west";
 import { readingRoomMaterial, library, towerLot } from "./architecture";
+import { frond, palmStem } from "./botany";
 import { ashlar, pier, valance } from "./masonry";
 import { facade } from "./facade";
 import * as T from "three";
@@ -113,10 +114,7 @@ export function create(scene: T.Scene): World {
     side: T.DoubleSide,
     roughness: 0.17,
   });
-  const leaf = new T.MeshStandardMaterial({
-    side: T.DoubleSide,
-    roughness: 0.8,
-  });
+  const leaf = frond();
   const glow = new T.MeshBasicMaterial();
   // Still pools in the conservatory. Ripples bend the mirrored planting.
   const pond = new T.MeshStandardMaterial({ roughness: 0.08, metalness: 0.1 }),
@@ -205,6 +203,7 @@ export function create(scene: T.Scene): World {
     pond: [box, pond],
     plant: [shrub, solid],
     leaf: [blade, leaf],
+    stem: palmStem(),
   };
   for (const v of venues) {
     if (!("theme" in v))
@@ -494,7 +493,7 @@ export function create(scene: T.Scene): World {
         blocks.push({ x, z, w, d, h, base });
       }
       function palm(x: number, y: number, z: number, h: number) {
-        put("round", 0x765337, x, y + h / 2, z, h * 0.052, h, h * 0.052);
+        put("stem", 0x987352, x, y + h / 2, z, h * 0.052, h, h * 0.052);
         for (let i = 0; i < 21; i++) {
           const l = h * (0.4 + rand() * 0.38);
           put(

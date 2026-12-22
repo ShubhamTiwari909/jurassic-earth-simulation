@@ -38,7 +38,7 @@ const land = (x: number, z: number) => height("earth", x, z);
 // Generate the cutout in the lower 90% of an atlas. The top band is opaque bark.
 function leaves() {
   const canvas = document.createElement("canvas");
-  canvas.width = 512;
+  canvas.width = 1024;
   canvas.height = 512;
   const g = canvas.getContext("2d")!;
   g.fillStyle = "white";
@@ -79,6 +79,24 @@ function leaves() {
     }
     g.stroke();
   }
+  // Reserve the right half for vertical ridges and cracked bark.
+  g.fillStyle = "#ccc5bb";
+  g.fillRect(512, 0, 512, 512);
+  for (let i = 0; i < 1250; i++) {
+    const x = 512 + r() * 512,
+      y = r() * 580 - 68;
+    g.strokeStyle = i % 4 ? "#39231950" : "#fff6d977";
+    g.lineWidth = 1 + r() * 4;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(
+      Math.max(513, x + 6 * r() - 3),
+      y + 21,
+      Math.max(513, x + 9 * r() - 4),
+      y + 15 + r() * 62,
+    );
+    g.stroke();
+  }
   const map = new T.CanvasTexture(canvas);
   map.anisotropy = 2;
   return map;
@@ -94,7 +112,7 @@ function plant(
   const r = random(107);
   function pt(a: number, d: number, y: number, c: T.Color, u = 0.5, v = 0.96) {
     pos.push(Math.sin(a) * d, y, Math.cos(a) * d);
-    uv.push(u * 0.5, v);
+    uv.push(u * 0.25, v);
     rgb.push(c.r, c.g, c.b);
   }
   const palm = kind === "palm",
@@ -110,12 +128,39 @@ function plant(
         0.55 + r(),
       );
       const d = pine ? 0.54 : 0.23;
-      pt(a, d, -1.5, c);
-      pt(b, d, -1.5, c);
-      pt(a, 0.09, h, c);
-      pt(b, d, -1.5, c);
-      pt(b, 0.09, h, c);
-      pt(a, 0.09, h, c);
+      const rings =
+        far || compact
+          ? [
+              [-1.5, d],
+              [h, 0.09],
+            ]
+          : [
+              [-1.5, d * 1.25],
+              [0.15, d * 1.19],
+              [1.3, d * 0.83],
+              [h, 0.09],
+            ];
+      for (let k = 1; k < rings.length; k++) {
+        function trunk(j: number, row: number) {
+          const [y, radius] = rings[row];
+          const flute =
+            1 + 0.09 * Math.cos(j * Math.PI) * Math.max(0, 1 - y / 2);
+          pt(
+            j === i ? a : b,
+            radius * flute,
+            y,
+            c,
+            2.04 + (1.92 * j) / n,
+            0.02 + (0.96 * (y + 1.5)) / (h + 1.5),
+          );
+        }
+        trunk(i, k - 1);
+        trunk(i + 1, k - 1);
+        trunk(i, k);
+        trunk(i + 1, k - 1);
+        trunk(i + 1, k);
+        trunk(i, k);
+      }
     }
   }
   if (pine) {
@@ -170,11 +215,17 @@ function plant(
       function edge(k: number, s: number) {
         const u = k / n,
           d = l * u * (rush ? 0.4 : 1 - t * 0.42);
-        const w = (rush ? 0.024 : l * 0.135) * s;
+        const w =
+          (rush
+            ? 0.024
+            : l * 0.135 * (compact ? 1 : 0.38 + 0.68 * Math.sin(Math.PI * u))) *
+          s;
         pt(
           a + Math.atan2(w, d),
           Math.hypot(w, d),
-          h + l * u * (rush ? 1 : 1 + t * 0.92 - u * 1.16),
+          h +
+            l * u * (rush ? 1 : 1 + t * 0.92 - u * 1.16) +
+            w * 0.24 * Math.sin(i + u * 3),
           c,
           (s + 1) / 2,
           rush ? 0.98 : u * 0.89,
