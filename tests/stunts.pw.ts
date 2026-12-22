@@ -19,7 +19,11 @@ async function start(page: Page, world: string, pose?: object) {
   await page.locator("#go").click({ timeout: 60000 });
   return errors;
 }
-const info = (page: Page) => page.evaluate(() => (window as any).diagnostics());
+const info = async (page: Page) => {
+  // Right after a reload the page is up before the game is.
+  await page.waitForFunction(() => !!(window as any).diagnostics);
+  return page.evaluate(() => (window as any).diagnostics());
+};
 test("leaves a moving train, runs on the track and falls to the street", async ({
   page,
 }) => {

@@ -355,3 +355,7 @@ Reviewing renders exposed a torch that lit the gun, lamp halls that washed out, 
 ## Icon
 
 Browser tabs, bookmarks and phone home screens show the menu's orbit and star emblem. `src/app/icon.svg` is the source. `favicon.ico` (16, 32 and 48 px) and `apple-icon.png` (180 px) are rendered from it and need to be exported again if it changes. Original artwork, no new licences.
+
+## Cloudflare deployment
+
+`wrangler.jsonc` and `open-next.config.ts` build the site for Cloudflare Workers with the OpenNext adapter. Every page is prerendered, so the Worker needs only its static files: no R2 bucket, image service or self-reference binding. The Worker is about 1.3 MB compressed. In Cloudflare set the build command to `npm run build:cloudflare` and the deploy command to `npm run deploy:cloudflare`. Plain `wrangler deploy` skips the prerendered page cache. Vercel builds are unaffected. New development packages: `@opennextjs/cloudflare` and `wrangler`, neither of which reaches the browser.
