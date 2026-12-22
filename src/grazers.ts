@@ -1,4 +1,4 @@
-import { sculpt, stride } from "./anatomy";
+import { dorsalPlate, sculpt, stride } from "./anatomy";
 import * as T from "three";
 import { fuse } from "./fuse";
 import { skinMaterial } from "./hide";
@@ -39,6 +39,7 @@ export function grazer(scene: T.Scene, long: boolean) {
     parent.add(mesh);
     return mesh;
   }
+  const plate = dorsalPlate();
   const hip = long ? 1.58 : 1.19;
   const torso = sculpt(trunk, hide, [
     [-1.52, 0.03, 0, 0],
@@ -59,7 +60,7 @@ export function grazer(scene: T.Scene, long: boolean) {
     part(tail, hide, 0, -i * 0.045, i * 0.34, r, r, 0.65, 0.13);
     if (!long && i > 0) {
       const h = 0.78 * Math.sin((i + 1) * 0.31);
-      part(
+      const shield = part(
         trunk,
         i % 2 ? 0xc54b26 : 0xea8534,
         (i % 2 ? 1 : -1) * 0.12,
@@ -69,7 +70,9 @@ export function grazer(scene: T.Scene, long: boolean) {
         h,
         0.28,
         0.16,
-      ).rotation.z = i % 2 ? -0.12 : 0.12;
+      );
+      shield.geometry = plate;
+      shield.rotation.z = i % 2 ? -0.12 : 0.12;
     }
   }
   for (let i = 0; i < 6; i++) {
@@ -97,7 +100,18 @@ export function grazer(scene: T.Scene, long: boolean) {
   part(jaw, buff, 0, -0.042, -0.173, 0.199, 0.088, 0.268);
   const legs: { limb: T.Group; phase: number }[] = [];
   for (const side of [-1, 1]) {
-    part(neck, 0x151418, side * 0.26, y + 0.08, z - 0.1, 0.045, 0.05, 0.047);
+    part(neck, 0xe69c37, side * 0.264, y + 0.08, z - 0.1, 0.049, 0.054, 0.055);
+    part(
+      neck,
+      0x151418,
+      side * 0.299,
+      y + 0.08,
+      z - 0.106,
+      0.019,
+      0.039,
+      0.024,
+    );
+    part(neck, 0xffefd2, side * 0.315, y + 0.1, z - 0.11, 0.008, 0.009, 0.008);
     part(
       neck,
       0x533928,
@@ -147,6 +161,7 @@ export function grazer(scene: T.Scene, long: boolean) {
   const skin = skinMaterial(),
     fused = fuse(root, skin);
   torso();
+  plate.dispose();
   return {
     root,
     trunk,

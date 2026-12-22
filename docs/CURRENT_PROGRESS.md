@@ -480,3 +480,9 @@ Tests 56 passed (56). TypeScript, Next production build and standalone bundle pa
 Original bark atlas and tapered tree bases in Jurassic, swept leaf edges, ringed city palm stems and cutout fronds. Kept existing wind, snow and distant geometry paths. Checked city and Jurassic renders plus volcano and Ice Age routes. No external assets.
 
 Tests 35 passed (35). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.
+
+### Shape stegosaur plates and runner tails and refine dinosaur scales
+
+Original ridged plates, layered grazer eyes, tapered runner tail and patterned skin with shared roughness. Fixed UV projection across triangles. Inspected Jurassic start and passed mounted touch sparring. Existing skeletal animation and collision shapes retained.
+
+Tests 28 passed (28). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.

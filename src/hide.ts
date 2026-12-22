@@ -34,7 +34,19 @@ function scutes() {
         } else second = Math.min(d, second);
       }
     const n = 145 + tone * 38 + 62 * ease((second - first) * 6);
-    bytes.set([n, n, n, 255], i * 4);
+    const pore = hash(i % width, Math.floor(i / width));
+    const ridge = ease((second - first) * 9);
+    const fleck =
+      11 * (pore - 0.5) + 5 * Math.cos(x * 6.283) * Math.sin(y * 6.283);
+    bytes.set(
+      [
+        Math.min(255, n + fleck),
+        Math.min(255, n - 9 + ridge * 7 + fleck),
+        n - 14 + fleck,
+        255,
+      ],
+      i * 4,
+    );
   }
   const map = new T.DataTexture(bytes, width, width);
   map.wrapS = map.wrapT = T.RepeatWrapping;
@@ -52,6 +64,7 @@ export function skinMaterial() {
     bumpMap: map,
     bumpScale: 0.012,
     vertexColors: true,
-    roughness: 0.86,
+    roughnessMap: map,
+    roughness: 0.94,
   });
 }
