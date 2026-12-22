@@ -127,11 +127,17 @@ for (let z = -cityBounds.z + 200; z < cityBounds.z; z += 200) {
     );
   }
 }
-export function cameraDistance(p: Driver, back: number, blocks: Block[]) {
+export function cameraDistance(
+  p: Driver,
+  back: number,
+  blocks: Block[],
+  feet = 0,
+) {
   const s = Math.sin(p.yaw),
     c = Math.cos(p.yaw);
   for (const b of blocks) {
-    if ((b.h ?? 5.1) + (b.base ?? 0) < 1.6 || (b.base ?? 0) > 3.7) continue;
+    if ((b.h ?? 5.1) + (b.base ?? 0) < feet + 1.6 || (b.base ?? 0) > feet + 3.7)
+      continue;
     const x = b.x - p.x,
       z = b.z - p.z;
     if (

@@ -319,3 +319,14 @@ TypeScript, production and offline builds and all 204 unit tests passed. Two Chr
 Junction signals now skip the central crossing, where the conservatory stands and no traffic runs. src/signals.test.ts covers the crossing and its neighbours. The city floor is one plane in place of a base plane plus a quad for every 100 m lot. SwiftShader in Chromium 159 drew those quads over nearby objects when they crossed the camera plane. A bare Three.js scene with a floor and a box shows the same fault, so hardware renderers are probably unaffected, though that has not been checked. Long road slabs can still cover their lane markings in software renders.
 
 Three browser tests chose landmarks by menu position and had failed since the volcano landmarks were added. They now select by name.
+
+## Stunts, wildlife and photography
+
+- **Leaving vehicles and trains.** F jumps out of any moving vehicle, which rolls on and parks itself, or out of a train at any point on the line. Falls and jumps end in a roll, never in death. Runaway speed is capped at 20 m/s for the thrown player.
+- **Railway running.** src/tracks.ts describes the loop and both regional decks as solid surfaces. Stairs at regional stops and the two loop platforms lead onto them. A train that catches a runner throws them clear.
+- **Glider and grapple.** src/aerial.ts holds both. The glider opens from the tower, a roof or a fall. G runs a line up to 130 m to the roof edge of the building in view. Upper storeys now have collision, matching the drawn tiers. The skyline overview follows the player above 25 m instead of only existing around Skyline Tower.
+- **Wildlife.** Five nests hold hatchlings that greet a calm visitor and hide during a tremor. Packs circle their clearings and nine animals run the lava-free lane at the Ember Peak lookout during an eruption. Calls are synthesized and positioned. Runner and grazer parts are merged per joint, from about forty draw calls an animal to seven.
+- **Gorge ring run.** Thirteen rings above the river at Mist gorge, flown on the pterosaur. A miss adds four seconds. The best time is stored in this browser.
+- **Photo mode and field guide.** P freezes the world and frees the camera within 45 m. Five looks apply to the view and to the saved JPEG. Ten guide entries are filled by photographing the subject.
+
+Checked by src/stunts.test.ts, src/adventure.test.ts and tests/stunts.pw.ts. Glide performance and the gorge times come from simulated flights, not from play on a phone.

@@ -103,6 +103,13 @@ export function towerLot(
       D = d * (1 - i * 0.12);
     const X = circular ? x : x + Math.sign(x) * i * w * 0.059;
     const H = top - base;
+    // Solid upper storeys, so a glider can crash into or land on them.
+    if (near) {
+      if (circular)
+        for (const s of [0.38, 0.71, 0.92])
+          block(X, z, W * s, D * Math.sqrt(1 - s * s), H + 0.2, base);
+      else block(X, z, W, D, H + 0.2, base);
+    }
     put(wall, cladding, X, base + H / 2, z, W, H, D);
     put(edge, frame, X, top, z, W + 1, 0.46, D + 1);
     put(edge, steel, X, top - 0.4, z, W + 0.5, 0.3, D + 0.5);

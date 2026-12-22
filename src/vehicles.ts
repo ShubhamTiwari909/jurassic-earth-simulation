@@ -1,3 +1,4 @@
+import type { Launch } from "./tracks";
 import { cockpit } from "./cockpit";
 import { heading } from "./maneuvers";
 import { signals } from "./signals";
@@ -322,6 +323,69 @@ export function motorPool(scene: T.Scene) {
   let anchorX = Infinity,
     anchorZ = Infinity;
   let nearby: number[] = [];
+  // An abandoned vehicle rolls on without a driver until it stops or hits.
+  let runaway: { i: number; speed: number; roll: number } | undefined;
+  function coast(dt: number, blocks: Block[]) {
+    const r = runaway!,
+      q = locations[r.i];
+    r.speed = Math.max(0, r.speed - dt * 5);
+    r.roll -= (r.speed * dt) / 0.35;
+    const next = {
+      x: q.x - Math.sin(q.yaw) * r.speed * dt,
+      z: q.z - Math.cos(q.yaw) * r.speed * dt,
+      yaw: q.yaw,
+    };
+    const near = [...blocks, ...buses].filter(
+      (b) => Math.abs(b.x - q.x) < 40 && Math.abs(b.z - q.z) < 40,
+    );
+    if (r.speed > 0 && !obstructed(next, q.model, near)) {
+      Object.assign(q, next);
+      return;
+    }
+    runaway = undefined;
+    park(anchorX, anchorZ);
+  }
+  function leap(p: Pose, blocks: Block[]) {
+    if (p.vehicle === undefined || Math.abs(v.speed) <= 0.35) return;
+    return {
+      label: "Jump out",
+      run(): Launch {
+        const { w, d } = models[p.vehicle!],
+          s = Math.sin(p.yaw),
+          c = Math.cos(p.yaw),
+          speed = Math.max(-20, Math.min(20, v.speed)) * 0.8;
+        // Driver's side first, then the passenger's side, then the back.
+        const exits = [
+          [-1, 0],
+          [1, 0],
+          [0, 1],
+        ].map(([a, b]) => ({
+          x: p.x + a * c * (w / 2 + 0.7) + b * s * (d / 2 + 0.8),
+          z: p.z - a * s * (w / 2 + 0.7) + b * c * (d / 2 + 0.8),
+          a,
+        }));
+        const out =
+          exits.find((q) => safe("city", q.x, q.z, [...blocks, ...buses])) ??
+          exits[2];
+        const moving = active;
+        const left = v.speed;
+        delete p.vehicle;
+        delete p.vehicleBay;
+        delete p.trafficVehicle;
+        if (moving !== undefined && left > 0)
+          runaway = { i: moving, speed: left, roll: 0 };
+        Object.assign(p, { x: out.x, z: out.z, pitch: -0.1 });
+        sync(p);
+        return {
+          y: 0.35,
+          vx: -s * speed + out.a * c * 2.6,
+          vy: 2.4,
+          vz: -c * speed - out.a * s * 2.6,
+          tumble: 0.7 + Math.abs(speed) * 0.045,
+        };
+      },
+    };
+  }
   function park(x: number, z: number) {
     buses = fleet(x, z, buses);
     anchorX = x;
@@ -332,7 +396,7 @@ export function motorPool(scene: T.Scene) {
       if (i === active || Math.abs(q.x - x) > 125 || Math.abs(q.z - z) > 125)
         return;
       nearby.push(i);
-      parking.push(bounds(q, q.model));
+      if (i !== runaway?.i) parking.push(bounds(q, q.model));
     });
   }
   function sync(p: Pose, slot?: number) {
@@ -458,6 +522,7 @@ export function motorPool(scene: T.Scene) {
   ) {
     if (Math.abs(p.x - anchorX) > 25 || Math.abs(p.z - anchorZ) > 25)
       park(p.x, p.z);
+    if (runaway) coast(dt, blocks);
     refresh -= dt;
     if (refresh <= 0) {
       refresh = 1;
@@ -471,7 +536,12 @@ export function motorPool(scene: T.Scene) {
       p.vehicle === undefined
         ? {
             x: p.x,
-            z: p.deck !== undefined || p.rail !== undefined ? Infinity : p.z,
+            z:
+              p.deck !== undefined ||
+              p.rail !== undefined ||
+              (p.streetY ?? 0) > 4
+                ? Infinity
+                : p.z,
             w: 0.8,
             d: 0.8,
           }
@@ -520,7 +590,7 @@ export function motorPool(scene: T.Scene) {
       wheels.forEach((w) => {
         w.rotation.order = "YXZ";
         w.rotation.y = driving && w.position.z < 0 ? v.steer : 0;
-        w.rotation.x = driving ? v.spin : 0;
+        w.rotation.x = driving ? v.spin : runaway?.i === i ? runaway.roll : 0;
       });
     }
     const count = busModels.map(() => 0);
@@ -579,6 +649,7 @@ export function motorPool(scene: T.Scene) {
       return parking;
     },
     action,
+    leap,
     sync,
     step,
     update,

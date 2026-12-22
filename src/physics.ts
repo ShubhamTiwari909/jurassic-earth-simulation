@@ -13,6 +13,7 @@ import { platformHeight } from "./journey";
 import { walker, pedestrians, type Pedestrian } from "./transit";
 import { safe, type Pose } from "./navigation";
 import type { Block } from "./types";
+import { slabs, type Launch } from "./tracks";
 
 const visitorRadius = 0.35,
   personRadius = 0.33,
@@ -123,6 +124,28 @@ export class CityPhysics {
     this.grounded = false;
     this.visitor.velocity.y = climb ? 5.15 : 3.85;
   }
+  // A thrown visitor cannot steer until the roll has finished.
+  private tumble = 0;
+  private landing = 0;
+  get fall() {
+    return this.interior || this.grounded ? 0 : this.visitor.velocity.y;
+  }
+  get tumbling() {
+    return this.interior ? 0 : this.tumble;
+  }
+  // Speed of the last hard landing in m/s, reported once.
+  takeLanding() {
+    const v = this.landing;
+    this.landing = 0;
+    return v;
+  }
+  launch({ vx, vy, vz, tumble }: Launch) {
+    if (this.interior || this.deck !== undefined) return;
+    this.visitor.type = C.Body.DYNAMIC;
+    this.visitor.velocity.set(vx, vy, vz);
+    this.tumble = tumble;
+    this.grounded = false;
+  }
   private character(x: number, z: number, visitor = false) {
     const r = visitor ? visitorRadius : personRadius;
     const b = new C.Body({
@@ -146,6 +169,7 @@ export class CityPhysics {
     h: number,
     base = 0,
     mask = visitorBit | crowdBit,
+    yaw = 0,
   ) {
     const body = new C.Body({
       shape: new C.Box(new C.Vec3(w / 2, h / 2, d / 2)),
@@ -153,6 +177,7 @@ export class CityPhysics {
       collisionFilterGroup: 4,
       collisionFilterMask: mask,
     });
+    if (yaw) body.quaternion.setFromAxisAngle(new C.Vec3(0, 1, 0), yaw);
     this.world.addBody(body);
     this.fixtures.push(body);
   }
@@ -179,6 +204,9 @@ export class CityPhysics {
         if ((b.base ?? 0) < 1.85 && (b.base ?? 0) + (b.h ?? 5.1) > 0)
           this.street.push(rect(b.x, b.z, b.w / 2 + 0.365, b.d / 2 + 0.365));
       }
+    if (this.deck === undefined)
+      for (const s of slabs(p.x, p.z))
+        this.wall(s.x, s.z, s.w, s.d, s.h, s.top - s.h, visitorBit, s.yaw);
     for (const [x, z, sign] of [
       [0, -95.4, 1],
       [500, -604.6, -1],
@@ -214,6 +242,7 @@ export class CityPhysics {
     ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     this.world.addBody(ground);
     this.grounded = true;
+    this.tumble = this.landing = 0;
     this.traffic.clear();
     this.agents.clear();
     this.fixtures = [];
@@ -223,7 +252,10 @@ export class CityPhysics {
     this.visitor = this.character(p.x, p.z, true);
     if (p.deck !== undefined || !nearby(p)) delete p.visit;
     if (p.deck === "train") return;
-    const venue = p.deck === undefined ? building(p.x, p.z) : undefined;
+    const venue =
+      p.deck === undefined && (p.streetY ?? 0) < 4
+        ? building(p.x, p.z)
+        : undefined;
     if (venue) {
       if (p.streetY !== undefined) p.elevation = p.streetY;
       delete p.streetY;
@@ -373,17 +405,21 @@ export class CityPhysics {
     // Approach desired velocity rather than snapping direction. Decelerate
     // faster on release and plant the feet when stopped, even in a crowd.
     const v = this.visitor.velocity;
-    const ax = dx / dt - v.x,
-      az = dz / dt - v.z;
-    const amount = Math.min(
-      1,
-      ((dx || dz ? 14 : 20) * dt) / (Math.hypot(ax, az) || 1),
-    );
+    const rolling = this.tumble > 0;
+    const ax = (rolling ? 0 : dx / dt) - v.x,
+      az = (rolling ? 0 : dz / dt) - v.z;
+    const grip = rolling ? (this.grounded ? 6.5 : 0) : dx || dz ? 14 : 20;
+    const amount = Math.min(1, (grip * dt) / (Math.hypot(ax, az) || 1));
     const vx = v.x + ax * amount,
       vz = v.z + az * amount;
+    if (rolling)
+      this.tumble = Math.max(this.grounded ? 0 : 0.35, this.tumble - dt);
 
     const planted =
-      Math.hypot(vx, vz) < 0.0001 && this.grounded && Math.abs(v.y) < 0.01;
+      !rolling &&
+      Math.hypot(vx, vz) < 0.0001 &&
+      this.grounded &&
+      Math.abs(v.y) < 0.01;
     this.visitor.type = planted ? C.Body.KINEMATIC : C.Body.DYNAMIC;
     v.set(planted ? 0 : vx, planted ? 0 : v.y, planted ? 0 : vz);
     for (const g of goals) {
@@ -420,6 +456,9 @@ export class CityPhysics {
       body.velocity.set(ux * k, body.velocity.y, uz * k);
     }
 
+    v.y = Math.max(-45, v.y);
+    const falling = v.y,
+      flying = !this.grounded;
     for (let i = 0; i < 2; i++) this.world.step(dt / 2);
     const pos = this.visitor.position;
     this.grounded =
@@ -429,6 +468,11 @@ export class CityPhysics {
           (c.bi === this.visitor && c.ni.y < -0.65) ||
           (c.bj === this.visitor && c.ni.y > 0.65),
       );
+    // About four metres of free fall. Roll out of it and carry on.
+    if (flying && this.grounded && falling < -8.8) {
+      this.landing = -falling;
+      this.tumble = Math.max(this.tumble, Math.min(2, 0.5 - falling * 0.045));
+    }
     p.x = pos.x = Math.max(
       -cityBounds.x + 0.36,
       Math.min(cityBounds.x - 0.36, pos.x),
@@ -439,7 +483,7 @@ export class CityPhysics {
     );
     if (p.deck === undefined && pos.y > 0.001) p.streetY = pos.y;
     else delete p.streetY;
-    if (p.deck === undefined && building(p.x, p.z) !== undefined) {
+    if (p.deck === undefined && pos.y < 4 && building(p.x, p.z) !== undefined) {
       this.reset(p, blocks, v.y);
       return;
     }

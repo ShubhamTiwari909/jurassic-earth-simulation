@@ -224,7 +224,14 @@ export function runtime(id: Id) {
           const x = p.x + r * Math.cos(a * 0.524),
             z = p.z + r * Math.sin(a * 0.524);
           if (
-            safe(id, x, z, obstacles(), p.streetY) &&
+            // Saved roof heights carry a little solver penetration.
+            safe(
+              id,
+              x,
+              z,
+              obstacles(),
+              (p.streetY ?? 0) > 4 ? p.streetY! + 0.4 : p.streetY,
+            ) &&
             (id !== "earth" || clearOfHerd(p, x, z))
           ) {
             p.x = x;
@@ -245,13 +252,13 @@ export function runtime(id: Id) {
       meal?: import("./wildlife").Meal,
       altitude = 0,
       reduced = false,
+      elevated = altitude,
     ) {
-      const high = altitude > 25;
-      for (const l of layers) l.overview?.(high);
-      for (const { x: a, z: b, tiles } of loaded.values()) {
-        const visible = high
-          ? Math.max(Math.abs(a - 150), Math.abs(b - 150)) <= 100
-          : !low || Math.hypot(a - x, b - z) < 185;
+      const high = elevated > 25;
+      for (const l of layers)
+        l.overview?.(high, cell(id, x) * 100 + 50, cell(id, z, "z") * 100 + 50);
+      for (const { x: a, z: b, near, tiles } of loaded.values()) {
+        const visible = high ? near : !low || Math.hypot(a - x, b - z) < 185;
         for (const tile of tiles) {
           tile.group.visible = visible;
           tile.setLow?.(low);
@@ -264,8 +271,8 @@ export function runtime(id: Id) {
       land.wet(air.weather.wet);
       scene.userData.low = low;
       scene.userData.rain = air.rain;
-      if (altitude > 0 && scene.fog instanceof T.FogExp2)
-        scene.fog.density *= 1 - 0.825 * Math.min(1, altitude / 155);
+      if (elevated > 0 && scene.fog instanceof T.FogExp2)
+        scene.fog.density *= 1 - 0.825 * Math.min(1, elevated / 155);
       if (platform) {
         platform.visible = altitude < roof - 0.1;
         platform.position.y = altitude - 0.09;

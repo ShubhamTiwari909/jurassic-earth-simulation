@@ -1,4 +1,5 @@
 import { fliers } from "./flight";
+import { activity } from "./eruption";
 import * as T from "three";
 import { herd, route } from "./wildlife";
 import { height, hash } from "./geo";
@@ -529,9 +530,11 @@ export function create(scene: T.Scene): World {
       const vigilance = poses.map((a) =>
         ease((8 - Math.hypot(a.center - x, a.z - z)) / 5),
       );
+      // The distant blast raises every head, even three kilometres away.
+      const { power, warning: tremor } = activity(t);
       animals.forEach((animal, i) => {
         const a = poses[i];
-        let warning = 0;
+        let warning = Math.max(ease(power * 2), tremor) * 0.9;
         for (const [j, b] of poses.entries())
           if (i !== j) {
             const proximity = ease(

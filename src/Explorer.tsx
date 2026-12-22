@@ -5,6 +5,7 @@ import { createUI } from "./ui";
 import { venues, floorCount } from "./venues";
 import { worlds } from "./navigation";
 import type { mount } from "./main";
+import { species } from "./guide";
 
 export default function Explorer() {
   const [zombie, setZombie] = useState(false);
@@ -122,6 +123,7 @@ function Expedition() {
     error,
     touch,
     storage,
+    found,
   } = useStore(store);
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<ReturnType<typeof mount> | null>(null);
@@ -205,7 +207,27 @@ function Expedition() {
           {started && ready && id === "earth" && (
             <p className="fieldGuide">
               Look for green dinosaur icons. Feed three times to ride. Fly from
-              High fern downs · Dive at Blue Reach
+              High fern downs · Dive at Blue Reach · Ring run at Mist gorge
+            </p>
+          )}
+          {started && ready && id === "earth" && (
+            <details id="guide">
+              <summary>
+                Field guide {found.length} / {species.length}
+              </summary>
+              <ul>
+                {species.map(([name, where, fact], i) => (
+                  <li key={name} className={found.includes(i) ? "found" : ""}>
+                    <b>{name}</b> {found.includes(i) ? fact : where}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {started && ready && id === "city" && (
+            <p className="fieldGuide">
+              Leave trains and moving vehicles anywhere. Glide from Skyline
+              Tower. Look at a building to grapple to its roof.
             </p>
           )}
           {started && ready && (
@@ -262,6 +284,15 @@ function Expedition() {
               {!ready ? "Preparing world…" : started ? "Resume" : "Enter world"}
             </button>
           )}
+          {started && ready && !error && (
+            <button
+              id="photoMode"
+              title="Free camera with filters"
+              onClick={() => engine.current?.photo()}
+            >
+              Photo mode
+            </button>
+          )}
         </section>
         <div className="awards" />
         <footer>
@@ -273,7 +304,7 @@ function Expedition() {
             <span>
               W A S D &nbsp; Move　 /　 Mouse or arrows &nbsp; Look　 /　 Shift
               &nbsp; Brisk walk {id === "city" && " / Space · Jump "}　 /　 Esc
-              &nbsp; Menu
+              &nbsp; Menu　 /　 P &nbsp; Photo
             </span>
           )}
           <button
@@ -314,6 +345,10 @@ function Expedition() {
         Crouch
       </button>
       <button id="mount" hidden />
+      <div id="stunts">
+        <button id="stunt" hidden />
+        <button id="hook" hidden />
+      </div>
       <button id="jump" hidden>
         Jump
       </button>

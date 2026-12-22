@@ -2,6 +2,7 @@ import { frontage, downtown } from "./downtown";
 import { cityBounds, isExpress } from "./metro";
 import { spire, towerX, towerZ, roof } from "./lookout";
 import { highrise } from "./highrise";
+import { level } from "./storey";
 import { venues } from "./venues";
 import { publicTower, lobbyMaterial, panorama } from "./west";
 import { readingRoomMaterial, library, towerLot } from "./architecture";
@@ -201,8 +202,31 @@ export function create(scene: T.Scene): World {
   // 2 km skyline from the same seeds only when the lift clears the podium.
   const overview = new T.Group();
   scene.add(overview);
+  // Instances of each lot, so detailed tiles can replace their silhouettes.
+  const silhouettes = new Map<string, [T.InstancedMesh, number, T.Matrix4][]>();
+  let replaced: string[] = [];
+  const nothing = new T.Matrix4().makeScale(0, 0, 0);
+  function reveal(x: number, z: number) {
+    const cells: string[] = [];
+    for (const i of [-100, 0, 100])
+      for (const j of [-100, 0, 100]) cells.push([x + i, z + j].join());
+    if (cells.join() === replaced.join()) return;
+    const touched = new Set<T.InstancedMesh>();
+    for (const [list, hide] of [
+      [replaced, false],
+      [cells, true],
+    ] as const)
+      for (const key of list)
+        for (const [mesh, i, matrix] of silhouettes.get(key) ?? []) {
+          mesh.setMatrixAt(i, hide ? nothing : matrix);
+          touched.add(mesh);
+        }
+    for (const mesh of touched) mesh.instanceMatrix.needsUpdate = true;
+    replaced = cells;
+  }
   function skyline() {
-    const batches = new Map<string, [T.Matrix4, T.Color][]>();
+    const batches = new Map<string, [T.Matrix4, T.Color, string][]>();
+    let cell = "";
     function add(
       kind: string,
       color: number,
@@ -218,7 +242,7 @@ export function create(scene: T.Scene): World {
       dummy.position.set(x, y, z);
       dummy.updateMatrix();
       if (!batches.has(kind)) batches.set(kind, []);
-      batches.get(kind)!.push([dummy.matrix.clone(), new T.Color(color)]);
+      batches.get(kind)!.push([dummy.matrix.clone(), new T.Color(color), cell]);
     }
     // Distant silhouettes beyond downtown, limited by the sky dome.
     for (let cx = -1850; cx <= 2050; cx += 100)
@@ -228,6 +252,7 @@ export function create(scene: T.Scene): World {
           Math.hypot(cx - towerX, cz - towerZ) > 1910
         )
           continue;
+        cell = [cx, cz].join();
         const { lots, park } = layout(cx, cz);
         if (park) {
           add("box", 0x658450, cx, 0.1, cz, 70, 0.1, 70);
@@ -238,7 +263,7 @@ export function create(scene: T.Scene): World {
       }
     for (let cx = -950; cx < 1000; cx += 100)
       for (let cz = -950; cz < 1000; cz += 100) {
-        if (abs(cx - 150) <= 100 && abs(cz - 150) <= 100) continue;
+        cell = [cx, cz].join();
         add("box", 0x556574, cx - 50, 0.02, cz, 15, 0.06, 100);
         add("box", 0x556574, cx, 0.03, cz - 50, 100, 0.06, 15);
         for (const { x, z, h, w, d, circular, hue } of layout(cx, cz).lots) {
@@ -323,18 +348,24 @@ export function create(scene: T.Scene): World {
     for (const [key, batch] of batches) {
       const [g, m] = prototypes[key];
       const mesh = new T.InstancedMesh(g, m, batch.length);
-      batch.forEach(([matrix, color], i) => {
+      batch.forEach(([matrix, color, key], i) => {
         mesh.setMatrixAt(i, matrix);
         mesh.setColorAt(i, color);
+        if (!silhouettes.has(key)) silhouettes.set(key, []);
+        silhouettes.get(key)!.push([mesh, i, matrix]);
       });
+      mesh.frustumCulled = false;
       overview.add(mesh);
     }
   }
   let lastX = Infinity,
     lastZ = Infinity;
   return {
-    overview(enabled) {
-      if (enabled && !overview.children.length) skyline();
+    overview(enabled, x, z) {
+      if (enabled) {
+        if (!overview.children.length) skyline();
+        reveal(x, z);
+      }
       distant.visible = !enabled;
       overview.visible = enabled;
     },
@@ -569,12 +600,13 @@ export function create(scene: T.Scene): World {
           }
           const venue = venues.find((v) => v.x === x && v.z === z);
           if (venue) {
-            if ("floors" in venue)
+            if ("floors" in venue) {
+              if (near) block(x, z, 22, 20, 0.6, venue.floors.length * level);
               highrise(venue, near, put, (x, y, z, w, h, d) => {
                 if (y - h / 2 < 2.8 && y + h / 2 > 0.1)
                   block(venue.x + x, venue.z + z, w, d, h, y - h / 2);
               });
-            else publicTower(venue, near, put, block);
+            } else publicTower(venue, near, put, block);
             continue;
           }
           if (conservatory && abs(z) < 40) continue;

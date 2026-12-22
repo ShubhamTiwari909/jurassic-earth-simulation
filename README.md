@@ -61,6 +61,19 @@ Dead Streets starts with 240 zombies and adds 60 each wave up to 600, plus the t
 
 [Dead Streets](docs/views/dead-streets.jpg) · [Feeding bank](docs/views/feeding-bank.jpg) · [Solstice GT](docs/views/solstice.jpg) · [Volt](docs/views/volt.jpg) · [Skyline Tower by day](docs/views/skyline.jpg) · [At night](docs/views/skyline-night.jpg) · [Mobile view](docs/views/skyline-mobile.jpg)
 
+## Stunts, photos and the field guide
+
+| Action | How |
+| --- | --- |
+| Jump out of a moving vehicle or train | **F** or the orange button. From a train you land on the track behind it. |
+| Run on the railway | Leave a train, step off a loop platform, or press **F** at a regional stop for the stairs. Trains knock you clear. |
+| Glide | **F** on the Skyline Tower lookout, on any roof or while falling. **W** dives, **S** flares, **A/D** turn. |
+| Grapple | Look at a building within 130 m and press **G** or tap Grapple. |
+| Gorge ring run | Travel to **Mist gorge** and press **F**. |
+| Photo mode | **P**, or Photo mode in the menu. WASD, **E** and **Q** move the camera. |
+
+Photographs of wildlife fill the field guide in the Jurassic Earth menu. Wait at **Ember Peak** for an eruption to see the stampede.
+
 ## Ride the elevated train
 
 In Future Civilization, choose **Transit exchange** or **North Terminal** from the menu. Press **E** or tap the action button to take the lift. Stay near the platform center to wait or fast-forward to boarding. Board when the doors open. Look around during the ride, then exit when the doors open at the next stop. You can also skip the trip after departure. Fast-forward and skip advance the city clock. Walk toward either end of the platform to take the street lift. Refreshing remembers your platform or carriage.

@@ -14,4 +14,5 @@ export const createUI = () =>
     reduced: false,
     ready: false,
     error: "",
+    found: [] as number[],
   }));
