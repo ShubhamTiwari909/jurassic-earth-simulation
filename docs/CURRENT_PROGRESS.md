@@ -351,3 +351,7 @@ Reviewing renders exposed raptors walking backwards, crates inside trunks, faint
 Views: [night street](views/night-street.jpg), [river reflection](views/river-mirror.jpg), [Dead Streets after dark](views/dead-streets-night.jpg), [raptor skin](views/raptor-skin.jpg). No new assets or licences.
 
 Reviewing renders exposed a torch that lit the gun, lamp halls that washed out, reflections hidden by haze and striped contact shading on flat ground. All are fixed. Type checking, 249 unit tests, the production build and all 45 production Chromium tests passed, including one High quality run of each world and mode with no shader errors. Frame rates on real devices are not measured.
+
+## Icon
+
+Browser tabs, bookmarks and phone home screens show the menu's orbit and star emblem. `src/app/icon.svg` is the source. `favicon.ico` (16, 32 and 48 px) and `apple-icon.png` (180 px) are rendered from it and need to be exported again if it changes. Original artwork, no new licences.
