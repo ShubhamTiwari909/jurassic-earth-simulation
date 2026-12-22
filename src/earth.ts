@@ -307,6 +307,7 @@ function curtain() {
 export function create(_scene: T.Scene): World {
   const map = leaves(),
     clock = { value: 0 };
+  const wind = { value: 0 };
   const foliage = new T.MeshStandardMaterial({
     map,
     vertexColors: true,
@@ -315,14 +316,29 @@ export function create(_scene: T.Scene): World {
   });
   foliage.onBeforeCompile = (s) => {
     s.uniforms.time = clock;
+    s.uniforms.wind = wind;
     s.vertexShader =
-      "uniform float time;\n" +
+      "varying vec2 canopy;uniform float wind,time;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
         `
  #include <begin_vertex>
- transformed.x+=.03*max(position.y,0.)*sin(time+instanceMatrix[3].x+position.y*.23);
+ vec2 root=instanceMatrix[3].xz;
+ float phase=dot(root,vec2(.11,.045))-time*1.57;
+ float sway=sin(phase)+.38*sin(phase*2.31+position.y*.6);
+ float tip=clamp(length(position.xz)*.72,0.,1.);
+ transformed.xz+=vec2(.022,.012)*sway*(.6+wind)*max(position.y,0.);
+ transformed.y+=.058*tip*sin(time*2.6+phase+position.z*2.)*(.5+wind);
+ canopy=vec2((1.-smoothstep(435.,680.,length(root-vec2(1850.,-650.))))*smoothstep(1.,3.,position.y),tip);
  `,
+      );
+    s.fragmentShader =
+      "varying vec2 canopy;\n" +
+      s.fragmentShader.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+ diffuseColor.rgb*=mix(vec3(.73,.81,.72),vec3(1.17,1.12,.93),canopy.y);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.86,.95),canopy.x*smoothstep(.16,.94,canopy.y)*.83);`,
       );
   };
   const stone = new T.MeshStandardMaterial({
@@ -411,7 +427,9 @@ export function create(_scene: T.Scene): World {
         `
  #include <normal_fragment_maps>
  vec2 p=wp.xz;
- vec2 flow=p-vec2(.07,.57)*time;
+ // Across-stream coordinate follows the changing river centerline.
+ vec2 flow=vec2(wp.y,p.y)-vec2(.018,.67)*time;
+ flow.x+=.23*sin(flow.y*1.4+wp.y*.8);
  vec3 a=texture2D(field,flow*vec2(.054,.12)).rgb-.5;
  vec3 b=texture2D(field,(p.yx-vec2(.29,-.09)*time)*vec2(.1,.04)+.028*a.rb).rgb-.5;
  float d=min(length((pool[0]-p)*vec2(1.,.56)),length((pool[1]-p)*vec2(1.,.56)));
@@ -436,7 +454,12 @@ export function create(_scene: T.Scene): World {
  float froth=smoothstep(.37,.9,impact+.36*a.b+.78*b.r);
  // Clear reaches show the reflection. Foam stays below the falls.
  froth*=mix(1.,smoothstep(.04,.5,impact),mirrored);
- diffuseColor.rgb+=vec3(.63,.79,.81)*froth;
+ float shore=1.-smoothstep(.0,.42,abs(abs(wp.y)-4.82+.51*a.r+.32*b.g));
+ float ribbon=shore*smoothstep(-.09,.21,b.b+a.g+.09*sin(p.y*6.-time*2.));
+ float streak=sin(flow.x*18.+1.2*sin(flow.y*3.)+a.r*4.);
+ diffuseColor.rgb+=vec3(.63,.79,.81)*(froth+.45*ribbon);
+ diffuseColor.rgb+=vec3(.014,.05,.06)*smoothstep(.73,1.,streak)*smoothstep(.0,.21,b.r);
+ roughnessFactor=mix(roughnessFactor,.72,ribbon);
  `,
       );
   };
@@ -509,6 +532,7 @@ export function create(_scene: T.Scene): World {
     update(t, x, z) {
       vent.update(t, x, z);
       clock.value = t;
+      wind.value = _scene.userData.gust ?? 0;
     },
     dispose() {
       vent.dispose();

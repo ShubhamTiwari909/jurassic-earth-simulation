@@ -315,6 +315,7 @@ export function runtime(id: Id, quiet = false) {
       land.wet(air.weather.wet);
       scene.userData.low = low;
       scene.userData.rain = air.rain;
+      scene.userData.gust = reduced ? 0 : air.weather.gust;
       if (elevated > 0 && scene.fog instanceof T.FogExp2)
         scene.fog.density *= 1 - 0.825 * Math.min(1, elevated / 155);
       if (platform) {
