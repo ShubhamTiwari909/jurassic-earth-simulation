@@ -96,6 +96,19 @@ export function district() {
     }
   return ruins;
 }
+export type Strain = (typeof strains)[number];
+// Dead Streets uses the defaults. Other arenas replace the map and the pack.
+export type Arena = {
+  walls: Ruin[];
+  strains: Strain[];
+  size: (wave: number) => number;
+  // Special kinds start at 3. This many of them appear.
+  specials: number;
+  // Three rotating bosses, then the seventh-night one.
+  bosses: string[];
+  vehicles: boolean;
+  scrap: boolean;
+};
 export const waveSize = (wave: number) => Math.min(600, 240 + (wave - 1) * 60);
 export function daylight(seconds: number) {
   const day = 1 + Math.floor(seconds / 120),
@@ -108,11 +121,17 @@ export function daylight(seconds: number) {
     phase,
   };
 }
+const defaultStrains = strains,
+  defaultSize = waveSize;
 export function outbreak(
   random = Math.random,
   cue: (event: string, gun: number) => void = () => {},
+  arena?: Arena,
 ) {
-  const walls = district(),
+  const strains = arena?.strains ?? defaultStrains,
+    waveSize = arena?.size ?? defaultSize,
+    specials = arena?.specials ?? 3;
+  const walls = arena?.walls ?? district(),
     player = {
       elapsed: 8,
       moons: 0,
@@ -239,6 +258,16 @@ export function outbreak(
   const depots = walls
     .filter((b) => b.d === 37 && (b.x - 46) % 56 === 0)
     .map((b) => ({ x: b.x - 18, z: b.z }));
+  // Supply camps ring the clearing where there are no depots.
+  if (arena?.scrap)
+    for (let i = 0; i < 9; i++)
+      crates.push({
+        x: Math.round(Math.sin(i * 0.7) * (i ? 44 + i * 13 : 8)),
+        z: Math.round(Math.cos(i * 0.7) * (i ? 44 + i * 13 : 8)),
+        gun: -2,
+        used: false,
+        refill: 0,
+      });
   for (const { x, z } of depots)
     for (const [dx, gun] of [
       [0, -2],
@@ -248,6 +277,17 @@ export function outbreak(
       crates.push({ x: x + dx, z, gun, used: false, refill: 0 });
   const ammo = weapons.map(() => 0);
   let primary = 0;
+  // Other maps have their own obstacles. Move supplies to open ground.
+  if (arena)
+    for (const c of crates) {
+      const open = (x: number, z: number) =>
+        [-1, 0, 1].every((a) => [-1, 0, 1].every((b) => clear(x + a, z + b)));
+      const { x, z } = c;
+      for (let i = 0; i < 200 && !open(c.x, c.z); i++) {
+        c.x = x + Math.sin(i * 2.4) * i * 0.12;
+        c.z = z + Math.cos(i * 2.4) * i * 0.12;
+      }
+    }
   function cycle() {
     const available = [primary, grenade, rocket].filter(
       (i) => i < grenade || ammo[i] > 0,
@@ -256,7 +296,7 @@ export function outbreak(
       available[(available.indexOf(player.gun) + 1) % available.length];
   }
   function spawn(i: number, wave: number) {
-    const kind = i > 3 && i % 13 === 0 ? 3 + (i % 3) : i % 3;
+    const kind = i > 3 && i % 13 === 0 ? 3 + (i % specials) : i % 3;
     if (wave === 1 && i === 0)
       return { x: 0, z: -10, kind, hp: strains[kind].hp };
     for (let tries = 0; ; tries++) {
@@ -273,7 +313,9 @@ export function outbreak(
     const variant = (player.wave - 1) % 3;
     const kind = [1, 2, 0][variant];
     const max = 900 + 200 * player.wave;
-    const title = ["Iron Maw", "Spore Queen", "Ravager"][variant];
+    const title = (arena?.bosses ?? ["Iron Maw", "Spore Queen", "Ravager"])[
+      variant
+    ];
     const rank = Math.floor((player.wave - 1) / 3);
     const prefix = ["", "Ashen ", "Feral ", "Hollow ", "Blighted "][rank % 5];
     const name = prefix + title + " · " + player.wave;
@@ -397,17 +439,20 @@ export function outbreak(
           ? c.gun === -2 || player.hp < 100
           : c.gun >= grenade || c.gun !== player.gun),
     );
-  const cars = [0, 56, -56, 112, -112, 168, -168].map((x, i) => ({
-    x: x - 5,
-    z: 9,
-    yaw: 0,
-    model: i % 2,
-    fuel: 100,
-    hull: 100,
-  }));
+  const garage = arena?.vehicles ?? true;
+  const cars = (garage ? [0, 56, -56, 112, -112, 168, -168] : []).map(
+    (x, i) => ({
+      x: x - 5,
+      z: 9,
+      yaw: 0,
+      model: i % 2,
+      fuel: 100,
+      hull: 100,
+    }),
+  );
   // Preserve the original indices so a saved driver stays in the same car.
   const legacyCount = cars.length;
-  for (let x = -edge; x <= edge; x += 56) {
+  for (let x = -edge; garage && x <= edge; x += 56) {
     for (let z = -edge; z <= edge; z += 56) {
       if (z === 0 && x !== 0 && Math.abs(x) <= 168) continue;
       const west = x === -edge,
@@ -543,11 +588,13 @@ export function outbreak(
     if (c.gun === -2) {
       player.scrap += 8;
       player.hp = Math.min(100, player.hp + 25);
-      const a = cars.reduce((a, b) =>
-        distance(a, c) < distance(b, c) ? a : b,
-      );
-      a.fuel = 100;
-      a.hull = 100;
+      if (cars.length) {
+        const a = cars.reduce((a, b) =>
+          distance(a, c) < distance(b, c) ? a : b,
+        );
+        a.fuel = 100;
+        a.hull = 100;
+      }
       c.used = true;
       c.refill = 90;
     } else if (c.gun === -1) {
@@ -754,7 +801,7 @@ export function outbreak(
         boss = finale(yaw);
         enemies.push(...survivors);
       }
-      boss.name = "Crimson Titan";
+      boss.name = arena?.bosses[3] ?? "Crimson Titan";
       boss.max += 1200;
       boss.enemy.hp += 1200;
       cue("boss", player.gun);

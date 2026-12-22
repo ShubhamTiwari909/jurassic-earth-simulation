@@ -20,7 +20,12 @@ export function lava(
  vent=((modelMatrix*vec4(position,1.)).xz-vec2(${caldera.x}.0,${caldera.z}.0))/${caldera.scale}.0;`,
       );
     s.fragmentShader =
-      "varying vec2 vent;uniform float lavaTime,surge;\n" +
+      `varying vec2 vent;uniform float lavaTime,surge;
+ float ember(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ vec4 h=fract(sin(vec4(dot(i,vec2(41.3,89.1)),dot(i+vec2(1.,0.),vec2(41.3,89.1)),
+ dot(i+vec2(0.,1.),vec2(41.3,89.1)),dot(i+1.,vec2(41.3,89.1))))*4375.5);
+ return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}
+` +
       s.fragmentShader.replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
@@ -35,6 +40,9 @@ export function lava(
  float core=(1.-smoothstep(.45+1.4*surge,2.4+1.4*surge,edge))*stream;
  float melt=max(core,1.-smoothstep(10.,14.,radius));
  float heat=exp(-edge*.24)*stream;
+ // Cooled crust hides most of the glow. It escapes along the cracks.
+ float skin=ember(vent*2.6)*.6+ember(vent*7.1+3.)*.4;
+ heat*=.1+1.5*(1.-smoothstep(.015,.15,abs(skin-.5)));
  float dry=max(1.-smoothstep(.75,1.2,abs(radius-14.)),step(14.,vent.x)*(1.-smoothstep(.7,1.2,abs(vent.y))));
  totalEmissiveRadiance+=(1.-dry)*(heat*(1.+surge)*vec3(.55,.028,.002)+melt*vec3(3.8,.18+.79*pulse,.016+.07*pulse));
  }`,

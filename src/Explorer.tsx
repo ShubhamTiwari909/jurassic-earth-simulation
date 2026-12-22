@@ -6,22 +6,103 @@ import { venues, floorCount } from "./venues";
 import { worlds } from "./navigation";
 import type { mount } from "./main";
 import { species } from "./guide";
+import { arcade, modeLinks, modeOf, type ModeKey } from "./modes";
 
 export default function Explorer() {
-  const [zombie, setZombie] = useState(false);
-  useEffect(() => {
-    setZombie(new URLSearchParams(location.search).get("world") === "zombie");
-  }, []);
-  return zombie ? <Zombie /> : <Expedition />;
+  const [mode, setMode] = useState<ReturnType<typeof modeOf>>();
+  useEffect(() => setMode(modeOf(location.search)), []);
+  if (mode === "zombie" || mode === "hunt")
+    return <Zombie hunt={mode === "hunt"} />;
+  return mode ? <Arcade mode={mode} /> : <Expedition />;
 }
-function Zombie() {
+function Arcade({ mode }: { mode: ModeKey }) {
+  const host = useRef<HTMLDivElement>(null);
+  const { title, tag, about, keys, touch, button } = arcade[mode];
+  useEffect(() => {
+    let cancelled = false,
+      dispose: (() => void) | undefined;
+    import("./arcade")
+      .then(({ mountArcade }) => mountArcade(host.current!, mode))
+      .then((stop) => {
+        if (cancelled) stop();
+        else dispose = stop;
+      })
+      .catch(() => {
+        if (!cancelled)
+          host.current!.querySelector("#go")!.textContent =
+            "WebGL 2 unavailable";
+      });
+    return () => {
+      cancelled = true;
+      dispose?.();
+    };
+  }, [mode]);
+  return (
+    <div id="arcade" className={mode} ref={host}>
+      <main>
+        <div className="awards" />
+        <header>
+          WORLDS BEYOND　 /　 MODES
+          <button id="survivalSound" aria-pressed="true" disabled>
+            Sound on
+          </button>
+        </header>
+        <section>
+          <small>{tag}</small>
+          <h1>
+            {title[0]}
+            <br />
+            <i>{title[1]}</i>
+          </h1>
+          <div id="results" role="status" />
+          <p>{about}</p>
+          <p className="keys">{keys}</p>
+          <p className="swipes">{touch}</p>
+          <div className="side">
+            <div id="choices" />
+            <button id="go" disabled>
+              Preparing…
+            </button>
+            <button id="newRun" hidden>
+              Restart
+            </button>
+            <button
+              className="leave"
+              onClick={() => (location.search = "?world=earth")}
+            >
+              Back to exploration
+            </button>
+          </div>
+        </section>
+      </main>
+      <div className="radar" hidden />
+      <div className="unlock" hidden />
+      <aside hidden>
+        <button id="menu" aria-label="Pause">
+          ☰
+        </button>
+        <span id="vitals" />
+      </aside>
+      <div id="meters" hidden />
+      <output hidden />
+      <div id="walk" hidden>
+        <div />
+      </div>
+      <button id="shoot" hidden>
+        {button}
+      </button>
+      <div id="flash" />
+    </div>
+  );
+}
+function Zombie({ hunt }: { hunt: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let cancelled = false,
       dispose: (() => void) | undefined;
     import("./zombie")
       .then(({ mountZombie }) => {
-        if (!cancelled) dispose = mountZombie(host.current!);
+        if (!cancelled) dispose = mountZombie(host.current!, hunt);
       })
       .catch(() => {
         if (!cancelled)
@@ -32,9 +113,9 @@ function Zombie() {
       cancelled = true;
       dispose?.();
     };
-  }, []);
+  }, [hunt]);
   return (
-    <div id="outbreak" ref={host}>
+    <div id="outbreak" className={hunt ? "hunt" : ""} ref={host}>
       <main>
         <div className="awards" />
         <header>
@@ -44,11 +125,15 @@ function Zombie() {
           </button>
         </header>
         <section>
-          <small>QUARANTINE DISTRICT　 07</small>
+          <small>
+            {hunt
+              ? "JURASSIC EARTH　 LOST CLEARING"
+              : "QUARANTINE DISTRICT　 07"}
+          </small>
           <h1>
-            Dead
+            {hunt ? "Dino" : "Dead"}
             <br />
-            <i>Streets</i>
+            <i>{hunt ? "Survival" : "Streets"}</i>
           </h1>
           <p>
             Defeat each wave’s boss to advance. Find weapons on green crates and
@@ -61,14 +146,15 @@ function Zombie() {
           </p>
           <p>On touch, use the stick, swipe to aim and hold Fire.</p>
           <p>
-            Gold depots supply scrap. B builds a wall, T sets a trap. Follow car
-            icons on the minimap. Every seventh night brings a Blood Moon.
+            {hunt
+              ? "Raptor packs hunt in the open and call for help. Fight from the trees. Gold crates supply scrap. B builds a wall, T sets a trap. Every seventh night is an Ember Night."
+              : "Gold depots supply scrap. B builds a wall, T sets a trap. Follow car icons on the minimap. Every seventh night brings a Blood Moon."}
           </p>
           <button id="newRun" hidden>
             New run
           </button>
           <button id="go" disabled>
-            Preparing district…
+            {hunt ? "Preparing clearing…" : "Preparing district…"}
           </button>
           <button
             className="leave"
@@ -128,7 +214,7 @@ function Expedition() {
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<ReturnType<typeof mount> | null>(null);
   useEffect(() => {
-    if (new URLSearchParams(location.search).get("world") === "zombie") return;
+    if (modeOf(location.search)) return;
     let cancelled = false;
     import("./main")
       .then(({ mount }) => {
@@ -203,6 +289,17 @@ function Expedition() {
             >
               Zombie mode
             </button>
+          </div>
+          <div id="modes" aria-label="More modes">
+            {modeLinks.map(([key, name]) => (
+              <button
+                key={key}
+                data-mode={key}
+                onClick={() => (location.search = "?world=" + key)}
+              >
+                {name}
+              </button>
+            ))}
           </div>
           {started && ready && id === "earth" && (
             <p className="fieldGuide">

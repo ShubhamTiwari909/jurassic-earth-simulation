@@ -467,6 +467,12 @@ canvas,
 #outbreak main {
   background: linear-gradient(90deg, #170e0be8, #24170e44);
 }
+#outbreak.hunt {
+  --gold: #c8e27a;
+}
+#outbreak.hunt main {
+  background: linear-gradient(90deg, #0b160ce8, #1a2a1444);
+}
 #outbreak section {
   max-width: 480px;
   line-height: 1.55;
@@ -871,5 +877,162 @@ canvas,
 @media (pointer: coarse) {
   .framing #walk {
     bottom: 150px;
+  }
+}
+#modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+#modes button {
+  border: 1px solid #fff5;
+  border-radius: 20px;
+  padding: 9px 15px;
+  font-size: 13px;
+  background: #06181566;
+}
+#arcade {
+  --gold: #8fe9ff;
+}
+#arcade.escape {
+  --gold: #ffad77;
+}
+#arcade section {
+  max-width: 540px;
+  margin-top: 4vh;
+  line-height: 1.5;
+}
+#arcade h1 {
+  font-size: min(11vh, 84px);
+  margin: 12px 0;
+}
+#arcade aside {
+  max-width: calc(100vw - 150px);
+  display: flex;
+  align-items: center;
+  background: #0b1b22d9;
+  border-radius: 32px;
+  padding-right: 16px;
+}
+#arcade aside[hidden],
+#arcade output[hidden] {
+  display: none;
+}
+#arcade output {
+  top: 20%;
+  bottom: auto;
+  font-size: 24px;
+  pointer-events: none;
+}
+#arcade .leave {
+  margin-left: 18px;
+  text-decoration: underline;
+}
+#arcade #newRun {
+  margin-left: 18px;
+}
+#arcade .swipes {
+  display: none;
+}
+#results h2 {
+  color: var(--gold);
+  margin: 0 0 6px;
+}
+#results p {
+  margin: 2px 0;
+}
+#results:not(:empty) ~ p {
+  display: none;
+}
+#choices div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 0;
+  font-size: 13px;
+}
+#choices span {
+  width: 62px;
+  color: var(--gold);
+}
+#choices button {
+  border: 1px solid #fff4;
+  border-radius: 16px;
+  padding: 7px 12px;
+  background: #06181566;
+}
+#choices button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #ffffff2b;
+}
+#meters {
+  position: fixed;
+  z-index: 1;
+  top: 82px;
+  left: 26px;
+  font-size: 12px;
+  text-shadow: 0 1px 4px #000;
+}
+#meters label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 5px 0;
+}
+#meters label {
+  justify-content: space-between;
+}
+#meters progress {
+  width: 150px;
+  height: 8px;
+  accent-color: var(--gold);
+}
+#flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--flash, 0);
+  box-shadow: inset 0 0 130px #e8421c;
+}
+@media (any-pointer: coarse) {
+  #arcade .keys {
+    display: none;
+  }
+  #arcade .swipes {
+    display: block;
+  }
+  #arcade aside {
+    font-size: 12px;
+  }
+  #modes button {
+    min-height: 44px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  /* Choices sit beside the title so Start stays on screen. */
+  #arcade section {
+    position: relative;
+    max-width: 46%;
+    margin: 8px 0;
+  }
+  #arcade h1 {
+    font-size: 40px;
+    margin: 6px 0;
+  }
+  #arcade p {
+    margin: 6px 0;
+    font-size: 13px;
+  }
+  #arcade .side {
+    position: absolute;
+    top: 0;
+    left: 108%;
+    width: 104%;
+  }
+  #arcade .side #go {
+    margin-top: 10px;
   }
 }
