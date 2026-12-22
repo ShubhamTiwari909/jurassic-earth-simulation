@@ -1,3 +1,4 @@
+import { routine } from "./routines";
 import { heading } from "./maneuvers";
 import type { RoadUser } from "./fleet";
 import { cityBounds } from "./metro";
@@ -302,7 +303,7 @@ export class CityPhysics {
   // ahead along the curve to find an unobstructed point to rejoin it.
   private steer(a: Agent, p: Pose) {
     const q = a.pose;
-    if (p.deck !== undefined || q.id >= 18) return;
+    if (p.deck !== undefined || (q.id >= 18 && q.id < 100)) return;
     if (a.via && Math.hypot(q.x - a.via.x, q.z - a.via.z) < 0.15)
       a.nextPlan = 0;
     if ((a.nextPlan ?? 0) > p.time) return a.via;
@@ -316,13 +317,30 @@ export class CityPhysics {
         r.near < bounds.far &&
         r.far > bounds.near,
     );
+    // Reserve the next half-second of moving traffic before choosing a detour.
+    for (const b of this.traffic.keys()) {
+      if (b.speed < 0.5 || Math.hypot(b.x - q.x, b.z - q.z) > 12) continue;
+      const yaw = b.yaw ?? heading(b);
+      for (const offset of [0, 0.25, 0.5]) {
+        avoid(
+          obstacles,
+          q,
+          b.x - Math.sin(yaw) * offset * b.speed,
+          b.z - Math.cos(yaw) * offset * b.speed,
+          Math.min(b.w, b.d) / 2 + 0.5,
+        );
+      }
+    }
     if ((p.streetY ?? 0) < 1.8) avoid(obstacles, q, p.x, p.z, 0.89);
     for (const b of this.agents.values()) {
       if (a !== b && Math.hypot(q.x - b.pose.x, q.z - b.pose.z) < 3)
         avoid(obstacles, q, b.pose.x, b.pose.z, 0.8);
     }
     for (const seconds of [1.35, 2.6, 4]) {
-      const target = walker(q.id, p.time + seconds, Infinity, 0);
+      const target =
+        q.id >= 100
+          ? routine(q.id, p.time + seconds)
+          : walker(q.id, p.time + seconds, Infinity, 0);
       if (seconds === 1.35 && clear(q, target, obstacles)) return;
       const path = route(q, target, bounds, obstacles);
       if (path.length) return (a.via = path[0]);
@@ -367,6 +385,7 @@ export class CityPhysics {
       const agent = this.agents.get(g.id);
       if (!agent) continue;
       const { body, pose } = agent;
+      if (g.activity) pose.activity = g.activity;
       const ex = g.x - pose.x,
         ez = g.z - pose.z;
       // Track the scheduled route with a bounded correction. A person held
@@ -383,7 +402,8 @@ export class CityPhysics {
         continue;
       }
       const rate = via
-        ? g.speed / Math.max(0.12, Math.hypot(via.x - pose.x, via.z - pose.z))
+        ? Math.max(g.speed, 0.82) /
+          Math.max(0.12, Math.hypot(via.x - pose.x, via.z - pose.z))
         : 0;
       const ux = via
           ? (via.x - pose.x) * rate

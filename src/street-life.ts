@@ -3,6 +3,7 @@ import { model } from "./assets";
 import { rig } from "./avatar";
 
 export interface WalkerView {
+  alert?: boolean;
   id: number;
   x: number;
   y: number;
@@ -42,7 +43,9 @@ export function expression(
     nod:
       rain * 0.25 +
       (chatting ? 0.09 * Math.sin(t * 4) * Math.max(0, -turn) : 0),
-    gesture: Math.max(speak * (0.77 + 0.17 * Math.cos(t * 7)), rain * 0.86),
+    gesture: p.alert
+      ? 1.35
+      : Math.max(speak * (0.77 + 0.17 * Math.cos(t * 7)), rain * 0.86),
   };
 }
 const shirts = [0x367782, 0x93492d, 0x2c486d, 0xc68e36, 0x426246, 0x793b65];

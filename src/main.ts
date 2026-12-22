@@ -186,6 +186,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   }
   function draw() {
     const time = p.time + (started ? 0 : preview);
+    env.scene.userData.carSpeed =
+      p.vehicle === undefined ? 0 : env.motors?.v.speed;
+    env.scene.userData.carYaw = p.yaw;
     env.update(
       time,
       p.x,
@@ -842,6 +845,14 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           msg.textContent =
             ("upper" in room.venue ? room.venue.upper : "Landing") +
             " · turn left";
+      }
+      if (env.physics && !msg.textContent && p.vehicle === undefined) {
+        const local = env.physics
+          .snapshot()
+          .find((a) => a.activity && Math.hypot(a.x - p.x, a.z - p.z) < 5);
+        if (local)
+          msg.textContent =
+            ["Kai", "Mira", "Alex"][local.id - 100] + " · " + local.activity;
       }
       const minutes = (480 + Math.floor(p.time * 1.2)) % 1440;
       clock.textContent =

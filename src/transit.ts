@@ -1,3 +1,4 @@
+import { residents, approaching } from "./routines";
 import { crowd, type WalkerView } from "./street-life";
 import { stairFoot } from "./gait";
 import {
@@ -88,6 +89,7 @@ export function walker(i: number, t: number, x: number, z: number) {
 
 // The renderer and solver share one timetable and a persistent traveler ID.
 export type Pedestrian = {
+  activity?: string;
   id: number;
   deck: number | undefined;
   x: number;
@@ -103,7 +105,7 @@ export function pedestrians(
   range: number,
   deck?: number | "train",
 ) {
-  const list: Pedestrian[] = [];
+  const list: Pedestrian[] = residents(t, x, z, range);
   for (let i = 0; i < 18; i++) {
     const w = walker(i, t, deck === undefined ? x : Infinity, z);
     if (Math.hypot(w.x - x, w.z - z) < range)
@@ -812,6 +814,16 @@ export function create(
         const person = physics?.pose(target.id, t) ?? target;
         list.push({
           ...person,
+          alert:
+            target.deck === undefined &&
+            approaching(
+              x,
+              z,
+              scene.userData.carYaw ?? 0,
+              scene.userData.carSpeed ?? 0,
+              person.x,
+              person.z,
+            ),
           id: target.id,
           y: target.deck === undefined ? 0 : 9.4,
         });
