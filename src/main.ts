@@ -41,8 +41,10 @@ const views: Record<string, [number, number]> = {
   "Amber prairie": [-0.28, -Math.PI / 2],
 };
 
+import { jobs } from "./jobs";
 export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   const log = journal(host);
+  const board = jobs(host);
   const events = new AbortController();
   const { signal } = events;
   const msg = host.querySelector("output")!,
@@ -256,6 +258,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       if (p.vehicle !== undefined) log.unlock(8);
       if (p.rail !== undefined || p.deck === "train") log.unlock(9);
     }
+    board.update(playing && id === "city", p);
     log.draw(id, p, p.air?.heading ?? p.yaw, playing, () => [
       ...Object.values(worlds[id].places).map(([x, z]) => ({
         x,
@@ -280,6 +283,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         z: b.z,
         color: "#7ac9ff",
       })),
+      ...(id === "city" ? board.pins : []),
     ]);
     const walking =
       playing &&
@@ -566,7 +570,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     () => {
       const was = locked;
       locked = !!document.pointerLockElement;
-      if (was && !locked && playing && !busy) pause();
+      if (was && !locked && playing && !busy && board.panel.hidden) pause();
     },
     { signal },
   );
@@ -577,6 +581,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         chooseFloor(Number(e.code.slice(-1)) - 1);
         return;
       }
+      if (playing && id === "city" && !e.repeat && e.code === "KeyJ")
+        board.toggle.click();
       if (playing && !e.repeat && e.code === "KeyV") switchView();
       if (playing && !e.repeat && e.code === "KeyC") duck();
       if (e.code === "Space" && playing) {
@@ -1027,6 +1033,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     },
     dispose() {
       save();
+      board.box.remove();
       events.abort();
       renderer.setAnimationLoop(null);
       cancelStage();
