@@ -86,3 +86,25 @@ it("preserves extra parking identities and pulls the camera forward at walls", (
     cameraDistance({ x: 0, z: 0, yaw: 0 }, 7, [{ x: 0, z: 4, w: 6, d: 1 }]),
   ).toBeCloseTo(3.15);
 });
+it("transfers load, slips under the handbrake and settles the suspension", () => {
+  const v = { ...motion(), speed: 20 },
+    p = home(0);
+  for (let i = 0; i < 20; i++) drive(p, 0, v, 0, 1, true, 0.4, 1 / 60, []);
+  expect(v.frontLoad).toBeGreaterThan(0.52);
+  expect(v.pitch).toBeLessThan(0);
+  expect(Math.abs(v.slip)).toBeGreaterThan(0.02);
+  for (let i = 0; i < 360; i++) drive(p, 0, v, 0, 0, true, 0, 1 / 60, []);
+  expect(v.pitch).toBeCloseTo(0);
+  expect(v.lean).toBeCloseTo(0);
+  expect(v.slip).toBe(0);
+});
+it("retains motion in a grazing collision", () => {
+  const p = { x: 0, z: 0, yaw: -0.2 },
+    v = { ...motion(), speed: 15 };
+  const walls = [{ x: 1.65, z: 0, w: 0.1, d: 30 }];
+  for (let i = 0; i < 20 && !v.impact; i++)
+    drive(p, 0, v, 0, 0, false, 0, 1 / 60, walls);
+  expect(v.impact).toBeGreaterThan(0);
+  expect(v.speed).toBeGreaterThan(9);
+  expect(obstructed(p, 0, walls)).toBe(false);
+});

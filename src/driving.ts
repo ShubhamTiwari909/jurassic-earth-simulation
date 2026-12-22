@@ -60,6 +60,12 @@ export const motion = () => ({
   lean: 0,
   spin: 0,
   acceleration: 0,
+  pitch: 0,
+  pitchRate: 0,
+  rollRate: 0,
+  slip: 0,
+  impact: 0,
+  frontLoad: 0.52,
 });
 type Driver = { x: number; z: number; yaw: number };
 const clamp = (n: number, max: number) => Math.max(-max, Math.min(max, n));
@@ -180,6 +186,8 @@ export function drive(
   blocks: Block[],
   district = false,
 ) {
+  if (dt <= 0) return;
+  v.impact = 0;
   const car = models[i],
     bike = i >= 2;
   const u = v.speed,
@@ -205,16 +213,43 @@ export function drive(
     (speed * Math.tan(v.steer)) / car.base,
     lateral / Math.max(0.1, a),
   );
-  const lean = bike ? Math.atan((rate * speed) / 9.81) : -0.007 * rate * speed;
-  v.lean += (lean - v.lean) * Math.min(1, dt * 6);
+  // Load transfer changes how much lateral force the rear axle can provide.
+  const cg = [0.48, 0.73, 0.61, 0.56][i];
+  v.frontLoad = 0.52 - clamp((v.acceleration * cg) / (car.base * 9.81), 0.36);
+  const slide = brake && !bike && a > 5;
+  const traction =
+    ((1 - rain * 0.38) * (slide ? 0.24 : 1) * (1 - v.frontLoad)) / 0.48;
+  const yawRate = rate * (slide ? 1.45 : 1);
+  // Velocity lags heading when traction breaks. At rest there is no sideslip.
+  v.slip = clamp(
+    (v.slip + yawRate * dt) * Math.exp(-dt * (a < 2 ? 35 : traction * 10)),
+    0.55,
+  );
+  if (!speed) v.slip = 0;
+  const lean = bike
+    ? Math.atan((rate * speed) / 9.81)
+    : -cg * 0.012 * rate * speed;
+  // Damped chassis springs, integrated independently of display rate.
+  const sub = Math.ceil(dt * 120),
+    h = dt / sub;
+  for (let k = 0; k < sub; k++) {
+    const stiffness = i === 1 ? 95 : 155;
+    v.rollRate += (stiffness * (lean - v.lean) - 16 * v.rollRate) * h;
+    v.lean += v.rollRate * h;
+    v.pitchRate +=
+      (stiffness * (v.acceleration * cg * 0.009 - v.pitch) - 17 * v.pitchRate) *
+      h;
+    v.pitch += v.pitchRate * h;
+  }
   const steps = Math.max(1, Math.ceil((a * dt) / 0.25));
   for (let j = 0; j < steps; j++) {
-    const yaw = p.yaw + (rate * dt) / steps;
+    const yaw = p.yaw + (yawRate * dt) / steps,
+      heading = yaw - v.slip;
     const distance = (speed * dt) / steps;
     const next = {
       yaw,
-      x: p.x - distance * Math.sin(yaw),
-      z: p.z - distance * Math.cos(yaw),
+      x: p.x - distance * Math.sin(heading),
+      z: p.z - distance * Math.cos(heading),
     };
     if (obstructed(next, i, blocks, district)) {
       // Resolve the contact within the last quarter metre. Leaving a gap
@@ -233,7 +268,21 @@ export function drive(
       }
       Object.assign(p, at(fraction));
       v.spin -= (distance * fraction) / 0.35;
-      speed = 0;
+      // Preserve tangential motion on shallow scrapes. Never slide into another collider.
+      const dx = next.x - p.x,
+        dz = next.z - p.z;
+      const alongX = Math.abs(dx) > Math.abs(dz);
+      const tangent = alongX ? { ...p, x: next.x } : { ...p, z: next.z };
+      const glancing =
+        Math.min(Math.abs(dx), Math.abs(dz)) <
+        0.5 * Math.max(Math.abs(dx), Math.abs(dz));
+      const retained =
+        glancing && !obstructed(tangent, i, blocks, district) ? 0.85 : 0;
+      v.impact = Math.abs(speed) * (1 - retained);
+      v.pitchRate -= clamp(speed * 0.055, 1.25) * (1 - retained);
+      if (retained) Object.assign(p, tangent);
+      speed *= retained;
+      v.slip = 0;
       break;
     }
     Object.assign(p, next);

@@ -401,7 +401,7 @@ export function motorPool(scene: T.Scene) {
       root.rotation.y = a.yaw;
       if (rider) rider.visible = driving;
       body.rotation.z = driving ? v.lean : 0;
-      body.rotation.x = driving ? 0.006 * v.acceleration : 0;
+      body.rotation.x = driving ? v.pitch : 0;
       wheels.forEach((w) => {
         w.rotation.order = "YXZ";
         w.rotation.y = driving && w.position.z < 0 ? v.steer : 0;
