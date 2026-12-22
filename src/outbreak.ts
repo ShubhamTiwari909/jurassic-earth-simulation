@@ -144,6 +144,7 @@ export function outbreak(
   random = Math.random,
   cue: (event: string, gun: number) => void = () => {},
   arena?: Arena,
+  onDefeat?: (target: Point & { kind: number }) => void,
 ) {
   const strains = arena?.strains ?? defaultStrains,
     waveSize = arena?.size ?? defaultSize,
@@ -641,7 +642,10 @@ export function outbreak(
     e.hp -= amount;
     if (hit <= 0) cue("hit", player.gun);
     hit = 0.14;
-    if (e.hp <= 0) player.kills++;
+    if (e.hp <= 0) {
+      player.kills++;
+      if (e !== boss?.enemy) onDefeat?.(e);
+    }
   }
   function solid(x: number, y: number, z: number) {
     return walls.some(
