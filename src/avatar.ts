@@ -43,7 +43,7 @@ export function rig(root: T.Object3D) {
     joints.get("Torso")?.(
       0.06 + run * 0.18 + bend * 0.38 + 0.015 * Math.sin(t * 3),
       swing * 0.13,
-      0,
+      seated || air ? 0 : 0.035 * stride * Math.cos(phase),
     );
     joints.get("Head")?.(-0.08 - bend * 0.3 + nod, -swing * 0.12 + look, 0);
     for (const side of ["L", "R"]) {
@@ -60,7 +60,14 @@ export function rig(root: T.Object3D) {
       joints.get("LowerLeg" + side)?.(knee, 0, 0);
       joints.get("Foot" + side)?.(-knee * 0.5 + step * 0.24, 0, 0);
       joints.get("UpperArm" + side)?.(
-        step * 0.42 - 0.1 - bend * 0.3 - reach - (side === "R" ? gesture : 0),
+        step * (0.42 + 0.16 * run) +
+          (air || seated || reach
+            ? 0
+            : 0.035 * (1 - stride) * Math.sin(t * 2.1 + sign)) -
+          0.1 -
+          bend * 0.3 -
+          reach -
+          (side === "R" ? gesture : 0),
         0,
         -sign * (air ? 0.96 : 1.39),
       );

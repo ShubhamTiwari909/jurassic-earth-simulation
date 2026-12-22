@@ -360,12 +360,17 @@ export function infected(kind: number, member: boolean, mutation?: number) {
   }
   head.finish();
   torso.finish();
-  function animate(t: number, reach: boolean) {
+  function animate(t: number, reach: boolean, recoil = 0) {
+    const lunge = reach ? Math.max(0, Math.sin(2 * t)) ** 3 : 0;
     const stride = Math.sin(t) * (reach ? 0.05 : 0.34);
     root.rotation.z = Math.cos(t * 0.5) * 0.047;
-    torso.pivot.rotation.set(0.13 + 0.05 * Math.sin(t), stride * 0.33, 0.06);
+    torso.pivot.rotation.set(
+      0.13 + 0.05 * Math.sin(t) + 0.2 * lunge - 0.39 * recoil,
+      stride * 0.33,
+      0.06,
+    );
     head.pivot.rotation.set(
-      -0.13 + 0.08 * Math.sin(t * 0.73),
+      -0.13 + 0.08 * Math.sin(t * 0.73) - 0.23 * recoil,
       Math.sin(t * 0.64) * 0.13,
       -0.16,
     );
@@ -374,7 +379,9 @@ export function infected(kind: number, member: boolean, mutation?: number) {
       leg.position.y =
         0.87 - 0.04 * Math.abs(stride) + 0.041 * Math.max(0, s * Math.cos(t));
       arm.rotation.set(
-        (reach ? -1.52 : -1.02) + s * (stride * 0.64 + 0.27),
+        (reach ? -1.32 - 0.39 * lunge : -1.02) +
+          0.62 * recoil +
+          s * (stride * 0.64 + 0.27),
         0,
         s * 0.12,
       );
