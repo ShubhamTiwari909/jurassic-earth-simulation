@@ -19,6 +19,7 @@ export const worlds = {
     extent: { x: 1500, z: 1500 },
     exit: "city",
     places: {
+      "Ember Peak": [-750, -380],
       "River bend": [0, 0],
       "Fern passage": [0, -25],
       "Conifer uplands": [-950, -850],
@@ -39,6 +40,7 @@ export const worlds = {
     exit: "earth",
     places: {
       Conservatory: [0, 0],
+      "Planet avenue": [102, 48],
       "Garden passage": [0, -25],
       "Transit exchange": [0, -89],
       "East bus crossing": [502.25, 15],

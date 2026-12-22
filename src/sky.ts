@@ -1,3 +1,4 @@
+import { celestial, skyObjects } from "./celestial";
 import { radiance } from "./lighting";
 import { forecast } from "./weather";
 import { destinations } from "./downtown";
@@ -7,7 +8,7 @@ import type { Id } from "./types";
 import { hash, height, noise, ramp } from "./geo";
 
 // A seamless cloud field. Generate once per sky, with mipmaps down to the horizon.
-function clouds() {
+export function clouds() {
   const n = 256;
   const field = new Uint8Array(n * n);
   for (let j = 0; j < n; j++)
@@ -33,6 +34,7 @@ varying vec3 ray;
 uniform vec3 sunDir, haze, zenith, radiance;
 uniform float time, day, storm;
 uniform sampler2D field;
+${celestial}
 void main() {
   vec3 d=normalize(ray);
   float elevation=max(0.,d.y);
@@ -46,6 +48,7 @@ void main() {
   float spark=step(.997,seed)*(1.-smoothstep(.02,.24,length(fract(star)-.5)));
   float moon=max(0.,dot(d,-sunDir));
   c+=(1.-day)*vec3(.68,.82,1.)*(spark*.7+.24*pow(moon,360.)+smoothstep(.99981,.99986,moon));
+  ${skyObjects}
   // Parallax from the observer beneath a drifting cloud deck.
   vec2 uv=.24*d.xz/(elevation+.06)+cameraPosition.xz*.00045+vec2(time*.0012,0.);
   float vapor=texture2D(field,uv).r*.78+texture2D(field,uv*2.41+time*.0009).r*.22;
@@ -161,6 +164,7 @@ export function sky(scene: T.Scene, id: Id) {
     new T.SphereGeometry(2000, 32, 16),
     new T.ShaderMaterial({
       uniforms: u,
+      defines: forest ? {} : { CITY: 1 },
       side: T.BackSide,
       depthWrite: false,
       vertexShader: `
@@ -218,7 +222,8 @@ export function sky(scene: T.Scene, id: Id) {
 
   const noon = new T.Color(0xfff1d6),
     sunset = new T.Color(0xff9555),
-    night = new T.Color(0x95bcff);
+    night = new T.Color(0xb5d3ff),
+    nightHaze = new T.Color(0x435e80);
   const haze = new T.Color(forest ? 0xc7dfdb : 0xc3def2);
   const dusk = new T.Color(0xf3a889);
   const blue = new T.Color(forest ? 0x438cc4 : 0x307bbe);
@@ -255,7 +260,8 @@ export function sky(scene: T.Scene, id: Id) {
       .lerp(dusk, warmth)
       .lerp(overcast, storm)
       .multiplyScalar(day)
-      .addScalar(0.014);
+      .addScalar(0.014)
+      .lerp(nightHaze, 1 - day);
     const valleyMist = forest
       ? ramp(24, 0, height(id, x, z)) * ramp(0.55, 0.06, Math.abs(dir.y))
       : 0;
@@ -263,7 +269,7 @@ export function sky(scene: T.Scene, id: Id) {
       (forest ? 0.004 : 0.0026) *
       (1 + storm * 0.85 + rain * 0.95 + valleyMist * 0.7);
     u.zenith.value
-      .set(0x07162f)
+      .set(0x12284a)
       .lerp(blue, day)
       .lerp(stormSky, storm * day);
     sun.color.copy(noon).lerp(sunset, warmth);
@@ -271,7 +277,8 @@ export function sky(scene: T.Scene, id: Id) {
     sun.color.lerp(night, 1 - day);
     // Fade the direct beam while the light source crosses the horizon.
     const beam = ramp(0, 0.12, Math.abs(dir.y)) * (1 - 0.94 * storm);
-    sun.intensity = (0.35 + 3.05 * ramp(-0.04, 0.55, dir.y)) * beam;
+    sun.intensity =
+      (0.35 + 0.55 * (1 - day) + 3.05 * ramp(-0.04, 0.55, dir.y)) * beam;
     u.radiance.value.multiplyScalar(1 - storm * 0.96);
     hemi.color
       .copy(skylight)
@@ -279,8 +286,12 @@ export function sky(scene: T.Scene, id: Id) {
       .lerp(night, 1 - day)
       .lerp(overcast, storm * 0.38);
     scene.environment = low ? null : (probe ??= radiance(!forest));
-    scene.environmentIntensity = 0.065 + day * (0.42 - 0.21 * storm);
-    hemi.intensity = 0.43 + (low ? 1.45 : 1.16) * day;
+    scene.environmentIntensity =
+      0.065 + 0.16 * (1 - day) + day * (0.42 - 0.21 * storm);
+    hemi.intensity =
+      0.43 +
+      ((low ? 1.12 : 0.89) + (forest ? 0.31 : 0)) * (1 - day) +
+      (low ? 1.45 : 1.16) * day;
     fog.density *= 1 + 0.19 * warmth + mist * 1.6;
     fog.color.addScalar(0.21 * flash);
     u.zenith.value.addScalar(0.45 * flash);
