@@ -49,7 +49,7 @@ gl_FragColor=vec4(vec3(1.,.8,.52)*a*own*power*exp(-far*.006),1.);
       flat,
       paint(
         `float s=(1.+at.y)*.5,w=.12+.88*s;
-a=.42*smoothstep(1.,.15,abs(at.x)/w)*smoothstep(0.,.1,s)*pow(1.-s,1.4);`,
+a=.42*smoothstep(1.,.15,abs(at.x)/w)*smoothstep(0.,.1,s)*pow(max(0.,1.-s),1.4);`,
       ),
       32,
     );

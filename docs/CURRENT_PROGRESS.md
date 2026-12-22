@@ -372,6 +372,10 @@ Views: [hang glider](views/glider.jpg), [grapple](views/grapple.jpg), [racing ri
 
 Simulated races covered every circuit, vehicle and level. All rivals finished without hitting a wall or needing a reset. A careful scripted driver beat Easy, fought closely with Medium and usually finished behind Hard. Simulated grapples in the city centre took a median of 6.4 s, or 4.9 s when reeling in. Type checking, 262 unit tests, the production build and all 48 production Chromium tests passed. Rendering used software WebGL, so frame rates and handling on real devices are not measured.
 
+### Black boxes on High quality
+
+A player's screenshot showed large black rectangles over the evening city. A graphics card can leave a pixel without a valid value, and bloom spread such a pixel into blocks. Highlights measured up to 24,224 in the half-float picture, which overflows at 65,504, and the headlight beams took a power of a negative number just past their edge. `src/display.ts` now mends invalid pixels from their neighbours and caps brightness before bloom, and the beam formula is corrected. tests/glow.pw.ts plants invalid pixels in the scene. The old code turned 97% of that picture black, and the new code draws it normally. The software renderer never produced such pixels by itself, so the original device still has to confirm the fix. Type checking, 266 unit tests, the production build and all 51 Chromium tests passed together with the presets, terrain and light shaft updates.
+
 ## Cloudflare deployment
 
 `wrangler.jsonc` serves a static export of the site from Cloudflare Workers. Every page is prerendered, so no server code, storage or adapter is involved. Wrangler runs `npm run build:cloudflare` itself, so the default dashboard commands work. The first version used the OpenNext adapter. It failed in Cloudflare because the default deploy command does not run that adapter's build. `STATIC_EXPORT` switches on the export, and Vercel and `npm start` still run Next.js. Server features such as API routes would need the adapter again. New development package: `wrangler`, which never reaches the browser.

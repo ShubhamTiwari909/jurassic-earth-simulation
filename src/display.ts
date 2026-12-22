@@ -42,10 +42,33 @@ void main(){
   gl_FragColor=vec4(mix(open,1.,smoothstep(38.,95.,-p.z)));
 }`;
 const blend = `${shared}
-uniform sampler2D picture,shade;
+uniform highp sampler2D picture;
+uniform sampler2D shade;
 uniform vec2 grain;uniform vec3 solar;
+// Graphics cards leave some pixels without a valid value: a highlight that
+// overflows the buffer, or a shader just past the edge of its shape. Bloom
+// would spread one of them into black boxes, so mend them here. The test reads
+// the bits because drivers may optimise comparisons with such values away.
+bool sound(highp vec3 c){
+  return all(notEqual(floatBitsToUint(c)&uvec3(0x7f800000u),uvec3(0x7f800000u)));
+}
+vec3 mended(){
+  ivec2 p=ivec2(gl_FragCoord.xy),last=textureSize(picture,0)-1;
+  highp vec3 c=texelFetch(picture,p,0).rgb;
+  if(!sound(c)){
+    float n=0.;
+    highp vec3 sum=vec3(0.);
+    for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){
+      highp vec3 q=texelFetch(picture,clamp(p+ivec2(i,j),ivec2(0),last),0).rgb;
+      if(sound(q)){sum+=min(q,vec3(32.));n++;}
+    }
+    c=n>0.?sum/n:vec3(0.);
+  }
+  // Already pure white on screen. More would only flare.
+  return clamp(c,0.,32.);
+}
 void main(){
-  vec4 c=texture2D(picture,at);
+  vec3 c=mended();
   float z=away(at),sum=0.,weight=.0001;
   for(int i=0;i<4;i++)for(int j=0;j<4;j++){
     vec2 q=at+(vec2(i,j)-1.5)*grain;
@@ -54,7 +77,7 @@ void main(){
   }
   // Surfaces that shine keep their brightness.
   float open=mix(sum/weight,1.,smoothstep(1.,2.6,max(c.r,max(c.g,c.b))));
-  vec3 lit=c.rgb*mix(vec3(.24,.245,.27),vec3(1.),open);
+  vec3 lit=c*mix(vec3(.24,.245,.27),vec3(1.),open);
   // Sample the unobstructed sky towards the sun. Short rays stay behind nearby objects.
   if(solar.z>0.){
     vec2 delta=solar.xy-at;
