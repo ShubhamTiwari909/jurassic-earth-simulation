@@ -1,0 +1,20 @@
+import { it, expect } from "vitest";
+import { Object3D } from "three";
+import { falls } from "./falls";
+it("falls under gravity, stays above ground and expires in a bounded batch", () => {
+  const f = falls();
+  for (const a of f.pool) a.start(0, 0, 0, 1.82, 1);
+  for (let i = 0; i < 90; i++) f.tick(1 / 60, true);
+  const a = f.pool[0];
+  expect(a.points[2].y).toBeLessThan(0.45);
+  expect(a.points.every((p) => p.y >= 0.1)).toBe(true);
+  expect(a.points[0].distanceTo(a.points[1])).toBeCloseTo(0.53, 1);
+  let count = 0;
+  f.draw(new Object3D(), () => count++);
+  expect(count).toBe(60);
+  f.tick(0.6, true);
+  expect(a.age).toBeGreaterThanOrEqual(2);
+  a.start(1, 2, 0, 2.25, 2);
+  f.tick(0.01, false);
+  expect(a.age).toBe(Infinity);
+});

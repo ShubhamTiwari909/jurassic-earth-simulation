@@ -446,3 +446,9 @@ Tests 24 passed (24). TypeScript, Next production build and standalone bundle pa
 Integrate a ten-sample cloud layer with wind, shadowing and storm coverage. Keep cheaper skies in reflections, under adaptive load and below Ultra. Inspected the Ultra skyline with effects active. No ground cloud shadows.
 
 Tests 18 passed (18). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.
+
+### Simulate bounded jointed falls for nearby zombies
+
+Six pooled Verlet ragdolls share the crowd draw for two seconds. Ground contact only, no gameplay collisions. Skip bosses, Dino Survival, Low, reduced motion and adaptive pressure. Verified a Medium street kill and tested settling and expiry.
+
+Tests 25 passed (25). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.

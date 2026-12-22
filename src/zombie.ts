@@ -1,3 +1,4 @@
+import { falls } from "./falls";
 import { nearestRigs, reactions } from "./crowd-detail";
 import { settings, watch } from "./quality";
 import { sky } from "./sky";
@@ -34,12 +35,30 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   const get = (s: string) => host.querySelector<HTMLElement>(s)!;
   let audio: ReturnType<typeof survivalAudio> | undefined,
     sound = true;
+  const fallen = falls();
+  function allowFalls() {
+    return !hunt && !low && !reduced.matches && budget.scale > 0.75;
+  }
+  function topple(e: { x: number; z: number; kind: number }) {
+    if (!allowFalls() || Math.hypot(p.x - e.x, p.z - e.z) > 18) return;
+    const model = pack[e.kind];
+    fallen.pool
+      .find((a) => a.age >= 2)
+      ?.start(
+        e.x,
+        e.z,
+        Math.atan2(p.x - e.x, p.z - e.z),
+        model.height,
+        model.coat,
+      );
+  }
   const game = outbreak(
       Math.random,
       (event, gun) => {
         if (sound) audio?.play(event, gun);
       },
       arena,
+      topple,
     ),
     p = game.player;
   const log = journal(host);
@@ -121,7 +140,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   const crowd = new T.InstancedMesh(
     new T.DodecahedronGeometry(1),
     new T.MeshStandardMaterial(),
-    (size(10) + 215) * 7,
+    (size(10) + 215) * 7 + 60,
   );
   crowd.frustumCulled = false;
   crowd.castShadow = crowd.receiveShadow = true;
@@ -354,6 +373,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       yaw,
       pitch,
     );
+    fallen.tick(dt, allowFalls());
     clock += dt;
   }
   function draw() {
@@ -577,6 +597,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
           -1.15 + side * 0.22 * Math.sin(t),
         );
       }
+    });
+    fallen.draw(part, (color) => {
+      part.updateMatrix();
+      crowd.setMatrixAt(instances, part.matrix);
+      crowd.setColorAt(instances++, tint.setHex(color));
     });
     crowd.count = instances;
     crowd.instanceMatrix.needsUpdate = true;
