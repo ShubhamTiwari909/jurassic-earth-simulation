@@ -7,6 +7,7 @@ import { level } from "./storey";
 import { venues } from "./venues";
 import { publicTower, lobbyMaterial, panorama } from "./west";
 import { readingRoomMaterial, library, towerLot } from "./architecture";
+import { ashlar, pier, valance } from "./masonry";
 import { facade } from "./facade";
 import * as T from "three";
 import { mirrored, mirrorCode } from "./mirror";
@@ -143,6 +144,7 @@ export function create(scene: T.Scene): World {
       );
   };
   const tower = facade(),
+    stonework = ashlar(),
     sign = librarySign();
   const box = new T.BoxGeometry();
   const round = new T.CylinderGeometry(0.5, 0.5, 1, 18);
@@ -151,6 +153,9 @@ export function create(scene: T.Scene): World {
     simple = bladeGeometry(true);
   const prototypes: Record<string, [T.BufferGeometry, T.Material]> = {
     box: [box, solid],
+    dressed: [box, stonework],
+    pier: [pier(), stonework],
+    valance: valance(),
     asphalt: [box, asphalt.material],
     interior: [box, readingRoomMaterial()],
     lobby: [box, lobbyMaterial()],

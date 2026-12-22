@@ -233,7 +233,7 @@ export function publicTower(
   part("lobby", charcoal, 0, 2.55, -10, 22, 5.1, 0.4);
   solid(0, -10, 22, 0.4);
   for (const s of [-1, 1]) {
-    part("lobby", cream, 11 * s, 2.55, 0, 0.4, 5.1, 20);
+    part(near ? "dressed" : "lobby", cream, 11 * s, 2.55, 0, 0.4, 5.1, 20);
     solid(10.82 * s, 0, 0.76, 20);
     part("glass", 0x91bdc2, 6.5 * s, 2.55, 10, 9, 5.1, 0.09);
     solid(6.5 * s, 10, 9, 0.24);
@@ -241,7 +241,12 @@ export function publicTower(
     for (let i = 0; i < 5; i++)
       part("lobby", charcoal, s * (2 + 2.25 * i), 2.55, 10, 0.13, 5.1, 0.22);
     for (const x of [2, 10.6]) {
-      part("lobby", accent, x * s, 2.55, 10, 0.52, 5.1, 0.8);
+      part(near ? "pier" : "lobby", accent, x * s, 2.55, 10, 0.52, 5.1, 0.8);
+      if (near)
+        for (const y of [0.24, 3.65]) {
+          part("dressed", cream, x * s, y, 10, 0.52, 0.39, 0.84);
+          part("lobby", brass, x * s, y + 0.2, 10, 0.52, 0.048, 0.89);
+        }
       solid(x * s, 10, 0.52, 0.8);
     }
     for (let j = 0; j < 9; j++) {
@@ -260,7 +265,7 @@ export function publicTower(
       const x = side * (6.18 + i * 0.39),
         tone = i % 2 === 0 ? cream : venue.color;
       part("lobby", tone, x, 3.86, 11.35, 0.39, 0.12, 2.64);
-      part("lobby", tone, x, 3.665, 12.64, 0.39, 0.31, 0.07);
+      part("valance", tone, x, 3.665, 12.64, 0.39, 0.31, 0.07);
     }
     for (let j = 0; j < 3; j++) {
       const x = side * (0.84 + j * 1.93);
@@ -273,7 +278,7 @@ export function publicTower(
     for (const y of [0.92, 1.64])
       part("lobby", charcoal, side * 2.42, y, 10.09, 0.065, 0.064, 0.18);
   }
-  part("lobby", charcoal, 0, 4.5, 10, 22, 1.2, 0.23);
+  part("dressed", charcoal, 0, 4.5, 10, 22, 1.2, 0.23);
   part("lobby", brass, 0, 3.86, 10, 22, 0.1, 0.26);
 
   for (let i = -21; i <= 16; i++)
