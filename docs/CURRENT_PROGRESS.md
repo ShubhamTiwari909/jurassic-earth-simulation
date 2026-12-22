@@ -468,3 +468,9 @@ Tests 282 passed (282). TypeScript, Next production build and standalone bundle 
 Original procedural radial tire meshes, shared tread relief and enamel maps across cars, bikes and buses. Reshaped car hoods, glass, roof pillars and wheel arches. Inspected the GT in the city. Existing physics and rig controls retained. No external assets.
 
 Tests 39 passed (39). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.
+
+### Carve shopfront piers and texture tower stonework and awnings
+
+Original fluted piers, travertine masonry with metre-scaled joints and relief, brass bands and woven scalloped valances. Uses streamed near geometry with existing far silhouettes. Verified Sol Café frontage and interior routes. No imported assets.
+
+Tests 56 passed (56). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.

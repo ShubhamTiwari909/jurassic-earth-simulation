@@ -111,7 +111,16 @@ export function towerLot(
       else block(X, z, W, D, H + 0.2, base);
     }
     put(wall, cladding, X, base + H / 2, z, W, H, D);
-    put(edge, frame, X, top, z, W + 1, 0.46, D + 1);
+    put(
+      near && !circular ? "dressed" : edge,
+      frame,
+      X,
+      top,
+      z,
+      W + 1,
+      0.46,
+      D + 1,
+    );
     put(edge, steel, X, top - 0.4, z, W + 0.5, 0.3, D + 0.5);
     if (near) {
       // Continuous fins on the sun-facing elevations, interrupted by sky gardens.
@@ -199,7 +208,16 @@ export function towerLot(
     put(edge, steel, x, 9.05, z, w + 1.6, 0.19, d + 1.6);
     return;
   }
-  put(edge, stone, x, 5.72, z, w + 2, 0.64, d + 2);
+  put(
+    near && !circular ? "dressed" : edge,
+    stone,
+    x,
+    5.72,
+    z,
+    w + 2,
+    0.64,
+    d + 2,
+  );
   put(edge, steel, x, 5.25, z, w + 1.6, 0.3, d + 1.6);
 
   put(wall, 0x435968, x, 2.55, z, W, 5.1, D);
@@ -225,7 +243,7 @@ export function towerLot(
     for (const sign of [-1, 1]) {
       for (const j of [-1, 1]) {
         put(
-          "box",
+          "pier",
           frame,
           x + j * (W / 2 - 0.24),
           2.58,
