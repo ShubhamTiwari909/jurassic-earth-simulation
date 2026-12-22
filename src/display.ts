@@ -64,10 +64,14 @@ export type Water = {
 };
 // Draws a scene either straight to the canvas or through contact shading,
 // bloom and tone mapping. Buffers follow the size of the canvas.
-// A device that cannot keep up loses the effects for good rather than
-// flickering between two looks. Asking for High in the address keeps them.
-export function display(renderer: T.WebGLRenderer) {
-  const keep = new URLSearchParams(location.search).get("quality") === "high";
+// Recover effects only after resolution has recovered fully.
+export function display(
+  renderer: T.WebGLRenderer,
+  profile: () => ReturnType<typeof import("./quality").settings>,
+) {
+  const keep =
+    new URLSearchParams(location.search).has("fixedQuality") ||
+    new URLSearchParams(location.search).get("quality") === "high";
   let tired = false;
   renderer.info.autoReset = false;
   const size = new T.Vector2(),
@@ -148,8 +152,8 @@ export function display(renderer: T.WebGLRenderer) {
       scale: number,
       water?: Water,
     ) {
-      tired ||= !keep && !low && scale <= 0.75;
-      const effects = !low && !tired;
+      if (!keep) tired = scale <= 0.75 || (tired && scale < 1);
+      const effects = profile().effects && !low && !tired;
       renderer.info.reset();
       if (effects && water && water.power > 0) {
         pond ??= mirror();
@@ -191,6 +195,9 @@ export function display(renderer: T.WebGLRenderer) {
     },
     // Choosing a quality again gives the effects another chance.
     retry() {
+      drop();
+      pond?.dispose();
+      pond = undefined;
       tired = false;
     },
     dispose() {

@@ -223,3 +223,7 @@ Look beside the Conservatory pools or outside Orchard Grocer for people chatting
 **Ember Peak eruptions** • Turn Sound on and visit Ember Peak from the Jurassic map. The lookout is safe. Listen for tremors and watch the herd scatter. Eruptions last 8–14 seconds and push lava farther downhill. The bright channels can burn you even between eruptions. Leave the lava for four seconds to start healing. If health reaches zero, you return to the lookout with your dinosaur bonds intact.
 
 **Walk to Ember summit** • From River bend, follow the tan trail due west for 2.20 km to Ember Peak lookout, then another 1.56 km up to the crater. The trail circles the rim. Return east along the same path. Both stops are on the map. The peak reaches 1,260 m and the volcanic terrain spans 4.7 km, west of the original valley.
+
+### Graphics presets
+
+Use the graphics dropdown in the menu to switch modes. Auto starts on Low for touch devices and Medium otherwise. Medium adds shadows, High enables post-processing and water reflections, and Ultra increases rendering resolution. Preferences are shared between modes. Add `?quality=ultra&fixedQuality` for a fixed-resolution comparison. On a production server at port 3000 run `QUALITY=medium WALK=1 SAMPLES=60 node scripts/profile.mjs` to collect JSON measurements.

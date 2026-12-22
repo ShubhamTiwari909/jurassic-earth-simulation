@@ -375,3 +375,9 @@ Simulated races covered every circuit, vehicle and level. All rivals finished wi
 ## Cloudflare deployment
 
 `wrangler.jsonc` serves a static export of the site from Cloudflare Workers. Every page is prerendered, so no server code, storage or adapter is involved. Wrangler runs `npm run build:cloudflare` itself, so the default dashboard commands work. The first version used the OpenNext adapter. It failed in Cloudflare because the default deploy command does not run that adapter's build. `STATIC_EXPORT` switches on the export, and Vercel and `npm start` still run Next.js. Server features such as API routes would need the adapter again. New development package: `wrangler`, which never reaches the browser.
+
+### Share graphics presets and adaptive resolution across game modes
+
+Added persistent Auto through Ultra choices and fixedQuality profiling. Ten changes and reload passed in Chromium. Short baseline on SwiftShader at 832 × 468 had six measured intervals per scene, median 333 ms city and 417 ms Earth. No device tier is certified. Effects currently adapt as a group.
+
+Tests 10 passed (10). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
