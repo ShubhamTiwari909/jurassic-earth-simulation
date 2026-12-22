@@ -1,3 +1,4 @@
+import { settings, watch } from "./quality";
 import { Spar } from "./spar";
 import { display } from "./display";
 import { cabStatus, cabView, driveTrain, toggleCab } from "./cab";
@@ -113,9 +114,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   crouchButton.addEventListener("click", duck, { signal });
   const touch =
     matchMedia("(any-pointer: coarse)").matches || navigator.maxTouchPoints > 0;
-  const lowStart =
-    params.get("quality") === "low" ||
-    (touch && params.get("quality") !== "high");
+  let graphics = settings();
+  const lowStart = graphics.low;
   const visit = lastVisit(
     params.get("world"),
     (
@@ -132,7 +132,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   const canvas = renderer.domElement,
-    screen = display(renderer);
+    screen = display(renderer, () => graphics);
   host.append(canvas);
   const camera = new T.PerspectiveCamera(67, 1, 0.18, 2500);
   let id: Id = visit.id,
@@ -249,17 +249,30 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       stageFailed = true;
     } // The crossing can still retry synchronously.
   }
-  const budget = new FrameBudget();
+  const budget = new FrameBudget(
+    graphics.effects ? 60 : 30,
+    new URLSearchParams(location.search).has("fixedQuality"),
+  );
   const meter = document.createElement("div");
   meter.style.cssText =
     "position:fixed;left:12px;top:72px;z-index:8;pointer-events:none;color:white;background:#071721cf;padding:6px;font:12px monospace";
   if (params.has("stats")) host.append(meter);
+  watch(signal, (next) => {
+    graphics = next;
+    low = next.low;
+    budget.reset(next.effects ? 60 : 30);
+    renderer.shadowMap.enabled = !low;
+    screen.retry();
+    resize();
+  });
   function resize() {
     dirty = true;
     renderer.setPixelRatio(
       Math.max(
         0.5,
-        (low ? 0.65 : Math.min(1.5, devicePixelRatio)) * budget.scale,
+        (graphics.tier === "ultra"
+          ? Math.max(1.25, Math.min(devicePixelRatio, 2))
+          : Math.min(graphics.ratio, devicePixelRatio)) * budget.scale,
       ),
     );
     renderer.setSize(innerWidth, innerHeight);
@@ -1545,6 +1558,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       fps: budget.fps,
       pending: env.pending,
       pixelRatio: renderer.getPixelRatio(),
+      graphics,
+      scale: budget.scale,
+      buffer: [canvas.width, canvas.height],
       effects: screen.effects,
       streamMs: env.streamMs,
       feet: y,
@@ -1673,13 +1689,6 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     reset() {
       change(id, initial());
       save();
-    },
-    quality() {
-      low = !low;
-      screen.retry();
-      renderer.shadowMap.enabled = !low;
-      resize();
-      menu();
     },
     motion() {
       dirty = true;
