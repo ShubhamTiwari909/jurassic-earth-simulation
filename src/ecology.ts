@@ -1,6 +1,13 @@
 import { alarm, activity, escapeRoute } from "./eruption";
 import { caldera } from "./geo";
-import { homes, resident, rider } from "./bond";
+import {
+  homes,
+  resident,
+  rider,
+  radius,
+  approaching,
+  type Footprint,
+} from "./bond";
 import { grazer } from "./grazers";
 import { fliers } from "./flight";
 import * as T from "three";
@@ -30,7 +37,7 @@ export function territory(x: number, z: number) {
       .sort((a, b) => range(a, hunter) - range(b, hunter))[0];
     if (rest <= 0 && prey) {
       approach(hunter, prey, dt * 5.1);
-      if (range(hunter, prey) < 1.2) {
+      if (range(hunter, prey) < 1.35 + 0.85) {
         prey.hidden = 35;
         rest = 15;
       }
@@ -187,10 +194,14 @@ export function ecology(scene: T.Scene) {
   sky.mesh.scale.setScalar(3);
   const companions = new Map<number, ReturnType<typeof runner>>();
   const previous = new T.Vector2();
+  const roaming: Footprint[] = [];
+  let barriers: Footprint[] = [];
   let last = 0;
   return {
     seat,
-    friend(p: import("./navigation").Pose) {
+    roaming,
+    friend(p: import("./navigation").Pose, spar: import("./spar").Spar) {
+      barriers = [];
       const flight = p.mount === "sky";
       const { x, z } = flight ? p : (p.perch ?? roost);
       sky.mesh.scale.x = flight ? 3 : 1.2;
@@ -239,6 +250,7 @@ export function ecology(scene: T.Scene) {
         }
         const o = rig.root,
           pos = mounted ? p : a;
+        barriers.push({ x: pos.x, z: pos.z, radius: radius(i) });
         o.position.set(pos.x, height("earth", pos.x, pos.z), pos.z);
         const fleeing =
           !mounted && a.trust === 3 && !a.stay && alarm(a.x, a.z, p.time);
@@ -252,6 +264,19 @@ export function ecology(scene: T.Scene) {
           mounted ? moving : fleeing || (d > 3.2 && !a.stay && a.trust === 3),
           !mounted && !fleeing && p.time - a.fed < 3,
         );
+        const opponent = spar.foe === i;
+        const pulse = (at: number) =>
+          Math.sin(Math.min(1, (p.time - at) / 0.38) * Math.PI);
+        rig.trunk.rotation.x = 0;
+        if (spar.active && (mounted || opponent)) {
+          if (opponent) o.rotation.y = Math.atan2(a.x - p.x, a.z - p.z);
+          const lean = pulse(spar.strike) - pulse(spar.hit);
+          rig.trunk.rotation.x =
+            (mounted ? 1 : -1) * 0.22 * lean +
+            (mounted && p.time - spar.guard < 0.65 ? 0.3 : 0);
+          o.position.x -= Math.sin(p.yaw) * lean * (mounted ? 0.55 : 0.23);
+          o.position.z -= Math.cos(p.yaw) * lean * (mounted ? 0.55 : 0.23);
+        }
         if (mounted)
           rig.trunk.localToWorld(
             seat.set(
@@ -265,6 +290,23 @@ export function ecology(scene: T.Scene) {
     update(t: number, x: number, z: number) {
       const dt = Math.max(0, Math.min(t - last, 0.15));
       last = t;
+      const previousBodies = roaming.splice(0);
+
+      function occupy(o: T.Group, a: Point, r: number) {
+        if (
+          o.visible &&
+          range(o.position, a) < 4 &&
+          [...barriers, ...roaming, ...previousBodies].some(
+            (b) =>
+              (b.x !== o.position.x || b.z !== o.position.z) &&
+              approaching(o.position, a.x, a.z, b, r + b.radius),
+          )
+        ) {
+          a.x = o.position.x;
+          a.z = o.position.z;
+        }
+        roaming.push({ x: a.x, z: a.z, radius: r });
+      }
       const nearby =
         Math.hypot(x - caldera.x - caldera.lookout, z - caldera.z) < 115;
       if (nearby && !ridge.length)
@@ -277,6 +319,11 @@ export function ecology(scene: T.Scene) {
         if (!nearby) return;
         const a = escapeRoute(i, t, event),
           prev = escapeRoute(i, t - 0.05);
+        // Limit catch-up after a blocked escape so the herd cannot teleport through a rider.
+        const distance = range(o.position, a);
+        if (distance > dt * 9 && distance < 60)
+          approach(a, o.position, distance - dt * 9);
+        occupy(o, a, i % 3 ? 1.1 : 1.95);
         o.position.set(a.x, height("earth", a.x, a.z), a.z);
         o.rotation.y = Math.atan2(prev.x - a.x, prev.z - a.z);
         animal.animate(t * (a.running ? 1.65 : 1) + i, a.running, a.grazing);
@@ -291,6 +338,7 @@ export function ecology(scene: T.Scene) {
           const o = rig.root;
           o.visible = close && !(a?.hidden > 0);
           if (!o.visible) return;
+          occupy(o, p, a ? 0.85 : 1.35);
           const dx = o.position.x - p.x,
             dz = o.position.z - p.z;
           if (Math.hypot(dx, dz) > 0.0001) o.rotation.y = Math.atan2(dx, dz);

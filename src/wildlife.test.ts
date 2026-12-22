@@ -106,3 +106,12 @@ it("offers food only within reach and holds the chosen animal through reload", a
   expect(saved.meal).toBeUndefined();
   expect(muzzle(0, saved).x).toBeGreaterThan(target.x);
 });
+
+it("lets a rider back out when the mount is larger than the gap beside the river herd", () => {
+  const a = route(0, 0);
+  const p: Pose = { ...initial(), x: a.center, z: a.z + 2, mount: 15 };
+  move("earth", p, 0, -1, []);
+  expect(p.z).toBe(a.z + 2);
+  move("earth", p, 0, 2, []);
+  expect(p.z).toBeCloseTo(a.z + 4);
+});

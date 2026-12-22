@@ -744,3 +744,42 @@ canvas,
     right: 4vw;
   }
 }
+
+output.bout {
+  top: max(65px, 11vh);
+  bottom: auto;
+  width: max-content;
+  max-width: 90vw;
+  padding: 10px 18px 16px;
+  pointer-events: none;
+  font-size: 13px;
+  background: #081718e8;
+}
+output.bout::before,
+output.bout::after {
+  content: "";
+  position: absolute;
+  bottom: 7px;
+  width: 40%;
+  height: 5px;
+  border-radius: 4px;
+  left: 9%;
+  background: linear-gradient(
+    to right,
+    #87e9b2 var(--you),
+    #ffffff30 var(--you)
+  );
+}
+output.bout::after {
+  left: 51%;
+  background: linear-gradient(
+    to left,
+    #ffac77 var(--foe),
+    #ffffff30 var(--foe)
+  );
+}
+@media (any-pointer: coarse) and (max-height: 420px) {
+  #mount.boutExit {
+    bottom: 152px;
+  }
+}

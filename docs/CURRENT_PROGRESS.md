@@ -313,3 +313,9 @@ TypeScript, both builds and 201 tests passed, including 360 outward departure ch
 Passengers can take over the central loop, Meridian and Crosstown. The service clock for the driven line follows throttle and braking. Trains stay on their existing tracks, stop automatically at stations and reverse at regional terminals. The driver can return to passenger mode. The current cab, service offsets and speed survive refresh. The forward view is a nose camera. Traffic signals and free steering do not apply to trains.
 
 TypeScript, production and offline builds and all 204 unit tests passed. Two Chromium checks passed, covering regional takeover and refresh in motion, braking and passenger handoff, and a central loop takeover with emulated touch at 800 × 480. No physical phone tests or new art assets.
+
+### Ice Age valley and dinosaur encounters
+
+The frozen lake lies 900 m east of Floodplain in Jurassic Earth. Frost and Tundra use the existing companion save format. Ground mounts stop against other dinosaurs using torso footprints. Heads and tails may visually overlap. Sparring with named animals is voluntary, uses independent stamina and ends on withdrawal or reload. The snow, ice cliffs and dinosaurs use procedural geometry and existing materials. No new assets, dependencies or licenses.
+
+TypeScript, production and offline builds passed. All 210 unit tests passed, including both Floodplain routes, river herd clearance, strike timing, blocking and withdrawal. Two selected Chromium production tests passed in 48.4 s, covering Ember's save and reload and a Frost vs Tundra encounter with emulated touch. Inspected the lake and side camera on software WebGL. The standalone build reached Frost over local HTTP. The managed browser blocks direct file URLs. Physical mobile devices remain untested.

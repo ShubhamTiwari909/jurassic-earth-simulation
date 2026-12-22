@@ -4,6 +4,8 @@ import type { Id, World } from "./types";
 import { activity } from "./eruption";
 import { lava } from "./volcano";
 import {
+  frost,
+  lake,
   earthBounds,
   trailDistance,
   ventDistance,
@@ -124,7 +126,9 @@ export function ground(
     );
     geo.rotateX(-Math.PI / 2);
     const { position, uv } = geo.attributes;
-    const tint = new T.Color();
+    const tint = new T.Color(),
+      snow = new T.Color(),
+      ice = new T.Color(0x53b9e3);
     const colors = new T.BufferAttribute(
       new Float32Array(position.count * 3),
       3,
@@ -164,6 +168,17 @@ export function ground(
         .lerp(basalt, ramp(1580, 1150, ventDistance(x, z) + 120 * cover))
         .lerp(path, ramp(3.4, 1.15, trailDistance(x, z)))
         .multiplyScalar(0.68 + 0.48 * fleck + 0.41 * cover);
+      const cold = frost(x, z);
+      if (cold) {
+        snow
+          .setRGB(0.75, 0.94, 1.15)
+          .multiplyScalar(0.92 + 0.26 * fleck + 0.2 * cover);
+        snow.lerp(
+          ice,
+          ramp(1.12, 0.89, lake(x, z) + 0.08 * cover) * (0.82 + 0.16 * fleck),
+        );
+        tint.lerp(snow, cold);
+      }
       colors.setXYZ(i, tint.r, tint.g, tint.b);
     }
     if (!city) {
