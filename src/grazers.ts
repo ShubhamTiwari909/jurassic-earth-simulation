@@ -44,7 +44,7 @@ export function grazer(scene: T.Scene, long: boolean) {
   for (let i = 0; i < 9; i++) {
     const r = 0.47 - i * 0.048;
     part(tail, hide, 0, -i * 0.045, i * 0.34, r, r, 0.65, 0.13);
-    if (!long) {
+    if (!long && i > 2) {
       const h = 0.72 * Math.sin((i + 1) * 0.31);
       part(
         trunk,
@@ -106,6 +106,7 @@ export function grazer(scene: T.Scene, long: boolean) {
   }
   return {
     root,
+    trunk,
     animate(t: number, running: boolean, grazing: boolean) {
       const a = t * (long ? 4 : 5);
       trunk.position.y = hip + 0.03 * Math.sin(running ? a * 2 : t);

@@ -41,8 +41,16 @@ export function survivalAudio() {
     source.start(t);
     source.stop(t + seconds);
   }
-  let next = 0;
+  let next = 0,
+    lastThunder = -1;
   return {
+    storm(time: number, thunder: number, pan: number) {
+      const slot = Math.floor(time / 16);
+      if (thunder > 0.12 && slot !== lastThunder) {
+        lastThunder = slot;
+        sound(170, 39, 3.6, 0.55, true, pan);
+      }
+    },
     pause(paused: boolean) {
       void (paused ? ctx.suspend() : ctx.resume()).catch(() => {});
     },

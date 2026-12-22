@@ -68,7 +68,7 @@ void main() {
 
 // Streaks share a single draw call. Wrap their centers around the visitor,
 // fading near the boundary so nearby rain stays fixed in world space.
-function rainfall(
+export function rainfall(
   city: boolean,
   time: { value: number },
   day: { value: number },

@@ -1,3 +1,4 @@
+import { forecast } from "./weather";
 import { drive, motion, bounds, models } from "./driving";
 // The quarantine district uses a one-metre flow field shared by every pursuer.
 export const edge = 336;
@@ -488,7 +489,7 @@ export function outbreak(
       gas,
       turn,
       brake || !car.fuel || !car.hull,
-      0,
+      forecast("zombie", player.elapsed, x, z).wet,
       dt,
       [
         ...walls,

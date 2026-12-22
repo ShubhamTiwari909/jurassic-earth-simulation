@@ -14,7 +14,7 @@ export function sheltered(x: number, z: number) {
   );
 }
 // Absolute time keeps gusts, rain, lightning and thunder synchronized across reloads.
-export function forecast(id: Id, t: number, x: number, z: number) {
+export function forecast(id: Id | "zombie", t: number, x: number, z: number) {
   const seed = id === "earth" ? 97 : 131,
     cycle = Math.floor(t / 600);
   const delta = (t % 600) - (310 + hash(cycle, seed) * 55);

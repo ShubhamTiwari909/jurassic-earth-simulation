@@ -151,6 +151,7 @@ export function runner(scene: T.Scene, hunter = false) {
   root.scale.setScalar(hunter ? 1.24 : 0.78);
   return {
     root,
+    trunk,
     animate(t: number, running: boolean, grazing: boolean) {
       const phase = t * (running ? 10 : 4);
       trunk.position.y = 1.22 + 0.045 * Math.sin(phase * 2);
@@ -178,12 +179,14 @@ export function ecology(scene: T.Scene) {
     pack: territory(x, z),
     rigs: Array.from({ length: 6 }, (_, i) => runner(scene, !i)),
   }));
-  const sky = fliers(scene, true);
+  const sky = fliers(scene, true),
+    seat = new T.Vector3();
   sky.mesh.scale.setScalar(3);
   const companions = new Map<number, ReturnType<typeof runner>>();
   const previous = new T.Vector2();
   let last = 0;
   return {
+    seat,
     friend(p: import("./navigation").Pose) {
       const flight = p.mount === "sky";
       const { x, z } = flight ? p : (p.perch ?? roost);
@@ -207,6 +210,7 @@ export function ecology(scene: T.Scene) {
         a?.bank ?? 0,
         "YXZ",
       );
+      if (flight) sky.mesh.localToWorld(seat.set(0, 0.115, 0));
       const moving =
         previous.distanceToSquared(new T.Vector2(p.x, p.z)) > 0.00001;
       previous.set(p.x, p.z);
@@ -241,6 +245,14 @@ export function ecology(scene: T.Scene) {
           mounted ? moving : d > 3.2 && !a.stay && a.trust === 3,
           !mounted && p.time - a.fed < 3,
         );
+        if (mounted)
+          rig.trunk.localToWorld(
+            seat.set(
+              0,
+              kind === 1 ? 0.71 : kind === 2 ? 0.8 : 0.5,
+              kind === 1 ? -0.68 : 0,
+            ),
+          );
       });
     },
     update(t: number, x: number, z: number) {

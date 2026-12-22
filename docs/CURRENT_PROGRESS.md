@@ -285,3 +285,6 @@ Three named residents follow repeating 20-minute days including errands, shoppin
 
 ### Milestone 11 — Add city jobs, credits and property deeds
 Three optional checkpoint routes include a vehicle-only taxi run. Two deeds provide rental income per job. Ownership is economic only. Fast travel is allowed and the career is stored locally, separate from position resets. Type checks, production and offline builds, 19 tests and a Chromium delivery, purchase and refresh passed.
+
+### Milestone 12 — Animate Jurassic riders and bring storms to Dead Streets
+Mounted explorers follow animated trunks and bank in flight. Dead Streets shares rain, fog, reduced-motion lightning, delayed thunder and wet tyre response. Type checks, both builds, 181 unit tests and 3 Chromium checks passed including mounted travel and a seeded storm. Rider poses are procedural and may clip on wide backs.

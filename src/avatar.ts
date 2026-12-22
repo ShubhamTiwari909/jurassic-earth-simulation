@@ -34,6 +34,7 @@ export function rig(root: T.Object3D) {
     look = 0,
     nod = 0,
     gesture = 0,
+    seated = false,
   ) => {
     const stride = Math.min(1, speed / 1.4),
       run = Math.min(1, Math.max(0, (speed - 1.6) / 2)),
@@ -53,7 +54,7 @@ export function rig(root: T.Object3D) {
       joints.get("UpperLeg" + side)?.(
         -knee * 0.5 - step * (0.32 + run * 0.28),
         0,
-        0,
+        seated ? sign * 0.86 : 0,
       );
       joints.get("LowerLeg" + side)?.(knee, 0, 0);
       joints.get("Foot" + side)?.(-knee * 0.5 + step * 0.24, 0, 0);
@@ -96,12 +97,12 @@ export function explorer() {
       enabled: boolean,
       crouch: boolean,
       air: boolean,
+      seat?: T.Vector3,
     ) {
       body.visible = false;
       if (
         !enabled ||
         p.depth !== undefined ||
-        p.mount ||
         p.deck ||
         p.express ||
         p.rail !== undefined
@@ -124,7 +125,24 @@ export function explorer() {
       let bend = crouch ? 1 : 0,
         reach = 0;
       body.position.set(p.x, feet, p.z);
-      body.rotation.y = p.yaw + Math.PI;
+      body.rotation.set(0, p.yaw + Math.PI, 0, "YXZ");
+      if (p.mount && seat) {
+        const a = p.air;
+        body.rotation.set(
+          a
+            ? -Math.atan2(a.rise, Math.max(10, a.speed)) * 0.48 -
+                (a.landing ? 0.21 : 0)
+            : 0,
+          (a?.heading ?? p.yaw) + Math.PI,
+          -(a?.bank ?? 0),
+          "YXZ",
+        );
+        body.position.copy(seat);
+        body.translateY(-0.79);
+        body.visible = true;
+        animate(0, 0, a ? 1 : 0.75, false, p.time, 0.53, 0, 0, 0, true);
+        return;
+      }
       if (p.vehicle !== undefined) {
         if (!entry) return;
         const u = (p.time - entry.time) / 0.72;
