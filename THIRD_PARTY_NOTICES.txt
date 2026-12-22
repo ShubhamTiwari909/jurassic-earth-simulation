@@ -76,3 +76,10 @@ https://quaternius.com/
 https://github.com/trebeljahr/quaternius-showcase/blob/main/public/glb/modular_men/Adventurer.glb
 https://creativecommons.org/publicdomain/zero/1.0/
 Joint poses and camera controller written for Worlds Beyond.
+
+Casual (Modular Men) and Casual (Modular Women), Quaternius, CC0 1.0
+https://quaternius.com/
+https://github.com/trebeljahr/quaternius-showcase/blob/main/public/glb/modular_men/Casual.glb
+https://github.com/trebeljahr/quaternius-showcase/blob/main/public/glb/modular_women/Casual.glb
+https://creativecommons.org/publicdomain/zero/1.0/
+Clothing colors and pose animation applied at runtime.

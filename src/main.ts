@@ -848,6 +848,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       rendered,
       third,
       crouch,
+      rigged: env.scene.userData.rigged,
       avatarVisible: avatar.body.visible,
       cells: env.cells,
       fps: budget.fps,

@@ -263,3 +263,10 @@ The central 500 m square receives street lamps, slatted benches, curb joints, ta
 The new approach tests caught two addresses misaligned with the lot grid by one metre. Corrected both and checked each approach in quarter-metre increments, including SUV clearance at Canal Parking.
 
 Passed type checks, 167 tests, production and offline builds. Chromium walked 10.7 m through Orchard Grocer from the map stop with all 25 low-detail cells loaded.
+
+### Milestone 6 — animated residents
+Two CC0 Quaternius pedestrian models share source geometry and use per-instance clothing colors and skeletal poses. Nearby commuters and visitors use a distance-sorted pool (four visible in Low, eight in High). Fallback instances remain while loading and during stair traversal. Motion comes from actual walker phase and speed. Paired residents in the Conservatory and outside Orchard take turns gesturing. They react to passing visitors and rain. The exchanges are silent and scripted. Physical mobile performance and crowd transitions at the detail boundary still need device testing.
+
+Corrected a regression test that assumed a fixed first speaker. A browser check also found a startup race with the Dead Streets sound control. The button now waits until its listener is ready. Tested the standalone document over local HTTP with touch emulation because Chromium blocked file URLs.
+
+All 168 unit tests, type checks and both builds passed. Production Chromium passed touch navigation, survival and crowd tests. The standalone touch test also loaded the player and nearby rigs.

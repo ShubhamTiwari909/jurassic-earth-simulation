@@ -167,3 +167,6 @@ High quality adds HDR environment reflections and filtered sunlight shadows. Wet
 
 ### Downtown
 From the city menu, visit **Orchard Grocer**, **Cobalt Records**, **Harbor Apartments** or **Canal Parking**. Walk straight ahead from each landmark to enter. The garage faces the street to its south and has a wide central drive aisle. These are open ground floors with fixed exhibits. Upper apartments and parking decks are decorative.
+
+### Street life
+Look beside the Conservatory pools or outside Orchard Grocer for people chatting. Nearby street walkers and building visitors use animated human rigs. They turn toward passing visitors and raise an arm in heavy rain. Conversations are silent. On stairs the dedicated foot-placement system takes over.

@@ -258,6 +258,8 @@ export function runtime(id: Id) {
       ao?.update(blocks);
       air.update(t, x, z, low);
       land.wet(air.rain);
+      scene.userData.low = low;
+      scene.userData.rain = air.rain;
       if (altitude > 0 && scene.fog instanceof T.FogExp2)
         scene.fog.density *= 1 - 0.825 * Math.min(1, altitude / 155);
       if (platform) {
