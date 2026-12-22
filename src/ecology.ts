@@ -1,3 +1,5 @@
+import { alarm, activity, escapeRoute } from "./eruption";
+import { caldera } from "./geo";
 import { homes, resident, rider } from "./bond";
 import { grazer } from "./grazers";
 import { fliers } from "./flight";
@@ -173,6 +175,7 @@ export function runner(scene: T.Scene, hunter = false) {
 }
 import { roost } from "./soaring";
 export function ecology(scene: T.Scene) {
+  const ridge: ReturnType<typeof runner>[] = [];
   const sites = Object.values(clearings).map(([x, z]) => ({
     x,
     z,
@@ -237,13 +240,17 @@ export function ecology(scene: T.Scene) {
         const o = rig.root,
           pos = mounted ? p : a;
         o.position.set(pos.x, height("earth", pos.x, pos.z), pos.z);
-        o.rotation.y = mounted
-          ? p.yaw
-          : Math.atan2(a.x - p.x, a.z - p.z) + (a.trust === 3 ? 0 : 0.8);
+        const fleeing =
+          !mounted && a.trust === 3 && !a.stay && alarm(a.x, a.z, p.time);
+        o.rotation.y = fleeing
+          ? Math.atan2(caldera.x - a.x, caldera.z - a.z)
+          : mounted
+            ? p.yaw
+            : Math.atan2(a.x - p.x, a.z - p.z) + (a.trust === 3 ? 0 : 0.8);
         rig.animate(
           p.time,
-          mounted ? moving : d > 3.2 && !a.stay && a.trust === 3,
-          !mounted && p.time - a.fed < 3,
+          mounted ? moving : fleeing || (d > 3.2 && !a.stay && a.trust === 3),
+          !mounted && !fleeing && p.time - a.fed < 3,
         );
         if (mounted)
           rig.trunk.localToWorld(
@@ -258,6 +265,21 @@ export function ecology(scene: T.Scene) {
     update(t: number, x: number, z: number) {
       const dt = Math.max(0, Math.min(t - last, 0.15));
       last = t;
+      const nearby = Math.hypot(x - caldera.x, z - caldera.z - 168) < 115;
+      if (nearby && !ridge.length)
+        for (let i = 0; i < 6; i++)
+          ridge.push(i % 3 ? runner(scene) : grazer(scene, false));
+      const event = activity(t);
+      ridge.forEach((animal, i) => {
+        const o = animal.root;
+        o.visible = nearby;
+        if (!nearby) return;
+        const a = escapeRoute(i, t, event),
+          prev = escapeRoute(i, t - 0.05);
+        o.position.set(a.x, height("earth", a.x, a.z), a.z);
+        o.rotation.y = Math.atan2(prev.x - a.x, prev.z - a.z);
+        animal.animate(t * (a.running ? 1.65 : 1) + i, a.running, a.grazing);
+      });
       for (const site of sites) {
         const { pack, rigs } = site;
         const close = range(site, { x, z }) < 96;
@@ -281,6 +303,7 @@ export function ecology(scene: T.Scene) {
       }
     },
     dispose() {
+      ridge.forEach((r) => r.dispose());
       sky.dispose();
       companions.forEach((r) => r.dispose());
       sites.forEach((s) => s.rigs.forEach((r) => r.dispose()));

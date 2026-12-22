@@ -74,6 +74,8 @@ export type Pose = ReturnType<typeof initial> & {
   depth?: number;
   bond?: Bond;
   friends?: Record<number, Bond>;
+  health?: number;
+  burnTime?: number;
   mount?: "sky" | "fern" | number;
   deck?: Deck;
   rail?: number;
@@ -94,6 +96,15 @@ export function restore(id: Id, data: string | null): Pose {
     const { version, p } = JSON.parse(data || "{}");
     if (
       version === 1 &&
+      (p.health === undefined ||
+        (id === "earth" &&
+          Number.isFinite(p.health) &&
+          p.health > 0 &&
+          p.health <= 100)) &&
+      (p.burnTime === undefined ||
+        (Number.isFinite(p.burnTime) &&
+          p.burnTime >= 0 &&
+          p.burnTime <= p.time)) &&
       (p.perch === undefined ||
         (id === "earth" &&
           p.perch &&

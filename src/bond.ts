@@ -1,4 +1,5 @@
-import { river } from "./geo";
+import { alarm } from "./eruption";
+import { caldera, ventDistance, river } from "./geo";
 import type { Pose } from "./navigation";
 export type Bond = {
   x: number;
@@ -114,6 +115,14 @@ export function follow(p: Pose, dt: number) {
     if (rider(p) === i) {
       b.x = p.x;
       b.z = p.z;
+      return;
+    }
+    if (alarm(b.x, b.z, p.time)) {
+      const r = ventDistance(b.x, b.z);
+      if (r < 196) {
+        b.x += dt * 8 * (r ? (b.x - caldera.x) / r : 1);
+        b.z += dt * 8 * (r ? (b.z - caldera.z) / r : 0);
+      }
       return;
     }
     const d = Math.hypot(p.x - b.x, p.z - b.z);

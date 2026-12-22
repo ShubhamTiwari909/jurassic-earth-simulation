@@ -1,3 +1,5 @@
+import { activity, exposure } from "./eruption";
+import { ventDistance } from "./geo";
 import { explorer } from "./avatar";
 import { FrameBudget } from "./performance";
 import { soar } from "./soaring";
@@ -648,6 +650,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     { signal },
   );
   const key = (s: string) => Number(keys.has(s));
+  let burning = false,
+    rescuedUntil = -1;
   function step(dt: number) {
     if (id === "earth") yieldToVisitor(p, dt);
     p.time += dt;
@@ -682,6 +686,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           ? 3.8
           : 1.5;
     if (p.mount === "sky") {
+      burning = exposure(p, y, y, dt);
       soar(p, dt, f, r, () => landingClear(p, env.blocks));
       y = height("earth", p.x, p.z);
       speed = 0;
@@ -734,6 +739,25 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       if (y <= floor) {
         y = floor;
         vy = 0;
+      }
+    }
+    if (id === "earth") {
+      burning = exposure(p, y, height("earth", p.x, p.z), dt);
+      if (p.health === 0) {
+        const [x, z] = worlds.earth.places["Ember Peak"];
+        burning = false;
+        rescuedUntil = p.time + 4;
+        change("earth", {
+          ...initial(),
+          time: p.time,
+          x,
+          z,
+          pitch: 0.29,
+          bond: p.bond,
+          friends: p.friends,
+          perch: p.perch,
+        });
+        return;
       }
     }
     if (Math.abs(p.x) < 1.9 && Math.abs(p.z + 32) < 0.65) void cross();
@@ -864,6 +888,23 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           msg.textContent =
             ["Kai", "Mira", "Alex"][local.id - 100] + " · " + local.activity;
       }
+      if (id === "earth" && !p.air) {
+        if (p.time < rescuedUntil && rescuedUntil - p.time <= 4)
+          msg.textContent = "Rescued · Back at Ember Peak";
+        else if (burning)
+          msg.textContent = "Lava burns · Get off the glowing rock!";
+        else if (ventDistance(p.x, p.z) < 260) {
+          const e = activity(p.time);
+          msg.textContent =
+            e.warning > 0
+              ? "Tremors · Eruption imminent"
+              : e.power > 0
+                ? "Ember Peak erupting · Avoid lava"
+                : e.surge > 0
+                  ? "Lava cooling · Keep clear"
+                  : "Ember Peak · Watch for glowing lava";
+        }
+      }
       const minutes = (480 + Math.floor(p.time * 1.2)) % 1440;
       clock.textContent =
         worlds[id].name +
@@ -871,7 +912,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         String(Math.floor(minutes / 60)).padStart(2, "0") +
         ":" +
         String(minutes % 60).padStart(2, "0") +
-        (env.weather.label === "Clear" ? "" : " · " + env.weather.label);
+        (env.weather.label === "Clear" ? "" : " · " + env.weather.label) +
+        (id === "earth" &&
+        (p.health !== undefined || ventDistance(p.x, p.z) < 260)
+          ? " · ♥ " + Math.ceil(p.health ?? 100)
+          : "");
     } else if (!started && !reduced) preview += dt;
     env.stream(p.x, p.z, low);
     draw();
@@ -880,7 +925,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       p.x,
       p.z,
       p.yaw,
-      sound,
+      sound && playing,
       env.weather,
       p.time,
       p.vehicle === undefined ? undefined : env.motors?.v.speed,
@@ -895,6 +940,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       lost,
       rendered,
       weather: env.weather,
+      volcano: id === "earth" ? activity(p.time) : undefined,
+      burning,
       third,
       seated,
       crouch,
@@ -992,6 +1039,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         change(id, {
           ...initial(),
           time: p.time,
+          health: p.health,
+          burnTime: p.burnTime,
           delays: p.delays,
           bond: p.bond,
           friends: p.friends,
