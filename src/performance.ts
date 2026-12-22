@@ -6,11 +6,11 @@ export class FrameBudget {
   private count = 0;
   private fast = 0;
   sample(dt: number) {
-    if (dt <= 0 || dt > 1) return false;
+    if (dt <= 0 || dt >= 5) return false;
     this.count++;
     this.elapsed += dt;
     if (this.elapsed < 1) return false;
-    this.fps = Math.round(this.count / this.elapsed);
+    this.fps = Math.round((10 * this.count) / this.elapsed) / 10;
     this.elapsed = this.count = 0;
     const before = this.scale;
     this.fast = this.fps >= 50 ? this.fast + 1 : 0;

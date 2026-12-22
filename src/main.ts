@@ -86,7 +86,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     powerPreference: "high-performance",
   });
   renderer.shadowMap.enabled = !lowStart;
-  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.type = T.PCFShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   const canvas = renderer.domElement;
   host.append(canvas);
@@ -286,6 +286,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       crouch,
       env.physics?.airborne ?? vy !== 0,
     );
+    renderer.toneMappingExposure = low ? 1 : 0.94 + 0.1 * env.rain;
     renderer.render(env.scene, camera);
     dirty = false;
     rendered++;

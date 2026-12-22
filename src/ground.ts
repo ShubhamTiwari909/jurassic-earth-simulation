@@ -82,7 +82,9 @@ const mud = new T.Color(0x83634c),
   rock = new T.Color(0x948373),
   path = new T.Color(0xb4996e);
 
-export function ground(id: Id): World & { group: T.Group } {
+export function ground(
+  id: Id,
+): World & { group: T.Group; wet: (amount: number) => void } {
   const city = id === "city";
   const map = surface(id);
   const material = new T.MeshStandardMaterial({
@@ -165,6 +167,12 @@ export function ground(id: Id): World & { group: T.Group } {
   const spare = new Map<string, ReturnType<typeof patch>>();
   return {
     group,
+    wet(amount) {
+      if (city) {
+        material.roughness = 0.62 - 0.43 * amount;
+        material.color.set(0xdedcce).multiplyScalar(1 - 0.35 * amount);
+      }
+    },
     tile(x, z, near) {
       const group = new T.Group();
       const key = [x, z, city || near].join();

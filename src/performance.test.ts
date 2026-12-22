@@ -11,3 +11,8 @@ it("backs off quickly, ignores pauses and recovers slowly", () => {
   for (let i = 0; i < 150; i++) b.sample(0.016);
   expect(b.scale).toBeCloseTo(0.7);
 });
+it("measures slow software frames even below one fps", () => {
+  const b = new FrameBudget();
+  expect(b.sample(2)).toBe(true);
+  expect(b.fps).toBe(0.5);
+});
