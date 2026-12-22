@@ -8,7 +8,8 @@ import { publicTower, lobbyMaterial, panorama } from "./west";
 import { readingRoomMaterial, library, towerLot } from "./architecture";
 import { facade } from "./facade";
 import * as T from "three";
-import type { Block, World } from "./types";
+import { mirrored, mirrorCode } from "./mirror";
+import type { Block, Tile, World } from "./types";
 
 const ceramic = 0xfff4da,
   trim = 0x536976,
@@ -114,6 +115,31 @@ export function create(scene: T.Scene): World {
     roughness: 0.8,
   });
   const glow = new T.MeshBasicMaterial();
+  // Still pools in the conservatory. Ripples bend the mirrored planting.
+  const pond = new T.MeshStandardMaterial({ roughness: 0.08, metalness: 0.1 }),
+    ripple = { value: 0 };
+  pond.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, mirrored, { ripple });
+    s.vertexShader =
+      "varying vec3 spot;\n" +
+      s.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n spot=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;",
+      );
+    s.fragmentShader =
+      mirrorCode +
+      "uniform float ripple;varying vec3 spot;\n" +
+      s.fragmentShader.replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+ vec2 lap=vec2(sin(spot.x*5.+ripple*1.3)+sin(spot.z*3.1-ripple+spot.x*2.),cos(spot.z*4.3+ripple*1.1)+sin(spot.x*3.7+spot.z*2.+ripple*.8))*.035;
+ normal=normalize(normal+mat3(viewMatrix)*vec3(lap.x,0.,lap.y));
+ float skim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+ totalEmissiveRadiance+=mirrorAt(spot,lap)*(.24+.7*skim)*mirrorPower;
+ diffuseColor.rgb*=1.-.5*mirrorPower;
+ roughnessFactor=mix(roughnessFactor,.95,mirrorPower);`,
+      );
+  };
   const tower = facade(),
     sign = librarySign();
   const box = new T.BoxGeometry();
@@ -168,6 +194,7 @@ export function create(scene: T.Scene): World {
     spire: [round, tower],
     glass: [box, pane],
     light: [box, glow],
+    pond: [box, pond],
     plant: [shrub, solid],
     leaf: [blade, leaf],
   };
@@ -361,6 +388,7 @@ export function create(scene: T.Scene): World {
   let lastX = Infinity,
     lastZ = Infinity;
   return {
+    water: [pond],
     overview(enabled, x, z) {
       if (enabled) {
         if (!overview.children.length) skyline();
@@ -371,6 +399,8 @@ export function create(scene: T.Scene): World {
     },
     update(t, x, z) {
       tower.userData.clock.value = t;
+      ripple.value = t;
+      glow.color.setScalar(1 + (scene.userData.glow ?? 0));
       const a = Math.floor(x / 100),
         b = Math.floor(z / 100);
       if (lastX === a && lastZ === b) return;
@@ -421,7 +451,8 @@ export function create(scene: T.Scene): World {
     },
     tile(cx, cz, near) {
       const group = new T.Group(),
-        blocks: Block[] = [];
+        blocks: Block[] = [],
+        lamps: NonNullable<Tile["lamps"]> = [];
       const batches = new Map<string, [T.Matrix4, T.Color][]>();
       const { lots, rand, park } = layout(cx, cz);
       function put(
@@ -711,16 +742,21 @@ export function create(scene: T.Scene): World {
               );
             for (const dz of [-2.84, 0, 2.84])
               put("box", trim, x, 0.69, cz + dz, 0.92, 0.17, 0.09);
-            for (const side of [-1, 1]) {
-              const px = x + s * 1.5,
-                pz = cz + side * 5;
+          }
+          // Street lamps line the pavements of every district.
+          for (const side of [-1, 1])
+            for (const [px, pz] of [
+              [cx + s * 37.5, cz + side * 5],
+              [cx + side * 5, cz + s * 37.5],
+            ] as const) {
+              if (abs(px) < 24 && abs(pz) < 26) continue;
+              lamps.push({ x: px, y: 4, z: pz });
               block(px, pz, 0.32, 0.32, 4.35);
               put("round", 0x293942, px, 2.18, pz, 0.15, 4.36, 0.15);
               put("round", trim, px, 0.39, pz, 0.31, 0.78, 0.31);
               put("light", 0xffebbd, px, 4, pz, 0.38, 0.6, 0.38);
               put("round", 0x293942, px, 4.36, pz, 0.55, 0.12, 0.55);
             }
-          }
         }
       }
       if (conservatory) {
@@ -800,7 +836,7 @@ export function create(scene: T.Scene): World {
           put("light", cyan, a * 4.35, 0.039, b * n, 0.085, 0.012, 1.94);
         }
         put("box", ceramic, a * 10, 0.15, b * 13.4, 8.9, 0.3, 16.3);
-        put("box", 0x289c9b, a * 10, 0.31, b * 13.4, 8.45, 0.05, 15.85);
+        put("pond", 0x289c9b, a * 10, 0.31, b * 13.4, 8.45, 0.05, 15.85);
         block(a * 10, b * 13.4, 8.9, 16.3, 0.34);
         for (const z of [8.5, 14, 19]) {
           const x = a * (8.2 + rand() * 2);
@@ -838,6 +874,7 @@ export function create(scene: T.Scene): World {
           put("box", copper, x, (16 + h) / 2, b * z, 0.036, 16 - h, 0.036);
           put("round", copper, x, h, b * z, 0.87, 0.21, 0.87);
           put("light", 0xffe6ac, x, h - 0.72, b * z, 0.16, 1.35, 0.16);
+          lamps.push({ x, y: h - 1.3, z: b * z, power: 0.3 });
         }
       }
       const meshes: T.InstancedMesh[] = [];
@@ -859,6 +896,7 @@ export function create(scene: T.Scene): World {
       return {
         group,
         blocks,
+        lamps,
         setLow(low) {
           if (leaves) leaves.geometry = low ? simple : blade;
         },

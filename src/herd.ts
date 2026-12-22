@@ -1,8 +1,9 @@
 import { fliers } from "./flight";
 import { activity } from "./eruption";
 import * as T from "three";
+import { skinMaterial } from "./hide";
 import { herd, route } from "./wildlife";
-import { height, hash } from "./geo";
+import { height } from "./geo";
 import type { World } from "./types";
 
 // Profiles run along the spine. Each ring carries its center and two radii.
@@ -11,51 +12,6 @@ const tau = Math.PI * 2;
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (v: number) => clamp(v) ** 2 * (3 - 2 * clamp(v));
 const land = (x: number, z: number) => height("earth", x, z);
-
-function skinMaterial() {
-  // Tileable cellular hide, with the grooves between neighboring scutes
-  // carrying both the occlusion and the bump signal.
-  const width = 256,
-    cells = 32;
-  const bytes = new Uint8Array(width * width * 4);
-  for (let i = 0; i < width * width; i++) {
-    const x = ((i % width) * cells) / width,
-      y = (Math.floor(i / width) * cells) / width;
-    let first = 10,
-      second = 10,
-      tone = 0;
-    for (let j = -1; j <= 1; j++)
-      for (let k = -1; k <= 1; k++) {
-        const a = Math.floor(x) + j,
-          b = Math.floor(y) + k;
-        const u = (a + cells) % cells,
-          v = (b + cells) % cells;
-        const dx = x - a - 0.18 - 0.64 * hash(u, v),
-          dy = y - b - 0.18 - 0.64 * hash(v, u + 101);
-        const d = dx * dx + dy * dy;
-        if (d < first) {
-          second = first;
-          first = d;
-          tone = hash(u + 427, v);
-        } else second = Math.min(d, second);
-      }
-    const n = 145 + tone * 38 + 62 * ease((second - first) * 6);
-    bytes.set([n, n, n, 255], i * 4);
-  }
-  const map = new T.DataTexture(bytes, width, width);
-  map.wrapS = map.wrapT = T.RepeatWrapping;
-  map.magFilter = T.LinearFilter;
-  map.generateMipmaps = true;
-  map.minFilter = T.LinearMipMapLinearFilter;
-  map.needsUpdate = true;
-  return new T.MeshStandardMaterial({
-    map,
-    bumpMap: map,
-    bumpScale: 0.012,
-    vertexColors: true,
-    roughness: 0.86,
-  });
-}
 
 // A single vertex buffer holds all five deforming surfaces per animal.
 function animal(
@@ -558,7 +514,6 @@ export function create(scene: T.Scene): World {
     dispose() {
       flight.dispose();
       animals.forEach((a) => a.dispose());
-      skin.map?.dispose();
       skin.dispose();
       eyes.dispose();
     },

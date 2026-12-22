@@ -42,7 +42,7 @@ test("bond, ride, fly, dive and reload", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 test("save defenses and resume a run", async ({ page }) => {
-  await page.goto("/?world=zombie");
+  await page.goto("/?world=zombie&quality=low");
   await page.locator("#go").click({ timeout: 60000 });
   await page.keyboard.press("b");
   await expect(page.locator("#workbench")).toContainText("4 scrap", {

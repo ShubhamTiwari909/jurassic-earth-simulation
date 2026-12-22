@@ -5,6 +5,7 @@ import { grazer } from "./grazers";
 import { fliers } from "./flight";
 import * as T from "three";
 import { fuse } from "./fuse";
+import { skinMaterial } from "./hide";
 import { nursery } from "./nests";
 import { count, runner as stampeder } from "./stampede";
 import { gates } from "./rings";
@@ -174,10 +175,7 @@ export function runner(scene: T.Object3D, hunter = false) {
     return { s, thigh, shin };
   });
   root.scale.setScalar(hunter ? 1.24 : 0.78);
-  const skin = new T.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.84,
-    }),
+  const skin = skinMaterial(),
     fused = fuse(root, skin);
   return {
     root,

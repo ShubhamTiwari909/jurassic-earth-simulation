@@ -13,7 +13,9 @@ import { create as city } from "./city";
 import { create as transit } from "./transit";
 import { ground } from "./ground";
 import { sky } from "./sky";
-import { height } from "./geo";
+import { height, river } from "./geo";
+import { nightLights, type Beam, type Lamp } from "./night";
+import type { Water } from "./display";
 import { cell, worlds, safe, type Pose } from "./navigation";
 import type { Block, Tile, Id } from "./types";
 
@@ -28,6 +30,9 @@ export function runtime(id: Id, quiet = false) {
   const wild = id === "earth" && !quiet ? ecology(scene) : undefined;
   const motors = id === "city" && !quiet ? motorPool(scene) : undefined;
   const physics = id === "city" && !quiet ? new CityPhysics(scene) : undefined;
+  const night = id === "city" ? nightLights(scene) : undefined;
+  let lamps: Lamp[] = [],
+    headlights: Beam[] | undefined;
   const layers = [
     land,
     ...(id === "earth"
@@ -38,6 +43,7 @@ export function runtime(id: Id, quiet = false) {
           regional(scene),
         ]),
   ];
+  const water = layers.flatMap((l) => ("water" in l && l.water) || []);
   const platform = motors
     ? new T.Mesh(
         new T.BoxGeometry(4.1, 0.21, 3.7),
@@ -174,6 +180,9 @@ export function runtime(id: Id, quiet = false) {
       for (const chunk of loaded.values())
         if (chunk.near)
           for (const tile of chunk.tiles) blocks.push(...tile.blocks);
+      lamps = [...loaded.values()].flatMap((chunk) =>
+        chunk.near ? chunk.tiles.flatMap((tile) => tile.lamps ?? []) : [],
+      );
     }
   }
   let parked: Block[] | undefined,
@@ -206,6 +215,24 @@ export function runtime(id: Id, quiet = false) {
     },
     get pending() {
       return pending.length;
+    },
+    // Vehicles drawn by a game mode instead of the traffic.
+    set headlights(list: Beam[]) {
+      headlights = list;
+    },
+    // Still water near the camera, for the mirrored picture.
+    water({ x, z }: { x: number; z: number }): Water {
+      let away = Math.max(0, Math.abs(z) - 20, Math.abs(x) - 14) + 40;
+      if (id === "earth") {
+        away = Infinity;
+        for (let i = -60; i <= 60; i += 20)
+          away = Math.min(away, Math.hypot(x - river(z + i), i));
+      }
+      return {
+        level: id === "earth" ? 0 : 0.335,
+        power: Math.min(1, Math.max(0, (95 - away) / 25)),
+        materials: water,
+      };
     },
     get streamMs() {
       return streamMs;
@@ -273,6 +300,17 @@ export function runtime(id: Id, quiet = false) {
       motors?.update(x, z, t);
       ao?.update(blocks);
       air.update(t, x, z, low, reduced);
+      const dark = 1 - air.day;
+      night?.update(
+        dark,
+        x,
+        z,
+        lamps,
+        headlights ?? (dark > 0.02 ? motors?.beams(x, z) : undefined) ?? [],
+        low,
+      );
+      // Lamps outshine the picture only where bloom can carry it.
+      scene.userData.glow = low ? 0 : 1.6 * dark;
       land.wet(air.weather.wet);
       scene.userData.low = low;
       scene.userData.rain = air.rain;
@@ -296,6 +334,7 @@ export function runtime(id: Id, quiet = false) {
         for (const tile of tiles) tile.dispose();
       for (const l of layers) l.dispose();
       ao?.dispose();
+      night?.dispose();
       air.dispose();
       arch.dispose();
       gate.children.forEach((c) => (c as T.Mesh).geometry.dispose());

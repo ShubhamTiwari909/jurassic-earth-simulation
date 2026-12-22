@@ -1,4 +1,6 @@
-import { rainfall } from "./sky";
+import { sky } from "./sky";
+import { display } from "./display";
+import { FrameBudget } from "./performance";
 import { forecast } from "./weather";
 import { journal } from "./journal";
 import { build } from "./vehicles";
@@ -8,6 +10,7 @@ import { touchControls } from "./controls";
 import {
   outbreak,
   daylight,
+  sunClock,
   weapons,
   strains,
   waveSize,
@@ -42,21 +45,40 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   try {
     restored = game.resume(localStorage.getItem(saveKey));
   } catch {}
-  const renderer = new T.WebGLRenderer({ antialias: true });
+  const query = new URLSearchParams(location.search),
+    low =
+      query.get("quality") === "low" ||
+      (query.get("quality") !== "high" &&
+        (matchMedia("(any-pointer: coarse)").matches ||
+          navigator.maxTouchPoints > 0));
+  const renderer = new T.WebGLRenderer({
+    antialias: true,
+    powerPreference: "high-performance",
+  });
+  renderer.shadowMap.enabled = !low;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  const screen = display(renderer),
+    budget = new FrameBudget();
   const canvas = renderer.domElement;
   host.appendChild(canvas);
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(68, 1, 0.028, 220);
-  const rainTime = { value: 0 },
-    light = { value: 0 },
-    shower = rainfall(false, rainTime, light);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  scene.add(camera, shower);
+  scene.add(camera);
   (hunt ? clearing : ruins)(scene, game.walls);
-  const sun = scene.children.find(
-    (o) => o instanceof T.DirectionalLight,
-  ) as T.DirectionalLight;
-  const skyColor = new T.Color(hunt ? 0x9fc4ad : 0xe7af86);
+  // The same sky, sunlight and weather as exploration, on a two-minute day.
+  const air = sky(
+    scene,
+    "city",
+    hunt ? { haze: 0xa9ccb0, fog: 0.019 } : { haze: 0xe6c3a4, fog: 0.011 },
+  );
+  const torch = new T.SpotLight(0xfff1d8, 0, 46, 0.46, 0.75, 1.2),
+    muzzle = new T.PointLight(0xffb658, 0, 22, 1.6);
+  torch.position.set(0, 0.05, -1.3);
+  torch.target.position.set(0, -0.5, -12);
+  muzzle.position.set(0.2, -0.1, -1.4);
+  camera.add(torch, torch.target, muzzle);
   const moon = new T.Mesh(
     new T.SphereGeometry(8, 24, 16),
     new T.MeshBasicMaterial({ fog: false }),
@@ -68,6 +90,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     24 * 6,
   );
   fort.frustumCulled = false;
+  fort.castShadow = fort.receiveShadow = true;
   scene.add(fort);
   const rigs: ReturnType<typeof build>[][] = [[], []];
   const gun = new T.Group();
@@ -99,6 +122,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     (size(10) + 215) * 7,
   );
   crowd.frustumCulled = false;
+  crowd.castShadow = crowd.receiveShadow = true;
   scene.add(crowd);
   const part = new T.Object3D(),
     tint = new T.Color();
@@ -139,6 +163,9 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     status = get("#vitals"),
     start = get("#go");
   function resize() {
+    renderer.setPixelRatio(
+      (low ? 0.8 : Math.min(1.5, devicePixelRatio)) * budget.scale,
+    );
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -319,31 +346,24 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   }
   function draw() {
     const { flash, hit, hurt } = game.effects();
-    const sky = daylight(p.elapsed),
+    const now = daylight(p.elapsed),
       weather = forecast("zombie", p.elapsed, p.x, p.z);
-    rainTime.value = p.elapsed;
-    light.value = sky.light;
-    shower.visible = weather.rain > 0.001;
-    shower.material.uniforms.rain.value = weather.rain;
-    shower.material.uniforms.gustPower.value = weather.gust;
-    const lightning = reduced.matches ? 0 : weather.flash;
     if (!paused && sound) audio?.storm(p.elapsed, weather.thunder, weather.pan);
     status.dataset.weather = weather.label;
-    const color = scene.background as T.Color;
-    color.setHex(sky.blood ? 0x912d38 : 0x344d72).lerp(skyColor, sky.light);
-    color.multiplyScalar(1 - 0.32 * weather.storm).addScalar(lightning * 0.45);
-    const fog = scene.fog as T.FogExp2;
-    fog.color.copy(color);
-    fog.density = 0.012 + weather.mist * 0.003 + weather.rain * 0.005;
-    sun.color.setHex(sky.blood ? 0xff3830 : sky.night ? 0x91aeff : 0xffcf8b);
-    sun.intensity =
-      0.6 +
-      0.65 * (1 - sky.light) +
-      2 * sky.light * (1 - 0.6 * weather.storm) +
-      lightning * 2;
-    moon.visible = sky.night;
-    moon.material.color.setHex(sky.blood ? 0xff3522 : 0xffedbd);
-    moon.position.set(p.x + 12, 42, p.z - 125);
+    air.update(sunClock(now.phase), p.x, p.z, low, reduced.matches, {
+      weather,
+      clock: p.elapsed,
+      blood: now.blood ? 1 - now.light : 0,
+    });
+    const dark = 1 - air.day;
+    torch.intensity = game.car ? 0 : 110 * dark;
+    muzzle.intensity = reduced.matches ? 0 : Math.max(0, flash) * 900;
+    renderer.toneMappingExposure = 1.02 + 0.22 * dark;
+    moon.visible = dark > 0.3;
+    moon.material.color
+      .setHex(now.blood ? 0xff3522 : 0xffedbd)
+      .multiplyScalar(now.blood ? 2.2 : 1.5);
+    moon.position.copy(air.sun).multiplyScalar(-150).add(camera.position);
     const usedCars = [0, 0];
     for (const a of game.cars) {
       if (Math.hypot(a.x - p.x, a.z - p.z) > 115) continue;
@@ -605,14 +625,14 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         game.car.hull +
         "% · ♥ " +
         p.hp
-      : (sky.blood
+      : (now.blood
           ? hunt
             ? "EMBER NIGHT "
             : "BLOOD MOON "
-          : sky.night
+          : now.night
             ? "Night "
             : "Day ") +
-        sky.day +
+        now.day +
         " · ♥ " +
         p.hp +
         "　 " +
@@ -662,7 +682,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         })),
       ...game.defenses.map((c) => ({ x: c.x, z: c.z, color: "#ffffff" })),
     ]);
-    renderer.render(scene, camera);
+    screen.render(scene, camera, low, budget.scale);
   }
   function dispose(mesh: T.Mesh) {
     mesh.geometry.dispose();
@@ -691,6 +711,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   renderer.setAnimationLoop((now) => {
     if (paused) return;
     let dt = Math.min(0.12, (now - last) / 1000);
+    const elapsed = dt;
     last = now;
     while (dt > 0) {
       const s = Math.min(dt, 1 / 50);
@@ -698,6 +719,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       dt -= s;
     }
     draw();
+    if (budget.sample(elapsed)) resize();
     if (clock - saved > 3) {
       saveRun();
       saved = clock;
@@ -711,8 +733,8 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     scene.traverse((o) => {
       if (o instanceof T.Mesh) dispose(o);
     });
-    shower.geometry.dispose();
-    shower.material.dispose();
+    air.dispose();
+    screen.dispose();
     renderer.dispose();
     canvas.remove();
   };

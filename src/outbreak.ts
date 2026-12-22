@@ -121,6 +121,23 @@ export function daylight(seconds: number) {
     phase,
   };
 }
+// World-clock seconds that place the sun for a phase of the two-minute day.
+export function sunClock(phase: number) {
+  const marks = [
+    [0, -3],
+    [9, 24],
+    [63, 154],
+    [76, 185],
+    [120, 357],
+  ];
+  const i = Math.max(
+    1,
+    marks.findIndex(([at]) => phase <= at),
+  );
+  const [a, x] = marks[i - 1],
+    [b, y] = marks[i];
+  return ((x + ((y - x) * (phase - a)) / (b - a)) / 180 - 1 / 6) * 600;
+}
 const defaultStrains = strains,
   defaultSize = waveSize;
 export function outbreak(

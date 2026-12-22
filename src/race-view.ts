@@ -176,6 +176,7 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
     draw(camera, dt, playing) {
       const s = game.state;
       env.stream(s.x, s.z, low);
+      env.headlights = [{ x: s.x, z: s.z, yaw: s.yaw, d: models[pick[1]].d }];
       env.update(time, s.x, s.z, low, undefined, undefined, 0, reduced);
       cars.forEach((get, i) => {
         if (i !== pick[1]) {

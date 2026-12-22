@@ -1,4 +1,6 @@
 import * as T from "three";
+import { display } from "./display";
+import { FrameBudget } from "./performance";
 import { touchControls } from "./controls";
 import { journal } from "./journal";
 import { survivalAudio } from "./survival-audio";
@@ -80,6 +82,8 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = low ? 1 : 0.94;
   const canvas = renderer.domElement,
+    screen = display(renderer),
+    budget = new FrameBudget(),
     camera = new T.PerspectiveCamera(67, 1, 0.18, 2500);
   host.append(canvas);
   const log = journal(host);
@@ -148,7 +152,9 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     { signal },
   );
   function resize() {
-    renderer.setPixelRatio(low ? 0.65 : Math.min(1.5, devicePixelRatio));
+    renderer.setPixelRatio(
+      (low ? 0.65 : Math.min(1.5, devicePixelRatio)) * budget.scale,
+    );
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -322,6 +328,7 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     Number(codes.slice(0, 2).some((c) => keys.has(c))) -
     Number(codes.slice(2).some((c) => keys.has(c)));
   // While scenery loads, an occasional picture leaves the time for loading.
+  const show = () => screen.render(stage.scene, camera, low, budget.scale);
   let rest = 0,
     shown = 0;
   function frame(now: number) {
@@ -344,7 +351,7 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
       dirty = false;
       shown = now;
       stage.draw(camera, 0, false);
-      renderer.render(stage.scene, camera);
+      show();
       return;
     }
     rest += dt;
@@ -371,7 +378,8 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
       rest -= 1 / 60;
     }
     stage.draw(camera, dt, true);
-    renderer.render(stage.scene, camera);
+    show();
+    if (budget.sample(dt)) resize();
     const h = stage.hud();
     status.textContent = h.left;
     if (message.textContent !== (h.message ?? ""))
@@ -421,6 +429,7 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     abort.abort();
     audio?.close();
     stage.dispose();
+    screen.dispose();
     renderer.dispose();
     canvas.remove();
     choices.replaceChildren();

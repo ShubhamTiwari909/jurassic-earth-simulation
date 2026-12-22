@@ -192,7 +192,7 @@ Place self-contained GLBs in `public/models` and record provenance and redistrib
 ### Explorer controls
 On foot in Jurassic Earth or Future Civilization press **V** to toggle third person and **C** to crouch or stand. Touch players can use View and Crouch. Hold Shift to run, press Space to jump and move forward while jumping toward low city ledges to scramble up. Use E beside a vehicle. Third person returns to an eye-level view in tight spaces. Start directly with `?world=city&view=third`.
 
-High quality adds HDR environment reflections and filtered sunlight shadows. Wet paving darkens during storms. Ground contact shading is available in both city presets.
+High quality adds HDR environment reflections and filtered sunlight shadows. Wet paving darkens during storms. Ground contact shading is available in both city presets. It also adds glow around lava, lamps and lit windows, mirrored water, shadows out to 150 m and lamps and headlights that light nearby walls. If your device struggles these effects switch off on their own. Switch quality in the menu to try again, or add `?quality=high` to keep them.
 
 ### Downtown
 From the city menu, visit **Orchard Grocer**, **Cobalt Records**, **Harbor Apartments** or **Canal Parking**. Walk straight ahead from each landmark to enter. The garage faces the street to its south and has a wide central drive aisle. These are open ground floors with fixed exhibits. Upper apartments and parking decks are decorative.
