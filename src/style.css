@@ -687,3 +687,18 @@ canvas,
     padding: 3px 8px;
   }
 }
+#perspective,
+#crouch {
+  position: fixed;
+  z-index: 3;
+  top: 62px;
+  left: 18px;
+  background: #102321cd;
+  color: white;
+  border: 1px solid #fff6;
+  padding: 9px;
+  border-radius: 24px;
+}
+#crouch {
+  left: 78px;
+}

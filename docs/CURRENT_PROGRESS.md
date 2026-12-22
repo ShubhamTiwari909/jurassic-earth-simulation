@@ -244,3 +244,8 @@ Type checks, production and offline builds, 162 tests and Chromium walking passe
 Blue Reach uses Microsoft's CC0 BarramundiFish as an artistic stand-in for small schooling fish. The original procedural fish remain the error fallback. The loader caches promises, shares geometry and PBR textures, clones skeletons per instance and supports Meshopt. The standalone exporter embeds local models. Textures use JPEG compression for transfer, so decoded GPU memory still matters. Cache lifetime is the page lifetime and is intended for the current small catalog.
 
 Type checks, 162 tests and both builds passed. Chromium downloaded the 320 KiB GLB on demand and rendered the school at 4 m depth.
+
+### Milestone 3 — explorer
+Added a CC0 Quaternius Adventurer with procedural joint animation, a retractable chase camera, lower crouch view and slower movement, jump pose, assisted jumps at low city obstacles and a reach-and-lower vehicle entry. Entry is a visual transition, doors remain static. Crouch retains the standing collider and ledges use the existing rigid-body contacts. There is no free climbing or motion capture. First person stays the default. The survival camera is unchanged.
+
+Type checks, 162 unit tests and both builds passed. In Chromium the V and C toggles and forward movement worked with the rig visible in the city.

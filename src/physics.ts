@@ -114,10 +114,13 @@ export class CityPhysics {
   get feet() {
     return this.visitor.position.y;
   }
-  jump() {
+  get airborne() {
+    return !this.grounded && !this.interior;
+  }
+  jump(climb = false) {
     if (!this.grounded || this.interior || this.deck === "train") return;
     this.grounded = false;
-    this.visitor.velocity.y = 3.85;
+    this.visitor.velocity.y = climb ? 5.15 : 3.85;
   }
   private character(x: number, z: number, visitor = false) {
     const r = visitor ? visitorRadius : personRadius;
