@@ -80,6 +80,8 @@ export const motion = () => ({
   slip: 0,
   impact: 0,
   frontLoad: 0.52,
+  skid: 0,
+  load: 0,
   nitro: 1,
   boosting: false,
   cooldown: 0,
@@ -256,13 +258,29 @@ export function drive(
   );
   const resistance =
     0.015 * car.mass * 9.81 + (bike ? 0.25 : i === 4 ? 3.8 : 0.44) * a * a;
-  const braking = brake || throttle * u < 0;
+  // Steering with the rear brake breaks traction. Feed power to sustain
+  // the arc, release the throttle for full braking, countersteer to catch it.
+  const slide =
+    arcade &&
+    (brake || hand) &&
+    u > 6 &&
+    Math.abs(steering) > 0.15 &&
+    throttle >= 0;
+  const powered = slide && throttle > 0.08;
+  const braking = (brake && !powered) || throttle * u < 0;
+  v.load = braking ? 0 : Math.min(1, Math.abs(throttle));
   const force = braking
     ? 0
     : Math.min(car.thrust, car.power / Math.max(1, a)) * clamp(throttle, 1);
   const drag =
     resistance / car.mass +
-    (braking ? grip * (arcade ? 1.68 : 0.94) : hand ? grip * 0.24 : 0);
+    (braking
+      ? grip * (arcade ? 1.68 : 0.94)
+      : powered
+        ? grip * 0.57
+        : hand
+          ? grip * 0.24
+          : 0);
   const power = clamp(force / car.mass, grip) + (v.boosting ? 10 : 0);
   // Bleed excess speed off gradually as the jet cuts out.
   const limit = v.boosting ? car.top * 1.28 : Math.max(car.top, u - 5 * dt);
@@ -280,16 +298,26 @@ export function drive(
   // Load transfer changes how much lateral force the rear axle can provide.
   const cg = [0.48, 0.73, 0.61, 0.56, 1.17][i];
   v.frontLoad = 0.52 - clamp((v.acceleration * cg) / (car.base * 9.81), 0.36);
-  // The handbrake locks only the rear wheels, so a slide costs less speed.
-  const slide = (brake || hand) && i < 2 && a > 5;
+  // Two wheels recover sooner and carry a smaller slip angle.
+  const catching = v.slip * rate < 0;
   const traction =
-    ((1 - rain * 0.38) * (slide ? 0.24 : 1) * (1 - v.frontLoad)) / 0.48;
-  const yawRate = rate * (slide ? (arcade ? 1.16 : 1.45) : 1);
+    ((1 - rain * 0.38) *
+      (slide ? (bike ? 0.34 : 0.21) : 1) *
+      (1 - v.frontLoad)) /
+    0.48;
+  const yawRate = rate * (slide ? (bike ? 1.08 : 1.2) : 1);
   // Velocity lags heading when traction breaks. At rest there is no sideslip.
   v.slip = clamp(
     (v.slip + yawRate * dt) *
-      Math.exp(-dt * (a < 2 ? 35 : traction * (arcade && !slide ? 18 : 10))),
-    0.55,
+      Math.exp(
+        -dt *
+          (a < 2
+            ? 35
+            : catching && arcade
+              ? 23
+              : traction * (arcade && !slide ? 18 : 10)),
+      ),
+    arcade ? (bike ? 0.39 : 0.67) : 0.55,
   );
   if (!speed) v.slip = 0;
   const lean = bike
@@ -356,4 +384,12 @@ export function drive(
     v.spin -= distance / radius;
   }
   v.speed = speed;
+  v.skid =
+    slide && !v.impact && speed > 5
+      ? Math.min(
+          1,
+          (Math.max(0, (Math.abs(v.slip) - 0.075) * 3.8) * speed) / 15,
+        ) *
+        (1 - 0.55 * rain)
+      : 0;
 }

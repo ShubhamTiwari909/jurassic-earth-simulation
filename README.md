@@ -233,3 +233,9 @@ Use the graphics dropdown in the menu to switch modes. Auto starts on Low for to
 Cars and bikes in Future Civilization, Street Racing and Dead Streets turn faster and retain cornering grip while braking. Use **W/S** for throttle and brake/reverse, **A/D** to steer and **Space** to stop in free driving or drift in a race. On touchscreens use the steering stick and Brake or Drift.
 
 Hold **N**, **Shift** or the **Nitro** button for a forward burst. The meter supplies three seconds of boost. Release to recharge after a 1.5 second delay, with a full refill taking nine more seconds. Braking, drifting or reversing interrupts boost. Buses and trains have no boost.
+
+### Drifting and audio
+
+In the city, Street Racing or Dead Streets, build speed above 22 km/h. Hold throttle, turn and hold **Space** to slide the rear wheels. On touch, push the stick diagonally forward while holding **Brake** or the race **Drift** button. Ease off the handbrake and steer into the slide to straighten up. Bikes have less slip than cars. Nitro cuts out during a drift.
+
+Enable **Sound** in the menu to hear the engine under load, gear changes, tyre squeal and the nitro rush and release. These sounds are synthesized locally.

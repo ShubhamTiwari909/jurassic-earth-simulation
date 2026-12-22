@@ -1,3 +1,4 @@
+import { tyreSmoke } from "./tyre-smoke";
 import * as T from "three";
 import { record, type Setup, type Stage } from "./arcade";
 import { cameraDistance, models } from "./driving";
@@ -14,6 +15,7 @@ const css = (n: number) => "#" + n.toString(16).padStart(6, "0");
 export function raceStage({ low, reduced, cue }: Setup): Stage {
   const env = runtime("city", true),
     { scene } = env;
+  const smoke = tyreSmoke(scene);
   let game = race(0, 0),
     time = starts[0],
     pick = [0, 0, 0, 0],
@@ -186,6 +188,7 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
         env.weather.wet,
         input.boost,
       );
+      smoke.step(dt, s, pick[1], s.v.skid);
       // Offer a reset when the car sits still against something.
       lost =
         s.count <= 0 && !s.done && Math.abs(s.v.speed) < 1.5 ? lost + dt : 0;
@@ -315,9 +318,8 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
                     : "",
       };
     },
-    hum() {
-      const v = Math.abs(game.state.v.speed);
-      return [48 + (v % 13) * 5 + v * 1.7, 0.1 + v * 0.002];
+    motor() {
+      return { model: pick[1], v: game.state.v };
     },
     radar() {
       const s = game.state,
@@ -392,6 +394,7 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
       })),
     }),
     dispose() {
+      smoke.dispose();
       env.dispose();
       for (const g of [post, beam, column, chevron]) g.dispose();
       for (const m of [film, paint, ...glow, ...haze]) m.dispose();

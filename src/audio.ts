@@ -1,3 +1,4 @@
+import { powertrain, type MotorSound } from "./powertrain";
 import { forecast, sheltered as indoors } from "./weather";
 import { track, schedule } from "./transit";
 import { activity } from "./eruption";
@@ -35,6 +36,7 @@ export function ambience() {
     rumble = ctx.createGain(),
     windLevel = ctx.createGain(),
     roll = ctx.createStereoPanner();
+  const rev = powertrain(ctx);
   const engine = ctx.createOscillator(),
     engineLevel = ctx.createGain();
   engine.type = "triangle";
@@ -110,6 +112,7 @@ export function ambience() {
     speed?: number,
     localTime = t,
     voices: () => { x: number; z: number; kind: number }[] = () => [],
+    vehicle?: MotorSound,
   ) => {
     const now = ctx.currentTime,
       earth = id === "earth",
@@ -121,6 +124,7 @@ export function ambience() {
     rumble.gain.setTargetAtTime(outside * thunder * 2.1, now, 0.08);
     wind.frequency.setTargetAtTime(290 + gust * 390, now, 0.4);
     windLevel.gain.setTargetAtTime(outside * gust * 0.48, now, 0.21);
+    rev(on ? vehicle : undefined);
     engine.frequency.setTargetAtTime(
       47 + Math.abs(speed ?? 0) * 3.8,
       now,
