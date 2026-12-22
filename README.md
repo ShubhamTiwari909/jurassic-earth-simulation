@@ -172,3 +172,5 @@ From the city menu, visit **Orchard Grocer**, **Cobalt Records**, **Harbor Apart
 Look beside the Conservatory pools or outside Orchard Grocer for people chatting. Nearby street walkers and building visitors use animated human rigs. They turn toward passing visitors and raise an arm in heavy rain. Conversations are silent. On stairs the dedicated foot-placement system takes over.
 
 **Vehicle dynamics** • Use Space while turning to slide the rear of a car. Release the brake and ease the steering to regain grip. Wet pavement increases stopping distance.
+
+**Driver view** • Press V or tap View in a city car or motorcycle to switch cameras. The instrument cluster shows road speed, estimated gear and a simulated rev bar.

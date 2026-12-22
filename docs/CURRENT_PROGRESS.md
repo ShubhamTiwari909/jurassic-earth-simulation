@@ -273,3 +273,6 @@ All 168 unit tests, type checks and both builds passed. Production Chromium pass
 
 ### Milestone 7 — Model chassis springs, weight transfer and sliding impacts
 Shared city and survival physics use damped pitch and roll, a load-sensitive slip angle and swept glancing contacts. Planar motion remains an approximation without independent wheel travel or rollover. No new assets. Type checks, both builds, 36 driving and survival tests and Chromium driving, braking and exit passed.
+
+### Milestone 8 — Build car interiors and first-person bike and car controls
+Split vehicle shells, translucent glass, custom lighting details and procedural instruments reuse Three.js. The city cockpit displays actual speed, estimated gear and simulated revs. Mirrors remain decorative. Type checks, both builds, 25 tests and Chromium GT and Volt cabin checks passed.

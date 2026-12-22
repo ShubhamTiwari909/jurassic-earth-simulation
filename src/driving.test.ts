@@ -108,3 +108,10 @@ it("retains motion in a grazing collision", () => {
   expect(v.speed).toBeGreaterThan(9);
   expect(obstructed(p, 0, walls)).toBe(false);
 });
+import { instruments } from "./cockpit";
+it("displays direction, road speed and bounded revs", () => {
+  expect(instruments(-5, false)).toMatchObject({ gear: "R", kmh: 18 });
+  expect(instruments(0, true).gear).toBe("N");
+  expect(instruments(58, false).gear).toBe("6");
+  expect(instruments(90, true).rpm).toBeLessThanOrEqual(100);
+});
