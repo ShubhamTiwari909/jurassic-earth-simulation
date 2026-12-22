@@ -405,3 +405,9 @@ Tests 19 passed (19). TypeScript, Next production build and standalone bundle pa
 Original ring meshes and fused articulated parts add head, foot and torso detail. Gait follows mount travel and wing tips fold in landing. Touch sparring passed in production Chromium. Rigs remain procedural with no external animation clips or terrain IK.
 
 Tests 36 passed (36). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
+
+### Detail city facades, shopfronts and interior fittings
+
+Added brick and limestone piers, glazing silhouettes, striped shades, library lamps, lift lobby slats and Skyline Tower bracing. Inspected Sol Café and the reading room. Existing cell streaming and collision layouts retained.
+
+Tests 44 passed (44). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.

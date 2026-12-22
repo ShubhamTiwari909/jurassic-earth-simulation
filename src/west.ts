@@ -26,6 +26,10 @@ export function lobbyMaterial() {
         "#include <color_fragment>",
         `#include <color_fragment>
  vec2 p=abs(lobby.xz);
+ // Vary the grain with each joinery panel. Fade before it aliases.
+ float timber=smoothstep(.055,.14,diffuseColor.r-diffuseColor.b);
+ float grain=sin(lobby.x*96.+sin(lobby.y*5.)+2.*sin(lobby.z*16.));
+ diffuseColor.rgb*=1.+timber*(.074*grain+.055*sin(lobby.z*95.+grain))*(1.-smoothstep(4.,17.,length(vViewPosition)));
  vec2 base=p-vec2(5.5,4.);
  float beam=exp(-.29*dot(base,base));
  float wall=exp(-.75*(10.-p.y))*(.5+.5*cos(1.6*lobby.x));
@@ -250,6 +254,25 @@ export function publicTower(
     return;
   }
   storey(venue, part);
+  // Paired fabric shades over the windows and recessed lights above the entry.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 12; i++) {
+      const x = side * (6.18 + i * 0.39),
+        tone = i % 2 === 0 ? cream : venue.color;
+      part("lobby", tone, x, 3.86, 11.35, 0.39, 0.12, 2.64);
+      part("lobby", tone, x, 3.665, 12.64, 0.39, 0.31, 0.07);
+    }
+    for (let j = 0; j < 3; j++) {
+      const x = side * (0.84 + j * 1.93);
+      part("round", brass, x, 3.9, 11.49, 0.31, 0.064, 0.31);
+      part("light", lamp, x, 3.86, 11.49, 0.21, 0.024, 0.21);
+    }
+    // Brass kickplates and slender pulls on the fixed side panels.
+    part("lobby", brass, side * 3.16, 0.19, 10.1, 1.74, 0.34, 0.054);
+    part("round", accent, side * 2.42, 1.28, 10.18, 0.056, 0.82, 0.056);
+    for (const y of [0.92, 1.64])
+      part("lobby", charcoal, side * 2.42, y, 10.09, 0.065, 0.064, 0.18);
+  }
   part("lobby", charcoal, 0, 4.5, 10, 22, 1.2, 0.23);
   part("lobby", brass, 0, 3.86, 10, 22, 0.1, 0.26);
 
@@ -360,6 +383,13 @@ export function publicTower(
     part("lobby", walnut, 0, 0.56, -5, 7, 1.1, 1.35);
     part("lobby", cream, 0, 1.14, -5, 7.23, 0.12, 1.54);
     solid(0, -5, 7.23, 1.54, 1.2);
+    for (const side of [-1, 1]) {
+      const px = -1.7 + 0.37 * side;
+      part("round", accent, px, 1.62, -4.59, 0.21, 0.136, 0.21);
+      part("lobby", charcoal, px, 1.56, -4.47, 0.055, 0.052, 0.3);
+      part("round", cream, px, 1.31, -4.51, 0.16, 0.174, 0.16);
+      part("round", walnut, px, 1.397, -4.51, 0.132, 0.01, 0.132);
+    }
     for (let i = -28; i <= 28; i++)
       part("lobby", 0xa86439, i * 0.12, 0.55, -4.3, 0.055, 1, 0.1);
     part("lobby", charcoal, -1.7, 1.52, -5, 1.5, 0.65, 0.76);
