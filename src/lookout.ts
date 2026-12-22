@@ -120,6 +120,24 @@ export function spire(put: Put, block: Block) {
     put("box", bronze, x, y, z, 19.1, 0.57, 19.1);
     put("light", 0xffdc9c, x, y + 0.37, z, 19.11, 0.1, 19.11);
   }
+  // Diagonal trusses follow the structural bays, clear of the glass elevator.
+  for (const side of [-1, 1]) {
+    for (let bay = 0; bay < 12; bay++) {
+      const tilt = (bay % 2 ? 1 : -1) * Math.atan2(17, 20);
+      put(
+        "box",
+        ivory,
+        x,
+        18 + 20 * bay,
+        z + side * 9.28,
+        0.43,
+        Math.hypot(17, 20),
+        0.23,
+        0,
+        tilt,
+      );
+    }
+  }
   put("skylineSign", 0xffffff, x, 4.7, carZ + 2.22, 7.8, 1.12, 1, Math.PI);
   put("box", steel, x, roof - 2.2, z, 19.6, 3, 19.6);
   put("box", ivory, x, roof - 0.6, z + 2, 28, 1.2, 24);

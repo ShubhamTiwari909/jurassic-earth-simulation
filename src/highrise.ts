@@ -66,6 +66,22 @@ export function highrise(v: Tower, near: boolean, write: Put, solid: Solid) {
           : i % 2
             ? 0xbaa68a
             : 0xb7c3bd;
+      // Recessed perimeter cove and patterned ceiling slats above the central lobby.
+      for (let slat = -6; slat <= 6; slat++) {
+        part(
+          v.warm ? oak : basalt,
+          slat * 0.63,
+          y + 4.66,
+          3.4,
+          0.13,
+          0.22,
+          6.9,
+        );
+      }
+      for (const side of [-1, 1]) {
+        part(light, side * 4.07, y + 4.68, 3.4, 0.087, 0.045, 6.93, "light");
+        part(brass, side * 4.18, y + 4.69, 3.4, 0.058, 0.21, 6.96);
+      }
       // Finish the lobby above the street paving to avoid coplanar surfaces.
       if (!i) part(floor, 0, 0.01, 2, 21.6, 0.02, 16);
       // Walkable slabs leave a continuous 4 x 4 shaft and a stacked stairwell.

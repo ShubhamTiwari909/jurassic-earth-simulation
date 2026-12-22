@@ -397,6 +397,11 @@ export function library(put: Put, block: Block) {
         part(0xdac29b, s * 5 + leg * 0.93, 0.846, z, 0.44, 0.035, 0.29);
         part(0x305466, s * 5 + leg * 0.93, 0.87, z, 0.46, 0.02, 0.3);
       }
+      // Reading lamps with opal shades and brass footings.
+      part(bronze, s * 5, 0.845, z, 0.38, 0.045, 0.31);
+      part(steel, s * 5, 1.01, z, 0.034, 0.33, 0.034);
+      part(0x2a665b, s * 5, 1.215, z, 0.62, 0.14, 0.26);
+      part(light, s * 5, 1.145, z, 0.55, 0.035, 0.22, "light");
       part(bronze, s * 5, 0.68, z, 3.52, 0.09, 1.1);
       part(oak, s * 5, 0.77, z, 3.6, 0.1, 1.32);
       part(light, s * 5, 2.8, z, 3, 0.11, 0.12, "light");

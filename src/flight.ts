@@ -133,11 +133,17 @@ export function fliers(scene: T.Scene, mount = false) {
           (0.045 + 0.59 * effort) * Math.sin(beat - 0.65 * r) +
           bend * (0.11 - 0.27 * effort * Math.cos(beat - 0.9 * r)) +
           (air?.bank ?? 0) * Math.sign(points[3 * j]) * 0.09;
-        pos.setZ(j, points[3 * j + 2] + bend * effort * 0.14 * Math.cos(beat));
+        const edge = points[3 * j + 2];
+        const fold =
+          (air?.landing ? 0.21 : 0) +
+          0.12 * effort * Math.max(0, -Math.sin(beat));
+        pos.setZ(j, edge + bend * (fold + effort * 0.14 * Math.cos(beat)));
         pos.setXY(
           j,
           points[3 * j] * Math.cos(angle),
-          points[3 * j + 1] + r * Math.sin(angle),
+          points[3 * j + 1] +
+            r * Math.sin(angle) -
+            0.085 * r * edge * (1 + 0.5 * Math.sin(beat - r)),
         );
       }
       g.computeVertexNormals();

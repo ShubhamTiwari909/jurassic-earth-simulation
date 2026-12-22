@@ -397,3 +397,21 @@ Tests 18 passed (18). TypeScript, Next production build and standalone bundle pa
 Snap both shadow maps in light space, adjust bias across the day, light cloud edges and add Ultra depth-aware sun shafts. Odd plaza subdivisions and removing the paving bump fixed the observed Low start view. Inspected Low and Ultra in Chromium. Full volumetric clouds and hardware profiling remain open.
 
 Tests 12 passed (12). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
+
+### Add wind-driven canopies, lake fractures and shoreline foam
+
+Layer snow and wind across instanced plants, align flowing water with the channel and skip sky-only reflections. Verified Ice Age valley on Low and River bend on High. Water uses shader motion and the original traversal surface.
+
+Tests 19 passed (19). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
+
+### Sculpt dinosaur profiles and animate feeding, bites and mounted strides
+
+Original ring meshes and fused articulated parts add head, foot and torso detail. Gait follows mount travel and wing tips fold in landing. Touch sparring passed in production Chromium. Rigs remain procedural with no external animation clips or terrain IK.
+
+Tests 36 passed (36). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
+
+### Detail city facades, shopfronts and interior fittings
+
+Added brick and limestone piers, glazing silhouettes, striped shades, library lamps, lift lobby slats and Skyline Tower bracing. Inspected Sol Café and the reading room. Existing cell streaming and collision layouts retained.
+
+Tests 44 passed (44). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
