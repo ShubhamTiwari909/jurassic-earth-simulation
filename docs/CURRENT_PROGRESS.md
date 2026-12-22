@@ -313,3 +313,9 @@ TypeScript, both builds and 201 tests passed, including 360 outward departure ch
 Passengers can take over the central loop, Meridian and Crosstown. The service clock for the driven line follows throttle and braking. Trains stay on their existing tracks, stop automatically at stations and reverse at regional terminals. The driver can return to passenger mode. The current cab, service offsets and speed survive refresh. The forward view is a nose camera. Traffic signals and free steering do not apply to trains.
 
 TypeScript, production and offline builds and all 204 unit tests passed. Two Chromium checks passed, covering regional takeover and refresh in motion, braking and passenger handoff, and a central loop takeover with emulated touch at 800 × 480. No physical phone tests or new art assets.
+
+## Conservatory and city ground repairs
+
+Junction signals now skip the central crossing, where the conservatory stands and no traffic runs. src/signals.test.ts covers the crossing and its neighbours. The city floor is one plane in place of a base plane plus a quad for every 100 m lot. SwiftShader in Chromium 159 drew those quads over nearby objects when they crossed the camera plane. A bare Three.js scene with a floor and a box shows the same fault, so hardware renderers are probably unaffected, though that has not been checked. Long road slabs can still cover their lane markings in software renders.
+
+Three browser tests chose landmarks by menu position and had failed since the volcano landmarks were added. They now select by name.

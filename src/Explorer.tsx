@@ -215,6 +215,7 @@ function Expedition() {
                 return (
                   <button
                     key={name}
+                    data-place={name}
                     title={
                       venue &&
                       ("floors" in venue
