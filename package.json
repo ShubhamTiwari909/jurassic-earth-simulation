@@ -10,7 +10,10 @@
     "smoke": "playwright test",
     "preview": "next start",
     "offline": "node scripts/offline.mjs",
-    "start": "next start"
+    "start": "next start",
+    "build:cloudflare": "opennextjs-cloudflare build",
+    "deploy:cloudflare": "opennextjs-cloudflare deploy",
+    "preview:cloudflare": "npm run build:cloudflare && opennextjs-cloudflare preview"
   },
   "dependencies": {
     "cannon-es": "0.20.0",
@@ -21,6 +24,7 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "1.21.2",
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
@@ -29,6 +33,7 @@
     "esbuild": "0.28.2",
     "prettier": "3.10.3",
     "typescript": "5.9.3",
-    "vitest": "3.2.7"
+    "vitest": "3.2.7",
+    "wrangler": "4.176.2"
   }
 }

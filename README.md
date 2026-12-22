@@ -18,6 +18,10 @@ npm run dev
 
 Use the address Next.js prints (port 3000 by default). In Cloud, request a private preview of port 3000 at the root. Append `?quality=low` for fewer triangles, reduced resolution and disabled shadows, or `?world=city` to start at the conservatory. Hardware acceleration is strongly recommended.
 
+## Deploy to Cloudflare
+
+Connect the repository under **Settings → Builds** of the `jurassic-earth-simulation` Worker, with production branch `main`, build command `npm run build:cloudflare` and deploy command `npm run deploy:cloudflare`. Each push to `main` then goes live. Run `npm run preview:cloudflare` to try the same build locally.
+
 ## Visit
 
 Select a world and press **Enter world**. Walk with WASD, hold Shift for a brisk walk and look with the mouse or arrow keys. Click to recapture the mouse, or drag if capture is unavailable. Escape or M opens the menu. Sound starts muted. Turn it on from the menu.
