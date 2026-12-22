@@ -97,3 +97,15 @@ it("accelerates into flight, banks, saves and lands gradually", () => {
   toggleMount(p, []);
   expect(p.mount).toBe("sky");
 });
+import { stride } from "./anatomy";
+it("paces the mount stride by travelled distance and settles at rest", () => {
+  const a = stride(),
+    b = stride();
+  let p = 0,
+    q = 0;
+  for (let i = 0; i < 60; i++) p = a(i / 60, true, 10, 0.1).phase;
+  for (let i = 0; i < 30; i++) q = b(i / 30, true, 10, 0.2).phase;
+  expect(p).toBeCloseTo(q);
+  for (let i = 0; i < 60; i++) a(1 + i / 60, false, 10, 0);
+  expect(a(2, false, 10, 0).amount).toBeLessThan(0.001);
+});
