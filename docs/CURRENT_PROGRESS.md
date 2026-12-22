@@ -423,3 +423,14 @@ Tests 69 passed (69). TypeScript, Next production build and standalone bundle pa
 Updated gait and pedestrian proportions, throttled distant poses and reserved detailed rigs for the nearest enemies in each group. Added attack and damage reactions independent of simulation state. Tested priority with 1,200 targets. Four browser tests passed for shooting, rockets, wreck exit and the explorer camera. Static export and localhost standalone city smoke passed. No ragdolls or new motion capture.
 
 Tests 275 passed (275). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
+
+### Motion data attribution
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+[CMU use terms and Bruce Hahne conversion](https://github.com/una-dinosauria/cmu-mocap/blob/master/READMEFIRST.txt) permit research and commercial use. Walk 008/08_01.bvh and run 009/09_01.bvh from the same archive, data folder. Project upper and lower leg and arm segments onto the sagittal plane using the hip axis. Sample 32 phases starting at zero-based motion samples 50 and 51 after removing the T pose, spanning 120 and 89 frames respectively. Store angles in hundredths of radians, left then right. No root motion or raw recordings are bundled.
+
+### Retarget CMU walk and run captures to the shared character rig
+
+Blend two recorded gait cycles by speed and sample by travel phase. Preserve airborne, seated and gesture overrides. Verified loops and inspected third-person walking in the city. Other actions still use procedural poses.
+
+Tests 22 passed (22). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.
