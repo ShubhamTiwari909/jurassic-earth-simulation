@@ -387,6 +387,10 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       rig.root.visible = true;
       rig.root.position.set(a.x, 0, a.z);
       rig.root.rotation.y = a.yaw;
+      rig.detail(
+        Math.hypot(a.x - p.x, a.z - p.z),
+        a === game.car && game.engine.speed * game.engine.acceleration < -2,
+      );
       rig.body.rotation.x = a === game.car ? game.engine.pitch : 0;
       rig.body.rotation.z = a === game.car ? game.engine.lean : 0;
       for (const w of rig.wheels)

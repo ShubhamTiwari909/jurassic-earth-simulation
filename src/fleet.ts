@@ -15,6 +15,7 @@ export type RoadUser = Block &
     sign: number;
     model: number;
     speed: number;
+    braking?: boolean;
     axis: number;
   };
 // Keep a clearance interval after amber for vehicles committed to the junction.
@@ -183,6 +184,7 @@ export function advanceFleet(
       b.model === 4 ? 10 : 13,
       Math.sqrt(8 * gap),
     );
+    b.braking = target < b.speed - 0.1;
     b.speed += Math.max(-6 * dt, Math.min(2.7 * dt, target - b.speed));
     const travel = Math.min(gap, b.speed * dt);
     if (out && ahead - 10 <= travel) {
