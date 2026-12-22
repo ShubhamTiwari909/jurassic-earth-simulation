@@ -8,9 +8,15 @@ const browser = await chromium.launch({
   args: ["--enable-unsafe-swiftshader"],
 });
 try {
+  const samples = Math.min(240, Math.max(4, Number(process.env.SAMPLES) || 60));
   for (const world of ["city", "earth"]) {
     const p = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-    await p.goto("http://localhost:3000/?quality=low&world=" + world);
+    await p.goto(
+      "http://localhost:3000/?fixedQuality&quality=" +
+        (process.env.QUALITY || "low") +
+        "&world=" +
+        world,
+    );
     await p.waitForFunction(() => !!window.diagnostics);
     const first = await p.evaluate(() => {
       document.querySelector("#go").click();
@@ -22,25 +28,31 @@ try {
         buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight],
       };
     });
-    console.log(world, first);
+    if (process.env.WALK) await p.keyboard.down("w");
     await p.waitForFunction(
       (n) => window.diagnostics().frames.length >= n,
-      Number(process.env.SAMPLES || 60),
+      samples,
       { timeout: 300000 },
     );
     const { frames, cells, calls, triangles, geometries, textures } =
       await p.evaluate(() => window.diagnostics());
     const sample = frames.slice(2).sort((a, b) => a - b);
-    console.log({
-      cells,
-      calls,
-      triangles,
-      geometries,
-      textures,
-      n: sample.length,
-      median: sample[Math.floor(sample.length / 2)],
-      p95: sample[Math.ceil(sample.length * 0.95) - 1],
-    });
+    console.log(
+      JSON.stringify({
+        world,
+        ...first,
+        cells,
+        calls,
+        triangles,
+        geometries,
+        textures,
+        n: sample.length,
+        median: sample[Math.floor(sample.length / 2)],
+        stalls: sample.filter((ms) => ms > 100).length,
+        p99: sample[Math.ceil(sample.length * 0.99) - 1],
+        p95: sample[Math.ceil(sample.length * 0.95) - 1],
+      }),
+    );
     await p.close();
   }
 } finally {

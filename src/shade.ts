@@ -61,11 +61,7 @@ export function distantShadow(scene: T.Scene) {
       const moved = light.target.position.distanceToSquared(target);
       if (low || (++age < 12 && moved < 64)) return;
       age = 0;
-      light.target.position.set(
-        Math.round(target.x / unit) * unit,
-        target.y,
-        Math.round(target.z / unit) * unit,
-      );
+      snapShadow(light.target.position.copy(target), dir, unit);
       light.position
         .copy(light.target.position)
         .addScaledVector(dir, dir.y < 0 ? -300 : 300);
@@ -77,4 +73,18 @@ export function distantShadow(scene: T.Scene) {
       light.dispose();
     },
   };
+}
+
+// Round the projection onto both axes of the light's image plane.
+// Moving parallel to the beam must not move a shadow across the texel grid.
+export function snapShadow(target: T.Vector3, dir: T.Vector3, unit: number) {
+  const right = new T.Vector3(dir.z, 0, -dir.x);
+  if (right.lengthSq() < 1e-10) right.set(1, 0, 0);
+  right.normalize();
+  const up = new T.Vector3().crossVectors(dir, right).normalize();
+  for (const axis of [right, up]) {
+    const metres = target.dot(axis);
+    target.addScaledVector(axis, Math.round(metres / unit) * unit - metres);
+  }
+  return target;
 }

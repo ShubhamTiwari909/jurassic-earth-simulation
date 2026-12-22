@@ -311,6 +311,7 @@ export function runtime(id: Id, quiet = false) {
       );
       // Lamps outshine the picture only where bloom can carry it.
       scene.userData.glow = low ? 0 : 1.6 * dark;
+      scene.userData.wet = air.weather.wet;
       land.wet(air.weather.wet);
       scene.userData.low = low;
       scene.userData.rain = air.rain;

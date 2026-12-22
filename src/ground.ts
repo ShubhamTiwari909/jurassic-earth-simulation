@@ -1,3 +1,4 @@
+import { relief } from "./surfaces";
 import { cityBounds } from "./metro";
 import * as T from "three";
 import type { Id, World } from "./types";
@@ -99,10 +100,12 @@ export function ground(
   id: Id,
 ): World & { group: T.Group; wet: (amount: number) => void } {
   const city = id === "city";
-  const map = surface(id);
+  const map = surface(id),
+    detail = relief(city);
   const material = new T.MeshStandardMaterial({
     map,
-    bumpMap: city ? null : map,
+    bumpMap: city ? null : detail,
+    roughnessMap: detail,
     bumpScale: city ? 0.006 : 0.014,
     vertexColors: !city,
     color: city ? 0xdedcce : 0xffffff,
@@ -111,6 +114,23 @@ export function ground(
   const clock = { value: 0 },
     basalt = new T.Color(0x504445);
   const surge = city ? undefined : lava(material, clock);
+  if (!city) {
+    const base = material.onBeforeCompile;
+    material.onBeforeCompile = (s, renderer) => {
+      base.call(material, s, renderer);
+      s.fragmentShader = s.fragmentShader.replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+ vec2 groundXZ=vMapUv*4.;
+ float frozen=1.-smoothstep(.88,1.05,length((groundXZ-vec2(1850.,-695.))/vec2(42.,31.)));
+ float steep=1.-smoothstep(.52,.91,abs((vec4(normalize(vNormal),0.)*viewMatrix).y));
+ float porous=texture2D(roughnessMap,vMapUv*.23).b;
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.21,.18,.15)*(.55+porous),steep*.64);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.095,.39,.61)*(.8+.3*porous),frozen*.78);
+ roughnessFactor=mix(roughnessFactor,.13+.08*porous,frozen);`,
+      );
+    };
+  }
   function patch(
     cx: number,
     cz: number,
@@ -195,11 +215,11 @@ export function ground(
     0,
     0,
     city ? cityBounds.x * 2 : earthBounds.x * 2,
-    city ? 1 : 400,
+    city ? 159 : 400,
     true,
   );
-  // Flat city streets need no tiles. One plane avoids overlapping surfaces,
-  // seams beside the camera and a draw call for every lot.
+  // Subdivide the city plane to keep rasterization precise near the camera. Avoid overlaps,
+  // seams and a draw call for every lot.
   if (city) {
     horizon.scale.z = cityBounds.z / cityBounds.x;
     const { uv } = horizon.geometry.attributes;
@@ -210,6 +230,10 @@ export function ground(
   return {
     group,
     wet(amount) {
+      if (!city) {
+        material.roughness = 0.98 - 0.32 * amount;
+        material.color.setScalar(1 - 0.17 * amount);
+      }
       if (city) {
         material.roughness = 0.62 - 0.43 * amount;
         material.color.set(0xdedcce).multiplyScalar(1 - 0.35 * amount);
@@ -246,6 +270,7 @@ export function ground(
       horizon.geometry.dispose();
       material.dispose();
       map.dispose();
+      detail.dispose();
     },
   };
 }

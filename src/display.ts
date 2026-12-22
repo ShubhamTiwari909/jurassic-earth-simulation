@@ -44,7 +44,7 @@ void main(){
 const blend = `${shared}
 uniform highp sampler2D picture;
 uniform sampler2D shade;
-uniform vec2 grain;
+uniform vec2 grain;uniform vec3 solar;
 // Graphics cards leave some pixels without a valid value: a highlight that
 // overflows the buffer, or a shader just past the edge of its shape. Bloom
 // would spread one of them into black boxes, so mend them here. The test reads
@@ -77,7 +77,18 @@ void main(){
   }
   // Surfaces that shine keep their brightness.
   float open=mix(sum/weight,1.,smoothstep(1.,2.6,max(c.r,max(c.g,c.b))));
-  gl_FragColor=vec4(c*mix(vec3(.24,.245,.27),vec3(1.),open),1.);
+  vec3 lit=c*mix(vec3(.24,.245,.27),vec3(1.),open);
+  // Sample the unobstructed sky towards the sun. Short rays stay behind nearby objects.
+  if(solar.z>0.){
+    vec2 delta=solar.xy-at;
+    float scatter=0.;
+    for(int i=1;i<=8;i++){
+      vec2 ray=at+delta*(float(i)*.067);
+      scatter+=smoothstep(.9997,1.,texture2D(depth,ray).r);
+    }
+    lit+=vec3(1.,.79,.53)*solar.z*scatter*.026*smoothstep(3.,32.,z)*(1.-smoothstep(.05,.73,length(delta)));
+  }
+  gl_FragColor=vec4(lit,1.);
 }`;
 
 export type Water = {
@@ -87,10 +98,14 @@ export type Water = {
 };
 // Draws a scene either straight to the canvas or through contact shading,
 // bloom and tone mapping. Buffers follow the size of the canvas.
-// A device that cannot keep up loses the effects for good rather than
-// flickering between two looks. Asking for High in the address keeps them.
-export function display(renderer: T.WebGLRenderer) {
-  const keep = new URLSearchParams(location.search).get("quality") === "high";
+// Recover effects only after resolution has recovered fully.
+export function display(
+  renderer: T.WebGLRenderer,
+  profile: () => ReturnType<typeof import("./quality").settings>,
+) {
+  const keep =
+    new URLSearchParams(location.search).has("fixedQuality") ||
+    new URLSearchParams(location.search).get("quality") === "high";
   let tired = false;
   renderer.info.autoReset = false;
   const size = new T.Vector2(),
@@ -122,6 +137,7 @@ export function display(renderer: T.WebGLRenderer) {
         depthTest: false,
         depthWrite: false,
       });
+    const solar = { value: new T.Vector3() };
     const first = new FullScreenQuad(
         material(occlusion, { texel, full: { value: current } }),
       ),
@@ -130,6 +146,7 @@ export function display(renderer: T.WebGLRenderer) {
           picture: { value: picture.texture },
           shade: { value: shade.texture },
           grain: texel,
+          solar,
         }),
       );
     const bloom = new UnrealBloomPass(new T.Vector2(1, 1), 0.34, 0.62, 1.3);
@@ -143,6 +160,7 @@ export function display(renderer: T.WebGLRenderer) {
       shade,
       mixed,
       lens: lens.value,
+      solar: solar.value,
       texel: texel.value,
       first,
       second,
@@ -171,8 +189,8 @@ export function display(renderer: T.WebGLRenderer) {
       scale: number,
       water?: Water,
     ) {
-      tired ||= !keep && !low && scale <= 0.75;
-      const effects = !low && !tired;
+      if (!keep) tired = scale <= 0.75 || (tired && scale < 1);
+      const effects = profile().effects && !low && !tired;
       renderer.info.reset();
       if (effects && water && water.power > 0) {
         pond ??= mirror();
@@ -197,6 +215,22 @@ export function display(renderer: T.WebGLRenderer) {
         kit.output.setSize(w, h);
         kit.texel.set(1 / hw, 1 / hh);
       }
+      const dir = scene.userData.sunDirection;
+      const q = kit.solar;
+      q.set(0, 0, 0);
+      if (dir && profile().tier === "ultra") {
+        camera.updateMatrixWorld();
+        q.copy(dir).transformDirection(camera.matrixWorldInverse);
+        if (q.z < -0.1) {
+          q.applyMatrix4(camera.projectionMatrix)
+            .multiplyScalar(0.5)
+            .addScalar(0.5);
+          q.z =
+            q.x >= 0 && q.x <= 1 && q.y >= 0 && q.y <= 1
+              ? scene.userData.sunStrength
+              : 0;
+        } else q.z = 0;
+      }
       const tan = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;
       kit.lens.set(camera.near, camera.far, tan * camera.aspect, tan);
       renderer.setRenderTarget(kit.picture);
@@ -214,6 +248,9 @@ export function display(renderer: T.WebGLRenderer) {
     },
     // Choosing a quality again gives the effects another chance.
     retry() {
+      drop();
+      pond?.dispose();
+      pond = undefined;
       tired = false;
     },
     dispose() {

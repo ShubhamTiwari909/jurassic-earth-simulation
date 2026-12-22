@@ -1,3 +1,4 @@
+import { settings, watch } from "./quality";
 import { sky } from "./sky";
 import { display } from "./display";
 import { FrameBudget } from "./performance";
@@ -45,12 +46,8 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   try {
     restored = game.resume(localStorage.getItem(saveKey));
   } catch {}
-  const query = new URLSearchParams(location.search),
-    low =
-      query.get("quality") === "low" ||
-      (query.get("quality") !== "high" &&
-        (matchMedia("(any-pointer: coarse)").matches ||
-          navigator.maxTouchPoints > 0));
+  let graphics = settings(),
+    low = graphics.low;
   const renderer = new T.WebGLRenderer({
     antialias: true,
     powerPreference: "high-performance",
@@ -58,8 +55,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   renderer.shadowMap.enabled = !low;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  const screen = display(renderer),
-    budget = new FrameBudget();
+  const screen = display(renderer, () => graphics),
+    budget = new FrameBudget(
+      graphics.effects ? 60 : 30,
+      new URLSearchParams(location.search).has("fixedQuality"),
+    );
   const canvas = renderer.domElement;
   host.appendChild(canvas);
   const scene = new T.Scene(),
@@ -162,9 +162,19 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     action = get("#ride"),
     status = get("#vitals"),
     start = get("#go");
+  watch(signal, (next) => {
+    graphics = next;
+    low = next.low;
+    budget.reset(next.effects ? 60 : 30);
+    renderer.shadowMap.enabled = !low;
+    screen.retry();
+    resize();
+  });
   function resize() {
     renderer.setPixelRatio(
-      (low ? 0.8 : Math.min(1.5, devicePixelRatio)) * budget.scale,
+      (graphics.tier === "ultra"
+        ? Math.max(1.25, Math.min(devicePixelRatio, 2))
+        : Math.min(graphics.ratio, devicePixelRatio)) * budget.scale,
     );
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;

@@ -1,3 +1,4 @@
+import { settings, watch } from "./quality";
 import * as T from "three";
 import { display } from "./display";
 import { FrameBudget } from "./performance";
@@ -63,13 +64,11 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
   const get = <E extends HTMLElement = HTMLElement>(s: string) =>
     host.querySelector<E>(s)!;
   const make = await stages[key]();
-  const params = new URLSearchParams(location.search),
-    touch =
+  let graphics = settings(),
+    low = graphics.low;
+  const touch =
       matchMedia("(any-pointer: coarse)").matches ||
       navigator.maxTouchPoints > 0,
-    low =
-      params.get("quality") === "low" ||
-      (touch && params.get("quality") !== "high"),
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let audio: ReturnType<typeof survivalAudio> | undefined,
     sound = true;
@@ -82,13 +81,18 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = low ? 1 : 0.94;
   const canvas = renderer.domElement,
-    screen = display(renderer),
-    budget = new FrameBudget(),
+    screen = display(renderer, () => graphics),
+    budget = new FrameBudget(
+      graphics.effects ? 60 : 30,
+      new URLSearchParams(location.search).has("fixedQuality"),
+    ),
     camera = new T.PerspectiveCamera(67, 1, 0.18, 2500);
   host.append(canvas);
   const log = journal(host);
   const stage = make({
-    low,
+    get low() {
+      return low;
+    },
     reduced,
     cue: (event) => {
       if (sound) audio?.play(event, 0);
@@ -151,9 +155,19 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     },
     { signal },
   );
+  watch(signal, (next) => {
+    graphics = next;
+    low = next.low;
+    budget.reset(next.effects ? 60 : 30);
+    renderer.shadowMap.enabled = !low;
+    screen.retry();
+    resize();
+  });
   function resize() {
     renderer.setPixelRatio(
-      (low ? 0.65 : Math.min(1.5, devicePixelRatio)) * budget.scale,
+      (graphics.tier === "ultra"
+        ? Math.max(1.25, Math.min(devicePixelRatio, 2))
+        : Math.min(graphics.ratio, devicePixelRatio)) * budget.scale,
     );
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;

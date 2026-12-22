@@ -1,4 +1,5 @@
 "use client";
+import { settings, choices, choose, type Quality } from "./quality";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { createUI } from "./ui";
@@ -8,6 +9,45 @@ import type { mount } from "./main";
 import { species } from "./guide";
 import { arcade, modeLinks, modeOf, type ModeKey } from "./modes";
 
+function Presets() {
+  const [setting, setSetting] = useState<ReturnType<typeof settings>>();
+  useEffect(() => setSetting(settings()), []);
+  return (
+    <label className="presets" title="Rendering quality">
+      <span id="quality">
+        {setting?.tier.replace(/^./, (c) => c.toUpperCase())}
+      </span>{" "}
+      ▾
+      <select
+        aria-label="Graphics quality"
+        value={setting?.choice ?? "auto"}
+        onChange={(e) => {
+          const value = e.target.value as Quality;
+          choose(value);
+          setSetting({
+            ...settings(),
+            choice: value,
+            tier: value === "auto" ? settings().tier : value,
+          });
+        }}
+      >
+        {choices.map((name, i) => (
+          <option key={name} value={name}>
+            {
+              [
+                "Auto · Device default",
+                "Low · Battery saver",
+                "Medium · Shadows",
+                "High · Reflections and glow",
+                "Ultra · Sharpest detail",
+              ][i]
+            }
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 export default function Explorer() {
   const [mode, setMode] = useState<ReturnType<typeof modeOf>>();
   useEffect(() => setMode(modeOf(location.search)), []);
@@ -43,6 +83,7 @@ function Arcade({ mode }: { mode: ModeKey }) {
         <div className="awards" />
         <header>
           WORLDS BEYOND　 /　 MODES
+          <Presets />{" "}
           <button id="survivalSound" aria-pressed="true" disabled>
             Sound on
           </button>
@@ -120,6 +161,7 @@ function Zombie({ hunt }: { hunt: boolean }) {
         <div className="awards" />
         <header>
           WORLDS BEYOND　 /　 SURVIVAL
+          <Presets />{" "}
           <button id="survivalSound" aria-pressed="true" disabled>
             Sound on
           </button>
@@ -202,7 +244,6 @@ function Expedition() {
     started,
     elevator,
     playing,
-    low,
     reduced,
     sound,
     ready,
@@ -404,13 +445,7 @@ function Expedition() {
               &nbsp; Menu　 /　 P &nbsp; Photo
             </span>
           )}
-          <button
-            id="quality"
-            disabled={!ready}
-            onClick={() => engine.current?.quality()}
-          >
-            {low ? "Low" : "High"}
-          </button>
+          <Presets />
           <button
             id="motion"
             disabled={!ready}

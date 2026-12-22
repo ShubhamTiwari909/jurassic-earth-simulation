@@ -374,8 +374,26 @@ Simulated races covered every circuit, vehicle and level. All rivals finished wi
 
 ### Black boxes on High quality
 
-A player's screenshot showed large black rectangles over the evening city. A graphics card can leave a pixel without a valid value, and bloom spread such a pixel into blocks. Highlights measured up to 24,224 in the half-float picture, which overflows at 65,504, and the headlight beams took a power of a negative number just past their edge. `src/display.ts` now mends invalid pixels from their neighbours and caps brightness before bloom, and the beam formula is corrected. tests/glow.pw.ts plants invalid pixels in the scene. The old code turned 97% of that picture black, and the new code draws it normally. The software renderer never produced such pixels by itself, so the original device still has to confirm the fix. Type checking, 262 unit tests, the production build and all 50 Chromium tests passed.
+A player's screenshot showed large black rectangles over the evening city. A graphics card can leave a pixel without a valid value, and bloom spread such a pixel into blocks. Highlights measured up to 24,224 in the half-float picture, which overflows at 65,504, and the headlight beams took a power of a negative number just past their edge. `src/display.ts` now mends invalid pixels from their neighbours and caps brightness before bloom, and the beam formula is corrected. tests/glow.pw.ts plants invalid pixels in the scene. The old code turned 97% of that picture black, and the new code draws it normally. The software renderer never produced such pixels by itself, so the original device still has to confirm the fix. Type checking, 266 unit tests, the production build and all 51 Chromium tests passed together with the presets, terrain and light shaft updates.
 
 ## Cloudflare deployment
 
 `wrangler.jsonc` serves a static export of the site from Cloudflare Workers. Every page is prerendered, so no server code, storage or adapter is involved. Wrangler runs `npm run build:cloudflare` itself, so the default dashboard commands work. The first version used the OpenNext adapter. It failed in Cloudflare because the default deploy command does not run that adapter's build. `STATIC_EXPORT` switches on the export, and Vercel and `npm start` still run Next.js. Server features such as API routes would need the adapter again. New development package: `wrangler`, which never reaches the browser.
+
+### Share graphics presets and adaptive resolution across game modes
+
+Added persistent Auto through Ultra choices and fixedQuality profiling. Ten changes and reload passed in Chromium. Short baseline on SwiftShader at 832 × 468 had six measured intervals per scene, median 333 ms city and 417 ms Earth. No device tier is certified. Effects currently adapt as a group.
+
+Tests 10 passed (10). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
+
+### Add relief, wet asphalt and biome-specific terrain materials
+
+Introduced packed linear height, roughness and porosity maps, slope and ice shading, and rain-sensitive wheel tracks. Both city and Earth rendered on Low. Generated materials avoid runtime downloads. KTX2 distribution and device memory profiling remain open.
+
+Tests 18 passed (18). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
+
+### Stabilize sun shadows and add atmospheric light shafts
+
+Snap both shadow maps in light space, adjust bias across the day, light cloud edges and add Ultra depth-aware sun shafts. Odd plaza subdivisions and removing the paving bump fixed the observed Low start view. Inspected Low and Ultra in Chromium. Full volumetric clouds and hardware profiling remain open.
+
+Tests 12 passed (12). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. No hardware performance claims or new third-party assets.
