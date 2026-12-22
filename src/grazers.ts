@@ -1,4 +1,5 @@
 import * as T from "three";
+import { fuse } from "./fuse";
 
 // Local forward is -Z. The neck bends at the shoulder and the four legs
 // alternate in diagonal pairs. Use fewer shared geometries for distant herds.
@@ -104,6 +105,11 @@ export function grazer(scene: T.Scene, long: boolean) {
       legs.push({ limb, phase: side * end });
     }
   }
+  const skin = new T.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.86,
+    }),
+    fused = fuse(root, skin);
   return {
     root,
     trunk,
@@ -119,6 +125,8 @@ export function grazer(scene: T.Scene, long: boolean) {
     dispose() {
       root.removeFromParent();
       materials.forEach((m) => m.dispose());
+      fused.forEach((g) => g.dispose());
+      skin.dispose();
       sphere.dispose();
       spike.dispose();
     },

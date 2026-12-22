@@ -19,3 +19,5 @@
 
 - Survival saves and medals are local to one browser and origin. Storage restrictions can prevent saving. A resumed vehicle starts stationary. Projectiles and transient effects do not persist. The depots share a procedural warehouse layout. Barricades block movement, and infected attack them instead of recalculating the entire route around them.
 - The added Jurassic hunts simulate nearby groups in three clearings. Prey return after a delay. Named companions follow directly and can clip through foliage. Only named animals can be tamed. Pterosaur flight uses assisted terrain clearance and checks for clear ground at touchdown. Wings can clip trees during low passes. Blue Reach is a bounded river channel. Its marine creatures follow animated swimming paths.
+- Buildings farther than the nine loaded tiles have no collision, so the grapple cannot reach past them. Curved towers use three overlapping boxes, so a landing can be up to about a metre off the drawn edge.
+- Photo mode can move the camera inside a building. Stunt states are not saved: reloading in mid-glide resumes as a fall with a safe landing.

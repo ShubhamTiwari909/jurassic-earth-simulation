@@ -15,7 +15,7 @@ export type Tile = {
   dispose: () => void;
 };
 export type World = {
-  overview?: (enabled: boolean) => void;
+  overview?: (enabled: boolean, x: number, z: number) => void;
   tile: (x: number, z: number, near: boolean) => Tile;
   update: (
     seconds: number,

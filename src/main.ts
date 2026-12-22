@@ -11,10 +11,23 @@ import { toggleMount, mountLabel, landingClear } from "./mounts";
 import { befriend, follow, homes, resident, rider, pace } from "./bond";
 import { railAction, regionalTrain, lines } from "./regional";
 import { expressStops } from "./metro";
-import { altitude, moveLookout, lookoutAction } from "./lookout";
+import {
+  altitude,
+  moveLookout,
+  lookoutAction,
+  roof,
+  towerX,
+  towerZ,
+} from "./lookout";
 import { cameraDistance, models } from "./driving";
 import { level } from "./storey";
 import { feedAction, muzzle, yieldToVisitor } from "./wildlife";
+import { aim, glide, reel, unfold, type Glide, type Line } from "./aerial";
+import { aerialView } from "./aerial-view";
+import { framed, photoMode } from "./photo";
+import { loadGuide, saveGuide, species } from "./guide";
+import { advance, begin, record, rings, type Run } from "./rings";
+import { onTracks, struck, trackAction, type Launch } from "./tracks";
 import { moveDeck, platformHeight, transitAction } from "./journey";
 import { lastVisit, persist } from "./progress";
 import { touchControls } from "./controls";
@@ -62,6 +75,18 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   const mountButton = host.querySelector<HTMLButtonElement>("#mount")!;
   const jump = host.querySelector<HTMLButtonElement>("#jump")!;
   const gauge = host.querySelector<HTMLElement>("#gauge")!;
+  const stuntButton = host.querySelector<HTMLButtonElement>("#stunt")!,
+    hookButton = host.querySelector<HTMLButtonElement>("#hook")!;
+  const aerials = aerialView();
+  // Flight and falling are never saved. A reload resumes as a plain fall.
+  let wing: Glide | undefined,
+    line: Line | undefined,
+    target: Line | undefined,
+    course: Run | undefined,
+    spin = 0,
+    scanned = 0,
+    notice = "",
+    noticeUntil = 0;
   let handBrake = false;
   const params = new URLSearchParams(location.search);
   const avatar = explorer(),
@@ -131,11 +156,68 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     canvas,
     signal,
     (dx, dy) => {
+      if (photo.active) return photo.look(dx * 0.005, dy * 0.005);
       if (!playing || busy || p.vehicle !== undefined) return;
       p.yaw -= dx * 0.005;
       p.pitch = clamp(p.pitch - dy * 0.005);
     },
   );
+  const found = loadGuide();
+  ui.setState({ found: [...found] });
+  const photo = photoMode(
+    host,
+    () => {
+      // One sharper frame for the saved picture, then back to normal.
+      const ratio = renderer.getPixelRatio();
+      renderer.setPixelRatio(Math.max(ratio, Math.min(2, devicePixelRatio)));
+      renderer.setSize(innerWidth, innerHeight);
+      draw();
+      const fresh = env.wild
+        ? [
+            ...framed(camera, env.wild.subjects(p), (x, z) =>
+              height("earth", x, z),
+            ),
+          ].filter((i) => !found.has(i))
+        : [];
+      fresh.forEach((i) => found.add(i));
+      if (fresh.length) {
+        saveGuide(found);
+        ui.setState({ found: [...found] });
+        if (found.size === species.length) log.unlock(13);
+      }
+      photo.status.textContent = fresh.length
+        ? "New in the field guide: " +
+          fresh.map((i) => species[i][0]).join(", ") +
+          " · " +
+          found.size +
+          " / " +
+          species.length
+        : "Photo saved";
+      const canvas = document.createElement("canvas");
+      canvas.width = renderer.domElement.width;
+      canvas.height = renderer.domElement.height;
+      canvas.getContext("2d")!.drawImage(renderer.domElement, 0, 0);
+      renderer.setPixelRatio(ratio);
+      renderer.setSize(innerWidth, innerHeight);
+      dirty = true;
+      return canvas;
+    },
+    () => togglePhoto(),
+  );
+  function togglePhoto() {
+    if (photo.active) {
+      photo.close();
+      camera.fov = 67;
+      camera.updateProjectionMatrix();
+      lock();
+    } else {
+      if (!playing || busy || lost || env.physics?.interior) return;
+      release();
+      photo.open(canvas, camera);
+      document.exitPointerLock?.();
+    }
+    dirty = true;
+  }
   function release() {
     env?.physics?.stop();
     handBrake = false;
@@ -209,6 +291,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       p.meal,
       altitude(p.express),
       reduced,
+      Math.max(altitude(p.express), wing?.y ?? p.streetY ?? 0),
     );
     env.wild?.friend(p);
     env.pool?.update(p);
@@ -316,6 +399,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       !touch || (!walking && !(playing && (p.cab || p.vehicle !== undefined)));
     crouchButton.hidden = !touch || !walking;
     env.motors?.driverView(camera, seated ? p.vehicle : undefined);
+    const rolling = env.physics?.tumbling ?? 0;
+    aerials.update(env.scene, p, y, wing, line);
     if (walking && crouch) camera.position.y -= 0.44;
     avatar.update(
       env.scene,
@@ -325,11 +410,31 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       y,
       phase,
       speed,
-      (third || !!p.mount) && started,
+      (third || photo.active || !!p.mount || !!wing || !!line || rolling > 0) &&
+        started,
       crouch,
       env.physics?.airborne ?? vy !== 0,
       env.wild?.seat,
+      wing || line
+        ? {
+            roll: wing ? 0.75 : 0.25,
+            bank: wing?.bank ?? 0,
+            gliding: true,
+          }
+        : rolling > 0
+          ? { roll: reduced ? 0.4 : spin, bank: 0, gliding: false }
+          : undefined,
     );
+    env.wild?.course.update(course, time);
+    if (photo.active) {
+      camera.position.set(photo.x, photo.y, photo.z);
+      // Opened from the player's own eyes, the head would fill the frame.
+      if (Math.hypot(photo.x - p.x, photo.y - y - 1.2, photo.z - p.z) < 1.4)
+        avatar.body.visible = false;
+      camera.rotation.set(photo.pitch, photo.yaw, 0, "YXZ");
+      camera.fov = photo.fov;
+      camera.updateProjectionMatrix();
+    }
     renderer.toneMappingExposure = low ? 1 : 0.94 + 0.1 * env.rain;
     renderer.render(env.scene, camera);
     dirty = false;
@@ -345,6 +450,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       } else cancelStage();
       id = i;
       p = target;
+      wing = line = course = undefined;
       env.land(p, low);
       y =
         p.deck === undefined
@@ -375,6 +481,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   }
   function pause() {
     if (busy) return;
+    if (photo.active) togglePhoto();
     playing = false;
     ride.hidden = true;
     locked = false;
@@ -499,6 +606,163 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     save();
     refreshRide();
   }
+  function say(text: string, seconds = 3) {
+    notice = text;
+    noticeUntil = performance.now() + seconds * 1000;
+  }
+  // Leave any other way of travelling and hand the body to the solver.
+  function toss(l: Launch) {
+    release();
+    wing = line = undefined;
+    if (l.y > 0) p.streetY = l.y;
+    else delete p.streetY;
+    env.stream(p.x, p.z, low);
+    env.physics!.reset(p, env.blocks);
+    if (l.y > 0) env.physics!.launch(l);
+    y = l.y;
+    vy = speed = spin = 0;
+    seated = false;
+    refreshRide();
+    save();
+  }
+  function fly() {
+    const yaw = p.yaw;
+    if (p.express) {
+      // Clear the glass rail before opening the wing.
+      const s = Math.sin(yaw),
+        c = Math.cos(yaw),
+        out = 15.4 / Math.max(Math.abs(s), Math.abs(c));
+      delete p.express;
+      p.x = towerX - s * out;
+      p.z = towerZ - c * out;
+      y = roof;
+    }
+    line = undefined;
+    wing = unfold(yaw, y + 1.4, Math.max(11, speed * 2), vy < 0 ? 0 : 4.5);
+    p.streetY = wing.y;
+    p.pitch = -0.1;
+    if (wing.y > 100) log.unlock(12);
+    say(
+      touch
+        ? "Stick up to dive, down to flare, sides to turn"
+        : "W · Dive   S · Flare   A / D · Turn   F · Drop",
+      6,
+    );
+  }
+  // F: everything that is not a door, a pedal or a passenger seat.
+  function stuntAction(): { label: string; run: () => void } | undefined {
+    if (!playing || busy || lost || env.physics?.interior) return;
+    if (id === "earth") {
+      if (course)
+        return {
+          label: "Leave ring run",
+          run() {
+            course = undefined;
+          },
+        };
+      const a = rings[0],
+        [x, z] = worlds.earth.places["Mist gorge"];
+      const near =
+        Math.hypot(p.x - x, p.z - z) < 32 ||
+        (p.mount === "sky" && Math.hypot(p.x - a.x, p.z - a.z) < 160);
+      return near && p.depth === undefined
+        ? {
+            label: "Gorge ring run",
+            run() {
+              // Leave a ridden dinosaur where it stands.
+              if (rider(p) >= 0) toggleMount(p, env.blocks);
+              course = begin(p);
+              env.stream(p.x, p.z, low);
+              y = height(id, p.x, p.z);
+              say("Fly through the gold rings", 4);
+            },
+          }
+        : undefined;
+    }
+    if (wing)
+      return {
+        label: "Drop",
+        run() {
+          const g = wing!;
+          toss({
+            y: g.y,
+            vx: -Math.sin(g.heading) * g.speed * 0.8,
+            vy: Math.min(0, g.rise),
+            vz: -Math.cos(g.heading) * g.speed * 0.8,
+            tumble: 0,
+          });
+        },
+      };
+    if (line) return;
+    if (p.vehicle !== undefined) {
+      const out = env.motors?.leap(p, env.blocks);
+      return (
+        out && {
+          label: out.label,
+          run() {
+            toss(out.run());
+            log.unlock(10);
+          },
+        }
+      );
+    }
+    if (p.express)
+      return p.express.direction === 0
+        ? { label: "Glide off the tower", run: fly }
+        : undefined;
+    const track = trackAction(p);
+    if (track)
+      return {
+        label: track.label,
+        run() {
+          const moving = onboard(p),
+            out = track.run();
+          if (out) toss(out);
+          else {
+            release();
+            y = platformHeight;
+            env.physics!.reset(p, env.blocks);
+            refreshRide();
+            save();
+          }
+          if (moving && out?.tumble) log.unlock(10);
+        },
+      };
+    if (p.deck === undefined && y > 12)
+      return { label: "Open glider", run: fly };
+  }
+  function hook() {
+    if (!playing || busy || lost || id !== "city") return;
+    if (line) {
+      toss({ y, vx: 0, vy: 0, vz: 0, tumble: 0 });
+      return;
+    }
+    if (!target) return;
+    line = aim(p, wing?.y ?? y, env.blocks);
+    if (!line) return;
+    release();
+    wing = undefined;
+    refreshRide();
+  }
+  function scan() {
+    const free =
+      playing &&
+      id === "city" &&
+      !line &&
+      p.vehicle === undefined &&
+      p.deck === undefined &&
+      p.rail === undefined &&
+      !p.express &&
+      !env.physics?.interior;
+    if (!free) target = undefined;
+    else if (performance.now() - scanned > 150) {
+      scanned = performance.now();
+      target = aim(p, wing?.y ?? y, env.blocks);
+    }
+    hookButton.hidden = !target && !line;
+    hookButton.textContent =
+      (touch ? "" : "G · ") + (line ? "Let go" : "Grapple");
+  }
   function chooseFloor(n: number) {
     const lift = env?.physics?.interior?.lift;
     if (!playing || busy || lost || !lift?.canChoose) return;
@@ -529,6 +793,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         : playing && id === "earth"
           ? mountLabel(p, env.blocks)
           : "";
+    const stunt = stuntAction();
+    stuntButton.hidden = !stunt;
+    if (stunt) {
+      const text = (touch ? "" : "F · ") + stunt.label;
+      if (stuntButton.textContent !== text) stuntButton.textContent = text;
+    }
+    scan();
     mountButton.hidden = !labelMount;
     mountButton.textContent = (touch ? "" : "R · ") + labelMount;
     jump.hidden =
@@ -537,6 +808,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       id !== "city" ||
       !!env?.physics?.interior ||
       !!p.express ||
+      !!wing ||
+      !!line ||
       (!p.cab && onboard(p));
     const driving = p.vehicle !== undefined || !!p.cab;
     gauge.hidden = !playing || !driving;
@@ -565,6 +838,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     if (ride.textContent !== label) ride.textContent = label;
   }
   function hop() {
+    if (wing || line) return;
     if (playing && !busy && !lost && !p.express && p.vehicle === undefined) {
       if (p.mount || p.depth !== undefined || p.rail !== undefined) return;
       if (env.physics) {
@@ -610,15 +884,27 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     }
   }
   mountButton.addEventListener("click", toggleRide, { signal });
+  stuntButton.addEventListener("click", () => stuntAction()?.run(), { signal });
+  hookButton.addEventListener("click", hook, { signal });
   ride.addEventListener("click", interact, { signal });
-  canvas.onclick = lock;
+  canvas.onclick = () => {
+    if (!photo.active) lock();
+  };
   let locked = false;
   document.addEventListener(
     "pointerlockchange",
     () => {
       const was = locked;
       locked = !!document.pointerLockElement;
-      if (was && !locked && playing && !busy && board.panel.hidden) pause();
+      if (
+        was &&
+        !locked &&
+        playing &&
+        !busy &&
+        !photo.active &&
+        board.panel.hidden
+      )
+        pause();
     },
     { signal },
   );
@@ -631,6 +917,16 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       }
       if (playing && id === "city" && !e.repeat && e.code === "KeyJ")
         board.toggle.click();
+      if (playing && !e.repeat && e.code === "KeyP") {
+        togglePhoto();
+        return;
+      }
+      if (photo.active) {
+        if (e.code === "Escape" || e.code === "KeyM") togglePhoto();
+        else keys.add(e.code);
+        if (e.code === "Space") e.preventDefault();
+        return;
+      }
       if (playing && !e.repeat && e.code === "KeyV") switchView();
       if (playing && !e.repeat && e.code === "KeyC") duck();
       if (e.code === "Space" && playing) {
@@ -640,6 +936,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         return;
       }
       if (e.code === "KeyR" && !e.repeat) toggleRide();
+      if (e.code === "KeyF" && !e.repeat) stuntAction()?.run();
+      if (e.code === "KeyG" && !e.repeat) hook();
       if (e.code === "KeyE" && !e.repeat) {
         interact();
         return;
@@ -679,6 +977,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   window.addEventListener(
     "mousemove",
     (e) => {
+      if (photo.active) {
+        if (e.buttons === 1 && e.target === canvas)
+          photo.look(e.movementX * 0.003, e.movementY * 0.003);
+        return;
+      }
       if (
         playing &&
         !busy &&
@@ -729,10 +1032,79 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           : 1.5;
     if (p.mount === "sky") {
       burning = exposure(p, y, y, dt);
+      const from = { x: p.x, z: p.z };
       soar(p, dt, f, r, () => landingClear(p, env.blocks));
+      if (course && p.mount !== "sky") course = undefined;
+      if (course) {
+        const result = advance(course, from, p, dt);
+        if (result === "miss") say("Missed · +4 s", 1.5);
+        if (result === "done") {
+          const time = course.time,
+            best = record(time);
+          say(
+            "Gorge run " +
+              time.toFixed(1) +
+              " s · " +
+              (best === time ? "New best" : "Best " + best.toFixed(1) + " s"),
+            8,
+          );
+          if (!course.missed) log.unlock(14);
+          course = undefined;
+        }
+      }
       y = height("earth", p.x, p.z);
       speed = 0;
       vy = 0;
+      return;
+    }
+    if (wing) {
+      const state = glide(
+        wing,
+        p,
+        dt,
+        f * 0.9 - (p.pitch + 0.1) * 1.3,
+        r,
+        env.blocks,
+      );
+      const g = wing;
+      p.streetY = y = g.y;
+      speed = 0;
+      vy = g.rise;
+      if (state === "flying") return;
+      const s = Math.sin(g.heading),
+        c = Math.cos(g.heading),
+        crash = state === "crashed",
+        hard = crash || g.rise < -6 || g.speed > 20,
+        v = crash ? -4 : g.speed * 0.6;
+      // Touching down on the lookout hands back to the lift.
+      if (
+        !crash &&
+        Math.abs(g.y - roof) < 0.5 &&
+        Math.max(Math.abs(p.x - towerX), Math.abs(p.z - towerZ)) < 14
+      ) {
+        wing = undefined;
+        delete p.streetY;
+        const clamp = (n: number) => Math.max(-13.4, Math.min(13.4, n));
+        p.x = towerX + clamp(p.x - towerX);
+        p.z = towerZ + clamp(p.z - towerZ);
+        p.express = { progress: 1, direction: 0 };
+        return;
+      }
+      toss({
+        y: g.y + 0.05,
+        vx: -s * v,
+        vy: hard && !crash ? 1.5 : 0,
+        vz: -c * v,
+        tumble: hard ? 1.4 : 0,
+      });
+      if (crash) say("Hit the wall · Falling");
+      return;
+    }
+    if (line) {
+      const at = reel(line, p, dt);
+      p.streetY = y = at.y;
+      speed = 0;
+      if (at.done) toss({ y: at.y + 0.05, vx: 0, vy: 0, vz: 0, tumble: 0 });
       return;
     }
     if (crouch && !p.mount) speed *= 0.45;
@@ -778,6 +1150,21 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     phase += speed * dt * 4;
     if (env.physics) {
       y = p.elevation ?? env.physics.feet;
+      vy = env.physics.fall;
+      if (env.physics.tumbling > 0) spin += dt * 9;
+      else spin = 0;
+      const landed = env.physics.takeLanding();
+      if (landed)
+        say(landed > 25 ? "Rolled out of a long fall" : "Rolled with it");
+      if (y > 8 && onTracks(p)) {
+        if (speed > 3) log.unlock(11);
+        const hit = struck(p, y);
+        if (hit) {
+          toss(hit);
+          say("Clipped by the train");
+          return;
+        }
+      }
       if (p.deck !== undefined || env.physics.interior) return;
     } else {
       vy -= 9.81 * dt;
@@ -808,7 +1195,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         return;
       }
     }
-    if (Math.abs(p.x) < 1.9 && Math.abs(p.z + 32) < 0.65) void cross();
+    if (
+      Math.abs(p.x) < 1.9 &&
+      Math.abs(p.z + 32) < 0.65 &&
+      (p.streetY ?? 0) < 3
+    )
+      void cross();
   }
   let last = performance.now(),
     elapsed = 0,
@@ -837,6 +1229,24 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           "%";
       frames.push(dt * 1000);
       if (frames.length > 240) frames.shift();
+      if (photo.active) {
+        photo.look(
+          (key("ArrowRight") - key("ArrowLeft")) * dt * 1.4,
+          (key("ArrowDown") - key("ArrowUp")) * dt,
+        );
+        photo.move(
+          Math.min(0.1, dt),
+          key("KeyW") - key("KeyS") + controls.movement.forward,
+          key("KeyD") - key("KeyA") + controls.movement.right,
+          key("KeyE") - key("KeyQ"),
+          keys.has("ShiftLeft"),
+          { x: p.x, y: (p.air?.y ?? wing?.y ?? y) + 1.5, z: p.z },
+          (a, b) => height(id, a, b),
+        );
+        elapsed = 0;
+        draw();
+        return;
+      }
       elapsed += Math.min(0.18, dt);
       while (elapsed >= 1 / 60 && !busy) {
         step(1 / 60);
@@ -870,6 +1280,15 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           " km/h · " +
           Math.round(p.air.y - y) +
           " m";
+      if (course)
+        msg.textContent =
+          "Ring " +
+          (course.next + 1) +
+          " / " +
+          rings.length +
+          " · " +
+          course.time.toFixed(1) +
+          " s";
       if (p.depth)
         msg.textContent =
           "Blue Reach · " + p.depth.toFixed(1) + " m · Look up or down to swim";
@@ -907,6 +1326,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
             : touch
               ? "Stick to accelerate · Brake to slow"
               : "W · Power   S / Space · Brake   V · View";
+      if (wing)
+        msg.textContent =
+          Math.round(wing.speed * 3.6) + " km/h · " + Math.round(wing.y) + " m";
+      if (env.wild?.stampede && Math.hypot(p.x + 2200, p.z) < 120)
+        log.unlock(15);
       const room = env.physics?.interior;
       if (room && p.elevation !== undefined) {
         if (room.lift) {
@@ -953,13 +1377,16 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           msg.textContent =
             e.warning > 0
               ? "Tremors · Eruption imminent"
-              : e.power > 0
-                ? "Ember Peak erupting · Avoid lava"
-                : e.surge > 0
-                  ? "Lava cooling · Keep clear"
-                  : "Ember Peak · Follow the tan trail east to descend";
+              : env.wild?.stampede && Math.abs(p.x + 2200) < 150
+                ? "Stampede! The herd will split around you"
+                : e.power > 0
+                  ? "Ember Peak erupting · Avoid lava"
+                  : e.surge > 0
+                    ? "Lava cooling · Keep clear"
+                    : "Ember Peak · Follow the tan trail east to descend";
         }
       }
+      if (now < noticeUntil) msg.textContent = notice;
       const minutes = (480 + Math.floor(p.time * 1.2)) % 1440;
       clock.textContent =
         worlds[id].name +
@@ -986,6 +1413,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       p.cab?.speed ??
         (p.vehicle === undefined ? undefined : env.motors?.v.speed),
       service(p, localLine, p.time),
+      env.wild ? () => env.wild!.voices(p) : undefined,
     );
   }
   Object.assign(window, {
@@ -1011,6 +1439,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       streamMs: env.streamMs,
       feet: y,
       velocity: env.motors?.v.speed,
+      gliding: !!wing,
+      grappling: !!line,
+      hook: !!target,
+      framing: photo.active,
+      course,
+      stampede: env.wild?.stampede,
+      tumbling: env.physics?.tumbling ?? 0,
       pedestrians: env.physics?.snapshot(),
       guests: env.physics?.guests,
       ...renderer.info.memory,
@@ -1074,6 +1509,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     play,
     pause,
     chooseFloor,
+    photo() {
+      play();
+      if (!photo.active) togglePhoto();
+    },
     select(i: Id) {
       if (i !== id) {
         save();
@@ -1151,6 +1590,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       audio?.dispose();
       renderer.dispose();
       avatar.dispose();
+      aerials.dispose();
+      photo.dispose();
       meter.remove();
       canvas.remove();
       Reflect.deleteProperty(window, "diagnostics");

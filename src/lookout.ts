@@ -106,6 +106,7 @@ export function spire(put: Put, block: Block) {
   put("wall", 0x2b7079, x, roof / 2, z, 18, roof - 1, 18);
   put("box", steel, x, 0.5, z, 18.6, 1, 18.6);
   block(x, z, 18.8, 18.8, roof);
+  block(x, z, 28, 28, 1.2, roof - 1.2);
   for (const s of [-1, 1]) {
     for (let i = -2; i <= 2; i++) {
       put("box", ivory, x + s * 9.1, 130, z + i * 4.4, 0.46, 259, 0.43);
