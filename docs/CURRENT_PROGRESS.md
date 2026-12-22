@@ -434,3 +434,9 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 Blend two recorded gait cycles by speed and sample by travel phase. Preserve airborne, seated and gesture overrides. Verified loops and inspected third-person walking in the city. Other actions still use procedural poses.
 
 Tests 22 passed (22). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.
+
+### Fit the explorer stride to uneven Jurassic terrain
+
+Use two-link leg IK and bounded toe pitch from the terrain height field. Checked ankle reach, slope direction and a third-person walk. Only applies to the grounded explorer, with no collider changes or prop sampling.
+
+Tests 24 passed (24). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.
