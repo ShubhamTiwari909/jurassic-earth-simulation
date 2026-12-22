@@ -271,3 +271,10 @@ it("walks from River bend through Ember Peak to the summit and back", () => {
     places["River bend"],
   ]);
 }, 120000);
+
+it("walks east to the Ice Age valley and across the frozen lake", () => {
+  walk("earth", worlds.earth.places.Floodplain, [
+    worlds.earth.places["Ice Age valley"],
+    [1850, -715],
+  ]);
+}, 30000);

@@ -355,3 +355,9 @@ Reviewing renders exposed a torch that lit the gun, lamp halls that washed out, 
 ## Icon
 
 Browser tabs, bookmarks and phone home screens show the menu's orbit and star emblem. `src/app/icon.svg` is the source. `favicon.ico` (16, 32 and 48 px) and `apple-icon.png` (180 px) are rendered from it and need to be exported again if it changes. Original artwork, no new licences.
+
+### Ice Age valley and dinosaur encounters
+
+The frozen lake lies 900 m east of Floodplain in Jurassic Earth. Frost and Tundra use the existing companion save format. Ground mounts stop against other dinosaurs using torso footprints. Heads and tails may visually overlap. Sparring with named animals is voluntary, uses independent stamina and ends on withdrawal or reload. The snow, ice cliffs and dinosaurs use procedural geometry and existing materials. No new assets, dependencies or licenses.
+
+TypeScript, production and offline builds passed. All 210 unit tests passed, including both Floodplain routes, river herd clearance, strike timing, blocking and withdrawal. Two selected Chromium production tests passed in 48.4 s, covering Ember's save and reload and a Frost vs Tundra encounter with emulated touch. Inspected the lake and side camera on software WebGL. The standalone build reached Frost over local HTTP. The managed browser blocks direct file URLs. Physical mobile devices remain untested.

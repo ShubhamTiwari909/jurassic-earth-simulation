@@ -9,6 +9,8 @@ import {
   height,
   river,
   noise,
+  frost,
+  glacier,
   clearings,
 } from "./geo";
 
@@ -328,7 +330,13 @@ export function create(_scene: T.Scene): World {
     flatShading: true,
     side: T.DoubleSide,
   });
+  const ice = new T.MeshStandardMaterial({
+    color: 0xa9e5ff,
+    flatShading: true,
+    roughness: 0.32,
+  });
   const shapes = {
+    serac: new T.DodecahedronGeometry(1),
     fern: plant("fern"),
     sparse: plant("fern", true),
     short: plant("rush", true),
@@ -505,6 +513,7 @@ export function create(_scene: T.Scene): World {
     dispose() {
       vent.dispose();
       for (const x of [
+        ice,
         ...Object.values(shapes),
         cascade,
         mineral,
@@ -541,7 +550,13 @@ export function create(_scene: T.Scene): World {
           mesh.setMatrixAt(j, obj.matrix);
           mesh.setColorAt(
             j++,
-            new T.Color(0.62 + r() * 0.52, 0.7 + r() * 0.4, 0.58 + r() * 0.5),
+            material === ice
+              ? new T.Color(0.7 + r() * 0.45, 0.94, 1)
+              : new T.Color(
+                  0.62 + r() * 0.52,
+                  0.7 + r() * 0.4,
+                  0.58 + r() * 0.5,
+                ),
           );
         }
         mesh.count = j;
@@ -581,6 +596,18 @@ export function create(_scene: T.Scene): World {
       }
       function clear(x: number, z: number) {
         return (
+          // Keep the fork between the ford and the eastern snow trail clear.
+          (x >= 900 &&
+            x <= 1000 &&
+            z <= -600 &&
+            z >= -670 &&
+            Math.abs(z + 607 + (x - 928) * 0.7) < 12) ||
+          Math.hypot(x - 950, z + 650) < 30 ||
+          (x >= 950 && x < 1850 && Math.abs(z + 650) < 8) ||
+          Math.hypot(x - glacier.x, z - glacier.z + 25) < 66 ||
+          (Math.abs(x - glacier.x) < 78 &&
+            z < glacier.z - 50 &&
+            z > glacier.z - 124) ||
           ventDistance(x, z) < 1490 ||
           trailDistance(x, z) < 10 ||
           Math.hypot(x + 2200, z) < 30 ||
@@ -603,9 +630,10 @@ export function create(_scene: T.Scene): World {
             const { x, y, z } = sample();
             if (
               clear(x, z) ||
+              (frost(x, z) > 0.5 && y > 58) ||
               y < 0.56 ||
               Math.abs(x - river(z)) < 11 ||
-              (!pine && y > 38)
+              (!pine && (y > 38 || frost(x, z) > 0.25))
             )
               return false;
             if (Math.sin(x * 0.075) + Math.sin(z * 0.134) < -1.0) return false;
@@ -616,6 +644,24 @@ export function create(_scene: T.Scene): World {
             return true;
           },
         );
+      }
+      // Seracs along the far lake shore. Assign by center to avoid duplicates across tiles.
+      if (Math.hypot(cx - glacier.x, cz - glacier.z + 92) < 175) {
+        batch(shapes.serac, ice, 51, (i) => {
+          const offset = ((i % 17) - 8) * 8,
+            row = Math.floor(i / 17);
+          const x = glacier.x + offset + row * 3,
+            z = glacier.z - 90 - row * 12 + offset * offset * 0.006;
+          if (x < cx - 50 || x >= cx + 50 || z < cz - 50 || z >= cz + 50)
+            return false;
+          const w = 4 + r() * 4,
+            h = 7 + row * 7 + Math.abs(offset) * 0.17 + r() * 17;
+          obj.position.set(x, land(x, z) - 2, z);
+          obj.scale.set(w, h, w);
+          obj.rotation.z = (r() - 0.5) * 0.32;
+          blocks.push({ x, z, w: w * 1.85, d: w * 1.85 });
+          return true;
+        });
       }
       batch(shapes.rock, stone, near ? 90 : 24, () => {
         const { x, y, z } = sample();
@@ -635,6 +681,7 @@ export function create(_scene: T.Scene): World {
             () => {
               const { x, y, z } = sample();
               if (
+                frost(x, z) > 0.3 ||
                 ventDistance(x, z) < 1400 ||
                 trailDistance(x, z) < 3 ||
                 y < -0.21 ||

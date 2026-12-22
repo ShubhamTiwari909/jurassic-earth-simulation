@@ -1,7 +1,15 @@
 import { validCab } from "./rail-clock";
 import { destinations } from "./downtown";
 import { type Air, validAir } from "./soaring";
-import { type Bond, validBond, homes } from "./bond";
+import {
+  type Bond,
+  validBond,
+  homes,
+  rider,
+  radius,
+  blockedByAnimal,
+  type Footprint,
+} from "./bond";
 import { regionalPlaces, validRail } from "./regional";
 import { cityBounds, expressPlaces } from "./metro";
 import type { VisitState } from "./visits";
@@ -26,6 +34,7 @@ export const worlds = {
       "Fern passage": [0, -25],
       "Conifer uplands": [-950, -850],
       Floodplain: [950, -650],
+      "Ice Age valley": [1850, -650],
       "Basalt overlook": [850, 950],
       "Mist gorge": [river(800) - 14, 800],
       "River crossing": [river(60) - 9, 60],
@@ -234,7 +243,15 @@ export function safe(id: Id, x: number, z: number, blocks: Block[], feet = 0) {
   }
   return true;
 }
-export function move(id: Id, p: Pose, dx: number, dz: number, blocks: Block[]) {
+export function move(
+  id: Id,
+  p: Pose,
+  dx: number,
+  dz: number,
+  blocks: Block[],
+  wild: Footprint[] = [],
+) {
+  const mount = rider(p);
   // Keep the swept distance well inside the body radius, even on a long
   // input step. Resolve axes independently to preserve sliding along walls.
   const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.1);
@@ -246,7 +263,8 @@ export function move(id: Id, p: Pose, dx: number, dz: number, blocks: Block[]) {
         z = p.z + (k === "z" ? step : 0);
       if (
         safe(id, x, z, blocks) &&
-        (id !== "earth" || clearOfHerd(p, x, z)) &&
+        (id !== "earth" || clearOfHerd(p, x, z, radius(mount) - 0.35, p)) &&
+        (mount < 0 || !blockedByAnimal(p, mount, p, x, z, wild)) &&
         Math.abs(height(id, x, z) - height(id, p.x, p.z)) <
           Math.abs(step) * 1.15 + 0.003
       )

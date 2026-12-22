@@ -1,15 +1,16 @@
+import { Spar } from "./spar";
 import { display } from "./display";
 import { cabStatus, cabView, driveTrain, toggleCab } from "./cab";
 import { service, onboard, localLine } from "./rail-clock";
 import { activity, exposure } from "./eruption";
-import { ventDistance } from "./geo";
+import { frost, ventDistance } from "./geo";
 import { explorer } from "./avatar";
 import { FrameBudget } from "./performance";
 import { soar } from "./soaring";
 import { journal } from "./journal";
 import { dive, swim } from "./lagoon";
 import { toggleMount, mountLabel, landingClear } from "./mounts";
-import { befriend, follow, homes, resident, rider, pace } from "./bond";
+import { befriend, follow, homes, resident, rider, radius, pace } from "./bond";
 import { railAction, regionalTrain, lines } from "./regional";
 import { expressStops } from "./metro";
 import {
@@ -42,6 +43,7 @@ import { ambience } from "./audio";
 
 // Landmark cameras use pitch and yaw in radians. Unlisted stops face north.
 const views: Record<string, [number, number]> = {
+  "Ice Age valley": [0.06, 0],
   "Ember Peak": [0.44, Math.PI / 2],
   "Ember summit": [-0.2, Math.PI / 2],
   "Planet avenue": [0.43, 0],
@@ -141,6 +143,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     reduced = matchMedia("(prefers-reduced-motion:reduce)").matches,
     sound = false;
   let audio: ReturnType<typeof ambience> | undefined;
+  let spar = new Spar();
   let p: Pose = initial(),
     env: ReturnType<typeof runtime>,
     y = 0,
@@ -295,7 +298,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       reduced,
       Math.max(altitude(p.express), wing?.y ?? p.streetY ?? 0),
     );
-    env.wild?.friend(p);
+    if (spar.active) {
+      const foe = resident(p, spar.foe);
+      p.yaw = Math.atan2(p.x - foe.x, p.z - foe.z);
+    }
+    env.wild?.friend(p, spar);
     env.pool?.update(p);
     if (p.rail !== undefined) y = lines[p.rail].y;
     if (p.express) y = altitude(p.express);
@@ -353,6 +360,21 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         reduced ? 0 : (a?.bank ?? 0) * 0.14,
         "YXZ",
       );
+      if (spar.active) {
+        const foe = resident(p, spar.foe);
+        const mx = (p.x + foe.x) / 2,
+          mz = (p.z + foe.z) / 2;
+        const distance = Math.max(9, 8 / camera.aspect);
+        const angle = yaw + 1.18;
+        const sx = mx + Math.sin(angle) * distance,
+          sz = mz + Math.cos(angle) * distance;
+        camera.position.set(
+          sx,
+          Math.max(feet + 4, height("earth", sx, sz) + 1.5),
+          sz,
+        );
+        camera.lookAt(mx, feet + 1.2, mz);
+      }
     }
     if (playing) {
       if (p.bond?.trust === 3) log.unlock(4);
@@ -459,6 +481,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       } else cancelStage();
       id = i;
       p = target;
+      spar = new Spar();
       wing = line = course = undefined;
       env.land(p, low);
       y =
@@ -576,7 +599,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   function interact() {
     if (!playing || busy || lost) return;
     if (id === "earth") {
-      if (p.mount) return;
+      if (p.mount) {
+        spar.action(p)?.run();
+        refreshRide();
+        return;
+      }
       if (dive(p)) {
         dive(p)!.run();
         y = height(id, p.x, p.z);
@@ -789,8 +816,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         });
     } else if (panel) ui.setState({ elevator: undefined });
     const action =
-      playing && id === "earth" && !p.mount
-        ? (dive(p) ?? feedAction(p) ?? befriend(p))
+      playing && id === "earth"
+        ? p.mount
+          ? spar.action(p)
+          : (dive(p) ?? feedAction(p) ?? befriend(p))
         : playing && id === "city"
           ? cityAction()
           : undefined;
@@ -802,6 +831,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         : playing && id === "earth"
           ? mountLabel(p, env.blocks)
           : "";
+    msg.classList.toggle("bout", playing && spar.active);
+    mountButton.classList.toggle("boutExit", playing && spar.active);
+    if (spar.active) {
+      msg.style.setProperty("--you", spar.stamina + "%");
+      msg.style.setProperty("--foe", spar.rival + "%");
+    }
     const stunt = stuntAction();
     stuntButton.hidden = !stunt;
     if (stunt) {
@@ -814,7 +849,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     jump.hidden =
       !touch ||
       !playing ||
-      id !== "city" ||
+      (id !== "city" && !spar.active) ||
       !!env?.physics?.interior ||
       !!p.express ||
       !!wing ||
@@ -841,7 +876,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         a.next + " · " + a.remaining + " m";
     }
     mountButton.classList.toggle("railSwitch", !!p.cab);
-    jump.textContent = driving ? "Brake" : "Jump";
+    jump.textContent = spar.active ? "Block" : driving ? "Brake" : "Jump";
     ride.hidden = !action;
     const label = action ? (touch ? "" : "E · ") + action.label : "";
     if (ride.textContent !== label) ride.textContent = label;
@@ -849,6 +884,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   function hop() {
     if (wing || line) return;
     if (playing && !busy && !lost && !p.express && p.vehicle === undefined) {
+      if (spar.active) {
+        spar.block(p.time);
+        return;
+      }
       if (p.mount || p.depth !== undefined || p.rail !== undefined) return;
       if (env.physics) {
         const climb = env.blocks.some(
@@ -888,6 +927,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     }
     if (playing && id === "earth" && !busy) {
       toggleMount(p, env.blocks);
+      spar = new Spar();
       refreshRide();
       save();
     }
@@ -1007,9 +1047,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   let burning = false,
     rescuedUntil = -1;
   function step(dt: number) {
-    if (id === "earth") yieldToVisitor(p, dt);
+    if (id === "earth") yieldToVisitor(p, dt, radius(rider(p)) - 0.35);
     p.time += dt;
-    if (id === "earth") follow(p, dt);
+    if (id === "earth") {
+      follow(p, dt, env.wild?.roaming);
+      spar.tick(p);
+    }
     if (env.motors) {
       env.motors.step(
         p,
@@ -1154,7 +1197,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       return;
     }
     if (env.physics) env.physics.step(p, dx, dz, dt, env.blocks);
-    else move(id, p, dx, dz, env.blocks);
+    else move(id, p, dx, dz, env.blocks, env.wild?.roaming);
     speed = Math.hypot(p.x - x, p.z - z) / dt;
     phase += speed * dt * 4;
     if (env.physics) {
@@ -1381,6 +1424,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           msg.textContent = "Rescued · Back at Ember Peak";
         else if (burning)
           msg.textContent = "Lava burns · Get off the glowing rock!";
+        else if (spar.status(p.time, touch))
+          msg.textContent = spar.status(p.time, touch);
         else if (ventDistance(p.x, p.z) < 2000) {
           const e = activity(p.time);
           msg.textContent =
@@ -1403,7 +1448,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         String(Math.floor(minutes / 60)).padStart(2, "0") +
         ":" +
         String(minutes % 60).padStart(2, "0") +
-        (env.weather.label === "Clear" ? "" : " · " + env.weather.label) +
+        (id === "earth" && frost(p.x, p.z) > 0.5
+          ? " · Ice Age valley ❄"
+          : env.weather.label === "Clear"
+            ? ""
+            : " · " + env.weather.label) +
         (id === "earth" &&
         (p.health !== undefined || ventDistance(p.x, p.z) < 2000)
           ? " · ♥ " + Math.ceil(p.health ?? 100)
@@ -1434,6 +1483,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       lost,
       rendered,
       weather: env.weather,
+      spar: spar.active ? spar : undefined,
       volcano: id === "earth" ? activity(p.time) : undefined,
       burning,
       third,

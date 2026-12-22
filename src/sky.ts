@@ -1,3 +1,4 @@
+import { frost } from "./geo";
 import { celestial, skyObjects } from "./celestial";
 import { radiance } from "./lighting";
 import { forecast } from "./weather";
@@ -201,26 +202,26 @@ export function sky(
   const particles = new T.Points(
     pollen,
     new T.ShaderMaterial({
-      uniforms: { time: u.time, day: u.day },
+      uniforms: { time: u.time, day: u.day, snow: { value: 0 } },
       transparent: true,
       depthWrite: false,
       blending: T.AdditiveBlending,
       vertexShader: `
-      uniform float time;
+      uniform float time,snow;
       varying float alpha;
       void main(){
-        vec3 world=position+vec3(time*.29,.33*sin(time+position.y)-time*.07,.47*cos(time*.46+position.x));
+        vec3 world=position+vec3(time*.29,.33*sin(time+position.y)-time*(.07+snow),.47*cos(time*.46+position.x));
         vec3 offset=mod(world-cameraPosition+12.,24.)-12.;
         vec4 mv=viewMatrix*vec4(cameraPosition+offset,1.);
         gl_Position=projectionMatrix*mv;
-        gl_PointSize=clamp(10./max(.1,-mv.z),1.,6.);
+        gl_PointSize=clamp((10.+snow*20.)/max(.1,-mv.z),1.,6.);
         alpha=.58*(1.-smoothstep(3.,11.,length(offset)))*smoothstep(.3,1.,-mv.z);
       }`,
       fragmentShader: `
       varying float alpha;
-      uniform float day;
+      uniform float day,snow;
       void main(){
-        gl_FragColor=vec4(mix(vec3(.62,1.,.68),vec3(1.,.91,.59),day),alpha*(1.-smoothstep(.06,.5,length(gl_PointCoord-.5))));
+        gl_FragColor=vec4(mix(mix(vec3(.62,1.,.68),vec3(1.,.91,.59),day),vec3(1.),snow),alpha*(1.-smoothstep(.06,.5,length(gl_PointCoord-.5))));
         #include <colorspace_fragment>
       }`,
     }),
@@ -267,14 +268,17 @@ export function sky(
     const { rain, storm, gust, mist } = weather;
     const flash = reduced ? 0 : weather.flash;
     shower.material.uniforms.gustPower.value = gust;
-    shower.visible = rain > 0.001;
+    const snow = forest ? frost(x, z) : 0;
+    particles.material.uniforms.snow.value = snow;
+    shower.visible = rain > 0.001 && snow < 0.5;
     shower.material.uniforms.rain.value = rain;
-    particles.visible = storm < 0.8;
+    particles.visible = storm < 0.8 || snow > 0.4;
     u.storm.value = storm;
     u.day.value = day;
     u.time.value = mood?.clock ?? seconds;
     fog.color
       .copy(haze)
+      .lerp(skylight, snow * 0.65)
       .lerp(dusk, warmth)
       .lerp(overcast, storm)
       .multiplyScalar(day)
