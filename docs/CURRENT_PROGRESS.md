@@ -440,3 +440,9 @@ Tests 22 passed (22). TypeScript, Next production build and standalone bundle pa
 Use two-link leg IK and bounded toe pitch from the terrain height field. Checked ankle reach, slope direction and a third-person walk. Only applies to the grounded explorer, with no collider changes or prop sampling.
 
 Tests 24 passed (24). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.
+
+### Ray march sunlit cloud volumes on Ultra
+
+Integrate a ten-sample cloud layer with wind, shadowing and storm coverage. Keep cheaper skies in reflections, under adaptive load and below Ultra. Inspected the Ultra skyline with effects active. No ground cloud shadows.
+
+Tests 18 passed (18). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.
