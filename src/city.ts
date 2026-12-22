@@ -1,3 +1,4 @@
+import { frontage, downtown } from "./downtown";
 import { cityBounds, isExpress } from "./metro";
 import { spire, towerX, towerZ, roof } from "./lookout";
 import { highrise } from "./highrise";
@@ -144,6 +145,10 @@ export function create(scene: T.Scene): World {
       new T.TorusKnotGeometry(0.56, 0.17, 128, 12),
       new T.MeshStandardMaterial({ roughness: 0.31, metalness: 0.32 }),
     ],
+    grocer: [new T.PlaneGeometry(), librarySign("ORCHARD   /   GROCER")],
+    residence: [new T.PlaneGeometry(), librarySign("HARBOR   /   RESIDENCES")],
+    parking: [new T.PlaneGeometry(), librarySign("P   /   CANAL PARKING")],
+    records: [new T.PlaneGeometry(), librarySign("COBALT   /   RECORDS")],
     freeway: [new T.PlaneGeometry(), librarySign("EXPRESS   /   E — W")],
     northway: [new T.PlaneGeometry(), librarySign("EXPRESS   /   N — S")],
     skylineSign: [new T.PlaneGeometry(), librarySign("SKYLINE   /   260 M")],
@@ -460,6 +465,29 @@ export function create(scene: T.Scene): World {
           );
         }
         const express = isExpress(vertical, axis);
+        if (near && !express && downtown(axis, along)) {
+          for (const s of [-1, 1]) {
+            stripe(s * 7.67, 0, 0.3, 73, 0xc8c2ab, 0.049);
+            stripe(s * 6.96, 0, 0.06, 72, 0x272829, 0.03);
+            stripe(s * 3.55, s * 37, 6, 0.34, 0xeee7c9, 0.035);
+            for (let i = -3; i <= 3; i++) {
+              stripe(s * 7.68, i * 10, 0.33, 0.06, 0x535555, 0.059);
+              stripe(s * 8.65, i * 10, 1.55, 0.7, 0xb7a488, 0.02);
+              if (i % 2 === 0) {
+                stripe(s * 6.6, i * 10, 0.48, 1.21, 0x273036, 0.04);
+                for (let k = -3; k <= 3; k++)
+                  stripe(
+                    s * 6.6,
+                    i * 10 + k * 0.14,
+                    0.45,
+                    0.049,
+                    0x727875,
+                    0.05,
+                  );
+              }
+            }
+          }
+        }
         if (express) {
           for (const side of [-1, 1]) {
             stripe(side * 9.58, 0, 0.18, 98, 0xffc16e, 0.028);
@@ -609,6 +637,7 @@ export function create(scene: T.Scene): World {
             }
             continue;
           }
+          if (frontage(x, z, near, put, block)) continue;
           towerLot(lot, near, put, block);
         }
       if (near) {
@@ -635,6 +664,31 @@ export function create(scene: T.Scene): World {
           put("box", ceramic, cx + s * 36, 0.25, cz, 1, 0.5, 6);
           put("box", copper, cx + s * 36, 0.54, cz, 1, 0.09, 6);
           block(cx + s * 36, cz, 1, 6, 0.585);
+          if (downtown(cx, cz)) {
+            const x = cx + s * 36;
+            for (let j = 0; j < 6; j++)
+              put(
+                "box",
+                0x945432,
+                x - 0.4 + j * 0.16,
+                0.603,
+                cz,
+                0.14,
+                0.044,
+                5.96,
+              );
+            for (const dz of [-2.84, 0, 2.84])
+              put("box", trim, x, 0.69, cz + dz, 0.92, 0.17, 0.09);
+            for (const side of [-1, 1]) {
+              const px = x + s * 1.5,
+                pz = cz + side * 5;
+              block(px, pz, 0.32, 0.32, 4.35);
+              put("round", 0x293942, px, 2.18, pz, 0.15, 4.36, 0.15);
+              put("round", trim, px, 0.39, pz, 0.31, 0.78, 0.31);
+              put("light", 0xffebbd, px, 4, pz, 0.38, 0.6, 0.38);
+              put("round", 0x293942, px, 4.36, pz, 0.55, 0.12, 0.55);
+            }
+          }
         }
       }
       if (conservatory) {

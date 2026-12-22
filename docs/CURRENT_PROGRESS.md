@@ -256,3 +256,10 @@ The High preset uses a generated half-float sky with an HDR sun patch for roughn
 The first High preset Chromium sample produced 130 draw calls and 399,018 triangles. SwiftShader frames sometimes exceeded one second, revealing a sampling problem. The budget now measures sub-1 FPS rendering and still rejects long pauses of five seconds or more.
 
 Rerun passed 163 tests, type checks and both builds. High-quality Chromium exploration rendered without shader errors and scaled to 65 percent at 1.2 fps on software WebGL.
+
+### Milestone 5 — downtown
+The central 500 m square receives street lamps, slatted benches, curb joints, tactile strips, drains and stop bars on ordinary roads. Four lots have distinctive signs, balcony or ventilation treatments and enterable ground floors. Furniture and walls feed existing collision blocks. The district is procedural, with no new third-party assets. No purchasing or tenancy system. Upper floors of these four addresses are exterior shells. Existing detailed venues continue to handle multilevel exploration.
+
+The new approach tests caught two addresses misaligned with the lot grid by one metre. Corrected both and checked each approach in quarter-metre increments, including SUV clearance at Canal Parking.
+
+Passed type checks, 167 tests, production and offline builds. Chromium walked 10.7 m through Orchard Grocer from the map stop with all 25 low-detail cells loaded.

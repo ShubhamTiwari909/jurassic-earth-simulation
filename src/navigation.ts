@@ -1,3 +1,4 @@
+import { destinations } from "./downtown";
 import { type Air, validAir } from "./soaring";
 import { type Bond, validBond, homes } from "./bond";
 import { regionalPlaces, validRail } from "./regional";
@@ -41,6 +42,7 @@ export const worlds = {
       "Garden passage": [0, -25],
       "Transit exchange": [0, -89],
       "Skyline Tower": [133, 118],
+      ...destinations,
       ...garages,
       ...expressPlaces,
       ...regionalPlaces,
