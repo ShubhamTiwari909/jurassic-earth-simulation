@@ -153,3 +153,6 @@ Walk beside the conservatory pools or use the lift at **Transit exchange**. Near
 Press **Space** or tap **Jump** on city streets and station platforms. Try landing on a low bench, then walking off the edge. Jumping is disabled in the sixteen multi-floor buildings and on board the train.
 
 Cannon-es 0.20.0 handles city movement and collisions with two 3D physics steps per 60 Hz simulation tick. The city streams nearby physical objects as you walk. Most towers remain exterior shells. Jurassic Earth retains its terrain and herd solver. Reload restores your location and clock. Nearby people resume from their schedules with room for the visitor.
+
+### Performance tools
+Open either exploration world with `?stats=1` (or append `&stats=1`) to see sampled FPS, draw calls, loaded cells, queued cells and drawing-buffer scale. In the console, `window.diagnostics()` also reports the latest streaming time in milliseconds and up to 240 frame times. Both graphics presets adapt resolution under sustained load. The simulation still advances in fixed steps.

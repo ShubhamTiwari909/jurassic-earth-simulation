@@ -234,3 +234,8 @@ Three targeted Chromium checks passed covering Fern, flight, diving, herd feedin
 A boss now takes up to 150 damage per ram and needs over 3 m separation before a second hit. Fuel tracks actual distance. A stopped car consumes no fuel and a single obstacle strike costs at most 25 hull points. Walking and eight potential exit locations use the same rotated car footprint. If every exit is obstructed, the prompt reports a blocked exit.
 
 All 161 unit tests passed, including prolonged boss contact, a 60 m/s collision with sustained throttle and exits at three angles. Three production Chromium tests passed, including exiting an angled wreck and walking beyond interaction range with the D key. TypeScript and production and offline builds passed. Inspected the district on foot in software WebGL. No new artwork or dependencies. The reported instant loss of fuel was not reproduced independently of hull damage.
+
+### Milestone 1 — streaming and profiling
+Kept the existing instanced scenery and two geometric detail tiers. Nearby terrain and collision data have priority over idle-time distant generation. Browsers without idle callbacks keep incremental loading. A bounded cache holds up to 12 retired terrain meshes per world. The optional stats display and adaptive resolution apply to both exploration modes. No new artwork or dependencies. Idle work still uses the main thread. Software WebGL timings do not predict device frame rates.
+
+Type checks, production and offline builds, 162 tests and Chromium walking passed. The software renderer measured 5 fps with 111 draws and 15 loaded cells during the city sample.

@@ -162,22 +162,34 @@ export function ground(id: Id): World & { group: T.Group } {
   );
   if (city) horizon.scale.z = cityBounds.z / cityBounds.x;
   group.add(horizon);
+  const spare = new Map<string, ReturnType<typeof patch>>();
   return {
     group,
     tile(x, z, near) {
       const group = new T.Group();
-      const mesh = patch(x, z, 100, city ? 1 : near ? 80 : 40);
+      const key = [x, z, city || near].join();
+      const mesh =
+        spare.get(key) ?? patch(x, z, 100, city ? 1 : near ? 80 : 40);
+      spare.delete(key);
       group.add(mesh);
       return {
         group,
         blocks: [],
         dispose() {
-          mesh.geometry.dispose();
+          group.remove(mesh);
+          spare.set(key, mesh);
+          if (spare.size > 12) {
+            const oldest = spare.keys().next().value!;
+            spare.get(oldest)!.geometry.dispose();
+            spare.delete(oldest);
+          }
         },
       };
     },
     update() {},
     dispose() {
+      spare.forEach((m) => m.geometry.dispose());
+      spare.clear();
       horizon.geometry.dispose();
       material.dispose();
       map.dispose();
