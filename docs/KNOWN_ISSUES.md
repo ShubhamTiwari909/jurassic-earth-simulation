@@ -21,7 +21,9 @@
 - The added Jurassic hunts simulate nearby groups in three clearings. Prey return after a delay. Named companions follow directly and can clip through foliage. Only named animals can be tamed. Pterosaur flight uses assisted terrain clearance and checks for clear ground at touchdown. Wings can clip trees during low passes. Blue Reach is a bounded river channel. Its marine creatures follow animated swimming paths.
 - Buildings farther than the nine loaded tiles have no collision, so the grapple cannot reach past them. Curved towers use three overlapping boxes, so a landing can be up to about a metre off the drawn edge.
 - Photo mode can move the camera inside a building. Stunt states are not saved: reloading in mid-glide resumes as a fall with a safe landing.
-- Racing has no opponents besides your own ghost, and circuits are free of traffic. Ghosts are stored per circuit and vehicle in this browser.
+- Racing rivals always drive the player's vehicle model, and circuits are free of traffic. Rivals slow by up to 5% when far ahead of the player and speed up by up to 9% when far behind. Ghosts appear only in Solo and are stored per circuit and vehicle in this browser. Rivals make no engine sound.
+- Gaps to rivals still on track when the player finishes are estimates.
+- The grapple rope is a straight constraint. It does not bend around corners or catch on buildings between the climber and the hook. All 300 random throws simulated in the city centre reached a roof. A hook that does get stuck slips and drops the climber into a safe fall.
 - Train Surfer uses its own viaduct above the southern streets. Its trains, ramps and barriers are simplified models, and no animation shows the runner climbing a ramp.
 - Eruption Escape treats the slope as a 60 m wide corridor. The fleeing herd is decorative and has no collision. Lava, bombs and cracks are approximations, not a flow simulation.
 - Dino Survival shares pathfinding with Dead Streets. Animals can overlap in tight gaps, and tails can clip through trunks. Distant raptors are drawn as simple boxes.
