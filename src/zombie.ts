@@ -1,3 +1,4 @@
+import { nearestRigs, reactions } from "./crowd-detail";
 import { settings, watch } from "./quality";
 import { sky } from "./sky";
 import { display } from "./display";
@@ -114,6 +115,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   const monsters: ReturnType<typeof infected>[] = [];
   const bar = get("#boss"),
     health = bar.querySelector("progress")!;
+  const reaction = reactions();
   const actors: ReturnType<typeof infected>[] = [];
   // Only the closest attackers need full skeletons. The rest share a draw.
   const crowd = new T.InstancedMesh(
@@ -449,7 +451,13 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         name + "  /  " + enemy.hp + " HP" + (warning ? " • " + warning : "");
     }
     actors.forEach((actor) => (actor.root.visible = false));
-    const used = new Map<number, number>();
+    const slots = nearestRigs(
+      game.enemies,
+      p,
+      game.hordeStart,
+      pack.length,
+      boss?.enemy,
+    );
     game.enemies.forEach((e, i) => {
       if (e.hp <= 0) return;
       alive++;
@@ -459,7 +467,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         dz = e.z - p.z,
         d = Math.hypot(dx, dz),
         angle = Math.atan2(-dx, -dz),
-        t = clock * 4 + i * 3;
+        // Sample distant poses at 12 Hz, keeping one absolute phase across levels.
+        time =
+          d > 28 && boss?.enemy !== e ? Math.floor(clock * 12) / 12 : clock,
+        t = time * (hunt ? 4 : 2.1 + pack[e.kind].speed * 2.2) + i * 3;
+      const recoil = reaction(e, clock);
       if (d < closest) {
         closest = d;
         pan = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(0.01, d);
@@ -479,14 +491,15 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         actor.root.visible = true;
         actor.root.position.set(e.x, 0, e.z);
         actor.root.rotation.y = angle;
-        actor.animate(t * (boss.speed > 4 ? 1.65 : 0.85), d < 2.6);
+        actor.animate(
+          t * (boss.speed > 4 ? 1.65 : 0.85),
+          d < 2.6,
+          recoil * 0.48,
+        );
         return;
       }
-      const type = e.kind + (member ? pack.length : 0),
-        slot = used.get(type) ?? 0;
-      if (d < 12 && slot < 4) {
-        used.set(type, slot + 1);
-        const id = type + slot * pack.length * 2;
+      const id = slots.get(i);
+      if (id !== undefined) {
         if (!actors[id]) {
           actors[id] = infected(e.kind, member);
           scene.add(actors[id].root);
@@ -495,7 +508,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         actor.root.visible = true;
         actor.root.position.set(e.x, 0, e.z);
         actor.root.rotation.y = angle;
-        actor.animate(t, d < 1.8);
+        if (!hunt)
+          actor.material.emissive.setHex(
+            recoil > 0.38 ? 0x952e1a : d < 1.8 ? 0x440c04 : 0,
+          );
+        actor.animate(t, d < 1.8, recoil);
         return;
       }
       const { height, coat } = pack[e.kind],
@@ -527,8 +544,17 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         for (const a of outline(coat, t, member)) limb(...a);
         return;
       }
-      limb(0, 1.18, 0.05, 0.33, 0.5, 0.22, coat, 0.24);
-      limb(0, 1.63, 0.2, 0.17, 0.2, 0.18, 0x848b68);
+      limb(
+        0,
+        1.18,
+        0.05,
+        e.kind === 1 ? 0.43 : 0.33,
+        0.5,
+        0.22,
+        recoil > 0.38 ? 0xff8051 : coat,
+        0.24 - recoil * 0.5,
+      );
+      limb(0, 1.63, 0.2 - recoil * 0.29, 0.17, 0.2, 0.18, 0x848b68);
       for (const side of [-1, 1]) {
         limb(
           0.13 * side,

@@ -65,7 +65,7 @@ function actor(root: T.Object3D) {
       else cloth.push(mat);
     }
   });
-  return { root, animate, cloth, skin, id: -1 };
+  return { root, animate, cloth, skin, nextPose: 0, id: -1 };
 }
 export function crowd(scene: T.Scene) {
   const names = ["commuter", "local"];
@@ -122,13 +122,16 @@ export function crowd(scene: T.Scene) {
         const { root, animate } = item;
         if (item.id !== p.id) {
           item.id = p.id;
+          item.nextPose = 0;
           item.cloth.forEach((m, j) =>
             m.color.setHex(shirts[(p.id + 3 * j) % shirts.length]),
           );
           item.skin.forEach((m) =>
             m.color.setHex([0xb57550, 0xf5b68b, 0x89523c, 0xe5a17a][p.id % 4]),
           );
-          root.scale.setScalar(0.91 + ((p.id * 7) % 10) * 0.009);
+          const height = 0.91 + ((p.id * 7) % 10) * 0.009,
+            width = height * (0.93 + (p.id % 5) * 0.035);
+          root.scale.set(width, height, width);
         }
         root.visible = true;
         root.position.set(
@@ -137,6 +140,10 @@ export function crowd(scene: T.Scene) {
           p.z,
         );
         root.rotation.y = p.yaw + Math.PI / 2;
+        // Translate every frame. Throttle joint work only for distant walkers.
+        const fullRate = p.alert || distance(p) < 7 || p.stairZ !== undefined;
+        if (!fullRate && t < item.nextPose && item.nextPose - t < 0.1) continue;
+        item.nextPose = t + 1 / (low ? 15 : 24);
         const e = expression(p, t, x, z, rain);
         animate(
           p.phase,
