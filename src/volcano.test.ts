@@ -7,10 +7,11 @@ import { worlds, restore, initial } from "./navigation";
 it("keeps the crater, rim and lookout in the same walkable terrain", () => {
   const { x, z } = caldera;
   const [a, b] = worlds.earth.places["Ember Peak"];
-  const h = (s: number) => height("earth", x, z + s);
-  expect(h(14)).toBeGreaterThan(h(0) + 15);
-  expect(h(14)).toBeGreaterThan(h(170) + 40);
-  expect(h(170)).toBeGreaterThan(h(126) + 12);
+  const h = (s: number) => height("earth", x + s, z);
+  expect(h(140)).toBe(1260);
+  expect(h(140)).toBeGreaterThan(h(0) + 50);
+  expect(h(140)).toBeGreaterThan(h(1700) + 40);
+  expect(h(1700)).toBeGreaterThan(h(2000) + 12);
   const p = { ...initial(), x: a, z: b };
   expect(restore("earth", JSON.stringify({ version: 1, p }))).toEqual(p);
   expect(height("city", x, z)).toBe(0);

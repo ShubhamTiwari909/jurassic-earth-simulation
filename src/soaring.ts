@@ -1,5 +1,5 @@
 import type { Pose } from "./navigation";
-import { height } from "./geo";
+import { caldera, earthBounds, height } from "./geo";
 
 export const roost = { x: -430, z: 306 };
 export function launch(p: Pose, airborne = false) {
@@ -26,7 +26,7 @@ export function validAir(a: Air) {
     a.speed >= 0 &&
     a.speed <= 36 &&
     a.y >= -12 &&
-    a.y <= 500 &&
+    a.y <= caldera.rim + 150 &&
     Math.abs(a.rise) <= 16 &&
     a.effort >= 0 &&
     a.effort <= 1
@@ -59,8 +59,8 @@ export function soar(
     c = Math.cos(a.heading);
   const x = p.x - a.speed * dt * s,
     z = p.z - a.speed * dt * c;
-  p.x = limit(x, 1498);
-  p.z = limit(z, 1498);
+  p.x = limit(x, earthBounds.x - 2);
+  p.z = limit(z, earthBounds.z - 2);
   // Look ahead over rising terrain, damping altitude changes across small hills.
   const floor = height("earth", p.x, p.z);
   const ridge = Math.max(

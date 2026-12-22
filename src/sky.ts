@@ -5,7 +5,7 @@ import { destinations } from "./downtown";
 import { venues, floorCount } from "./venues";
 import * as T from "three";
 import type { Id } from "./types";
-import { hash, height, noise, ramp } from "./geo";
+import { ventDistance, hash, height, noise, ramp } from "./geo";
 
 // A seamless cloud field. Generate once per sky, with mipmaps down to the horizon.
 export function clouds() {
@@ -293,6 +293,7 @@ export function sky(scene: T.Scene, id: Id) {
       ((low ? 1.12 : 0.89) + (forest ? 0.31 : 0)) * (1 - day) +
       (low ? 1.45 : 1.16) * day;
     fog.density *= 1 + 0.19 * warmth + mist * 1.6;
+    if (forest) fog.density *= 1 - 0.93 * ramp(3100, 2150, ventDistance(x, z));
     fog.color.addScalar(0.21 * flash);
     u.zenith.value.addScalar(0.45 * flash);
     hemi.intensity += flash * 1.7;

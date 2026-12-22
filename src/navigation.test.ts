@@ -18,7 +18,7 @@ for (const id of ["earth", "city"] as const) {
         cells.add(a + "," + b);
         expect(height(id, x, z)).toBe(height(id, x, z));
       }
-    expect(cells.size).toBe(id === "earth" ? 900 : 8000);
+    expect(cells.size).toBe(id === "earth" ? 6400 : 8000);
     expect(cell(id, -0.001)).toBe(-1);
     expect(worlds[w.exit].exit).toBe(id);
   });

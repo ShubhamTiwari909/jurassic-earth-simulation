@@ -3,7 +3,16 @@ import * as T from "three";
 import type { Id, World } from "./types";
 import { activity } from "./eruption";
 import { lava } from "./volcano";
-import { ventDistance, hash, noise, height, ramp, river } from "./geo";
+import {
+  earthBounds,
+  trailDistance,
+  ventDistance,
+  hash,
+  noise,
+  height,
+  ramp,
+  river,
+} from "./geo";
 
 // A tileable albedo/bump map baked once per biome. Procedural aggregate
 // catches grazing sunlight on paving stones and the leaf litter.
@@ -107,7 +116,12 @@ export function ground(
     count: number,
     distant = false,
   ) {
-    const geo = new T.PlaneGeometry(width, width, count, count);
+    const geo = new T.PlaneGeometry(
+      width,
+      distant && !city ? earthBounds.z * 2 : width,
+      count,
+      distant && !city ? 160 : count,
+    );
     geo.rotateX(-Math.PI / 2);
     const { position, uv } = geo.attributes;
     const tint = new T.Color();
@@ -147,7 +161,8 @@ export function ground(
         )
         .lerp(gravel, ramp(11, 7, Math.abs(x - river(z)) + 2 * fleck))
         .lerp(mud, ramp(0.6, 0, y))
-        .lerp(basalt, ramp(158, 115, ventDistance(x, z) + 12 * cover))
+        .lerp(basalt, ramp(1580, 1150, ventDistance(x, z) + 120 * cover))
+        .lerp(path, ramp(3.4, 1.15, trailDistance(x, z)))
         .multiplyScalar(0.68 + 0.48 * fleck + 0.41 * cover);
       colors.setXYZ(i, tint.r, tint.g, tint.b);
     }
@@ -164,8 +179,8 @@ export function ground(
   const horizon = patch(
     0,
     0,
-    city ? cityBounds.x * 2 : 3000,
-    city ? 1 : 240,
+    city ? cityBounds.x * 2 : earthBounds.x * 2,
+    city ? 1 : 400,
     true,
   );
   if (city) horizon.scale.z = cityBounds.z / cityBounds.x;

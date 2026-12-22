@@ -16,11 +16,11 @@ for (const crater of [false, true]) {
       const seed = 11,
         start = 10 - activity(10, seed).age;
       const p = {
-        x: caldera.x,
-        z: caldera.z + (crater ? 0 : 170),
+        x: caldera.x + (crater ? 0 : caldera.lookout),
+        z: caldera.z,
         time: start + (crater ? 2 : -3.6),
-        pitch: 0.29,
-        yaw: 0,
+        pitch: 0.44,
+        yaw: Math.PI / 2,
         bond: { trust: 3, fed: 0, x: -90, z: -36, stay: true },
       };
       await page.addInitScript(
@@ -43,7 +43,7 @@ for (const crater of [false, true]) {
         expect((await state()).health).toBeLessThan(100);
         await expect(message).toContainText("Rescued", { timeout: 60000 });
         const q = await state();
-        expect(q.z).toBe(caldera.z + 170);
+        expect(q.x).toBe(caldera.x + caldera.lookout);
         expect(q.health).toBeUndefined();
         expect(q.bond.trust).toBe(3);
       } else {

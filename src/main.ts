@@ -26,7 +26,8 @@ import { ambience } from "./audio";
 
 // Landmark cameras use pitch and yaw in radians. Unlisted stops face north.
 const views: Record<string, [number, number]> = {
-  "Ember Peak": [0.29, 0],
+  "Ember Peak": [0.44, Math.PI / 2],
+  "Ember summit": [-0.2, Math.PI / 2],
   "Planet avenue": [0.43, 0],
   "Transit exchange": [0.58, 0],
   "East bus crossing": [-0.05, Math.PI],
@@ -752,7 +753,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           time: p.time,
           x,
           z,
-          pitch: 0.29,
+          pitch: 0.44,
+          yaw: Math.PI / 2,
           bond: p.bond,
           friends: p.friends,
           perch: p.perch,
@@ -893,7 +895,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           msg.textContent = "Rescued · Back at Ember Peak";
         else if (burning)
           msg.textContent = "Lava burns · Get off the glowing rock!";
-        else if (ventDistance(p.x, p.z) < 260) {
+        else if (ventDistance(p.x, p.z) < 2000) {
           const e = activity(p.time);
           msg.textContent =
             e.warning > 0
@@ -902,7 +904,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
                 ? "Ember Peak erupting · Avoid lava"
                 : e.surge > 0
                   ? "Lava cooling · Keep clear"
-                  : "Ember Peak · Watch for glowing lava";
+                  : "Ember Peak · Follow the tan trail east to descend";
         }
       }
       const minutes = (480 + Math.floor(p.time * 1.2)) % 1440;
@@ -914,7 +916,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         String(minutes % 60).padStart(2, "0") +
         (env.weather.label === "Clear" ? "" : " · " + env.weather.label) +
         (id === "earth" &&
-        (p.health !== undefined || ventDistance(p.x, p.z) < 260)
+        (p.health !== undefined || ventDistance(p.x, p.z) < 2000)
           ? " · ♥ " + Math.ceil(p.health ?? 100)
           : "");
     } else if (!started && !reduced) preview += dt;

@@ -95,9 +95,9 @@ export function ambience() {
     const dx = caldera.x - x,
       dz = caldera.z - z,
       range = Math.hypot(dx, dz, 12);
-    if (earth && on && range < 520) {
+    if (earth && on && range < 3500) {
       const e = activity(t - range / 343),
-        attenuation = (1 - range / 520) ** 2;
+        attenuation = (1 - range / 3500) ** 2;
       const shock = e.blast,
         rumbling =
           e.warning * 0.36 + e.power * (0.86 + 0.14 * Math.sin(t * 13));
