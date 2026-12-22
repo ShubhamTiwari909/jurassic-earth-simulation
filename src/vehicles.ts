@@ -1,3 +1,4 @@
+import { radial, finishMap, contour } from "./coachwork";
 import type { Launch } from "./tracks";
 import { cockpit } from "./cockpit";
 import { heading } from "./maneuvers";
@@ -47,7 +48,12 @@ export function build(index: number, coat?: number) {
   ) {
     const mesh = new T.Mesh(
       new RoundedBoxGeometry(w, h, d, 2, r),
-      new T.MeshStandardMaterial({ color, metalness: 0.32, roughness: 0.34 }),
+      new T.MeshStandardMaterial({
+        color,
+        map: color === glass ? null : finishMap,
+        metalness: 0.38,
+        roughness: 0.28,
+      }),
     );
     mesh.position.set(x, y, z);
     mesh.castShadow = true;
@@ -64,14 +70,11 @@ export function build(index: number, coat?: number) {
       wheels.push(wheel);
       const r = wheelRadius(index);
       wheel.position.set(
-        side * (bus ? 1.1 : suv ? 0.91 : 0.85),
+        side * (bus ? 1.1 : suv ? 0.94 : 0.91),
         r + 0.006,
         (end * axles) / 2,
       );
-      const tire = new T.Mesh(
-        new T.CylinderGeometry(r, r, bus ? 0.36 : bike ? 0.19 : 0.26, 24),
-        new T.MeshStandardMaterial({ color: dark }),
-      );
+      const tire = radial(r, bus ? 0.36 : bike ? 0.19 : 0.26, bike);
       tire.rotation.z = Math.PI / 2;
       wheel.add(tire);
       const spokes = parts(wheel);
@@ -183,7 +186,11 @@ export function build(index: number, coat?: number) {
     const { w, d } = models[index],
       h = suv ? 1.1 : 0.91;
     rounded(0, 0.46, 0, w, 0.43, d, 0.135, paint);
-    rounded(0, 0.68, -d / 4 - 0.47, w, h - 0.31, d / 2 - 0.94, 0.105, paint);
+    contour(
+      rounded(0, 0.68, -d / 4 - 0.47, w, h - 0.31, d / 2 - 0.94, 0.105, paint),
+      suv,
+      false,
+    );
     rounded(0, 0.68, d / 4 + 0.55, w, h - 0.31, d / 2 - 1.1, 0.095, paint);
     for (const side of [-1, 1]) {
       box(side * (w / 2 - 0.046), 0.78, 0, 0.092, h - 0.51, 2.24, paint);
@@ -201,9 +208,10 @@ export function build(index: number, coat?: number) {
       0.31,
       glass,
     );
+    contour(windows, suv, true);
     Object.assign(windows.material, {
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.55,
       depthWrite: false,
     });
     const eye = suv ? 1.52 : 1.255;
@@ -252,17 +260,42 @@ export function build(index: number, coat?: number) {
     for (const s of [-1, 1]) {
       trim.box(s * 0.405, eye - 0.36, 0.41, 0.57, 0.64, 0.145, 0x343139, -0.16);
       trim.box(s * 0.405, eye + 0.026, 0.45, 0.345, 0.2, 0.119, dark);
-      box(s * 0.87, eye - 0.01, -0.99, 0.079, 0.76, 0.105, paint, -0.48);
       box(
-        s * 0.84,
-        eye - 0.01,
-        suv ? 1.54 : 1.28,
+        s * (suv ? 0.84 : 0.8),
+        suv ? 1.36 : 1.15,
+        suv ? -1.26 : -0.89,
+        0.084,
+        suv ? 0.78 : 0.67,
+        0.095,
+        dark,
+        suv ? 0.36 : 0.68,
+        s * 0.12,
+      );
+      box(
+        s * (suv ? 0.83 : 0.8),
+        suv ? 1.36 : 1.15,
+        suv ? 1.63 : 1.26,
         0.115,
-        0.81,
+        suv ? 0.74 : 0.6,
         0.16,
         paint,
-        0.3,
+        suv ? -0.13 : -0.54,
+        s * 0.1,
       );
+      for (const end of [-1, 1])
+        for (let j = 0; j <= 12; j++) {
+          const a = (j * Math.PI) / 12;
+          box(
+            s * (w / 2 + 0.002),
+            0.356 + 0.385 * Math.sin(a),
+            (end * axles) / 2 + 0.385 * Math.cos(a),
+            0.038,
+            0.11,
+            0.044,
+            dark,
+            -a,
+          );
+        }
       box(s * 0.462, 0.56, d / 2 + 0.02, 0.32, 0.13, 0.046, 0x131924);
       for (let j = 0; j < 3; j++)
         lights.box(
@@ -293,7 +326,17 @@ export function build(index: number, coat?: number) {
     box(0, 0.63, d / 2, 0.59, 0.15, 0.033, chrome);
     for (const s of [-1, 1]) {
       const x = (s * w) / 2;
-      box(0.92 * x, h + 0.212, 0.38, 0.06, suv ? 0.81 : 0.59, 0.107, dark);
+      box(
+        0.88 * x,
+        h + 0.2,
+        0.38,
+        0.06,
+        suv ? 0.79 : 0.56,
+        0.107,
+        dark,
+        0,
+        s * 0.12,
+      );
       box(x, h + 0.14, -0.86, 0.22, 0.14, 0.22, paint);
       for (const z of [0, 0.97]) box(x, 0.83, z, 0.024, 0.035, 0.19, chrome);
       lights.box(0.69 * x, 0.78, -d / 2, 0.47, 0.085, 0.04, 0xfaffff);

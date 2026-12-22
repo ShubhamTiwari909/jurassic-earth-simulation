@@ -462,3 +462,9 @@ Tests 25 passed (25). TypeScript, Next production build and standalone bundle pa
 Apply per-tier pixel limits across modes and reduce resolution sooner under severe load. Verified Medium stays within 1.1 million pixels on a simulated 1366 × 1024 tablet at DPR 2. Mobile interactions, presets, avatar and tablet browser tests passed. Static export and standalone localhost smoke passed. Physical phone thermal and frame-time checks remain open.
 
 Tests 282 passed (282). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.
+
+### Sculpt vehicle bodywork and map tire tread and enamel
+
+Original procedural radial tire meshes, shared tread relief and enamel maps across cars, bikes and buses. Reshaped car hoods, glass, roof pillars and wheel arches. Inspected the GT in the city. Existing physics and rig controls retained. No external assets.
+
+Tests 39 passed (39). TypeScript, Next production build and standalone bundle passed. Chromium SwiftShader render at 700 × 410 CSS pixels with no console or page errors. Hardware performance remains unverified.
