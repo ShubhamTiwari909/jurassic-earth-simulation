@@ -176,3 +176,5 @@ Look beside the Conservatory pools or outside Orchard Grocer for people chatting
 **Driver view** • Press V or tap View in a city car or motorcycle to switch cameras. The instrument cluster shows road speed, estimated gear and a simulated rev bar.
 
 **Weather** • Watch the clock for local conditions. Switch on Sound in the menu for gusts, thunder, and vehicle engine tones. Pavement stays slippery after showers. Reduced motion disables flashes.
+
+**Daily routines** • Meet Kai outside Orchard Grocer around 08:45, Mira at Cobalt Records and Alex at Harbor Apartments. Approach on foot to see their activity. Rain can delay the afternoon delivery.

@@ -279,3 +279,6 @@ Split vehicle shells, translucent glass, custom lighting details and procedural 
 
 ### Milestone 9 — Synchronize storm lighting, wet roads and spatial weather audio
 Seeded gusts, mist, lightning, delayed thunder and surface drying follow world time. The weather and vehicle audio is synthesized. Reduced motion disables lightning. Type checks, both builds, 18 tests and the sound-enabled Chromium storm check passed. Audio quality needs listening on hardware.
+
+### Milestone 10 — Give downtown residents schedules and traffic-aware reactions
+Three named residents follow repeating 20-minute days including errands, shopping and work. Scheduled activity text represents intent. Gestures and collision avoidance use nearby vehicle motion. Other citizens retain the existing timetable. No new assets. Type checks, both builds, 25 tests and the Chromium delivery-route check passed.
