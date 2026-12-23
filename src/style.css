@@ -1587,3 +1587,136 @@ footer .presets {
     top: 122px;
   }
 }
+
+/* The front door: one picture for every world and mode. */
+.front section {
+  max-width: 940px;
+  margin: 4vh 0 3vh;
+}
+.front h1 {
+  font-size: clamp(54px, min(9vw, 12vh), 130px);
+  margin: 2vh 0 3vh;
+}
+#worlds {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+#worlds button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  aspect-ratio: 16 / 8.4;
+  min-width: 0;
+  padding: 12px 14px;
+  overflow: hidden;
+  border: 1px solid #fff4;
+  border-radius: 14px;
+  background: #0b1b1c center / cover;
+  text-align: left;
+  text-shadow: 0 1px 4px #000;
+  color: ivory;
+  transition:
+    transform 0.18s,
+    border-color 0.18s;
+}
+#worlds button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 25%, #04100fe0);
+}
+#worlds button > * {
+  position: relative;
+}
+#worlds b {
+  font: 21px Georgia, serif;
+}
+#worlds span {
+  margin-top: 3px;
+  font-size: 13px;
+  color: #fffd;
+}
+#worlds em {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: var(--gold);
+  color: #112421;
+  font: bold 12px Arial;
+  text-shadow: none;
+}
+#worlds .active {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  #worlds button:hover {
+    transform: translateY(-3px);
+  }
+}
+@media (max-width: 640px) {
+  #worlds {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  #worlds button {
+    aspect-ratio: 16 / 12;
+    padding: 9px 10px;
+  }
+  #worlds b {
+    font-size: 17px;
+  }
+  #worlds span {
+    font-size: 12px;
+  }
+}
+.how summary {
+  width: max-content;
+  padding: 10px 0;
+  cursor: pointer;
+  color: var(--gold);
+}
+.pads {
+  max-width: 620px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--gold);
+}
+main [data-chosen] {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+.front footer {
+  position: static;
+  margin-top: 16px;
+}
+@media (min-width: 641px) {
+  .front section {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+  }
+  .front #go {
+    grid-area: 1 / 2 / 3 / 3;
+    margin: 0 0 3vh;
+  }
+  .front #worlds,
+  .front [role="alert"] {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 641px) and (max-height: 480px) {
+  .front h1 {
+    font-size: 44px;
+  }
+  .front h1 br {
+    display: none;
+  }
+  .front h1 i {
+    margin-left: 0.22em;
+  }
+}

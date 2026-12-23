@@ -24,6 +24,7 @@ const {
     ),
     "process.env.NODE_ENV": '"production"',
   },
+  loader: { ".jpg": "dataurl" },
   jsx: "automatic",
   bundle: true,
   write: false,

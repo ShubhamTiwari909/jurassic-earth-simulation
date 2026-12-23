@@ -11,7 +11,7 @@ test("races from the menu with a chosen car, pauses and restarts", async ({
   page,
 }) => {
   await page.goto("/?quality=low");
-  await page.locator('#modes [data-mode="race"]').click();
+  await page.locator('#worlds [data-mode="race"]').click();
   await expect(page).toHaveURL(/world=race/);
   const errors = await open(page, "race");
   await page.getByRole("button", { name: "Night", exact: true }).click();
@@ -66,7 +66,7 @@ test("lava ends an escape when the rider stops", async ({ page }) => {
   });
   await expect(page.locator("#results")).toContainText("% of the way");
   await page.getByRole("button", { name: "Back to exploration" }).click();
-  await expect(page.locator("#tabs")).toBeVisible({ timeout: 60000 });
+  await expect(page.locator("#worlds")).toBeVisible({ timeout: 60000 });
   expect(errors).toEqual([]);
 });
 test("keeps the raptor hunt apart from the zombie run", async ({ page }) => {
@@ -95,8 +95,8 @@ test.describe("touch", () => {
     const errors = await open(page, "race");
     await expect(page.locator("#go")).toBeInViewport({ ratio: 1 });
     await page.goto("/?quality=low&world=surf");
-    await expect(page.locator('#modes [data-mode="race"]')).toBeVisible();
-    await expect(page.locator('#modes [data-mode="surf"]')).toHaveCount(0);
+    await expect(page.locator('#worlds [data-mode="race"]')).toBeVisible();
+    await expect(page.locator('#worlds [data-mode="surf"]')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });

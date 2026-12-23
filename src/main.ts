@@ -35,6 +35,7 @@ import { onTracks, struck, trackAction, type Launch } from "./tracks";
 import { moveDeck, platformHeight, transitAction } from "./journey";
 import { lastVisit, persist } from "./progress";
 import { touchControls } from "./controls";
+import { gamepad, layouts } from "./gamepad";
 import type { createUI } from "./ui";
 import * as T from "three";
 import { runtime } from "./runtime";
@@ -158,16 +159,35 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     rendered = 0;
   const keys = new Set<string>();
   const nitro = nitroControl(host, signal, touch, keys);
+  const look = (dx: number, dy: number) => {
+    if (photo.active) return photo.look(dx * 0.005, dy * 0.005);
+    if (!playing || busy || p.vehicle !== undefined) return;
+    p.yaw -= dx * 0.005;
+    p.pitch = clamp(p.pitch - dy * 0.005);
+  };
   const controls = touchControls(
     host.querySelector<HTMLElement>("#walk")!,
     canvas,
     signal,
-    (dx, dy) => {
-      if (photo.active) return photo.look(dx * 0.005, dy * 0.005);
-      if (!playing || busy || p.vehicle !== undefined) return;
-      p.yaw -= dx * 0.005;
-      p.pitch = clamp(p.pitch - dy * 0.005);
+    look,
+  );
+  // The directional pad rides the lift one floor at a time.
+  const floor = (by: number) => (down: boolean) => {
+    if (!down) return;
+    const list = [
+      ...host.querySelectorAll<HTMLButtonElement>("#elevator button"),
+    ];
+    list[list.findIndex((b) => b.ariaCurrent === "step") + by]?.click();
+  };
+  gamepad(
+    host,
+    signal,
+    {
+      ...layouts.explore,
+      buttons: { ...layouts.explore.buttons, 12: floor(1), 13: floor(-1) },
     },
+    controls.movement,
+    look,
   );
   const found = loadGuide();
   ui.setState({ found: [...found] });
