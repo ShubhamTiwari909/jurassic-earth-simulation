@@ -8,6 +8,7 @@ import { worlds } from "./navigation";
 import type { mount } from "./main";
 import { species } from "./guide";
 import { arcade, modeLinks, modeOf, type ModeKey } from "./modes";
+import { doors, note } from "./front";
 
 function Presets() {
   const [setting, setSetting] = useState<ReturnType<typeof settings>>();
@@ -99,6 +100,7 @@ function Arcade({ mode }: { mode: ModeKey }) {
           <p>{about}</p>
           <p className="keys">{keys}</p>
           <p className="swipes">{touch}</p>
+          <p className="pads" hidden />
           <div className="side">
             <button id="go" disabled>
               Preparing…
@@ -184,21 +186,25 @@ function Zombie({ hunt }: { hunt: boolean }) {
             health at red crosses. Each grenade or rocket pickup adds five
             shots.
           </p>
-          <p>
-            WASD to move · Mouse or arrows to aim · Click or F to shoot · Right
-            click to look down the sights · R to reload · V to swing · Space to
-            jump and climb over things · C to crouch · E to pick up, climb and
-            ride · Q or tap Cycle to switch · Esc for menu
-          </p>
-          <p>
-            On touch, use the stick, swipe to aim and hold Fire. Aim, Reload,
-            Swing, Jump and Crouch have buttons.
-          </p>
-          <p>
-            {hunt
-              ? "Raptor packs hunt in the open and call for help. Fight from the trees. Gold crates supply scrap. B builds a wall, T sets a trap. Every seventh night is an Ember Night."
-              : "Find four radio parts, call a helicopter from the safe house and hold the landing site to escape. Yellow ladders lead to roofs, gangways and zip lines, and some buildings are open. Zombies climb too. Most have not noticed you yet: crouch, stay out of sight and keep quiet, or lead them away with a bottle, a radio or a car alarm. Gold depots supply scrap. B builds a wall, T builds a trap, nail boards or a turret, and Y changes which. G throws and H changes what you throw. A dog waits south of the start, and the safe house can fit a car with a ram, spikes and a roof gun. Follow car icons on the minimap. Every seventh night brings a Blood Moon."}
-          </p>
+          <details className="how">
+            <summary>How to play</summary>
+            <p>
+              WASD to move · Mouse or arrows to aim · Click or F to shoot ·
+              Right click to look down the sights · R to reload · V to swing ·
+              Space to jump and climb over things · C to crouch · E to pick up,
+              climb and ride · Q or tap Cycle to switch · Esc for menu
+            </p>
+            <p>
+              On touch, use the stick, swipe to aim and hold Fire. Aim, Reload,
+              Swing, Jump and Crouch have buttons.
+            </p>
+            <p>
+              {hunt
+                ? "Raptor packs hunt in the open and call for help. Fight from the trees. Gold crates supply scrap. B builds a wall, T sets a trap. Every seventh night is an Ember Night."
+                : "Find four radio parts, call a helicopter from the safe house and hold the landing site to escape. Yellow ladders lead to roofs, gangways and zip lines, and some buildings are open. Zombies climb too. Most have not noticed you yet: crouch, stay out of sight and keep quiet, or lead them away with a bottle, a radio or a car alarm. Gold depots supply scrap. B builds a wall, T builds a trap, nail boards or a turret, and Y changes which. G throws and H changes what you throw. From the second day a rift can bring a T. rex, and a raptor to ride. A dog waits south of the start, and the safe house can fit a car with a ram, spikes and a roof gun. Follow car icons on the minimap. Every seventh night brings a Blood Moon."}
+            </p>
+            <p className="pads" hidden />
+          </details>
           <button id="newRun" hidden>
             New run
           </button>
@@ -303,6 +309,17 @@ function Expedition() {
     storage,
     found,
   } = useStore(store);
+  // Read after the first render, which has to match the server.
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  useEffect(
+    () =>
+      setNotes(
+        Object.fromEntries(
+          doors.map(({ key }) => [key, note(key, localStorage)]),
+        ),
+      ),
+    [],
+  );
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<ReturnType<typeof mount> | null>(null);
   useEffect(() => {
@@ -323,7 +340,7 @@ function Expedition() {
   }, [store]);
   return (
     <div ref={host}>
-      <main hidden={playing} className={started ? "paused" : ""}>
+      <main hidden={playing} className={started ? "paused" : "front"}>
         <header>
           <svg viewBox="0 0 48 48" width="43" fill="none" stroke="currentColor">
             <circle cx="24" cy="24" r="18" />
@@ -363,36 +380,68 @@ function Expedition() {
               </>
             )}
           </h1>
-          <div id="tabs">
-            {(["earth", "city"] as const).map((i) => (
-              <button
-                key={i}
-                id={i}
-                disabled={!ready}
-                className={i === id ? "active" : ""}
-                onClick={() => engine.current?.select(i)}
-              >
-                {worlds[i].name}
-              </button>
-            ))}
-            <button
-              id="zombie"
-              onClick={() => (location.search = "?world=zombie")}
-            >
-              Zombie mode
-            </button>
-          </div>
-          <div id="modes" aria-label="More modes">
-            {modeLinks.map(([key, name]) => (
-              <button
-                key={key}
-                data-mode={key}
-                onClick={() => (location.search = "?world=" + key)}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
+          {!started && (
+            <div id="worlds">
+              {doors.map(({ key, name, hook, picture }) => {
+                const world = key === "earth" || key === "city",
+                  mine = notes[key];
+                return (
+                  <button
+                    key={key}
+                    id={world || key === "zombie" ? key : undefined}
+                    data-mode={world || key === "zombie" ? undefined : key}
+                    disabled={world && !ready}
+                    aria-pressed={world ? key === id : undefined}
+                    className={key === id ? "active" : ""}
+                    style={{ backgroundImage: "url(" + picture + ")" }}
+                    onClick={() =>
+                      world
+                        ? engine.current?.select(key)
+                        : (location.search = "?world=" + key)
+                    }
+                  >
+                    {mine && <em>{mine}</em>}
+                    <b>{name}</b>
+                    <span>{hook}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {started && (
+            <>
+              <div id="tabs">
+                {(["earth", "city"] as const).map((i) => (
+                  <button
+                    key={i}
+                    id={i}
+                    disabled={!ready}
+                    className={i === id ? "active" : ""}
+                    onClick={() => engine.current?.select(i)}
+                  >
+                    {worlds[i].name}
+                  </button>
+                ))}
+                <button
+                  id="zombie"
+                  onClick={() => (location.search = "?world=zombie")}
+                >
+                  Zombie mode
+                </button>
+              </div>
+              <div id="modes" aria-label="More modes">
+                {modeLinks.map(([key, name]) => (
+                  <button
+                    key={key}
+                    data-mode={key}
+                    onClick={() => (location.search = "?world=" + key)}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           {started && ready && id === "earth" && (
             <p className="fieldGuide">
               Look for green dinosaur icons. Feed three times to ride. Fly from
@@ -484,6 +533,7 @@ function Expedition() {
           )}
         </section>
         <div className="awards" />
+        <p className="pads" hidden />
         <footer>
           {touch ? (
             <span>

@@ -4,6 +4,7 @@ import * as T from "three";
 import { display } from "./display";
 import { FrameBudget } from "./performance";
 import { touchControls } from "./controls";
+import { gamepad, layouts } from "./gamepad";
 import { journal } from "./journal";
 import { survivalAudio } from "./survival-audio";
 import type { Id } from "./types";
@@ -104,6 +105,7 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     reduced,
     cue: (event) => {
       if (sound) audio?.play(event, 0);
+      if (event === "hurt") pads.rumble(0.7);
     },
   });
   const abort = new AbortController(),
@@ -137,6 +139,7 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     pressing = false,
     dirty = true;
   const stick = touchControls(pad, canvas, signal, () => {});
+  const pads = gamepad(host, signal, layouts.drive, stick.movement);
   watch(signal, (next) => {
     graphics = next;
     low = next.low;

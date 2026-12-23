@@ -16,6 +16,7 @@ import { models } from "./driving";
 import { survivalAudio } from "./survival-audio";
 import * as T from "three";
 import { touchControls } from "./controls";
+import { gamepad, layouts } from "./gamepad";
 import {
   winding,
   outbreak,
@@ -159,10 +160,13 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     // Without motion, the body simply lies where it would have landed.
     if (reduced.matches) while (!body.asleep) body.step();
   }
+  let shiver: ((strength: number) => void) | undefined;
   const game = outbreak(
       Math.random,
       (event, gun) => {
         if (sound) audio?.play(event, gun);
+        if (event === "hurt") shiver?.(0.8);
+        if (event === "stomp") shiver?.(0.5);
         if (event === "shot") fired(gun);
       },
       arena,
@@ -405,6 +409,35 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     pitch = T.MathUtils.clamp(pitch - y * rate, -1.3, 1.3);
   }
   const stick = touchControls(pad, canvas, signal, look);
+  // The directional pad takes a perk while cards are shown and builds otherwise.
+  const pick = (card: string, other: string) => (down: boolean) =>
+    down
+      ? host.querySelector("#cards:not([hidden])")
+        ? card
+        : other
+      : undefined;
+  shiver = gamepad(
+    host,
+    signal,
+    {
+      ...layouts.fight,
+      pedals: () => !!game.car,
+      buttons: {
+        ...layouts.fight.buttons,
+        2: () => (action.hidden ? "KeyR" : "KeyE"),
+        5: () => (game.car ? "KeyN" : "KeyV"),
+        6: (down) => {
+          aiming = down && !game.car;
+        },
+        7: () => (game.car ? undefined : "KeyF"),
+        12: pick("Digit2", "KeyY"),
+        14: pick("Digit1", "KeyB"),
+        15: pick("Digit3", "KeyT"),
+      },
+    },
+    stick.movement,
+    look,
+  ).rumble;
   const toggle = get("#survivalSound");
   toggle.removeAttribute("disabled");
   toggle.addEventListener(

@@ -708,3 +708,14 @@ A player reported that the bridge in Dead Streets was loud and distorted and the
 - **Silence:** this was not reproduced. The likely reasons are an overloaded mixer or a phone that stopped the output. Finished sounds now leave the mixer at once, and the game asks for the output again when it stops or at the next touch or key.
 
 Checks: types, 440 unit tests, 70 Chromium tests and the production, offline and Cloudflare builds passed. Levels were measured in Chromium. Nobody has listened to the result, and no phone was tried.
+
+### Front door and controllers
+
+- The [first page](views/front-door.jpg) shows a picture card for both worlds and all four modes, from `src/front.ts`. A card also shows a run to continue, the events won or the best escape. The pictures are renders of this game, 26 to 44 KB each, and the offline file embeds them.
+- The card of a world selects it, and **Enter world** starts it. The other cards open their mode at once. The menu during a visit is unchanged.
+- Dead Streets and Dino Survival fold their long instructions into **How to play**.
+- `src/gamepad.ts` supports controllers with the standard layout in every mode. Buttons press the keyboard's keys, so there is one set of rules. The sticks move and look with their full range, the triggers work as pedals in vehicles, and the directional pad moves through menus. The controller shakes on hits where the browser allows it. Each menu lists the buttons once a controller is connected.
+- Unplugging the controller pauses the game.
+- Browsers may keep the sound off until the first key, click or touch, because a controller button does not count as one.
+
+Checks: types, 443 unit tests and the production, offline and Cloudflare builds passed. The full Chromium run passed 71 of 72 tests. The remaining one is new and expected a wider window than the suite uses. It passed twice in a row once it set its own size. The controller was simulated in the browser. No real controller, phone or graphics card was used. Front page renders were inspected at four sizes.

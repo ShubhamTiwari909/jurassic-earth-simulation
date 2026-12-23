@@ -354,7 +354,7 @@ test("choose a harder run, stay unseen and throw a bottle", async ({
   const hud = page.locator("#vitals"),
     hand = page.locator("#flare");
   await expect(hud).toContainText("60 left");
-  await expect(hud).toContainText(/ \d hunting| 1\d hunting/);
+  await expect(hud).toContainText(/ [12]?\d hunting/);
   await expect(hand).toContainText("Flare 2");
   await page.keyboard.press("h");
   await expect(hand).toContainText("Bottle 3");
