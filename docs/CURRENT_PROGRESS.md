@@ -559,3 +559,18 @@ Two gloved hands hold each gun. Slides, bolts, the pump and the drum move, magaz
 Guns now have magazines and reload times with unlimited spare rounds. Hip fire scatters slightly and aiming tightens it to 6% of that. The nailed bat, machete and fire axe hit up to two or three zombies in front without a shot. Bullets leave marks and dust on road, stone and wood, and sparks on metal. Saves keep rounds and the carried blade, and saves without them start full with the bat.
 
 346 unit tests, the production build and all 59 Chromium tests passed. The plain surface for Low came after that run. The build, the eight Dead Streets tests and the four mode tests passed again with it. In software rendering at 640 × 360, a crowd took 183 ms per frame on Low against 150 ms before, and 517 ms on High as before. A fresh start on Low took 133 ms. Inspected every gun held, aimed and reloading, the three swings, shots at stone and metal, night, and both phone layouts. Real phones, graphics cards and sound remain unchecked.
+
+### River and Halden Bridge in Dead Streets
+
+The east wall is gone. A 246 m wide river lies beyond a quay with bollards, lamps and four slipways. A suspension bridge crosses it with 6.2 m of clearance, two 44 m towers, sagging cables with hangers, ten wrecks, one stretch where most of the deck has fallen in, and a lifting span in the middle. It is one map with no loading screen. The layout and rules are in `src/shore.ts` and `src/outbreak.ts`, the drawing in `src/river-view.ts`.
+
+- **Crossing.** The span starts raised. Lowering it takes 40 seconds beside the winch and calls the horde. Cars, zombies and the player then cross. Charges raise it again and drop whoever stands on it into the river.
+- **Cars** now follow ramps and decks, and sink if they leave the quay.
+- **Water.** Swimming has a current and allows only the pistol. Falls into water do no harm. The level rises by up to 0.75 m in storms.
+- **Boats.** Five, with a motor, simple collision and shooting on board.
+- **The drowned.** Some of the horde comes up out of the river near the player and climbs the quay or the beach.
+- **Saves** keep boats, the span and the height of cars. Older runs open and gain the river.
+
+The larger route grid first made a rule step slower, 0.8 ms against 0.5 ms. Clearing only the cells that were used brought it back to 0.5 ms.
+
+358 unit tests, the production build and all 60 Chromium tests passed. In software rendering at 640 × 360 on Low, a crowd took 167 ms per frame, a fresh start 150 ms, the bridge 50 ms and the quay 67 ms. The quay on High took 217 ms. Inspected the quay, ramp, raised and lowered span, collapsed part, tower top, swimming, a boat, the far bank and the bridge at night. Real phones, graphics cards and sound remain unchecked.

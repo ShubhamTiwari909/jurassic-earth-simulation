@@ -9,12 +9,31 @@ import {
   type Link,
   type Zip,
 } from "./heights";
+import {
+  bed,
+  boatBays,
+  crossing,
+  deck,
+  east,
+  flow,
+  onBridge,
+  panels,
+  quay,
+  river,
+  shore,
+  roadway,
+  span,
+  tide,
+} from "./shore";
 import { climbs, isOpen, kerb, towerHeight, towers } from "./climbs";
 import { forecast } from "./weather";
 import { drive, motion, bounds, models } from "./driving";
+// Seconds the span takes to come down.
+export const winding = 40;
 // The quarantine district uses a one-metre flow field shared by every pursuer.
 export const edge = 336;
-const width = edge * 2 + 1;
+const width = edge + east + 1,
+  cells = width * (edge * 2 + 1);
 type Point = { x: number; z: number };
 export type Ruin = Block;
 // `mag` rounds load in `load` seconds, or `load` a shell for the Scattergun.
@@ -207,6 +226,8 @@ export type Infected = Point & {
   hp: number;
   legs?: number;
   crawl?: boolean;
+  // Drowned, and still in the river.
+  wet?: boolean;
   // Height of the feet, and the speed of a fall.
   y?: number;
   vy?: number;
@@ -288,21 +309,38 @@ export function outbreak(
   // Buildings, ladders and roofs. Other arenas stay on the ground.
   const tall = arena ? [] : towers(),
     { blocks, ladders, zips, caches } = climbs(tall),
+    over = arena ? undefined : crossing(),
     paved = new Set(tall.map((b) => b.x + "," + b.z));
+  const limit = arena ? edge : east;
+  const within = (x: number, z: number) =>
+    x > 1 - edge && x < limit - 1 && Math.abs(z) < edge - 1;
   const lot = (v: number) => Math.round((v - 28) / 56) * 56 + 28;
   // Pavements around the towers stand a little above the road.
   function street(x: number, z: number) {
-    if (arena) return 0;
+    if (arena || x >= shore) return 0;
+    if (river(x)) return bed(x);
     const bx = lot(x),
       bz = lot(z);
     if (!paved.has(bx + "," + bz)) return 0;
     const inside = 20.5 - Math.max(Math.abs(x - bx), Math.abs(z - bz));
     return kerb * Math.min(1, Math.max(0, inside / 0.25 + 0.5));
   }
+  if (over) {
+    blocks.push(...over.blocks, ...over.leaf);
+    ladders.push(...over.ladders);
+    zips.push(...over.zips);
+    // The ramp takes the place of whatever stood in that street.
+    for (let i = walls.length - 1; i >= 0; i--)
+      if (walls[i].x > 280 && Math.abs(walls[i].z) < 9) walls.splice(i, 1);
+  }
   const world = solids(street);
   for (const b of [...walls, ...blocks]) world.add(b);
   const everything = [...walls, ...blocks];
-  const blocked = new Uint8Array(width * width);
+  const blocked = new Uint8Array(cells);
+  if (over)
+    for (let x = Math.ceil(quay) - 1; x < shore; x++)
+      for (let z = -edge; bed(x) < -0.8 && z <= edge; z++)
+        blocked[index(x, z)] = 1;
   for (const b of walls)
     for (let x = Math.floor(b.x - b.w / 2); x <= Math.ceil(b.x + b.w / 2); x++)
       for (
@@ -320,16 +358,92 @@ export function outbreak(
     world,
     blocks.filter((b) => b.deck),
     ladders,
-    { cells: width * width, index, open: (k) => !blocked[k] },
+    { cells, index, open: (k) => !blocked[k] },
   );
   // Cells with nothing to climb, enter or fall from nearby.
-  const plain = new Uint8Array(width * width).fill(1);
+  const plain = new Uint8Array(cells).fill(1);
   for (const b of blocks)
     for (let x = Math.floor(b.x - b.w / 2) - 1; x <= b.x + b.w / 2 + 1; x++)
       for (let z = Math.floor(b.z - b.d / 2) - 1; z <= b.z + b.d / 2 + 1; z++)
         plain[index(x, z)] = 0;
-  const next = new Int32Array(width * width + routes.count),
-    queue = new Int32Array(width * width + routes.count),
+  // The far beach slopes, and the lifting span comes and goes.
+  if (over)
+    for (let x = quay; x < shore + 1; x++)
+      for (let z = -edge; z <= edge; z++) plain[index(x, z)] = 0;
+  const gate = new Uint8Array(routes.count);
+  for (let i = 0; over && i < routes.count; i++) {
+    const x = routes.x(cells + i);
+    if (
+      x > span.from - 0.5 &&
+      x < span.to + 0.5 &&
+      Math.abs(routes.height(cells + i) - deck) < 0.1
+    )
+      gate[i] = 1;
+  }
+  const leaf = (over?.leaf ?? []).map((b) => ({ b, lo: b.lo!, h: b.h }));
+  // `winch` counts down while the span comes down, `fuse` to the blast.
+  const lift = { down: false, winch: 0, fuse: 0 };
+  // The winch runs only while the player stays close to it.
+  const attended = () =>
+    Math.abs(player.x - (span.from + span.to) / 2) < 45 &&
+    Math.abs(player.z) < 30;
+  function winch(dt: number) {
+    if (!over) return;
+    if (lift.winch > 0 && attended()) {
+      const before = lift.winch;
+      lift.winch = Math.max(0, lift.winch - dt);
+      if (Math.floor(before / 2) !== Math.floor(lift.winch / 2))
+        cue("winch", 0);
+      if (Math.floor(before / 10) !== Math.floor(lift.winch / 10)) {
+        // The noise carries.
+        rally = Math.max(rally, 4);
+        cue("horde", 0);
+      }
+      if (!lift.winch) {
+        lower(true);
+        cue("gate", 0);
+      }
+    }
+    if (lift.fuse > 0) {
+      const before = lift.fuse;
+      lift.fuse -= dt;
+      if (Math.ceil(before) !== Math.ceil(lift.fuse)) cue("tick", 0);
+      if (lift.fuse > 0) return;
+      lift.fuse = 0;
+      const mid = (span.from + span.to) / 2;
+      for (const x of [mid - 9, mid, mid + 9])
+        detonate({
+          x,
+          y: deck + 0.6,
+          z: 0,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          life: 0,
+          gun: rocket,
+        });
+      lower(false);
+      const on = (q: { x: number; y?: number; z: number }) =>
+        q.x > span.from && q.x < span.to && Math.abs(q.z) < 8 && (q.y ?? 0) > 4;
+      for (const e of enemies) if (on(e)) e.vy = 0;
+      for (const a of cars)
+        if (a !== car && on(a)) Object.assign(a, { y: -3.2, hull: 0 });
+      for (let i = defenses.length - 1; i >= 0; i--)
+        if (on({ ...defenses[i], y: defenses[i].h })) defenses.splice(i, 1);
+    }
+  }
+  function lower(down: boolean) {
+    lift.down = down;
+    // A raised span is moved out of the way of everything.
+    for (const { b, lo, h } of leaf)
+      Object.assign(b, down ? { lo, h } : { lo: -60, h: -59 });
+    goal = -1;
+  }
+  let goal = -1;
+  if (over) lower(false);
+  let reached = 0;
+  const next = new Int32Array(cells + routes.count).fill(-1),
+    queue = new Int32Array(cells + routes.count),
     via: (Link | undefined)[] = [];
   const defenses: (Ruin & { trap: boolean; hp: number })[] = [];
   function place(yaw: number, trap: boolean) {
@@ -352,12 +466,16 @@ export function outbreak(
       car ||
       player.scrap < cost ||
       defenses.length >= 24 ||
-      Math.max(Math.abs(x), Math.abs(z)) > 332 ||
+      !within(x + 4, z + 4) ||
+      !within(x - 4, z - 4) ||
+      (!lo && over && river(x)) ||
       !level(b) ||
       [
         ...(lo ? [] : walls),
         ...defenses.filter((q) => Math.abs((q.lo ?? 0) - lo) < 1.5),
-        ...(lo ? [] : cars.map((c) => bounds(c, c.model))),
+        ...cars
+          .filter((c) => Math.abs(c.y - lo) < 1.5)
+          .map((c) => bounds(c, c.model)),
         ...crates.filter((c) => Math.abs((c.y ?? 0) - lo) < 1.5),
         ...enemies.filter((e) => e.hp > 0 && Math.abs((e.y ?? 0) - lo) < 1.5),
       ].some(
@@ -387,7 +505,7 @@ export function outbreak(
     return true;
   }
   const clear = (x: number, z: number) =>
-    Math.max(Math.abs(x), Math.abs(z)) < edge - 1 &&
+    within(x, z) &&
     !blocked[index(x, z)] &&
     !defenses.some(
       (b) =>
@@ -398,7 +516,7 @@ export function outbreak(
     );
   // Room for a body at any height, builds included.
   const free = (x: number, z: number, y: number, tall = 1.6, r = 0.25) =>
-    Math.max(Math.abs(x), Math.abs(z)) < edge - 1 &&
+    within(x, z) &&
     world.fits(x, z, y, tall, r) &&
     !defenses.some(
       (b) =>
@@ -420,16 +538,23 @@ export function outbreak(
     if (ok(p.x + dx, p.z)) p.x += dx;
     if (ok(p.x, p.z + dz)) p.z += dz;
   }
-  let goal = -1;
-  const layer = width * width;
+  const layer = cells;
   // Search outwards from the player. Each node learns its next step, and the
   // link it must use when that step is a ladder or a drop.
   function paths() {
     let target = routes.nearest(player.x, player.z, player.y);
+    // Zombies wait on the bank for a swimmer.
+    if (over && player.y < 0 && river(player.x))
+      target = routes.nearest(
+        player.x < (quay + shore) / 2 ? quay - 3 : shore - 3,
+        player.z,
+        0,
+      );
     if (target < 0) target = index(player.x, player.z);
     if (goal === target) return;
     goal = target;
-    next.fill(-1);
+    // Clear only what the last search reached.
+    for (let i = 0; i < reached; i++) next[queue[i]] = -1;
     via.length = 0;
     queue[0] = next[goal] = goal;
     const gx = Math.round(player.x),
@@ -456,7 +581,8 @@ export function outbreak(
       } else
         for (let side = 0; side < 4; side++) {
           const n = routes.beside[(k - layer) * 4 + side];
-          if (n >= 0 && next[n] === -1) reach(n, k);
+          if (n >= 0 && next[n] === -1 && (lift.down || !gate[n - layer]))
+            reach(n, k);
         }
       if (!routes.joined[k]) continue;
       for (const link of routes.into.get(k)!) {
@@ -465,6 +591,7 @@ export function outbreak(
         if (link.ladder || link.drop) via[link.from] = link;
       }
     }
+    reached = end;
   }
   const offset = Math.floor(random() * 3);
   const crates = Array.from({ length: 124 }, (_, i) => {
@@ -515,6 +642,8 @@ export function outbreak(
       crates.push({ x: x + dx, z, y: 0, gun, used: false, refill: 0 });
   // Older saves know only the crates on the streets.
   const streetCrates = crates.length;
+  if (over)
+    for (const c of crates) if (c.x > 283 && Math.abs(c.z) < 9) c.x = 281;
   for (const c of caches) crates.push({ ...c, used: false, refill: 0 });
   // One blade waits on the ground floor of each open building.
   for (const [i, b] of tall.filter((b) => b.open).entries())
@@ -538,6 +667,8 @@ export function outbreak(
       });
       break;
     }
+  for (const c of over?.caches ?? [])
+    crates.push({ ...c, used: false, refill: 0 });
   const ammo = weapons.map(() => 0),
     // Rounds left in each gun.
     mags = weapons.map((a) => a.mag);
@@ -554,6 +685,7 @@ export function outbreak(
       }
     }
   function cycle() {
+    if (body.swim) return;
     const available = [primary, grenade, rocket].filter(
       (i) => i < grenade || ammo[i] > 0,
     );
@@ -570,6 +702,14 @@ export function outbreak(
       const x = player.x + Math.sin(a) * r,
         z = player.z + Math.cos(a) * r;
       if (clear(x, z)) return { x, z, kind, hp: strains[kind].hp };
+      if (over && onBridge(x, z) && Math.abs(z) < 6) {
+        const y = roadway(x),
+          n = routes.nodeAt(x, z, y);
+        if (n >= layer && (lift.down || !gate[n - layer]) && free(x, z, y))
+          return { x, z, y, kind, hp: strains[kind].hp };
+      }
+      if (tries > 100 && over && river(x) && bed(x) < -2.5)
+        return { x, z, y: -3, wet: true, kind, hp: strains[kind].hp };
       if (tries === 120) return { x: 0, z: -10, kind, hp: strains[kind].hp };
     }
   }
@@ -586,7 +726,7 @@ export function outbreak(
     const name = prefix + title + " · " + player.wave;
     const enemy = spawn(kind, 2);
     // Search around the player's view for a clear approach.
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 24 && player.y < 2; i++) {
       const angle = yaw + (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI) / 12;
       const dx = -Math.sin(angle),
         dz = -Math.cos(angle);
@@ -596,6 +736,8 @@ export function outbreak(
       if (r <= 16) continue;
       enemy.x = player.x + dx * 16;
       enemy.z = player.z + dz * 16;
+      enemy.y = 0;
+      enemy.wet = undefined;
       break;
     }
     enemy.hp = max;
@@ -726,6 +868,7 @@ export function outbreak(
     (x, i) => ({
       x: x - 5,
       z: 9,
+      y: 0,
       yaw: 0,
       model: i % 2,
       fuel: 100,
@@ -742,6 +885,7 @@ export function outbreak(
       cars.push({
         x: x + (west ? 4 : -4),
         z: z + (north ? 10 : west ? -7 : -10),
+        y: 0,
         yaw: north ? Math.PI : 0,
         model: Math.abs((x + z) / 56) % 2,
         fuel: 100,
@@ -749,6 +893,16 @@ export function outbreak(
       });
     }
   }
+  if (over && garage)
+    for (const [x, z, y, yaw] of [
+      [376, 2.6, deck, -Math.PI / 2],
+      [646, 22, 0, 0],
+      [668, -16, 0, Math.PI / 2],
+    ])
+      cars.push({ x, z, y, yaw, model: 1, fuel: 100, hull: 100 });
+  const boats = over ? boatBays.map((b) => ({ ...b, v: 0 })) : [];
+  let boat: (typeof boats)[number] | undefined;
+  const helm = { gas: 0, turn: 0 };
   // Keep randomized supply drops away from the original southern bays.
   for (const c of crates)
     if (
@@ -760,22 +914,29 @@ export function outbreak(
   let car: (typeof cars)[number] | undefined;
   const engine = motion();
   const parked = () =>
-    player.y < 1.6 ? cars.find((a) => distance(a, player) < 3.5) : undefined;
+    cars.find(
+      (a) => distance(a, player) < 3.5 && Math.abs(player.y - a.y) < 1.6,
+    );
   // Use the same rotated footprint for doors, walking and standing on top.
   function onCar(a: (typeof cars)[number], x: number, z: number, r: number) {
     const dx = x - a.x,
       dz = z - a.z;
-    if (Math.abs(dx) > 4 || Math.abs(dz) > 4) return 0;
+    if (Math.abs(dx) > 4 || Math.abs(dz) > 4) return -99;
     const c = Math.cos(a.yaw),
       s = Math.sin(a.yaw),
       { w, d } = models[a.model],
       along = Math.abs(dx * s + dz * c);
-    if (Math.abs(dx * c - dz * s) >= w / 2 + r || along >= d / 2 + r) return 0;
-    return along < d * 0.27 ? 1.36 : 0.9;
+    if (Math.abs(dx * c - dz * s) >= w / 2 + r || along >= d / 2 + r)
+      return -99;
+    return a.y + (along < d * 0.27 ? 1.36 : 0.9);
   }
   const walkable = (x: number, z: number, y = 0, tall = 1.7, r = 0.28) =>
     free(x, z, y, tall, r) &&
-    !cars.some((a) => a !== car && onCar(a, x, z, r) > y + stepUp);
+    !cars.some((a) => {
+      if (a === car) return false;
+      const top = onCar(a, x, z, r);
+      return top > y + stepUp && a.y < y + tall;
+    });
   // The surface under the player: ground, floors, builds and cars.
   function footing(x: number, z: number, y: number) {
     let best = world.floor(x, z, y);
@@ -788,7 +949,7 @@ export function outbreak(
         Math.abs(z - b.z) < b.d / 2 + 0.18
       )
         best = b.h;
-    if (y > 0.4 && y < 4)
+    if (world.floor(x, z, y) < y - 0.3 || body.vault || y > 0.3)
       for (const a of cars) {
         const top = onCar(a, x, z, 0.12);
         if (top <= y + stepUp && top > best) best = top;
@@ -798,6 +959,7 @@ export function outbreak(
   const body = {
     vy: 0,
     crouch: false,
+    swim: false,
     ladder: undefined as Ladder | undefined,
     zip: undefined as Zip | undefined,
     vault: undefined as
@@ -809,6 +971,98 @@ export function outbreak(
     from: 0,
     grounded: true,
   };
+  // Feet of a swimmer whose eyes are just above the water.
+  const float = () => tide(player.elapsed) - 1.35;
+  function swim(dt: number, dx: number, dz: number) {
+    const y = float(),
+      under = world.floor(player.x, player.z, Math.min(player.y, y));
+    if (player.y > y + 0.15 || under > y) return false;
+    if (!body.swim) {
+      cue("splash", 0);
+      body.swim = true;
+      body.crouch = false;
+      loading = 0;
+      // Only the pistol works in the water.
+      player.gun = 0;
+    }
+    const mx = dx * 0.5 * dt,
+      mz = (dz * 0.5 + flow(player.x)) * dt;
+    if (walkable(player.x + mx, player.z, y, 1.3)) player.x += mx;
+    if (
+      Math.abs(player.z + mz) < edge - 2 &&
+      walkable(player.x, player.z + mz, y, 1.3)
+    )
+      player.z += mz;
+    player.y += (y - player.y) * Math.min(1, dt * 5);
+    Object.assign(body, { vy: 0, grounded: true, from: player.y });
+    return true;
+  }
+  // Boats steer from the stern and drift with the current.
+  function sail(dt: number) {
+    for (const b of boats) {
+      const mine = b === boat,
+        gas = mine ? helm.gas : 0;
+      if (!mine && Math.abs(b.v) < 0.05 && b.x < quay + 6) continue;
+      b.v += (gas * (gas < 0 ? 2.5 : 5) - b.v * 0.42) * dt;
+      b.yaw +=
+        (mine ? helm.turn : 0) *
+        dt *
+        1.15 *
+        Math.max(-1, Math.min(1, b.v / 3.5));
+      const x = b.x - Math.sin(b.yaw) * b.v * dt,
+        z =
+          b.z - Math.cos(b.yaw) * b.v * dt + (mine ? flow(b.x) * 0.6 * dt : 0);
+      if (afloat(x, z, b.yaw)) Object.assign(b, { x, z });
+      else {
+        if (mine && Math.abs(b.v) > 3) cue("hit", 0);
+        b.v *= -0.3;
+      }
+    }
+    if (boat) {
+      player.x = boat.x;
+      player.z = boat.z;
+      player.y = tide(player.elapsed) + 0.1;
+      body.from = player.y;
+    }
+  }
+  function afloat(x: number, z: number, yaw: number) {
+    const s = Math.sin(yaw),
+      c = Math.cos(yaw),
+      y = tide(player.elapsed);
+    return [
+      [0, -2.4],
+      [0, 2.2],
+      [0.9, 0],
+      [-0.9, 0],
+    ].every(([a, b]) => {
+      const px = x + a * c + b * s,
+        pz = z - a * s + b * c;
+      return (
+        river(px) &&
+        Math.abs(pz) < edge - 3 &&
+        bed(px) < -1.7 &&
+        world.fits(px, pz, y - 0.6, 2, 0.1)
+      );
+    });
+  }
+  // Dry land or a floor within a long step of the boat, or the water.
+  function ashore() {
+    if (!boat) return;
+    for (let k = 0; k < 32; k++) {
+      const a = k * 0.785,
+        d = 1.6 + Math.floor(k / 8) * 0.8,
+        x = boat.x + Math.cos(a) * d,
+        z = boat.z + Math.sin(a) * d,
+        y = world.floor(x, z, 0.4);
+      if (y < -1 || !walkable(x, z, y)) continue;
+      Object.assign(player, { x, z, y });
+      break;
+    }
+    boat.v = 0;
+    boat = undefined;
+    body.from = player.y;
+    body.grounded = false;
+  }
   const stature = () => (body.crouch ? 1.05 : 1.7),
     eyes = () => player.y + (body.crouch ? 0.95 : 1.55);
   function hop(dx: number, dz: number, yaw: number) {
@@ -818,7 +1072,9 @@ export function outbreak(
       body.grounded = false;
       return;
     }
-    if (body.zip || body.vault || !body.grounded || car) return;
+    if (body.zip || body.vault || !body.grounded || car || boat) return;
+    // Out of the water, arms reach the quay.
+    const lift = body.swim ? 2.6 : 1.3;
     // Climb onto anything up to chest height straight ahead.
     const speed = Math.hypot(dx, dz),
       ux = speed > 0.1 ? dx / speed : -Math.sin(yaw),
@@ -826,7 +1082,7 @@ export function outbreak(
     for (const ahead of [0.55, 0.8, 1.05]) {
       const x = player.x + ux * ahead,
         z = player.z + uz * ahead,
-        top = footing(x, z, player.y + 1.3);
+        top = footing(x, z, player.y + lift);
       if (top < player.y + 0.45 || !walkable(x, z, top, 1.05, 0.2)) continue;
       const deep = ahead + 0.25,
         fx = player.x + ux * deep,
@@ -842,9 +1098,11 @@ export function outbreak(
       };
       body.t = 0;
       if (!walkable(x, z, top)) body.crouch = true;
+      body.swim = false;
       cue("vault", 0);
       return;
     }
+    if (body.swim) return;
     body.vy = 5.6;
     body.grounded = false;
     body.from = player.y;
@@ -917,6 +1175,13 @@ export function outbreak(
       }
       return;
     }
+    if (boat) return;
+    if (over && river(player.x) && swim(dt, dx, dz)) return;
+    if (body.swim) {
+      // Back on firm ground, with the gun that was put away.
+      body.swim = false;
+      if (player.gun === 0) player.gun = primary;
+    }
     const height = stature(),
       slow = body.crouch ? 0.5 : 1;
     const mx = dx * dt * slow,
@@ -924,7 +1189,7 @@ export function outbreak(
     // A player caught inside something may always walk out of it.
     const stuck = !walkable(player.x, player.z, player.y, height);
     if (stuck || walkable(player.x + mx, player.z, player.y, height))
-      player.x = Math.max(1 - edge, Math.min(edge - 1, player.x + mx));
+      player.x = Math.max(1 - edge, Math.min(limit - 1, player.x + mx));
     if (stuck || walkable(player.x, player.z + mz, player.y, height))
       player.z = Math.max(1 - edge, Math.min(edge - 1, player.z + mz));
     const under = footing(player.x, player.z, player.y);
@@ -955,6 +1220,42 @@ export function outbreak(
   function ascent(): { label: string; run: () => void } | undefined {
     if (body.ladder) return { label: "Let go", run: () => hop(0, 0, 0) };
     if (body.zip || body.vault || car) return;
+    if (boat) return { label: "Leave boat", run: ashore };
+    const near = boats.find(
+      (b) => distance(b, player) < 6.5 && player.y < 1 && player.y > -5,
+    );
+    if (near)
+      return {
+        label: "Take boat",
+        run: () => {
+          boat = near;
+          body.swim = body.crouch = false;
+          player.gun = primary;
+          body.vy = 0;
+          body.grounded = true;
+        },
+      };
+    if (over && panels.some((a) => near3(a, 2.2))) {
+      if (lift.winch > 0 || lift.fuse > 0) return;
+      if (!lift.down)
+        return {
+          label: "Lower the bridge",
+          run: () => {
+            lift.winch = winding;
+            rally = Math.max(rally, 6);
+            cue("horde", 0);
+          },
+        };
+      if (player.scrap >= 6)
+        return {
+          label: "Blow up the span · 6 scrap",
+          run: () => {
+            player.scrap -= 6;
+            lift.fuse = 8;
+            cue("tick", 0);
+          },
+        };
+    }
     for (const [i, l] of ladders.entries()) {
       const low = near3(l.foot, 1.5) || near3({ x: l.x, y: l.lo, z: l.z }, 1.5),
         high = near3(l.head, 1.5);
@@ -1024,7 +1325,13 @@ export function outbreak(
     ]) {
       const x = a.x + side * c + end * s,
         z = a.z - side * s + end * c;
-      if (walkable(x, z) && clear(x, z)) return { x, z };
+      const y = world.floor(x, z, a.y);
+      if (
+        Math.abs(y - a.y) < 0.8 &&
+        walkable(x, z, y) &&
+        (y > 0.6 || clear(x, z))
+      )
+        return { x, z, y };
     }
   }
   function motorAction() {
@@ -1060,20 +1367,28 @@ export function outbreak(
       forecast("zombie", player.elapsed, x, z).wet,
       dt,
       [
-        ...world
-          .around(player.x, player.z, 12)
-          .filter((b) => (b.lo ?? 0) < 1.6 && b.h > 0.4),
-        ...defenses.filter((b) => !b.trap && !b.lo),
+        ...world.around(player.x, player.z, 12).filter(
+          (b) =>
+            // The deck ahead is higher than a car still on its ramp.
+            !b.ramp &&
+            !(b.deck && car!.y > 0.3) &&
+            (b.lo ?? 0) < car!.y + 1.6 &&
+            b.h > car!.y + 0.6,
+        ),
+        ...defenses.filter(
+          (b) => !b.trap && (b.lo ?? 0) < car!.y + 1.6 && b.h > car!.y + 0.4,
+        ),
         ...cars
           .filter(
             (a) =>
               a !== car &&
+              Math.abs(a.y - car!.y) < 2 &&
               Math.abs(a.x - player.x) < 12 &&
               Math.abs(a.z - player.z) < 12,
           )
           .map((a) => bounds(a, a.model)),
       ],
-      true,
+      arena ? true : limit - 2,
       false,
       boost,
     );
@@ -1090,16 +1405,29 @@ export function outbreak(
       );
       cue("hurt", 0);
     }
-    player.x = car.x;
-    player.z = car.z;
+    // Follow the road up ramps, and drop off any edge.
+    const road = world.floor(car.x, car.z, car.y + 0.4, 0.1);
+    car.y = road > car.y - 0.5 ? road : Math.max(road, car.y - 9 * dt);
+    if (!arena) {
+      car.x = Math.max(4 - edge, Math.min(limit - 4, car.x));
+      car.z = Math.max(4 - edge, Math.min(edge - 4, car.z));
+    }
+    Object.assign(player, { x: car.x, y: car.y, z: car.z });
+    if (over && river(car.x) && car.y < tide(player.elapsed) - 0.7) {
+      // The car sinks and the driver swims out.
+      Object.assign(car, { hull: 0, y: bed(car.x) });
+      car = undefined;
+      Object.assign(body, { vy: 0, from: player.y, grounded: false });
+      cue("splash", 0);
+    }
   }
   function use() {
     if (car) {
       if (Math.abs(engine.speed) > 0.5) return;
       const spot = exitPoint(car);
       if (spot) {
-        Object.assign(player, spot, { y: 0 });
-        body.from = 0;
+        Object.assign(player, spot);
+        body.from = spot.y;
         body.grounded = true;
         car = undefined;
       }
@@ -1295,7 +1623,8 @@ export function outbreak(
   }
   // Swing the blade. It lands a third of the way through.
   function strike() {
-    if (swing > 0 || car || body.ladder || body.zip || body.vault) return;
+    if (swing > 0 || car || body.swim || body.ladder || body.zip || body.vault)
+      return;
     loading = 0;
     swing = blades[player.blade].time;
     landed = false;
@@ -1350,7 +1679,7 @@ export function outbreak(
   }
   function shoot(yaw: number, pitch: number) {
     const gun = weapons[player.gun];
-    if (cooldown > 0 || swing > 0) return;
+    if (cooldown > 0 || swing > 0 || (body.swim && player.gun)) return;
     if (gun.mag) {
       if (!mags[player.gun]) return reload();
       if (loading > 0 && player.gun !== shotgun) return;
@@ -1482,7 +1811,8 @@ export function outbreak(
     struck.forEach((blow, e) => tell(e, blow));
   }
   // Link each live actor to its one-metre cell for local separation.
-  const heads = new Int32Array(width * width),
+  const heads = new Int32Array(cells).fill(-1),
+    filled: number[] = [],
     links = new Int32Array(waveSize(10) + 215);
   const neighbors = [
     -width - 1,
@@ -1505,6 +1835,65 @@ export function outbreak(
             Math.abs(player.z - b.z) < 20,
         )
       : undefined;
+  // The drowned drift low in the water, then rise and climb out.
+  let stir = 0;
+  function dredge(dt: number) {
+    if (!over || player.y > 4) return;
+    if (player.x < quay - 16 || player.x > shore + 16) return;
+    if ((stir -= dt) > 0) return;
+    stir = 3;
+    if (enemies.filter((e) => e.hp > 0 && e.wet).length >= 5 + player.wave)
+      return;
+    const e = enemies.find(
+      (e) =>
+        e.hp > 0 &&
+        !e.wet &&
+        e !== boss?.enemy &&
+        e.rung === undefined &&
+        !e.grip &&
+        distance(e, player) > 38,
+    );
+    if (!e) return;
+    for (let i = 0; i < 12; i++) {
+      const a = random() * Math.PI * 2,
+        d = 11 + random() * 12,
+        x = player.x + Math.cos(a) * d,
+        z = player.z + Math.sin(a) * d;
+      if (bed(x) > -2.6 || !within(x, z) || !world.fits(x, z, -3, 1.6, 0.4))
+        continue;
+      Object.assign(e, { x, z, y: -3.4, wet: true, vy: undefined });
+      return;
+    }
+  }
+  function wade(e: Infected, d: number, dt: number) {
+    const surface = tide(player.elapsed),
+      ground = bed(e.x),
+      // Only the head shows until the player is close.
+      aim = Math.max(ground, surface - (d > 13 ? 1.72 : 1.35)),
+      rate = strains[e.kind].speed * (e.kind === 4 ? 1.2 : 0.95) * dt;
+    e.y = (e.y ?? aim) + (aim - (e.y ?? aim)) * Math.min(1, dt * 1.6);
+    if (ground > -0.8) {
+      e.wet = undefined;
+      e.y = ground;
+      return;
+    }
+    // With the player on the bridge they make for the nearer bank instead.
+    const high = player.y > 4,
+      left = e.x < (quay + shore) / 2,
+      goalX = high ? (left ? quay - 1 : shore + 1) : player.x,
+      goalZ = high ? e.z : player.z,
+      far = Math.max(0.3, Math.hypot(goalX - e.x, goalZ - e.z));
+    const x = e.x + ((goalX - e.x) / far) * rate,
+      z = e.z + ((goalZ - e.z) / far) * rate;
+    if (x < quay + 0.7 && goalX < quay + 1) {
+      e.x = quay + 0.4;
+      e.grip = { nx: -1, nz: 0, top: 0 };
+      e.wet = undefined;
+      return;
+    }
+    if (world.fits(x, e.z, e.y, 1.6, 0.25)) e.x = x;
+    if (world.fits(e.x, z, e.y, 1.6, 0.25)) e.z = z;
+  }
   // Falling, ladders and scaled walls. True while one of these is under way.
   function rising(e: Infected, i: number, dt: number) {
     const y = e.y ?? 0;
@@ -1512,6 +1901,13 @@ export function outbreak(
       const under = world.floor(e.x, e.z, y);
       e.vy -= 15.5 * dt;
       e.y = y + e.vy * dt;
+      if (over && bed(e.x) < -1.6 && e.y < tide(player.elapsed) - 1) {
+        // Water breaks the fall.
+        cue("splash", 0);
+        e.vy = undefined;
+        e.wet = true;
+        return true;
+      }
       if (e.y > under) return true;
       const speed = -e.vy;
       e.y = under;
@@ -1721,6 +2117,9 @@ export function outbreak(
     for (const c of crates)
       if (c.used && c.refill > 0 && (c.refill -= dt) <= 0) c.used = false;
     projectiles(dt);
+    winch(dt);
+    sail(dt);
+    dredge(dt);
     if (fire && !car && !body.ladder && !body.vault) shoot(yaw, pitch);
     waveAge += dt;
     if (
@@ -1748,19 +2147,26 @@ export function outbreak(
     }
     if (boss && boss.enemy.hp > 0) attack(boss, dt);
     paths();
-    heads.fill(-1);
+    for (const k of filled) heads[k] = -1;
+    filled.length = 0;
     enemies.forEach((e, i) => {
       if (e.hp <= 0) return;
       const k = index(e.x, e.z);
       e.y ??= 0;
       links[i] = heads[k];
       heads[k] = i;
+      filled.push(k);
     });
     for (const [i, e] of enemies.entries()) {
       if (e.hp <= 0) continue;
       const d = distance(e, player),
         gap = player.y - (e.y ?? 0);
       if (rising(e, i, dt)) continue;
+      if (e.wet && d > 1.2) {
+        if (d > 70) e.wet = undefined;
+        wade(e, d, dt);
+        if (d <= 98) continue;
+      }
       for (const b of defenses) {
         if (
           b.hp <= 0 ||
@@ -1841,9 +2247,12 @@ export function outbreak(
       }
       if (d > 98) {
         const replacement = spawn(e.kind, 2);
-        e.x = replacement.x;
-        e.z = replacement.z;
-        e.y = 0;
+        Object.assign(e, {
+          x: replacement.x,
+          z: replacement.z,
+          y: replacement.y ?? 0,
+          wet: replacement.wet,
+        });
         continue;
       }
       const rate =
@@ -1884,6 +2293,9 @@ export function outbreak(
       defenses,
       cars,
       active: car ? cars.indexOf(car) : -1,
+      boats,
+      aboard: boat ? boats.indexOf(boat) : -1,
+      lift,
       boss,
       waveAge,
       hordeStart,
@@ -1899,7 +2311,9 @@ export function outbreak(
       const valid = (q: Point) =>
         Number.isFinite(q.x) &&
         Number.isFinite(q.z) &&
-        Math.max(Math.abs(q.x), Math.abs(q.z)) <= edge;
+        q.x >= -edge &&
+        q.x <= limit &&
+        Math.abs(q.z) <= edge;
       const finite = (q: object) => Object.values(q).every(Number.isFinite);
       if (
         ![1, 2, 3].includes(a.version) ||
@@ -1930,6 +2344,7 @@ export function outbreak(
             Number.isFinite(e.hp) &&
             (e.legs === undefined || Number.isFinite(e.legs)) &&
             (e.crawl === undefined || typeof e.crawl === "boolean") &&
+            (e.wet === undefined || typeof e.wet === "boolean") &&
             (e.y === undefined || Number.isFinite(e.y)),
         ) ||
         !Array.isArray(a.cars) ||
@@ -1947,6 +2362,13 @@ export function outbreak(
               ? c.model === cars[i].model
               : c.model === 0 || c.model === 1),
         ) ||
+        (a.boats !== undefined &&
+          (!Array.isArray(a.boats) ||
+            a.boats.length !== boats.length ||
+            !a.boats.every((b: Point) => valid(b) && finite(b)) ||
+            !Number.isInteger(a.aboard) ||
+            typeof a.lift?.down !== "boolean" ||
+            !Number.isFinite(a.lift.winch))) ||
         !Array.isArray(a.crates) ||
         a.crates.length < streetCrates ||
         a.crates.length > crates.length ||
@@ -2001,10 +2423,19 @@ export function outbreak(
             a.cars.push(bay);
         }
       }
+      a.cars = a.cars.map((c: object) => ({ y: 0, ...c }));
+      // The bridge and the far shore came with three more.
+      if (over && a.version > 1 && !a.boats) a.cars.push(...cars.slice(-3));
       cars.splice(0, cars.length, ...a.cars);
+      if (a.boats) {
+        a.boats.forEach((b: object, i: number) => Object.assign(boats[i], b));
+        boat = boats[a.aboard];
+        lift.winch = Number(a.lift.winch) || 0;
+        lower(a.lift.down === true);
+      }
       car = cars[a.active];
       // Buildings gained doors and stairs since older saves.
-      if (!car && !walkable(player.x, player.z, player.y))
+      if (!car && !boat && !walkable(player.x, player.z, player.y))
         for (let i = 0; i < 400; i++) {
           const x = player.x + Math.sin(i * 2.4) * i * 0.06,
             z = player.z + Math.cos(i * 2.4) * i * 0.06;
@@ -2049,6 +2480,22 @@ export function outbreak(
     hop,
     crouch,
     body,
+    boats,
+    lift,
+    leaf: over?.leaf ?? [],
+    helm(gas: number, turn: number) {
+      Object.assign(helm, { gas, turn });
+    },
+    get boat() {
+      return boat;
+    },
+    // Whether the winch is running.
+    get winding() {
+      return lift.winch > 0 && attended();
+    },
+    get water() {
+      return over ? tide(player.elapsed) : -Infinity;
+    },
     blocks,
     ladders,
     zips,

@@ -133,6 +133,8 @@ export function journal(host: HTMLElement) {
       yaw: number,
       playing: boolean,
       pins: () => Pin[],
+      // A river running north and south, between these two banks.
+      water?: [number, number],
     ) {
       const now = performance.now();
       radar.hidden = !playing;
@@ -166,6 +168,15 @@ export function journal(host: HTMLElement) {
           ctx.lineTo(p.x + 150, z);
         }
         ctx.stroke();
+        if (water && p.x + 120 > water[0]) {
+          const [a, b] = water;
+          ctx.fillStyle = "#2f6377";
+          ctx.fillRect(a, p.z - 150, b - a, 300);
+          ctx.fillStyle = "#24382a";
+          ctx.fillRect(b, p.z - 150, 500, 300);
+          ctx.fillStyle = "#5d6666";
+          ctx.fillRect(a - 60, -7.5, b - a + 114, 15);
+        }
       }
       const marks = pins();
       for (const q of marks) {

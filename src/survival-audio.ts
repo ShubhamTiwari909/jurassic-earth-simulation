@@ -129,7 +129,13 @@ export function survivalAudio() {
       } else if (event === "gate") sound(520, 780, 0.2, 0.24);
       else if (event === "tick") sound(440, 430, 0.16, 0.3);
       else if (event === "go") sound(880, 870, 0.5, 0.34);
-      else if (event === "jump") sound(240, 420, 0.18, 0.12);
+      else if (event === "splash") {
+        sound(1900, 220, 0.5, 0.5, true);
+        sound(620, 90, 0.8, 0.34, true);
+      } else if (event === "winch") {
+        sound(150, 120, 1.6, 0.26);
+        sound(2300, 700, 0.5, 0.2, true);
+      } else if (event === "jump") sound(240, 420, 0.18, 0.12);
       else if (event === "vault") sound(520, 120, 0.22, 0.2, true);
       else if (event === "land") sound(300, 50, 0.2, 0.4, true);
       else if (event === "ladder") sound(1700, 420, 0.24, 0.24, true);

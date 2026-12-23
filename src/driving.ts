@@ -164,14 +164,18 @@ export function obstructed(
   p: Driver,
   i: number,
   blocks: Block[],
-  district = false,
+  // A district may reach further east than its other sides.
+  district: boolean | number = false,
 ) {
   const { w, d } = models[i],
     s = Math.sin(p.yaw),
     c = Math.cos(p.yaw);
   const broad = bounds(p, i);
   if (
-    Math.abs(p.x) + broad.w / 2 >= (district ? 334 : cityBounds.x - 0.3) ||
+    (district
+      ? p.x - broad.w / 2 <= -334 ||
+        p.x + broad.w / 2 >= (district === true ? 334 : district)
+      : Math.abs(p.x) + broad.w / 2 >= cityBounds.x - 0.3) ||
     Math.abs(p.z) + broad.d / 2 >= (district ? 334 : cityBounds.z - 0.3)
   )
     return true;
@@ -209,7 +213,7 @@ export function drive(
   rain: number,
   dt: number,
   blocks: Block[],
-  district = false,
+  district: boolean | number = false,
   hand = false,
   boost = false,
   autopilot = false,

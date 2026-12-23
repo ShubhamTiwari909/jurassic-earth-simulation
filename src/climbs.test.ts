@@ -271,7 +271,8 @@ describe("the climbable district", () => {
       check("foot", l.foot);
       check("head", l.head);
     }
-    for (const z of g.zips) {
+    // The bridge has its own test.
+    for (const z of g.zips.filter((z) => z.to.x < 345)) {
       check("zip start", { ...z.from, x: z.from.x + 1 });
       check("zip end", { ...z.to, x: z.to.x + 1 });
       // Nothing blocks the cable.

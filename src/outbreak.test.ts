@@ -210,11 +210,12 @@ test("the first barricade has room across crate jitter extremes", () => {
 import { bounds, obstructed } from "./driving";
 test("all district intersections have accessible vehicles clear of wrecks and other cars", () => {
   const g = outbreak(() => 0.5);
-  expect(g.cars).toHaveLength(170);
+  expect(g.cars).toHaveLength(173);
   for (let x = -336; x <= 336; x += 56)
     for (let z = -336; z <= 336; z += 56)
       expect(g.cars.some((c) => Math.hypot(c.x - x, c.z - z) < 12)).toBe(true);
-  for (const c of g.cars) {
+  // The last three stand on the bridge and the far shore.
+  for (const c of g.cars.slice(0, 170)) {
     expect(
       obstructed(
         c,
@@ -248,7 +249,7 @@ test("seven-car saves gain new bays without losing the active vehicle or coverin
   old.defenses.push({ x: -4, z: -10, w: 4, d: 0.6, h: 1, trap: false, hp: 65 });
   expect(g.resume(JSON.stringify(old))).toBeDefined();
   expect(g.car).toEqual(old.cars[2]);
-  expect(g.cars).toHaveLength(169);
+  expect(g.cars).toHaveLength(172);
   expect(g.cars.some((c) => c.x === -4 && c.z === -10)).toBe(false);
   const next = outbreak();
   expect(next.resume(g.snapshot(0, 0))).toBeDefined();

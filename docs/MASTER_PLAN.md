@@ -105,3 +105,7 @@ Keep both exploration worlds and the arch routes intact. A separate third mode, 
 ## City expansion amendment
 
 The requested twentyfold increase supersedes the original 2 × 2 km city limit. The 10 × 8 km city has 8,000 streamable cells, keeping downtown at the original coordinates. Jurassic Earth remains 3 × 3 km. The survival district runs separately.
+
+## Dead Streets expansion amendment
+
+The requested survival work extends the Dead Streets map east from 336 m to 900 m, for a river, a long bridge and a far shore. All of it stays inside that separate mode. Exploration keeps its two worlds, their full dimensions and the arch routes, and stays free of combat and progression.

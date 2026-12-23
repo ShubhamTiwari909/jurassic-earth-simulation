@@ -163,3 +163,46 @@ test("magazines empty, reload and the blade swings", async ({ page }) => {
   await expect(hud).toContainText("Marksman 5 / ∞", { timeout: 40000 });
   expect(errors).toEqual([]);
 });
+test("sail a boat, swim and lower the bridge", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const g = outbreak(() => 0.5),
+    boat = g.boats[0];
+  g.enemies.splice(0, g.enemies.length, { x: 270, z: 80, kind: 1, hp: 1e6 });
+  Object.assign(g.player, { x: 349.4, z: boat.z, gun: 1 });
+  // Already pointing across the river.
+  Object.assign(boat, { x: 356, yaw: -Math.PI / 2 });
+  g.player.x = 349.9;
+  const quayside = g.snapshot(-Math.PI / 2, 0);
+  Object.assign(g.player, { x: 452.6, z: 4.6, y: 6.2 });
+  g.lift.winch = 2;
+  const winch = g.snapshot(-Math.PI / 2, 0);
+  const load = async (raw: string) => {
+    await page.goto("/?world=zombie&quality=low");
+    await page.evaluate((raw) => {
+      // Leaving the page would save the current run over this one.
+      window.addEventListener("pagehide", () =>
+        localStorage.setItem("wb-run", raw),
+      );
+    }, raw);
+    await page.reload();
+    await page.locator("#go").click({ timeout: 60000 });
+  };
+  const hud = page.locator("#vitals"),
+    action = page.locator("#ride");
+  await load(quayside);
+  await expect(action).toContainText("Take boat");
+  await page.keyboard.press("e");
+  await expect(action).toContainText("Leave boat");
+  await page.keyboard.down("w");
+  await page.waitForTimeout(9000);
+  await page.keyboard.up("w");
+  await page.keyboard.press("e");
+  await expect(hud).toContainText("Swimming, pistol only", { timeout: 20000 });
+  await expect(hud).toContainText("Pistol");
+  await load(winch);
+  await expect(hud).toContainText("Bridge lowering");
+  await expect(hud).not.toContainText("Bridge lowering", { timeout: 40000 });
+  await expect(action).toContainText("Blow up the span");
+  expect(errors).toEqual([]);
+});
