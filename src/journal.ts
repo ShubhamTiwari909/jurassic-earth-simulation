@@ -135,6 +135,8 @@ export function journal(host: HTMLElement) {
       pins: () => Pin[],
       // A river running north and south, between these two banks.
       water?: [number, number],
+      // Passages below ground, drawn in place of the streets.
+      halls?: { x0: number; x1: number; z0: number; z1: number }[],
     ) {
       const now = performance.now();
       radar.hidden = !playing;
@@ -154,6 +156,10 @@ export function journal(host: HTMLElement) {
         ctx.beginPath();
         for (let z = p.z - 96; z <= p.z + 96; z += 3) ctx.lineTo(river(z), z);
         ctx.stroke();
+      } else if (halls) {
+        ctx.fillStyle = "#56706c";
+        for (const r of halls)
+          ctx.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0);
       } else {
         const step = id === "city" ? 100 : 56;
         ctx.strokeStyle = "#435454";

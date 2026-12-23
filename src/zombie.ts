@@ -36,6 +36,8 @@ import { clearing, jungle, outline, raptor } from "./jungle";
 import { ruins, infected as undead } from "./ruins";
 import { parts } from "./parts";
 import { wildsView } from "./wilds-view";
+import { depthsView } from "./depths-view";
+import { dig, pits } from "./depths";
 import { riverView } from "./river-view";
 import { bed, onBridge, panels, quay, river, shore } from "./shore";
 import { upstairs } from "./upstairs";
@@ -64,7 +66,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   function around(x: number, y: number, z: number) {
     const list: Solid[] = game.world
         .around(x, z, 6)
-        .filter((b) => (b.lo ?? 0) < y + 3),
+        .filter((b) => (b.lo ?? 0) < y + 3 && b.h > y - 6),
       near = (b: Solid) =>
         Math.abs(b.x - x) < b.w / 2 + 9 && Math.abs(b.z - z) < b.d / 2 + 9;
     for (const b of game.towers)
@@ -132,7 +134,8 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         member: id >= game.hordeStart,
         spore: e.spore,
         solids: around(e.x, e.y ?? 0, e.z),
-        bed: (x) => bed(x),
+        bed: (x, z) =>
+          deep && e.y! < -1.5 ? Math.max(-14, game.ground(x, z, e.y!)) : bed(x),
       },
       blow,
       fate(blow, e.crawl),
@@ -178,17 +181,26 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     camera = new T.PerspectiveCamera(68, 1, 0.028, 220);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   scene.add(camera);
-  (hunt ? clearing : ruins)(scene, game.walls);
+  const streets = new T.Group();
+  scene.add(streets);
+  if (hunt) clearing(scene, game.walls);
+  else ruins(streets, game.walls);
   const above = hunt
     ? undefined
     : upstairs(
-        scene,
-        game.blocks,
-        game.ladders.filter((l) => !l.vine),
+        streets,
+        game.blocks.filter((b) => b.h > dig && !(b.ramp && (b.lo ?? 0) < -1)),
+        game.ladders.filter((l) => !l.vine && l.lo > -1),
         game.zips,
       );
   const stream = hunt ? undefined : riverView(scene, !low);
   const forest = game.wild ? wildsView(scene, game.wild, !low) : undefined;
+  const { deep } = game,
+    cellar = deep ? depthsView(scene, deep, !low) : undefined;
+  // The street stays out of sight deep underground, and the other way round.
+  const layer = { high: true, low: false },
+    shown = (y = 0) => (y < -1.5 ? layer.low : layer.high);
+  let drip = 0;
   // The air gets thicker and greener under the trees.
   const haze = { haze: 0xe6c3a4, fog: 0.011 },
     leafy = new T.Color();
@@ -299,7 +311,8 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     b.box(0, 0.51, 0, 1.06, 0.09, 0.63, 0x576456);
     for (const s of [-1, 1])
       b.box(s * 0.35, 0.27, 0, 0.054, 0.54, 0.66, 0x1a2024);
-    if (c.gun === -2) light.box(0, 0.48, 0, 1.1, 0.15, 0.68, 0xffba22);
+    if (c.gun === -3) light.box(0, 0.48, 0, 1.1, 0.1, 0.68, 0xff3d1f);
+    else if (c.gun === -2) light.box(0, 0.48, 0, 1.1, 0.15, 0.68, 0xffba22);
     else if (c.gun < 0) {
       light.box(0, 0.25, 0, 0.29, 0.09, 0.61, 0xff6052);
       light.box(0, 0.25, 0, 0.09, 0.29, 0.61, 0xff6052);
@@ -455,6 +468,10 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   get("#wall").addEventListener("click", () => construct(false), { signal });
   get("#trap").addEventListener("click", () => construct(true), { signal });
   action.addEventListener("click", game.use, { signal });
+  const flare = host.querySelector<HTMLElement>("#flare"),
+    lampKey = host.querySelector<HTMLElement>("#lamp");
+  flare?.addEventListener("click", () => game.flare(yaw, pitch), { signal });
+  lampKey?.addEventListener("click", () => game.lamp(), { signal });
   window.addEventListener(
     "keydown",
     (e) => {
@@ -469,6 +486,8 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (e.code === "KeyC" && !e.repeat) game.crouch();
       if (e.code === "KeyR" && !e.repeat) game.reload();
       if (e.code === "KeyV" && !e.repeat) game.strike();
+      if (deep && e.code === "KeyL" && !e.repeat) game.lamp();
+      if (e.code === "KeyG" && !e.repeat) game.flare(yaw, pitch);
       if (e.code === "Space") {
         e.preventDefault();
         if (!e.repeat) leap();
@@ -592,10 +611,12 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (a.asleep && !pooled.has(a) && a.age < lifetime) {
         pooled.add(a);
         const { x, y, z } = a.points[a.id % 2 ? 2 : 0];
-        if (y > -0.3)
+        if (y > -0.3 || !river(x))
           blood?.settle(
             x,
-            Math.max(0, y - 0.13 * a.scale),
+            y < -1.5
+              ? game.world.floor(x, z, y)
+              : Math.max(0, y - 0.13 * a.scale),
             z,
             lifetime - a.age,
           );
@@ -628,19 +649,31 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       weather = forecast("zombie", p.elapsed, p.x, p.z);
     if (!paused && sound) audio?.storm(p.elapsed, weather.thunder, weather.pan);
     status.dataset.weather = weather.label;
-    const deep = hunt ? 0 : T.MathUtils.smoothstep(p.x, shore - 10, shore + 60);
-    haze.fog = 0.011 + 0.009 * deep * (p.y > 6 ? 0.4 : 1);
+    const woods = hunt
+      ? 0
+      : T.MathUtils.smoothstep(p.x, shore - 10, shore + 60);
+    haze.fog = 0.011 + 0.009 * woods * (p.y > 6 ? 0.4 : 1);
     air.update(sunClock(now.phase), p.x, p.z, low, reduced.matches, {
       weather,
       clock: p.elapsed,
       blood: now.blood ? 1 - now.light : 0,
     });
-    if (deep && scene.fog)
+    if (woods && scene.fog)
       scene.fog.color.lerp(
         leafy.setRGB(0.27, 0.4, 0.24).multiplyScalar(0.08 + 0.92 * air.day),
-        deep * (now.blood ? 0.25 : 0.72),
+        woods * (now.blood ? 0.25 : 0.72),
       );
-    const dark = 1 - air.day,
+    // Daylight fades on the way down.
+    const buried =
+        T.MathUtils.smoothstep(-p.y, 1.5, 7) * (deep && !river(p.x) ? 1 : 0),
+      door = pits.some(
+        (q) =>
+          Math.hypot((q.x0 + q.x1) / 2 - p.x, (q.z0 + q.z1) / 2 - p.z) < 26,
+      );
+    layer.high = buried < 0.8 || door;
+    layer.low = !!deep && (buried > 0 || door);
+    if (buried) air.dim(buried);
+    const dark = Math.max(buried, 1 - air.day),
       // Rooms are dim even by day.
       indoors = game.towers.some(
         (b) =>
@@ -649,9 +682,26 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
           Math.abs(p.x - b.x) < 19 &&
           Math.abs(p.z - b.z) < 19,
       );
-    torch.intensity = game.car ? 0 : Math.max(110 * dark, indoors ? 34 : 0);
+    torch.intensity =
+      game.car || !game.headlamp
+        ? 0
+        : Math.max(110 * dark, indoors && !buried ? 34 : 0);
+    // Tunnels need a wider beam than the open street.
+    torch.angle = 0.46 + 0.3 * buried;
     above?.(p.x, p.z, game.body.zip ? camera.position : undefined);
+    cellar?.update(p, clock, reduced.matches, layer.low);
     muzzle.intensity = reduced.matches ? 0 : Math.max(0, flash) * 900;
+    muzzle.position.set(0.2, -0.1, -1.4);
+    muzzle.color.setHex(0xffb658);
+    const lamp = cellar?.glow;
+    if (buried) torch.intensity *= lamp && lamp.d < 14 ? 0.4 : 0.75;
+    if (lamp && !muzzle.intensity && (buried || lamp.hot)) {
+      // Between shots the same light stands in for the closest lamp or flare.
+      camera.updateMatrixWorld();
+      camera.worldToLocal(muzzle.position.set(lamp.x, lamp.y, lamp.z));
+      muzzle.color.setHex(lamp.hot ? 0xff4422 : 0xffe2ad);
+      muzzle.intensity = lamp.hot ? 26 : 34;
+    }
     renderer.toneMappingExposure = 1.02 + 0.22 * dark;
     moon.visible = dark > 0.3;
     moon.material.color
@@ -660,7 +710,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     moon.position.copy(air.sun).multiplyScalar(-150).add(camera.position);
     const usedCars = [0, 0];
     for (const a of game.cars) {
-      if (Math.hypot(a.x - p.x, a.z - p.z) > 115) continue;
+      if (!shown(a.y) || Math.hypot(a.x - p.x, a.z - p.z) > 115) continue;
       const pool = rigs[a.model],
         slot = usedCars[a.model]++;
       if (pool.length === slot) {
@@ -709,12 +759,13 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
           : 0;
     sway += (roll - sway) * Math.min(1, dt * 4);
     camera.rotation.set(pitch, yaw, sway, "YXZ");
+    streets.visible = layer.high;
     forest?.update(
-      p.x,
+      layer.high ? p.x : -999,
       p.z,
       {
         clock,
-        dark: 1 - air.day,
+        dark,
         storm: weather.storm,
         still: reduced.matches,
         far: p.x < shore ? 190 : p.y > 6 ? 165 : 112,
@@ -722,7 +773,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       },
       game.clouds,
     );
-    stream?.update(dt, p.x, {
+    stream?.update(dt, layer.high ? p.x : -999, {
       clock,
       level: game.water,
       storm: weather.storm,
@@ -882,7 +933,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
                   : [-0.45 * jolt, 0.2 * to * jolt],
           biting: d < (big ? 2.6 : 1.8),
           low,
-          visible: seen(e.x, e.z, d),
+          visible: shown(e.y) && seen(e.x, e.z, d),
           member,
           spore: e.spore,
           boss: big ? boss.variant : undefined,
@@ -1014,9 +1065,25 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
           : undefined,
       );
     if (!paused && sound) audio?.ambience(clock, closest, pan);
+    if (deep && !paused && sound) {
+      if (buried > 0.8 && clock > drip) {
+        drip = clock + 1.4 + Math.random() * 3.5;
+        audio?.play("drip", 0);
+      }
+      const away = Math.min(
+        ...deep.motors.map((m, i) =>
+          deep.power[i] ? Math.hypot(m.x - p.x, m.z - p.z, m.y - p.y) : 99,
+        ),
+      );
+      audio?.hum(
+        deep.cart.aboard ? 40 + deep.cart.v * 9 : 58,
+        deep.cart.aboard ? 0.16 : 0.2 * Math.max(0, 1 - away / 26) ** 2,
+      );
+    }
     game.crates.forEach((c, i) => {
       const a = caches[i];
-      a.root.visible = !c.used && Math.hypot(c.x - p.x, c.z - p.z) < 60;
+      a.root.visible =
+        !c.used && shown(c.y) && Math.hypot(c.x - p.x, c.z - p.z) < 60;
       if (!a.root.visible || c.gun < 0) return;
       if (a.id !== c.gun) {
         if (a.item) {
@@ -1037,6 +1104,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     get("#workbench").hidden = paused || !!game.car;
     get("#workbench span").textContent =
       denied > clock ? "Cannot place" : p.scrap + " scrap";
+    if (flare) flare.textContent = (touch ? "" : "G · ") + "Flare " + p.flares;
+    if (lampKey) {
+      lampKey.textContent = (touch ? "" : "L · ") + "Lamp";
+      lampKey.style.opacity = game.headlamp ? "" : "0.5";
+    }
     let count = 0;
     for (const b of game.defenses) {
       for (let i = 0; i < 5; i++) {
@@ -1079,15 +1151,17 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     if (near)
       action.textContent =
         (touch ? "" : "E · ") +
-        (near.gun === -2
-          ? hunt
-            ? "Supplies · scrap and first aid"
-            : "Salvage + service nearest car"
-          : near.gun < 0
-            ? "Heal"
-            : "Take " +
-              itemName(near.gun) +
-              (weapons[near.gun] && near.gun >= grenade ? " +5" : ""));
+        (near.gun === -3
+          ? "Take 3 flares"
+          : near.gun === -2
+            ? hunt
+              ? "Supplies · scrap and first aid"
+              : "Salvage + service nearest car"
+            : near.gun < 0
+              ? "Heal"
+              : "Take " +
+                itemName(near.gun) +
+                (weapons[near.gun] && near.gun >= grenade ? " +5" : ""));
     const motor = game.motorAction();
     get("#duck").textContent = game.body.crouch ? "Stand" : "Crouch";
     for (const id of touchKeys)
@@ -1130,6 +1204,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         alive +
         " left" +
         (p.y > 2 ? " · " + Math.round(p.y) + " m up" : "") +
+        (buried ? " · " + Math.round(-p.y) + " m below" : "") +
         (game.hidden ? " · HIDDEN" : "") +
         (game.body.swim ? " · Swimming, pistol only" : "") +
         bridge() +
@@ -1146,6 +1221,8 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (p.wave > 1) log.unlock(hunt ? 19 : 2);
       if (p.moons) log.unlock(3);
     }
+    // Only what shares the player's level shows on the radar.
+    const level = (y = 0) => p.y < -3 === y < -3;
     log.draw(
       "zombie",
       p,
@@ -1153,10 +1230,10 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       !paused,
       () => [
         ...game.enemies
-          .filter((e) => e.hp > 0)
+          .filter((e) => e.hp > 0 && level(e.y))
           .map((e) => ({ x: e.x, z: e.z, color: "#ff6154" })),
         ...game.crates
-          .filter((c) => !c.used)
+          .filter((c) => !c.used && level(c.y))
           .map((c) => ({
             x: c.x,
             z: c.z,
@@ -1166,6 +1243,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
           .filter(
             (c) =>
               c !== game.car &&
+              level(c.y) &&
               Math.abs(c.x - p.x) < 60 &&
               Math.abs(c.z - p.z) < 60,
           )
@@ -1175,12 +1253,18 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
             color: c.hull && c.fuel ? "#83dcff" : "#aaa",
             car: true,
           })),
+        ...(deep ? pits : []).map((q) => ({
+          x: (q.x0 + q.x1) / 2,
+          z: (q.z0 + q.z1) / 2,
+          color: "#5fd0c4",
+        })),
         ...game.defenses.map((c) => ({ x: c.x, z: c.z, color: "#ffffff" })),
         ...game.boats
           .filter((b) => b !== game.boat)
           .map((b) => ({ x: b.x, z: b.z, color: "#ffb14a" })),
       ],
       hunt ? undefined : [quay, shore],
+      p.y < -3 && !river(p.x) ? deep?.rooms : undefined,
     );
     screen.render(scene, camera, low, budget.scale);
   }

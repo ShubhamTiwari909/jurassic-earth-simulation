@@ -1,8 +1,9 @@
 import * as T from "three";
 import { parts } from "./parts";
+import { pierce } from "./depths-view";
 import { type Ruin, strains } from "./outbreak";
 
-export function ruins(scene: T.Scene, walls: Ruin[]) {
+export function ruins(scene: T.Object3D, walls: Ruin[]) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const ctx = canvas.getContext("2d")!;
@@ -23,7 +24,7 @@ export function ruins(scene: T.Scene, walls: Ruin[]) {
   texture.colorSpace = T.SRGBColorSpace;
   const road = new T.Mesh(
     new T.PlaneGeometry(820, 1120),
-    new T.MeshStandardMaterial({ map: texture }),
+    pierce(new T.MeshStandardMaterial({ map: texture })),
   );
   road.receiveShadow = true;
   road.rotation.x = -Math.PI / 2;

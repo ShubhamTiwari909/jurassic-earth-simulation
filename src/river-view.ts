@@ -1,6 +1,7 @@
 // Water, the suspension bridge, boats and the ground on both banks.
 import * as T from "three";
 import { parts } from "./parts";
+import { pierce } from "./depths-view";
 import {
   bed,
   deck,
@@ -234,6 +235,8 @@ export function riverView(scene: T.Scene, fine: boolean) {
     new T.PlaneGeometry(east + 160 - shore, 1120),
     speckle("#4a5230", ["#5d6638", "#363f22", "#69593a", "#72793f"], [60, 160]),
   );
+  // The mine opens in the jungle floor.
+  pierce(lawn.material);
   lawn.rotation.x = -Math.PI / 2;
   lawn.position.x = (east + 160 + shore) / 2;
   const mud = speckle("#6a5b42", ["#7d6d50", "#4f4433", "#8b7c5f"], [5, 160]),

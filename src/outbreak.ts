@@ -26,6 +26,8 @@ import {
   tide,
 } from "./shore";
 import { grass, wilds } from "./wilds";
+import { below, solidBlocks } from "./below";
+import { depths, dig, flood, overPit, pits } from "./depths";
 import { climbs, isOpen, kerb, towerHeight, towers } from "./climbs";
 import { forecast } from "./weather";
 import { drive, motion, bounds, models } from "./driving";
@@ -310,12 +312,14 @@ export function outbreak(
       gun: 0,
       kills: 0,
       wave: 1,
+      flares: 2,
     };
   // Buildings, ladders and roofs. Other arenas stay on the ground.
   const tall = arena ? [] : towers(),
     { blocks, ladders, zips, caches } = climbs(tall),
     over = arena ? undefined : crossing(),
     wild = arena ? undefined : wilds(),
+    site = arena ? undefined : depths(),
     paved = new Set(tall.map((b) => b.x + "," + b.z));
   const limit = arena ? edge : east;
   const within = (x: number, z: number) =>
@@ -339,13 +343,18 @@ export function outbreak(
       [blocks, wild!.blocks],
       [ladders, wild!.ladders],
       [zips, wild!.zips],
+      [blocks, solidBlocks(site!)],
+      [ladders, site!.ladders],
     ] as [unknown[], unknown[]][])
       list.push(...more);
     // The ramp takes the place of whatever stood in that street.
     for (let i = walls.length - 1; i >= 0; i--)
       if (walls[i].x > 280 && Math.abs(walls[i].z) < 9) walls.splice(i, 1);
   }
-  const world = solids(street);
+  // The ground is open over stairs and shafts, and is no floor from below.
+  const ground = (x: number, z: number, y: number) =>
+    site && (overPit(x, z) || (y < -1 && !river(x))) ? -60 : street(x, z);
+  const world = solids(ground);
   for (const b of [...walls, ...blocks]) world.add(b);
   const everything = [...walls, ...blocks];
   const blocked = new Uint8Array(cells);
@@ -366,6 +375,12 @@ export function outbreak(
       for (let x = Math.floor(b.x - b.w / 2); x <= b.x + b.w / 2 + 1; x++)
         for (let z = Math.floor(b.z - b.d / 2); z <= b.z + b.d / 2 + 1; z++)
           if (!world.fits(x, z, 0, 1.7, 0.32)) blocked[index(x, z)] = 1;
+  // Only the first step down an incline still counts as the street.
+  if (site)
+    for (const p of pits)
+      for (let x = Math.ceil(p.x0); x <= p.x1; x++)
+        for (let z = Math.ceil(p.z0); z <= p.z1; z++)
+          if (world.floor(x, z, 0) < -0.9) blocked[index(x, z)] = 1;
   const routes = layers(
     world,
     blocks.filter((b) => b.deck),
@@ -374,7 +389,7 @@ export function outbreak(
   );
   // Cells with nothing to climb, enter or fall from nearby.
   const plain = new Uint8Array(cells).fill(1);
-  for (const b of blocks)
+  for (const b of blocks.filter((b) => b.h > dig))
     for (let x = Math.floor(b.x - b.w / 2) - 1; x <= b.x + b.w / 2 + 1; x++)
       for (let z = Math.floor(b.z - b.d / 2) - 1; z <= b.z + b.d / 2 + 1; z++)
         plain[index(x, z)] = 0;
@@ -382,9 +397,17 @@ export function outbreak(
   if (over)
     for (let x = quay; x < shore + 1; x++)
       for (let z = -edge; z <= edge; z++) plain[index(x, z)] = 0;
+  // 1 marks the lifting span, 2 and up the galleries that can fall in.
   const gate = new Uint8Array(routes.count);
   for (let i = 0; over && i < routes.count; i++) {
     const x = routes.x(cells + i);
+    if (routes.height(cells + i) < -3) {
+      const z = routes.z(cells + i);
+      site!.falls.forEach((b, k) => {
+        if (Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2 + 0.3)
+          gate[i] = k + 2;
+      });
+    }
     if (
       x > span.from - 0.5 &&
       x < span.to + 0.5 &&
@@ -392,6 +415,8 @@ export function outbreak(
     )
       gate[i] = 1;
   }
+  const shut = (i: number) =>
+    gate[i] === 1 ? !lift.down : gate[i] > 1 && deep!.fallen[gate[i] - 2];
   const leaf = (over?.leaf ?? []).map((b) => ({ b, lo: b.lo!, h: b.h }));
   // `winch` counts down while the span comes down, `fuse` to the blast.
   const lift = { down: false, winch: 0, fuse: 0 };
@@ -453,6 +478,48 @@ export function outbreak(
   }
   let goal = -1;
   if (over) lower(false);
+  const deep = site
+    ? below(site, player, world, {
+        cue,
+        alarm(seconds) {
+          rally = Math.max(rally, seconds);
+          exposed = Math.max(exposed, seconds);
+          cue("horde", 0);
+        },
+        burst(a, radius) {
+          blasts.push({ ...a, radius, life: 0.36 });
+          cue("blast", 0);
+          for (const e of enemies) {
+            const d = Math.hypot(distance(e, a), a.y - 1 - (e.y ?? 0));
+            if (e.hp > 0 && d < radius)
+              damage(e, 200, push("blast", e, a, 1 - d / radius));
+          }
+          if (Math.hypot(distance(player, a), player.y + 1 - a.y) < radius)
+            wound(34);
+        },
+        ram(a, speed) {
+          for (const e of enemies)
+            if (
+              e.hp > 0 &&
+              distance(e, a) < 1.7 &&
+              Math.abs((e.y ?? 0) - a.y) < 1.5
+            )
+              damage(
+                e,
+                boss?.enemy === e ? 60 : 240,
+                push("car", e, player, speed),
+              );
+        },
+        changed: () => (goal = -1),
+        hurt: wound,
+      })
+    : undefined;
+  function wound(hp: number) {
+    player.hp = Math.max(0, player.hp - hp);
+    if (hp < 10) return;
+    hurt = 0.95;
+    cue("hurt", 0);
+  }
   let reached = 0;
   const next = new Int32Array(cells + routes.count).fill(-1),
     queue = new Int32Array(cells + routes.count),
@@ -463,7 +530,7 @@ export function outbreak(
     const x = Math.round(player.x - 3 * Math.sin(yaw)),
       z = Math.round(player.z - 3 * Math.cos(yaw));
     const horizontal = Math.abs(Math.cos(yaw)) > 0.707;
-    const lo = player.y > 0.6 ? player.y : 0;
+    const lo = Math.abs(player.y) > 0.6 ? player.y : 0;
     const b = {
       x,
       z,
@@ -480,7 +547,7 @@ export function outbreak(
       defenses.length >= 24 ||
       !within(x + 4, z + 4) ||
       !within(x - 4, z - 4) ||
-      (!lo && over && river(x)) ||
+      (player.y < 2 && over && river(x)) ||
       !level(b) ||
       [
         ...(lo ? [] : walls),
@@ -541,7 +608,7 @@ export function outbreak(
   function move(p: Point & { y?: number }, dx: number, dz: number) {
     const y = p.y ?? 0,
       ok =
-        y > 0.6
+        y > 0.6 || y < -0.3
           ? (x: number, z: number) => free(x, z, y)
           : // Beside a wall the street grid is too coarse to finish a chase.
             distance(p, player) < 2.4 && player.y < 1.6
@@ -593,8 +660,7 @@ export function outbreak(
       } else
         for (let side = 0; side < 4; side++) {
           const n = routes.beside[(k - layer) * 4 + side];
-          if (n >= 0 && next[n] === -1 && (lift.down || !gate[n - layer]))
-            reach(n, k);
+          if (n >= 0 && next[n] === -1 && !shut(n - layer)) reach(n, k);
         }
       if (!routes.joined[k]) continue;
       for (const link of routes.into.get(k)!) {
@@ -679,7 +745,11 @@ export function outbreak(
       });
       break;
     }
-  for (const c of [...(over?.caches ?? []), ...(wild?.caches ?? [])])
+  for (const c of [
+    ...(over?.caches ?? []),
+    ...(wild?.caches ?? []),
+    ...(site?.caches ?? []),
+  ])
     crates.push({ ...c, used: false, refill: 0 });
   const ammo = weapons.map(() => 0),
     // Rounds left in each gun.
@@ -704,10 +774,42 @@ export function outbreak(
     player.gun =
       available[(available.indexOf(player.gun) + 1) % available.length];
   }
+  // A dark place underground, out of the player's sight.
+  function lair() {
+    const { rooms } = site!;
+    for (let tries = 0; tries < 60; tries++) {
+      const r = rooms[Math.floor(random() * rooms.length)],
+        x = r.x0 + 0.6 + random() * (r.x1 - r.x0 - 1.2),
+        z = r.z0 + 0.6 + random() * (r.z1 - r.z0 - 1.2),
+        d = Math.hypot(x - player.x, z - player.z),
+        y = world.floor(x, z, r.lo + 0.1);
+      if (d < 20 || d > 80 || y < r.lo - 0.5 || !free(x, z, y, 1.7, 0.35))
+        continue;
+      if (d < 45 && !shielded({ x, y: y + 1.4, z }, player)) continue;
+      return { x, y, z };
+    }
+  }
+  // Some of the horde waits underground wherever the player goes.
+  let gather = 0;
+  function lurk(dt: number) {
+    if (!site || player.y > -3 || (gather -= dt) > 0) return;
+    gather = 1.2;
+    let count = 0,
+      far: Infected | undefined;
+    for (const e of enemies) {
+      if (e.hp <= 0 || e === boss?.enemy) continue;
+      if ((e.y ?? 0) < -3 && distance(e, player) < 85) count++;
+      else if ((e.y ?? 0) > -0.7 && e.rung === undefined && !e.grip) far = e;
+    }
+    const at = far && count < 9 + player.wave * 2 && lair();
+    if (at) Object.assign(far!, at, { wet: undefined, vy: undefined });
+  }
   function spawn(i: number, wave: number): Infected {
     const kind = i > 3 && i % 13 === 0 ? 3 + (i % specials) : i % 3;
     if (wave === 1 && i === 0)
       return { x: 0, z: -10, kind, hp: strains[kind].hp };
+    const den = player.y < -3 && lair();
+    if (den) return { ...den, kind, hp: strains[kind].hp };
     for (let tries = 0; ; tries++) {
       const a = random() * Math.PI * 2,
         r = tries < 100 ? 13 + random() * 48 : 12;
@@ -728,7 +830,7 @@ export function outbreak(
       if (over && onBridge(x, z) && Math.abs(z) < 6) {
         const y = roadway(x),
           n = routes.nodeAt(x, z, y);
-        if (n >= layer && (lift.down || !gate[n - layer]) && free(x, z, y))
+        if (n >= layer && !shut(n - layer) && free(x, z, y))
           return { x, z, y, kind, hp: strains[kind].hp };
       }
       if (tries > 100 && over && river(x) && bed(x) < -2.5)
@@ -749,7 +851,7 @@ export function outbreak(
     const name = prefix + title + " · " + player.wave;
     const enemy = spawn(kind, 2);
     // Search around the player's view for a clear approach.
-    for (let i = 0; i < 24 && player.y < 2; i++) {
+    for (let i = 0; i < 24 && player.y < 2 && player.y > -3; i++) {
       const angle = yaw + (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI) / 12;
       const dx = -Math.sin(angle),
         dz = -Math.cos(angle);
@@ -838,6 +940,14 @@ export function outbreak(
   function reinforce() {
     hordeStart = enemies.length;
     const count = Math.min(15, 6 + player.wave * 2);
+    if (player.y < -3) {
+      cue("horde", player.gun);
+      for (let i = 0; i < count; i++) {
+        const e = spawn(enemies.length % 3, 2);
+        enemies.push({ ...e, hp: Math.ceil(e.hp * 1.6) });
+      }
+      return;
+    }
     const start = random() * Math.PI * 2;
     for (let j = 0; j < 24; j++) {
       const a = start + (j * Math.PI) / 12;
@@ -883,7 +993,7 @@ export function outbreak(
         distance(player, c) < 2.35 &&
         Math.abs(c.y - player.y) < 1.8 &&
         (c.gun < 0
-          ? c.gun === -2 || player.hp < 100
+          ? c.gun < -1 || player.hp < 100
           : c.gun >= grenade || c.gun !== player.gun),
     );
   const garage = arena?.vehicles ?? true;
@@ -1096,6 +1206,7 @@ export function outbreak(
       return;
     }
     if (body.zip || body.vault || !body.grounded || car || boat) return;
+    if (deep?.cart.aboard) return deep.action()!.run();
     // Out of the water, arms reach the quay.
     const lift = body.swim ? 2.6 : 1.3;
     // Climb onto anything up to chest height straight ahead.
@@ -1198,7 +1309,7 @@ export function outbreak(
       }
       return;
     }
-    if (boat) return;
+    if (boat || deep?.cart.aboard) return;
     if (over && river(player.x) && swim(dt, dx, dz)) return;
     if (body.swim) {
       // Back on firm ground, with the gun that was put away.
@@ -1206,7 +1317,10 @@ export function outbreak(
       if (player.gun === 0) player.gun = primary;
     }
     const height = stature(),
-      slow = body.crouch ? 0.5 : 1;
+      // Knee-deep water in the metro drags at the legs.
+      slow =
+        (body.crouch ? 0.5 : 1) *
+        (player.y < flood - 0.1 && player.x < quay ? 0.68 : 1);
     const mx = dx * dt * slow,
       mz = dz * dt * slow;
     // A player caught inside something may always walk out of it.
@@ -1243,6 +1357,8 @@ export function outbreak(
   function ascent(): { label: string; run: () => void } | undefined {
     if (body.ladder) return { label: "Let go", run: () => hop(0, 0, 0) };
     if (body.zip || body.vault || car) return;
+    const job = deep?.action();
+    if (job) return job;
     if (boat) return { label: "Leave boat", run: ashore };
     const near = boats.find(
       (b) => distance(b, player) < 6.5 && player.y < 1 && player.y > -5,
@@ -1468,7 +1584,11 @@ export function outbreak(
     const c = nearby();
     if (!c) return;
     cue("pickup", player.gun);
-    if (c.gun === -2) {
+    if (c.gun === -3) {
+      player.flares += 3;
+      c.used = true;
+      c.refill = 120;
+    } else if (c.gun === -2) {
       player.scrap += 8;
       player.hp = Math.min(100, player.hp + 25);
       if (cars.length) {
@@ -1562,6 +1682,7 @@ export function outbreak(
     const radius = a.gun === grenade ? 8 : 10;
     blasts.push({ x: a.x, y: a.y, z: a.z, radius, life: 0.36 });
     cue("blast", a.gun);
+    if (a.y < -3) deep?.spark(a, radius * 0.6);
     for (const e of enemies) {
       const d = Math.hypot(distance(e, a), a.y - 1 - (e.y ?? 0));
       if (e.hp <= 0 || d >= radius) continue;
@@ -1588,14 +1709,16 @@ export function outbreak(
           y = a.y + a.vy * t,
           z = a.z + a.vz * t;
         a.life -= t;
-        if (y < 0.1 || world.inside(x, y, z)) {
+        const open = !!site && (overPit(x, z) || (a.y < -0.5 && !river(x))),
+          low = open ? -50 : 0.1;
+        if (y < low || world.inside(x, y, z)) {
           if (!lob) a.life = 0;
-          else if (y < 0.1 || !world.inside(x, a.y, z)) {
+          else if (y < low || !world.inside(x, a.y, z)) {
             // Bounce on the ground, a floor or the underside of one.
             a.vy = (a.vy < 0 ? 0.34 : -0.34) * Math.abs(a.vy);
             a.vx *= 0.68;
             a.vz *= 0.68;
-            if (y < 0.1) a.y = 0.1;
+            if (y < low) a.y = low;
           } else {
             a.vx *= -0.35;
             a.vz *= -0.35;
@@ -1756,12 +1879,13 @@ export function outbreak(
         met,
       );
       // The road ends a shot too.
-      const low = street(player.x + dx * 3, player.z + dz * 3),
+      const low = ground(player.x + dx * 3, player.z + dz * 3, player.y),
         road = slope < 0 ? (eye - low) / -slope : Infinity;
       if (road < nearest) {
         nearest = road;
         met.block = undefined;
       }
+      deep?.streak({ x: player.x, y: eye, z: player.z }, dx, dz, nearest);
       let victim,
         side = 0,
         depth = 0;
@@ -1865,6 +1989,7 @@ export function outbreak(
   // crouches in tall grass, keeps quiet and stays clear of everyone.
   const trace = { x: player.x, y: player.y, z: player.z };
   let hidden = false,
+    headlamp = true,
     exposed = 0;
   function notice(dt: number) {
     exposed -= dt;
@@ -1872,9 +1997,10 @@ export function outbreak(
       !!over &&
       body.crouch &&
       !car &&
-      player.y < 0.6 &&
-      player.y > -0.6 &&
-      grass(player.x, player.z) > 0;
+      (player.y < -3
+        ? // In the dark, with the headlamp off.
+          !headlamp && !river(player.x) && !deep!.lit()
+        : player.y < 0.6 && player.y > -0.6 && grass(player.x, player.z) > 0);
     if (!cover) exposed = Math.max(exposed, 0.6);
     if (flash > 0 || swing > 0 || hurt > 0.6) exposed = Math.max(exposed, 3);
     if (cover && exposed <= 0)
@@ -1890,6 +2016,11 @@ export function outbreak(
     hidden = cover && exposed <= 0;
     if (!hidden)
       Object.assign(trace, { x: player.x, y: player.y, z: player.z });
+    // A burning flare draws whoever lost sight of the player.
+    else if (deep?.flares.length) {
+      const { x, y, z } = deep.flares[deep.flares.length - 1];
+      Object.assign(trace, { x, y, z });
+    }
   }
   // Spores hang in the air for a while and hurt whoever breathes them.
   const clouds: { x: number; y: number; z: number; life: number }[] = [];
@@ -2112,7 +2243,8 @@ export function outbreak(
     }
     if (d < 2 && Math.abs(gap) < 1.6) return toward(player.x, player.z);
     const cell = index(e.x, e.z);
-    let n = y < 0.6 && plain[cell] ? cell : routes.nodeAt(e.x, e.z, y);
+    let n =
+      Math.abs(y) < 0.6 && plain[cell] ? cell : routes.nodeAt(e.x, e.z, y);
     if (n >= 0 && next[n] < 0) n = -1;
     if (n < 0) n = routes.nearest(e.x, e.z, y);
     const link = n >= 0 ? via[n] : undefined;
@@ -2150,7 +2282,7 @@ export function outbreak(
   // Follow the ground after a sideways step, or start to fall.
   function settle(e: Infected) {
     const y = e.y ?? 0;
-    if (y < 0.6 && plain[index(e.x, e.z)]) {
+    if (Math.abs(y) < 0.6 && plain[index(e.x, e.z)]) {
       e.y = street(e.x, e.z);
       return;
     }
@@ -2210,6 +2342,8 @@ export function outbreak(
     winch(dt);
     sail(dt);
     dredge(dt);
+    lurk(dt);
+    deep?.update(dt);
     if (fire && !car && !body.ladder && !body.vault) shoot(yaw, pitch);
     waveAge += dt;
     if (
@@ -2387,6 +2521,8 @@ export function outbreak(
       boats,
       aboard: boat ? boats.indexOf(boat) : -1,
       lift,
+      deep: deep?.save(),
+      headlamp,
       boss,
       waveAge,
       hordeStart,
@@ -2468,7 +2604,7 @@ export function outbreak(
           (c: (typeof crates)[number]) =>
             valid(c) &&
             Number.isInteger(c.gun) &&
-            c.gun >= -2 &&
+            c.gun >= -3 &&
             c.gun < weapons.length + blades.length,
         ) ||
         !Array.isArray(a.defenses) ||
@@ -2481,7 +2617,9 @@ export function outbreak(
           (![0, 1, 2].includes(a.boss.variant) || !Number.isFinite(a.boss.max)))
       )
         return;
-      Object.assign(player, { y: 0, blade: 0 }, a.player);
+      Object.assign(player, { y: 0, blade: 0, flares: 2 }, a.player);
+      deep?.load(a.deep);
+      headlamp = a.headlamp !== false;
       Object.assign(body, { from: player.y, grounded: true, vy: 0 });
       Object.assign(trace, { x: player.x, y: player.y, z: player.z });
       // Climbers left halfway start again from the ground or drop.
@@ -2575,6 +2713,14 @@ export function outbreak(
     body,
     wild,
     clouds,
+    deep,
+    ground,
+    get headlamp() {
+      return headlamp;
+    },
+    lamp: () => (headlamp = !headlamp),
+    flare: (yaw: number, pitch: number) =>
+      !car && !body.ladder && !!deep?.toss(yaw, pitch, eyes()),
     trace,
     // The horde has lost the player.
     get hidden() {

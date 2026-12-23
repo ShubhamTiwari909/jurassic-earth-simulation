@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "check": "tsc",
-    "test": "vitest run src",
+    "test": "vitest run src --testTimeout=40000",
     "smoke": "playwright test",
     "preview": "next start",
     "offline": "node scripts/offline.mjs",

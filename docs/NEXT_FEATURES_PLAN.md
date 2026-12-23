@@ -116,6 +116,8 @@ Built. See CURRENT_PROGRESS.md.
 - Rely on a headlamp and flares. Restart generators to turn lights on. Zombies react to light and noise.
 - Draw underground areas only while inside, which keeps them cheap.
 
+Built. See CURRENT_PROGRESS.md.
+
 **Done when** the metro connects at least three parts of the city and the mine has two separate exits.
 
 ### Z8. A reason to survive (M, suggestion)

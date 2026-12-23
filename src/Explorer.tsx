@@ -231,6 +231,8 @@ function Zombie({ hunt }: { hunt: boolean }) {
         <span />
         <button id="wall">B · Wall 2</button>
         <button id="trap">T · Trap 3</button>
+        {!hunt && <button id="lamp">L · Lamp</button>}
+        {!hunt && <button id="flare">G · Flare 2</button>}
       </div>
       <div id="aim" hidden />
       <div id="walk" hidden>

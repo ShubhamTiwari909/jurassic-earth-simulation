@@ -3,6 +3,7 @@ import { hash } from "./geo";
 import type { Block, Ladder, Zip } from "./heights";
 import type { Cache } from "./climbs";
 import { boatBays, shore } from "./shore";
+import { pits } from "./depths";
 
 export type Tree = {
   x: number;
@@ -56,6 +57,16 @@ export function offTrack(x: number, z: number) {
   }
   return best;
 }
+// Metres to the nearest way down into the mine.
+const offPit = (x: number, z: number) =>
+  Math.min(
+    ...pits.map((p) =>
+      Math.hypot(
+        Math.max(p.x0 - x, 0, x - p.x1),
+        Math.max(p.z0 - z, 0, z - p.z1),
+      ),
+    ),
+  );
 const wave = (x: number, z: number) => {
   const i = Math.floor(x),
     j = Math.floor(z),
@@ -79,6 +90,7 @@ export function grass(x: number, z: number) {
   if (x < shore + 6 || x > edgeEast || Math.abs(z) > 334) return 0;
   if (
     offTrack(x, z) < 4.5 ||
+    offPit(x, z) < 3 ||
     onMesa(x, z, 1.2) ||
     Math.hypot(x - camp.x, z - camp.z) < 24 ||
     Math.hypot(x - cascade.pool.x, z - cascade.pool.z) < cascade.pool.r + 2
@@ -170,6 +182,7 @@ export function wilds() {
   }
   const taken = (x: number, z: number, r: number) =>
     offTrack(x, z) < 4 + r ||
+    offPit(x, z) < 4 + r ||
     onMesa(x, z, r + 3.5) ||
     Math.hypot(x - camp.x, z - camp.z) < 27 + r ||
     Math.hypot(x - cascade.pool.x, z - cascade.pool.z) <
