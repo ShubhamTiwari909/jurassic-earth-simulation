@@ -2,7 +2,17 @@ import { tyreSmoke } from "./tyre-smoke";
 import * as T from "three";
 import { record, type Setup, type Stage } from "./arcade";
 import { cameraDistance, models } from "./driving";
-import { circuits, ghostAt, race, readBest } from "./race";
+import {
+  circuits,
+  drifting,
+  events,
+  flair,
+  ghostAt,
+  medalOf,
+  medals,
+  race,
+  readBest,
+} from "./race";
 import { drivers, levels } from "./rivals";
 import { runtime } from "./runtime";
 import { build } from "./vehicles";
@@ -10,6 +20,18 @@ import { build } from "./vehicles";
 const clock = (t: number) =>
   Math.floor(t / 60) + ":" + (t % 60).toFixed(1).padStart(4, "0");
 const starts = [110, 478, 726];
+// Colours for the player's own car. The first keeps the factory paint.
+export const coats: [string, number | undefined][] = [
+  ["Factory", undefined],
+  ["Crimson", 0xb3122a],
+  ["Sunburst", 0xff8a1f],
+  ["Lime", 0x9be22d],
+  ["Ice", 0xa9e4ff],
+  ["Midnight", 0x16224f],
+  ["Hot pink", 0xff3f9f],
+  ["Pearl", 0xf2eee4],
+  ["Stealth", 0x17191c],
+];
 const place = (n: number) => n + (["st", "nd", "rd"][n - 1] ?? "th");
 const css = (n: number) => "#" + n.toString(16).padStart(6, "0");
 export function raceStage({ low, reduced, cue }: Setup): Stage {
@@ -18,21 +40,23 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
   const smoke = tyreSmoke(scene);
   let game = race(0, 0),
     time = starts[0],
-    pick = [0, 0, 0, 0],
+    pick = [0, 0, 0, 0, 0, 0],
     saved = "",
     heading = 0,
     lost = 0;
-  const cars = models.slice(0, 4).map((_, i) => {
-    let made: ReturnType<typeof build> | undefined;
-    return () => {
-      if (!made) {
-        made = build(i);
-        if (made.rider) made.rider.visible = true;
-        scene.add(made.root);
-      }
-      return made;
-    };
-  });
+  // The player's car, one for each model and colour that was tried.
+  const cars = new Map<string, ReturnType<typeof build>>();
+  function own() {
+    const key = pick[1] + "-" + pick[5];
+    let made = cars.get(key);
+    if (!made) {
+      made = build(pick[1], coats[pick[5]]?.[1]);
+      if (made.rider) made.rider.visible = true;
+      scene.add(made.root);
+      cars.set(key, made);
+    }
+    return made;
+  }
   // Rivals race the player's own model in their own colours.
   const grid = new Map<string, ReturnType<typeof build>>();
   function opponent(id: number) {
@@ -154,6 +178,7 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
       readBest(raw),
       cue,
       levels[pick[3]] ? pick[3] : undefined,
+      pick[4],
     );
     time = starts[pick[2]];
     heading = game.state.yaw;
@@ -166,6 +191,16 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
       { name: "Vehicle", values: models.slice(0, 4).map((m) => m.name) },
       { name: "Time", values: ["Day", "Sunset", "Night"] },
       { name: "Rivals", values: [...levels.map((l) => l.name), "Solo"] },
+      { name: "Event", values: [...events] },
+      {
+        name: "Paint",
+        values: coats.map(([name]) => name),
+        colors: coats.map(([, c]) =>
+          c === undefined
+            ? "conic-gradient(#e8a020, #c1d4d9, #2b6cb0, #e8a020)"
+            : css(c),
+        ),
+      },
     ],
     prepare(choice) {
       fresh(choice);
@@ -214,20 +249,13 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
         d: models[pick[1]].d,
       }));
       env.update(time, s.x, s.z, low, undefined, undefined, 0, reduced);
-      cars.forEach((get, i) => {
-        if (i !== pick[1]) {
-          if (scene.userData["car" + i]) get().root.visible = false;
-          return;
-        }
-        scene.userData["car" + i] = true;
-        const a = get();
-        a.root.visible = true;
-        a.root.position.set(s.x, 0, s.z);
-        a.root.rotation.y = s.yaw;
-        a.jet.visible = s.v.boosting;
-        a.body.rotation.set(s.v.pitch, 0, s.v.lean);
-        for (const w of a.wheels) w.rotation.x = s.v.spin;
-      });
+      const mine = own();
+      for (const a of cars.values()) a.root.visible = a === mine;
+      mine.root.position.set(s.x, 0, s.z);
+      mine.root.rotation.y = s.yaw;
+      mine.jet.visible = s.v.boosting;
+      mine.body.rotation.set(s.v.pitch, 0, s.v.lean);
+      for (const w of mine.wheels) w.rotation.x = s.v.spin;
       for (const a of grid.values()) a.root.visible = false;
       for (const r of others) {
         const a = opponent(r.id);
@@ -238,7 +266,8 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
         for (const w of a.wheels) w.rotation.x = r.v.spin;
       }
       // The ghost of the best lap keeps solo drivers company.
-      const chase = !game.rivals && s.best && s.count <= 0 && !s.done;
+      const chase =
+        !game.rivals && pick[4] !== 2 && s.best && s.count <= 0 && !s.done;
       ghosts.forEach((get, i) => {
         if (i !== pick[1] || !chase) {
           if (scene.userData["ghost" + i]) get().visible = false;
@@ -282,9 +311,36 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
       }
     },
     hud() {
-      const s = game.state,
-        c = circuits[pick[0]];
+      const s = game.state;
       const cars = game.rivals?.cars.length;
+      if (pick[4] === 2) {
+        const now = Math.round(s.drift),
+          next = [...medals].reverse().find(([n]) => n > now);
+        return {
+          nitro: !s.done ? s.v : undefined,
+          left:
+            now +
+            " points · " +
+            Math.max(0, Math.ceil(drifting - s.total)) +
+            " s · " +
+            (next ? next[1] + " at " + next[0] : "Gold secured") +
+            " · " +
+            Math.round(Math.abs(s.v.speed) * 3.6) +
+            " km/h",
+          message:
+            s.count > 0
+              ? String(Math.ceil(s.count))
+              : s.done
+                ? "Time"
+                : s.chain > 15
+                  ? "Drift " +
+                    Math.round(s.chain) +
+                    (flair(s.chain) > 1 ? " ×" + flair(s.chain) : "")
+                  : lost > 3
+                    ? "R · Return to the last gate"
+                    : "",
+        };
+      }
       return {
         nitro: !s.done ? s.v : undefined,
         left:
@@ -296,9 +352,9 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
             : "") +
           Math.round(Math.abs(s.v.speed) * 3.6) +
           " km/h · Lap " +
-          Math.min(c.laps, s.lap + 1) +
+          Math.min(game.laps, s.lap + 1) +
           " / " +
-          c.laps +
+          game.laps +
           " · " +
           clock(s.time) +
           (s.best && !cars ? " · Best " + clock(s.best.lap) : "") +
@@ -308,14 +364,18 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
           s.count > 0
             ? String(Math.ceil(s.count))
             : s.done
-              ? "Finish"
-              : s.chain > 15
-                ? "Drift " + Math.round(s.chain)
-                : lost > 3
-                  ? "R · Return to the last gate"
-                  : s.lap && s.time < 2.5
-                    ? "Lap " + clock(s.laps[s.lap - 1])
-                    : "",
+              ? s.knocked
+                ? "Knocked out"
+                : "Finish"
+              : s.outAge < 2.6 && s.outs.length
+                ? s.outs.at(-1) + " is out"
+                : s.chain > 15
+                  ? "Drift " + Math.round(s.chain)
+                  : lost > 3
+                    ? "R · Return to the last gate"
+                    : s.lap && s.time < 2.5
+                      ? "Lap " + clock(s.laps[s.lap - 1])
+                      : "",
       };
     },
     motor() {
@@ -341,6 +401,42 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
     result() {
       const s = game.state;
       if (!s.done) return;
+      if (pick[4] === 2) {
+        const top = record(key() + "-event", s.drift),
+          medal = medalOf(s.drift);
+        return {
+          title: s.drift + " points" + (medal ? " · " + medal : ""),
+          lines: [
+            "Longest chain " + s.longest + " · Your best " + top.best,
+            medals.map(([n, name]) => name + " " + n).join(" · "),
+          ],
+          medal: medal === "Gold" ? 26 : undefined,
+        };
+      }
+      if (pick[4] === 1) {
+        const left = game.rivals!.cars.length + 1,
+          top = record(
+            "wb-knock-" +
+              circuits[pick[0]].key +
+              "-" +
+              (levels[pick[3]] ?? levels[1]).name,
+            left,
+            true,
+          );
+        return {
+          title: s.knocked
+            ? "Knocked out · " + place(left) + " place"
+            : "Last car standing",
+          lines: [
+            s.outs.length
+              ? "Out: " +
+                s.outs.map((n, i) => n + " in lap " + (i + 1)).join(" · ")
+              : "Nobody left before you",
+            "Best finish " + place(top.best),
+          ],
+          medal: s.knocked ? undefined : 25,
+        };
+      }
       const run = record(key() + "-total", s.total, true),
         style = record(key() + "-drift", s.drift);
       const order = game.rivals && game.order(),

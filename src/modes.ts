@@ -4,7 +4,7 @@ export const arcade = {
     title: ["Street", "Racing"],
     tag: "FUTURE CIVILIZATION　 CLOSED ROADS",
     about:
-      "Follow the arrows through every corner gate. Your best lap returns as a ghost. Slide with the handbrake to build a drift chain, and bank it by straightening up without a crash.",
+      "Follow the arrows through every corner gate. Your best lap returns as a ghost. Slide with the handbrake to build a drift chain, and bank it by straightening up without a crash. In a knockout the last car over the line leaves after every lap. A drift event gives you 90 seconds to score.",
     keys: "W/S or arrows to drive and brake · A/D to steer · N or Shift for nitro · Space for the handbrake · R returns to the last gate",
     touch:
       "Steer and accelerate with the stick. Hold Drift to slide or Nitro to boost.",

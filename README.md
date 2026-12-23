@@ -82,7 +82,7 @@ Open the map with **M** or **☰** after entering the world. Tap the on-screen a
 - Yellow ladders lead up fire escapes. Press **E** to climb, then W and S to move. Buildings with doors have rooms, stairs and extra supplies inside. Gangways and zip lines join some roofs. Falls of more than about 4.5 m hurt.
 - Roofs are not safe. Zombies queue up ladders and stairs, and Pouncers and bosses scale the walls. Press **E** at the top of a yellow ladder with zombies on it to kick it away, or **B** to block a doorway or stairwell. Zombies that fall a long way end up crawling or dead.
 - The north-up minimap marks enemies red, weapons green, supplies gold, cars with blue icons and defenses white. Gray car icons need fuel or repairs. In exploration, look for gold landmarks, the green companion and blue traffic.
-- The pause menu tracks twenty-four achievements across all modes. Dead Streets saves a living run to local browser storage every three seconds and on pause or page exit. Death ends the run. Achievements survive death and new runs. In-flight projectiles, short effects and vehicle velocity reset on resume.
+- The pause menu tracks twenty-six achievements across all modes. Dead Streets saves a living run to local browser storage every three seconds and on pause or page exit. Death ends the run. Achievements survive death and new runs. In-flight projectiles, short effects and vehicle velocity reset on resume.
 
 The infected are people now: they shamble, limp, drag a leg and run on recorded human movement. Learn their shapes. A **Warden** is broad and wears riot armour, a **Hazmat** wears a torn yellow suit, a **Siren** has long black hair and a raw glowing throat, a **Pouncer** is thin with long arms, and a **Blister** has a swollen belly with glowing sores.
 
@@ -107,7 +107,7 @@ Open the menu in either world and pick a mode. Each has its own records in this 
 
 | Mode | Goal | Controls |
 | --- | --- | --- |
-| [Street Racing](docs/views/mode-race.jpg) `?world=race` | Three city circuits, four vehicles, day, sunset or night. Race three computer drivers on Easy, Medium or Hard, or choose Solo to chase the ghost of your best lap. Hold a slide to build a drift chain and straighten up to bank it. | Drive with WASD or the stick. **Space** or **Drift** is the handbrake. **R** returns to the last gate. |
+| [Street Racing](docs/views/mode-race.jpg) `?world=race` | Three city circuits, four vehicles, day, sunset or night. Race three computer drivers on Easy, Medium or Hard, or choose Solo to chase the ghost of your best lap. In a **Knockout** the last car leaves after every lap. A **Drift** event gives you 90 seconds to score, and [nine paints](docs/views/race-paint.jpg) colour your car. Hold a slide to build a drift chain and straighten up to bank it. | Drive with WASD or the stick. **Space** or **Drift** is the handbrake. **R** returns to the last gate. |
 | [Eruption Escape](docs/views/mode-escape.jpg) `?world=escape` | Ride a raptor, a runner or a Stegosaurus from the rim of Ember Peak to safety ahead of the lava. | **W** sprints, **A/D** steer, **S** slows, **Space** or **Jump** jumps, **R** looks back. |
 | [Dino Survival](docs/views/mode-hunt.jpg) `?world=hunt` | Raptor waves in a jungle clearing, using the Dead Streets weapons, walls and traps. There are no vehicles. | Same as Dead Streets. |
 | Dead Streets `?world=zombie` | Zombie waves in a ruined district. | See the survival guide above. |

@@ -94,6 +94,8 @@ const achievements = [
   "Good dog",
   "Extinct again",
   "Raptor rider",
+  "Last car standing",
+  "Sideways",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,
