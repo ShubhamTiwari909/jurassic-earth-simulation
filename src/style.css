@@ -1542,3 +1542,37 @@ footer .presets {
     padding-bottom: 30px;
   }
 }
+#live:not([hidden]) {
+  position: fixed;
+  z-index: 2;
+  left: 18px;
+  top: 112px;
+  max-width: min(330px, 56vw);
+  padding: 8px 13px 10px;
+  border-left: 4px solid var(--live, var(--gold));
+  border-radius: 4px 12px 12px 4px;
+  background: #151211d9;
+  color: #ffe9d2;
+  font: 12px/1.35 Arial;
+  pointer-events: none;
+}
+#live strong {
+  display: block;
+  font-size: 14px;
+}
+#live i {
+  display: block;
+  height: 3px;
+  margin-top: 6px;
+  background: var(--live, var(--gold));
+  transform-origin: left;
+}
+#live span:empty,
+#live span:empty + i {
+  display: none;
+}
+@media (max-width: 480px) {
+  #live:not([hidden]) {
+    top: 122px;
+  }
+}

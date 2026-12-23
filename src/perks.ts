@@ -173,6 +173,13 @@ export function growth(
   return {
     state,
     has,
+    // Points count double during some events.
+    double: false,
+    // A perk without a level.
+    gift() {
+      state.waiting++;
+      if (!state.offer.length) deal();
+    },
     // A free pick before the first shot, or none.
     grant(on: boolean) {
       if (state.level || state.points || on === state.offer.length > 0) return;
@@ -184,6 +191,7 @@ export function growth(
       return worth(state.chain);
     },
     kill(value: number) {
+      if (this.double) value *= 2;
       state.chain++;
       state.left = chainTime;
       state.best = Math.max(state.best, state.chain);

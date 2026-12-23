@@ -507,3 +507,44 @@ test("contracts, the locker and the report of a run", async ({ page }) => {
   await expect(career.locator(".rank")).toContainText("90 tags");
   expect(errors).toEqual([]);
 });
+
+test("a supply drop lands and can be collected", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const game = outbreak(() => 0.5);
+  Object.assign(game.player, { hp: 40 });
+  game.enemies.splice(
+    0,
+    game.enemies.length,
+    ...Array.from({ length: 16 }, (_, i) => ({
+      x: 85,
+      z: i,
+      y: 0,
+      kind: 0,
+      hp: 80,
+      calm: true,
+    })),
+  );
+  Object.assign(game.show!.state, {
+    now: "drop",
+    left: 71.5,
+    age: 8.5,
+    x: 0,
+    y: 0,
+    z: 0,
+  });
+  await page.addInitScript(
+    (run) => {
+      if (!localStorage.getItem("wb-run")) localStorage.setItem("wb-run", run);
+    },
+    game.snapshot(0, 0),
+  );
+  await page.goto("/?world=zombie&quality=low");
+  await page.locator("#go").click({ timeout: 60000 });
+  const banner = page.locator("#live");
+  await expect(banner).toContainText("Supply drop");
+  await expect(banner).toContainText("Supplies collected", { timeout: 30000 });
+  await expect(page.locator("#vitals")).toContainText("♥ 80");
+  await expect(banner).toBeHidden({ timeout: 20000 });
+  expect(errors).toEqual([]);
+});
