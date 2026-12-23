@@ -24,14 +24,17 @@ export function revs({ model, v }: MotorSound) {
 }
 
 // Lazily share one audio graph across vehicle swaps in the current world.
-export function powertrain(ctx: BaseAudioContext) {
+export function powertrain(
+  ctx: BaseAudioContext,
+  out: AudioNode = ctx.destination,
+) {
   let update: ReturnType<typeof voices> | undefined;
   return (motor?: MotorSound) => {
-    if (motor) update ??= voices(ctx);
+    if (motor) update ??= voices(ctx, out);
     update?.(motor);
   };
 }
-function voices(ctx: BaseAudioContext) {
+function voices(ctx: BaseAudioContext, out: AudioNode) {
   const now = () => ctx.currentTime;
   const noise = ctx.createBufferSource(),
     buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -46,7 +49,7 @@ function voices(ctx: BaseAudioContext) {
     filter.type = type;
     filter.Q.value = q;
     gain.gain.value = 0;
-    source.connect(filter).connect(gain).connect(ctx.destination);
+    source.connect(filter).connect(gain).connect(out);
     return (freq: number, amp: number, lag = 0.05) => {
       filter.frequency.setTargetAtTime(freq, now(), lag);
       gain.gain.setTargetAtTime(amp, now(), lag);
