@@ -301,3 +301,56 @@ test.each([Math.PI / 4, -Math.PI / 4, (Math.PI * 3) / 4])(
     expect(Math.hypot(g.player.x - x, g.player.z - z)).toBeCloseTo(0.6);
   },
 );
+test("headshots hurt far more and leg hits leave a crawler", () => {
+  const strikes: string[] = [],
+    falls: string[] = [];
+  const setup = (pitch: number) => {
+    const g = outbreak(
+      () => 0.5,
+      undefined,
+      undefined,
+      (_, b) => strikes.push(b.zone),
+      (_, b) => falls.push(b.zone + " " + b.cause),
+    );
+    g.enemies.forEach((e, i) => i && (e.hp = 0));
+    Object.assign(g.enemies[0], { x: 0, z: -10, hp: 80 });
+    Object.assign(g.player, { x: 0, z: 0, gun: 0 });
+    const shot = () => {
+      for (let i = 0; i < 40; i++) g.step(0.02, 0, 0, i === 0, 0, pitch);
+    };
+    return { g, e: g.enemies[0], shot };
+  };
+  const head = setup(0.012);
+  head.shot();
+  expect(head.e.hp).toBeLessThanOrEqual(0);
+  expect(falls).toEqual(["head bullet"]);
+  expect(head.g.player.kills).toBe(1);
+  const body = setup(-0.05);
+  body.shot();
+  expect(body.e.hp).toBe(80 - 42);
+  const legs = setup(-0.12);
+  legs.shot();
+  expect(legs.e.crawl).toBeUndefined();
+  legs.shot();
+  expect(legs.e).toMatchObject({ crawl: true });
+  expect(legs.e.hp).toBeGreaterThan(0);
+  expect(strikes).toEqual(["body", "leg", "leg"]);
+  // Crawlers are slower, and shots at standing height pass over them.
+  const { z } = legs.e,
+    { hp } = legs.e;
+  legs.g.step(0.05, 0, 0, true, 0, 0);
+  expect(legs.e.hp).toBe(hp);
+  expect(legs.e.z - z).toBeLessThan(0.03);
+  expect(legs.e.z - z).toBeGreaterThan(0);
+});
+test("saves keep crawlers and refuse damaged ones", () => {
+  const g = outbreak(() => 0.5);
+  Object.assign(g.enemies[0], { crawl: true, legs: 40 });
+  const raw = g.snapshot(0, 0),
+    next = outbreak(() => 0.5);
+  expect(next.resume(raw)).toBeDefined();
+  expect(next.enemies[0]).toMatchObject({ crawl: true, legs: 40 });
+  const bad = JSON.parse(raw);
+  bad.enemies[0].crawl = "yes";
+  expect(outbreak(() => 0.5).resume(JSON.stringify(bad))).toBeUndefined();
+});

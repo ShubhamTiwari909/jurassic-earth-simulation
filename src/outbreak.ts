@@ -1,3 +1,4 @@
+import { crawler, harm, meets, zoneAt, type Blow } from "./blow";
 import { forecast } from "./weather";
 import { drive, motion, bounds, models } from "./driving";
 // The quarantine district uses a one-metre flow field shared by every pursuer.
@@ -96,6 +97,13 @@ export function district() {
     }
   return ruins;
 }
+// `legs` counts damage to the legs. Enough of it leaves a crawler.
+export type Infected = Point & {
+  kind: number;
+  hp: number;
+  legs?: number;
+  crawl?: boolean;
+};
 export type Strain = (typeof strains)[number];
 // Dead Streets uses the defaults. Other arenas replace the map and the pack.
 export type Arena = {
@@ -144,7 +152,9 @@ export function outbreak(
   random = Math.random,
   cue: (event: string, gun: number) => void = () => {},
   arena?: Arena,
-  onDefeat?: (target: Point & { kind: number }) => void,
+  // Every hit that lands, and every kill with the blow that caused it.
+  onStrike?: (target: Infected, blow: Blow) => void,
+  onDefeat?: (target: Infected, blow: Blow) => void,
 ) {
   const strains = arena?.strains ?? defaultStrains,
     waveSize = arena?.size ?? defaultSize,
@@ -313,7 +323,7 @@ export function outbreak(
     player.gun =
       available[(available.indexOf(player.gun) + 1) % available.length];
   }
-  function spawn(i: number, wave: number) {
+  function spawn(i: number, wave: number): Infected {
     const kind = i > 3 && i % 13 === 0 ? 3 + (i % specials) : i % 3;
     if (wave === 1 && i === 0)
       return { x: 0, z: -10, kind, hp: strains[kind].hp };
@@ -407,8 +417,10 @@ export function outbreak(
       if (b.enemy.hp < b.max / 2) b.warning = "Frenzy";
     }
   }
-  const targetHeight = (e: (typeof enemies)[number]) =>
-    strains[e.kind].height * (boss?.enemy === e ? 2.2 : 1);
+  const targetHeight = (e: Infected) =>
+    e.crawl
+      ? crawler.height
+      : strains[e.kind].height * (boss?.enemy === e ? 2.2 : 1);
   let waveAge = 0,
     hordeStart = Infinity;
   // Reinforcements arrive together on a clear street, even if the player
@@ -447,7 +459,8 @@ export function outbreak(
   let cooldown = 0,
     hurt = 0,
     flash = 0,
-    hit = 0;
+    hit = 0,
+    marked = false;
   const nearby = () =>
     crates.find(
       (c) =>
@@ -646,14 +659,35 @@ export function outbreak(
   };
   const shots: Projectile[] = [];
   const blasts: (Point & { y: number; radius: number; life: number })[] = [];
-  function damage(e: (typeof enemies)[number], amount: number) {
+  function damage(e: Infected, amount: number, blow: Blow, told = true) {
     e.hp -= amount;
     if (hit <= 0) cue("hit", player.gun);
     hit = 0.14;
-    if (e.hp <= 0) {
-      player.kills++;
-      if (e !== boss?.enemy) onDefeat?.(e);
-    }
+    marked = blow.zone === "head";
+    if (e.hp <= 0) player.kills++;
+    if (told) tell(e, blow);
+  }
+  const tell = (e: Infected, blow: Blow) =>
+    e.hp <= 0 ? onDefeat?.(e, blow) : onStrike?.(e, blow);
+  // A push away from a point, for blasts and the front of a car.
+  function push(
+    cause: "blast" | "car",
+    e: Infected,
+    from: Point,
+    power: number,
+  ): Blow {
+    const d = Math.max(0.01, distance(e, from));
+    return {
+      cause,
+      zone: "body",
+      x: e.x,
+      y: 1,
+      z: e.z,
+      dx: (e.x - from.x) / d,
+      dz: (e.z - from.z) / d,
+      side: 0,
+      power,
+    };
   }
   function solid(x: number, y: number, z: number) {
     return walls.some(
@@ -683,7 +717,11 @@ export function outbreak(
       const d = Math.hypot(distance(e, a), a.y - 1);
       if (e.hp <= 0 || d >= radius) continue;
       if (!shielded(a, e))
-        damage(e, Math.ceil(weapons[a.gun].damage * (1 - (0.75 * d) / radius)));
+        damage(
+          e,
+          Math.ceil(weapons[a.gun].damage * (1 - (0.75 * d) / radius)),
+          push("blast", e, a, 1 - d / radius),
+        );
     }
   }
   function projectiles(dt: number) {
@@ -755,6 +793,8 @@ export function outbreak(
       return;
     }
     flash = 0.082;
+    // Pellets that meet the same body count as one blow.
+    const struck = new Map<Infected, Blow>();
     for (let i = 0; i < gun.pellets; i++) {
       const a = yaw + (i ? random() * 0.14 - 0.07 : 0);
       const slope = Math.tan(pitch + (i ? random() * 0.11 - 0.055 : 0));
@@ -770,27 +810,65 @@ export function outbreak(
         if (t <= Math.min(tx + rx, tz + rz) && 1.55 + slope * t <= b.h)
           nearest = Math.min(t, nearest);
       }
-      let victim;
+      let victim,
+        side = 0,
+        depth = 0;
       for (const e of enemies) {
         const x = e.x - player.x,
           z = e.z - player.z,
-          t = x * dx + z * dz,
+          middle = x * dx + z * dz,
+          t = e.crawl ? (meets(1.55, slope, middle) ?? -1) : middle,
           h = 1.55 + slope * t;
         if (
           e.hp > 0 &&
           t > 0 &&
           t < nearest &&
           Math.abs(x * dz - z * dx) <
-            (boss?.enemy === e ? 1 : e.kind === 1 ? 0.56 : 0.39) &&
+            (boss?.enemy === e ? 1 : !e.crawl && e.kind === 1 ? 0.56 : 0.39) &&
           h > 0 &&
-          h < targetHeight(e)
+          (e.crawl || h < targetHeight(e))
         ) {
           nearest = t;
           victim = e;
+          depth = t - middle + crawler.front;
+          side = x * dz - z * dx;
         }
       }
-      if (victim) damage(victim, gun.damage);
+      if (!victim) continue;
+      const big = boss?.enemy === victim,
+        y = 1.55 + slope * nearest,
+        // Raptors have other shapes. Bosses shrug off half of a headshot.
+        zone = arena
+          ? "body"
+          : zoneAt(
+              victim.crawl ? depth : y / targetHeight(victim),
+              side / (big ? 2.2 : 1),
+              victim.crawl,
+            ),
+        worth = Math.round(
+          gun.damage * (big && zone === "head" ? 1.5 : harm[zone]),
+        );
+      const last = struck.get(victim),
+        blow: Blow = {
+          cause: gun.pellets > 1 ? "pellets" : "bullet",
+          zone: last?.zone === "head" ? "head" : zone,
+          x: player.x + dx * nearest,
+          y,
+          z: player.z + dz * nearest,
+          dx,
+          dz,
+          side,
+          power: (last?.power ?? 0) + 1,
+        };
+      struck.set(victim, blow);
+      damage(victim, worth, blow, false);
+      if (zone === "leg" && !big && !victim.crawl) {
+        victim.legs = (victim.legs ?? 0) + worth;
+        if (victim.hp > 0 && victim.legs >= strains[victim.kind].hp * 0.45)
+          victim.crawl = true;
+      }
     }
+    struck.forEach((blow, e) => tell(e, blow));
   }
   // Link each live actor to its one-metre cell for local separation.
   const heads = new Int32Array(width * width),
@@ -917,6 +995,7 @@ export function outbreak(
       }
       if (e.kind === 5 && d < 2.6) {
         e.hp = 0;
+        onDefeat?.(e, push("blast", e, player, 0.35));
         blasts.push({ ...e, y: 1, radius: 4, life: 0.36 });
         cue("blast", 0);
         if (hurt <= 0) {
@@ -932,9 +1011,13 @@ export function outbreak(
           if (boss?.enemy === e) {
             if (boss.rammed) continue;
             boss.rammed = true;
-            damage(e, Math.min(150, Math.round(Math.abs(engine.speed) * 6)));
+            damage(
+              e,
+              Math.min(150, Math.round(Math.abs(engine.speed) * 6)),
+              push("car", e, car, Math.abs(engine.speed)),
+            );
             engine.speed *= 0.55;
-          } else damage(e, 240);
+          } else damage(e, 240, push("car", e, car, Math.abs(engine.speed)));
           car.hull = Math.max(0, car.hull - 1);
           engine.speed *= 0.97;
         } else if (hurt <= 0) {
@@ -949,7 +1032,8 @@ export function outbreak(
         if (hurt <= 0) {
           player.hp = Math.max(
             0,
-            player.hp - (boss?.enemy === e ? 32 : e.kind === 1 ? 22 : 12),
+            player.hp -
+              (boss?.enemy === e ? 32 : e.crawl ? 8 : e.kind === 1 ? 22 : 12),
           );
           cue("hurt", player.gun);
           hurt = 0.95;
@@ -970,7 +1054,8 @@ export function outbreak(
           ? boss.speed
           : strains[e.kind].speed *
             (e.kind === 4 && d < 7 ? 2.4 : rally > 0 && d < 16 ? 1.55 : 1) *
-            (sky.blood ? 1.8 : sky.night ? 1.32 : 1)) *
+            (sky.blood ? 1.8 : sky.night ? 1.32 : 1) *
+            (e.crawl ? 0.45 : 1)) *
           dt) /
         Math.max(0.01, Math.hypot(x, z));
       move(e, x * s, z * s);
@@ -1033,7 +1118,11 @@ export function outbreak(
         a.enemies.length > 815 ||
         !a.enemies.every(
           (e: (typeof enemies)[number]) =>
-            valid(e) && strains[e.kind] && Number.isFinite(e.hp),
+            valid(e) &&
+            strains[e.kind] &&
+            Number.isFinite(e.hp) &&
+            (e.legs === undefined || Number.isFinite(e.legs)) &&
+            (e.crawl === undefined || typeof e.crawl === "boolean"),
         ) ||
         !Array.isArray(a.cars) ||
         (a.version === 1
@@ -1139,6 +1228,6 @@ export function outbreak(
     get hordeStart() {
       return hordeStart;
     },
-    effects: () => ({ hurt, hit, flash }),
+    effects: () => ({ hurt, hit, flash, marked }),
   };
 }

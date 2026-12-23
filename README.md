@@ -56,6 +56,8 @@ Open the map with **M** or **☰** after entering the world. Tap the on-screen a
 
 The infected are people now: they shamble, limp, drag a leg and run on recorded human movement. Learn their shapes. A **Warden** is broad and wears riot armour, a **Hazmat** wears a torn yellow suit, a **Siren** has long black hair and a raw glowing throat, a **Pouncer** is thin with long arms, and a **Blister** has a swollen belly with glowing sores.
 
+Where you hit matters. A headshot deals 2.5 times the damage and turns the crosshair marker gold, so one pistol shot to the head drops a Drifter. Arms and legs take less. Enough leg damage leaves a **crawler**: slow, low and still dangerous, so aim down. Bosses take 1.5 times the damage from headshots and never crawl. Bodies fall to suit the hit and stay for about 20 seconds. The **Blood** button on the start and pause menu switches between Off, Mild (the default) and Full, and remembers your choice.
+
 Dead Streets starts with 240 zombies and adds 60 each wave up to 600, plus the tougher pack. The remaining count is shown beside kills. Toggle **Sound** on the start or pause menu. Headphones help locate nearby growls.
 
 ## New places and controls
@@ -67,7 +69,7 @@ Dead Streets starts with 240 zombies and adds 60 each wave up to 600, plus the t
 | Future Civilization | **Solstice GT**, **Atlas SUV**, **Volt sport bike** or **Coast cruiser** | Use E or tap Drive near any NPC car, bike or bus to take control. Try **East bus crossing** on the map. V switches views. Stop and press E or tap Exit to get out. W accelerates, S brakes then reverses, A/D steer and Space brakes. On touch, steer and accelerate with the stick and hold Brake to stop. NPC cars, bikes and buses share the streets. Signals cycle through green, amber and red. Watch for flashing amber indicators. Drivers yield on turns, check gaps before changing lanes on expressways and take local detours around blocked streets. Drive on any clear flat ground. A GT and a bike are parked just east and west of the conservatory, with more pairs throughout the city. |
 | Future Civilization | **Skyline Tower** | Press E or tap the express lift to reach the 260 m observation deck. Walk around the rooftop. Return to the dark landing on its north edge to ride down. |
 
-[Dead Streets](docs/views/dead-streets.jpg) · [Feeding bank](docs/views/feeding-bank.jpg) · [Solstice GT](docs/views/solstice.jpg) · [Volt](docs/views/volt.jpg) · [Skyline Tower by day](docs/views/skyline.jpg) · [At night](docs/views/skyline-night.jpg) · [Mobile view](docs/views/skyline-mobile.jpg)
+[Dead Streets](docs/views/dead-streets.jpg) · [Crawlers and fallen bodies](docs/views/dead-streets-hits.jpg) · [Feeding bank](docs/views/feeding-bank.jpg) · [Solstice GT](docs/views/solstice.jpg) · [Volt](docs/views/volt.jpg) · [Skyline Tower by day](docs/views/skyline.jpg) · [At night](docs/views/skyline-night.jpg) · [Mobile view](docs/views/skyline-mobile.jpg)
 
 ## Game modes
 

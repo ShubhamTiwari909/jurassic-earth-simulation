@@ -62,6 +62,35 @@ test("WASD moves the survivor after leaving an angled wreck", async ({
   );
   expect(Math.hypot(pos.x - x, pos.z - z)).toBeGreaterThan(3.5);
 });
+test("the blood setting starts mild, cycles and is remembered", async ({
+  page,
+}) => {
+  await page.goto("/?world=zombie&quality=low");
+  const blood = page.locator("#blood");
+  await expect(page.locator("#go")).toBeEnabled({ timeout: 60000 });
+  await expect(blood).toHaveText("Blood: Mild");
+  await blood.click();
+  await expect(blood).toHaveText("Blood: Full");
+  await blood.click();
+  await expect(blood).toHaveText("Blood: Off");
+  await page.reload();
+  await expect(page.locator("#go")).toBeEnabled({ timeout: 60000 });
+  await expect(blood).toHaveText("Blood: Off");
+  await page.goto("/?world=hunt&quality=low");
+  await expect(page.locator("#survivalSound")).toBeVisible();
+  await expect(blood).toHaveCount(0);
+});
+test("a kill leaves a body on the lowest quality", async ({ page }) => {
+  await page.goto("/?world=zombie&quality=low");
+  const go = page.locator("#go"),
+    vitals = page.locator("#vitals");
+  await go.click({ timeout: 60000 });
+  await expect(vitals).toHaveAttribute("data-fallen", "0");
+  await page.keyboard.down("Space");
+  await expect(vitals).toContainText(/[1-9]\d* kills/, { timeout: 40000 });
+  await page.keyboard.up("Space");
+  await expect(vitals).not.toHaveAttribute("data-fallen", "0");
+});
 test("simple bodies stand in when the models cannot load", async ({ page }) => {
   await page.route("**/*.glb", (r) => r.abort());
   await page.goto("/?world=zombie&quality=low");

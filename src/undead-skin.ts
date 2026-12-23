@@ -61,6 +61,7 @@ vec3 posed() {
 const paint = /* glsl */ `
 uniform float dark;
 uniform float pulse;
+uniform float gore;
 flat varying float vPart;
 flat varying vec4 vMood;
 flat varying vec3 vSeed;
@@ -74,6 +75,7 @@ float mist( vec3 x ) {
   return mix( mix( mix( rnd( i ), rnd( i + vec3( 1, 0, 0 ) ), f.x ), mix( rnd( i + vec3( 0, 1, 0 ) ), rnd( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
     mix( mix( rnd( i + vec3( 0, 0, 1 ) ), rnd( i + vec3( 1, 0, 1 ) ), f.x ), mix( rnd( i + vec3( 0, 1, 1 ) ), rnd( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
 }
+vec3 blood() { return gore < .5 ? vec3( .062, .055, .042 ) : gore < 1.5 ? vec3( .08, .025, .019 ) : vec3( .17, .014, .011 ); }
 vec3 pick( vec3 a, vec3 b, vec3 c, vec3 d, float k ) { return k < .25 ? a : k < .5 ? b : k < .75 ? c : d; }
 vec3 surface() {
   int part = int( vPart + .5 );
@@ -99,14 +101,14 @@ vec3 surface() {
   skin *= .74 + .28 * fine + .16 * rough;
   skin = mix( skin, skin * vec3( .5, .46, .58 ), smoothstep( .05, .0, vein ) * .7 );
   skin = mix( skin, skin * vec3( .62, .5, .62 ), smoothstep( .42, .2, broad ) );
-  skin = mix( skin, vec3( .095, .036, .026 ) * ( .6 + fine ), wound * .8 );
+  skin = mix( skin, blood() * ( .7 + fine ), wound * .8 );
   // Grime climbs up from the ground.
   float mud = clamp( smoothstep( .75, .0, p.y ) * .75 + ( fine - .5 ) * .7, 0., .85 );
   if ( band ) return vec3( .5, .03, .02 ) * ( .7 + .5 * fine );
   if ( part == 0 ) {
-    sheen = mix( .62, .38, wound );
+    sheen = mix( .62, gore > 1.5 ? .24 : .42, wound );
     float hands = smoothstep( .5, .62, abs( p.x ) ) * step( 1.2, p.y );
-    skin = mix( skin, vec3( .075, .024, .018 ), hands * smoothstep( .35, .7, fine + .25 * broad ) * .8 );
+    skin = mix( skin, blood(), hands * smoothstep( .35, .7, fine + .25 * broad ) * .8 );
 #if DETAIL < 1
     vec3 f = vFace.xyz;
     if ( f.z > -.05 && vFace.w > 0. ) {
@@ -115,8 +117,8 @@ vec3 surface() {
       skin *= mix( .34, 1., smoothstep( .012, .034, socket ) );
       vec2 m = vec2( p.x / ( .02 * vFace.w ), ( f.y + .068 + .006 * vFace.w ) / ( .0125 * vFace.w * vFace.w ) );
       float r = length( m );
-      skin = mix( skin, vec3( .07, .02, .016 ), smoothstep( 2.4, 1., r ) * .85 );
-      if ( p.y < vFace.y && abs( p.x + .004 ) < .017 * vFace.w && f.y < -.06 ) skin = mix( skin, vec3( .06, .016, .013 ), smoothstep( .35, .65, fine ) );
+      skin = mix( skin, blood() * .9, smoothstep( 2.4, 1., r ) * .85 );
+      if ( p.y < vFace.y && abs( p.x + .004 ) < .017 * vFace.w && f.y < -.06 ) skin = mix( skin, blood() * .8, smoothstep( .35, .65, fine ) );
       if ( r < 1. ) {
         float tooth = step( .22, abs( fract( p.x * 145. ) - .5 ) * 2. - .1 ) * step( .5 + .22 * rnd( floor( vec3( p.x * 145. ) ) + seed ), abs( m.y ) );
         skin = mix( vec3( .012, .003, .003 ), vec3( .36, .3, .18 ), tooth );
@@ -159,7 +161,7 @@ vec3 surface() {
   cloth = mix( cloth, vec3( .085, .068, .045 ), mud );
   // Old stains spread down from the collar.
   float stain = smoothstep( .16, .0, length( vec2( p.x - .05 * ( seed.x - .5 ), ( p.y - 1.4 ) * .5 ) ) ) * step( 0., p.z ) + smoothstep( .6, .7, drip ) * .7;
-  if ( part == 1 || part == 9 ) cloth = mix( cloth, vec3( .068, .018, .014 ), clamp( stain * ( .1 + fine * .9 + rough * .4 ), 0., .75 ) );
+  if ( part == 1 || part == 9 ) cloth = mix( cloth, blood() * .9, clamp( stain * ( .1 + fine * .9 + rough * .4 ), 0., .75 ) );
   return cloth;
 }
 `;
@@ -169,6 +171,8 @@ export const uniforms = (motion: T.Texture, loose: T.Texture) => ({
   loose: { value: loose },
   dark: { value: 0 },
   pulse: { value: 0 },
+  // 0 shows no blood, 1 dark dried blood, 2 fresh blood.
+  gore: { value: 1 },
 });
 export function skins(shared: Uniforms, frames: number) {
   return [0, 1, 2].map((detail) => {
@@ -200,7 +204,7 @@ vSeed = fract( trait.w * vec3( 1., 7.13, 23.7 ) );`,
         .replace("#include <common>", "#include <common>\n" + paint)
         .replace(
           "#include <color_fragment>",
-          "diffuseColor.rgb = surface() * ( 1. + .5 * vMood.w );",
+          "diffuseColor.rgb = surface() * ( 1. + .5 * max( 0., vMood.w ) );",
         )
         .replace(
           "#include <roughnessmap_fragment>",
@@ -208,8 +212,8 @@ vSeed = fract( trait.w * vec3( 1., 7.13, 23.7 ) );`,
         )
         .replace(
           "#include <emissivemap_fragment>",
-          `totalEmissiveRadiance += diffuseColor.rgb * glow * ( .06 + dark * ( vPart > 6.5 ? .55 + .2 * pulse : .34 ) );
-totalEmissiveRadiance += vec3( .2, .03, .015 ) * vMood.w;`,
+          `totalEmissiveRadiance += diffuseColor.rgb * glow * step( -.5, vMood.w ) * ( .06 + dark * ( vPart > 6.5 ? .55 + .2 * pulse : .34 ) );
+totalEmissiveRadiance += vec3( .2, .03, .015 ) * max( 0., vMood.w );`,
         );
     };
     look.customProgramCacheKey = () => "undead" + detail;

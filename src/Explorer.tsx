@@ -165,6 +165,7 @@ function Zombie({ hunt }: { hunt: boolean }) {
           <button id="survivalSound" aria-pressed="true" disabled>
             Sound on
           </button>
+          {!hunt && <button id="blood">Blood: Mild</button>}
         </header>
         <section>
           <small>
