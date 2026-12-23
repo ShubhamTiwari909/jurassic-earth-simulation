@@ -1,5 +1,7 @@
 import { tyreSmoke } from "./tyre-smoke";
-import { radial, finishMap, contour } from "./coachwork";
+import { finishMap } from "./coachwork";
+import { bike as motorbike } from "./bikes";
+import { car, styles, wheel } from "./garage";
 import type { Launch } from "./tracks";
 import { cockpit } from "./cockpit";
 import { heading } from "./maneuvers";
@@ -12,6 +14,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { parts } from "./parts";
 import {
   firstExpressBay,
+  firstLaterBay,
   bays,
   bounds,
   drive,
@@ -24,13 +27,57 @@ import { safe, type Pose } from "./navigation";
 import type { Block } from "./types";
 import { pedestrians } from "./transit";
 
+// The soft dark patch below a vehicle.
+const shade = (() => {
+  const n = 32,
+    data = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i++) {
+    const near = (k: number) =>
+        Math.min(1, (1 - Math.abs((2 * (k + 0.5)) / n - 1)) / 0.42),
+      a = near(i % n) * near(Math.floor(i / n));
+    data.set([255, 255, 255, 255 * a * a * (3 - 2 * a)], i * 4);
+  }
+  const map = new T.DataTexture(data, n, n);
+  map.magFilter = map.minFilter = T.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+})();
+type Made = ReturnType<typeof car> | ReturnType<typeof motorbike>;
+const molds = new Map<string, Made>(),
+  rims = new Map<number, T.Group>();
+// Vehicles of one model and colour share their shapes and materials.
+function stock(index: number, coat?: number): Made {
+  const key = index + "-" + coat;
+  let mold = molds.get(key);
+  if (!mold) {
+    mold =
+      index === 2 || index === 3 ? motorbike(index, coat) : car(index, coat);
+    molds.set(key, mold);
+  }
+  const body = mold.body.clone(true),
+    twin = new Map<T.Object3D, T.Object3D>(),
+    list: T.Object3D[] = [];
+  mold.body.traverse((o) => list.push(o));
+  let i = 0;
+  body.traverse((o) => twin.set(list[i++], o));
+  const same = <O extends T.Object3D>(o: O) => twin.get(o) as O;
+  return {
+    body,
+    cabin: same(mold.cabin),
+    beacons: mold.beacons.map(same),
+    stop: same(mold.stop),
+    indicators: mold.indicators.map(same),
+    panes: same(mold.panes),
+    rider: mold.rider?.clone(true),
+  } as Made;
+}
 export function build(index: number, coat?: number) {
   const root = new T.Group(),
     body = new T.Group();
   root.add(body);
   const bus = index === 4,
     bike = index === 2 || index === 3,
-    suv = index === 1;
+    style = styles[index];
   const paint = coat ?? (bus ? 0x118381 : models[index].paint);
   const glass = 0x1c3544,
     dark = 0x1c2025,
@@ -65,50 +112,32 @@ export function build(index: number, coat?: number) {
   const axles = bus ? 6.1 : models[index].base;
   for (const end of [-1, 1]) {
     for (const side of bike ? [0] : [-1, 1]) {
-      const wheel = new T.Group();
+      let mold = rims.get(index);
+      if (!mold) {
+        mold = wheel(
+          index,
+          style?.rim ?? (bike ? "blade" : "steel"),
+          style?.metal ?? 0xaab3b8,
+        );
+        rims.set(index, mold);
+      }
+      const rig = mold.clone(true);
       // Chassis pitch and roll compress the suspension above grounded axles.
-      (bike ? body : root).add(wheel);
-      wheels.push(wheel);
+      (bike ? body : root).add(rig);
+      wheels.push(rig);
       const r = wheelRadius(index);
-      wheel.position.set(
-        side * (bus ? 1.1 : suv ? 0.94 : 0.91),
+      rig.position.set(
+        side * (bus ? 1.1 : bike ? 0 : models[index].w / 2 - 0.155),
         r + 0.006,
         (end * axles) / 2,
       );
-      const tire = radial(r, bus ? 0.36 : bike ? 0.19 : 0.26, bike);
-      tire.rotation.z = Math.PI / 2;
-      wheel.add(tire);
-      const spokes = parts(wheel);
-      for (let j = 0; j < 5; j++)
-        spokes.box(
-          0,
-          0,
-          0,
-          bus ? 0.37 : bike ? 0.2 : 0.27,
-          0.044,
-          1.45 * r,
-          chrome,
-          (j * Math.PI) / 5,
-        );
-      spokes.box(0, 0, 0, bus ? 0.4 : 0.29, 0.15, 0.15, 0x727d82);
-      for (let j = 0; j < 16; j++) {
-        const angle = (j * Math.PI) / 8;
-        spokes.box(
-          0,
-          0.76 * r * Math.cos(angle),
-          0.76 * r * Math.sin(angle),
-          bus ? 0.385 : bike ? 0.212 : 0.283,
-          0.028,
-          r * 0.31,
-          0x859198,
-          angle,
-        );
-      }
-      spokes.finish();
     }
   }
-  const cabin = new T.Group();
-  body.add(cabin);
+  const made = bus ? undefined : stock(index, coat),
+    cabin = made?.cabin ?? new T.Group();
+  body.add(made?.body ?? cabin);
+  const rider = made?.rider;
+  if (rider) body.add(rider);
   const trim = parts(cabin);
   if (bus) {
     for (const s of [-1, 1]) {
@@ -137,231 +166,21 @@ export function build(index: number, coat?: number) {
       lights.box(0.88 * s, 0.82, -5.04, 0.42, 0.15, 0.05, 0xfffdd9);
       lights.box(0.88 * s, 0.82, 5.04, 0.42, 0.15, 0.05, 0xff5344);
     }
-  } else if (bike) {
-    const cruiser = index === 3;
-    rounded(0, 0.63, 0, 0.4, 0.48, 0.9, 0.15, dark);
-    rounded(0, 0.91, -0.23, 0.48, 0.38, 0.67, 0.17, paint);
-    rounded(0, 0.87, 0.4, 0.47, 0.17, 0.65, 0.06, dark);
-    box(0, 0.74, 0.7, 0.41, 0.15, 0.53, paint, -0.13);
-    box(0, 1.11, -0.55, 0.81, 0.055, 0.073, chrome);
-    box(0, 1, -0.69, 0.31, 0.29, 0.17, paint);
-    lights.box(0, 1, -0.79, 0.25, 0.134, 0.03, 0xffffcf);
-    lights.box(0, 0.74, 0.98, 0.32, 0.07, 0.048, 0xff3122);
-    for (const s of [-1, 1]) {
-      box(0.142 * s, 0.79, -axles / 2 + 0.1, 0.054, 0.95, 0.056, chrome, 0.25);
-      box(0.145 * s, 0.41, 0.45, 0.08, 0.111, 0.83, dark);
-      box(0.264 * s, 0.45, 0.52, 0.114, 0.114, 0.96, chrome, -0.15);
-    }
-    for (const s of [-1, 1]) {
-      for (let j = 0; j < 6; j++)
-        trim.box(s * 0.205, 0.49 + 0.05 * j, 0, 0.085, 0.024, 0.42, chrome);
-      trim.box(s * 0.34, 1.38, -0.602, 0.137, 0.086, 0.013, chrome);
-      box(0.34 * s, 1.11, -0.55, 0.157, 0.076, 0.086, dark);
-      box(0.3 * s, 1.24, -0.63, 0.019, 0.29, 0.025, chrome);
-      box(0.34 * s, 1.38, -0.63, 0.155, 0.105, 0.045, glass);
-    }
-    const rider = new T.Group();
-    body.add(rider);
-    rider.name = "rider";
-    const suit = parts(rider);
-    suit.box(
-      0,
-      1.29,
-      cruiser ? 0.12 : 0,
-      0.5,
-      0.65,
-      0.34,
-      0x263545,
-      cruiser ? -0.14 : -0.47,
-    );
-    for (const s of [-1, 1]) {
-      suit.box(0.235 * s, 0.9, 0.066, 0.17, 0.19, 0.48, 0x334966, -0.46);
-      suit.box(0.235 * s, 0.61, -0.06, 0.16, 0.49, 0.17, dark, -0.28);
-      suit.box(s * 0.28, 1.306, -0.27, 0.155, 0.148, 0.66, dark, -0.56);
-    }
-    suit.box(0, 1.76, -0.15, 0.375, 0.4, 0.4, 0xeeeeda, -0.17);
-    suit.box(0, 1.76, -0.29, 0.38, 0.13, 0.21, glass);
-    suit.finish();
-    rider.visible = false;
-  } else {
-    const { w, d } = models[index],
-      h = suv ? 1.1 : 0.91;
-    rounded(0, 0.46, 0, w, 0.43, d, 0.135, paint);
-    contour(
-      rounded(0, 0.68, -d / 4 - 0.47, w, h - 0.31, d / 2 - 0.94, 0.105, paint),
-      suv,
-      false,
-    );
-    rounded(0, 0.68, d / 4 + 0.55, w, h - 0.31, d / 2 - 1.1, 0.095, paint);
-    for (const side of [-1, 1]) {
-      box(side * (w / 2 - 0.046), 0.78, 0, 0.092, h - 0.51, 2.24, paint);
-      box(side * (w / 2 - 0.103), 0.771, 0, 0.046, h - 0.51, 2.21, dark);
-      box(side * 0.405, 0.721, 0, 0.605, 0.12, 0.78, 0x26292d);
-    }
-    box(0, 0.757, 0, 0.18, 0.2, 1.4, dark);
-    const windows = rounded(
-      0,
-      h + 0.19,
-      0.16,
-      w - 0.16,
-      suv ? 0.91 : 0.69,
-      suv ? 3.23 : 2.72,
-      0.31,
-      glass,
-    );
-    contour(windows, suv, true);
-    Object.assign(windows.material, {
-      transparent: true,
-      opacity: 0.55,
-      depthWrite: false,
-    });
-    const eye = suv ? 1.52 : 1.255;
-    box(0, eye + 0.088, 0.2, w - 0.41, 0.033, suv ? 2.79 : 1.77, dark);
-    for (const s of [-1, 1]) {
-      trim.box((s * w) / 2, h + 0.14, -0.744, 0.197, 0.11, 0.014, chrome);
-      for (let i = 0; i < 4; i++)
-        trim.box(
-          s * 0.69,
-          eye - 0.31 - i * 0.021,
-          -0.65,
-          0.195,
-          0.008,
-          0.022,
-          0x788897,
-        );
-      for (let i = 0; i < 5; i++)
-        trim.box(
-          s * 0.405,
-          eye - 0.52 + i * 0.08,
-          0.3,
-          0.42,
-          0.014,
-          0.02,
-          0x615552,
-          -0.16,
-        );
-      box(s * (w / 2 + 0.002), 0.755, 0.32, 0.008, 0.31, 0.014, dark);
-      box((s * w) / 2, 0.39, 0, 0.036, 0.074, 1.93, dark);
-    }
-    trim.box(0, eye + 0.028, -0.73, 0.29, 0.066, 0.038, dark);
-    trim.box(0, eye + 0.028, -0.708, 0.264, 0.051, 0.012, chrome);
-    box(0, eye - 0.367, -0.85, 1.78, 0.26, 0.38, dark);
-    box(0, eye - 0.266, -0.65, 1.68, 0.025, 0.025, chrome);
-    box(0, eye - 0.35, -0.636, 0.41, 0.168, 0.04, glass);
-    for (let i = 0; i < 6; i++)
-      box(
-        -0.13 + i * 0.05,
-        eye - 0.34,
-        -0.609,
-        0.031,
-        0.019,
-        0.02,
-        i === 2 ? 0xf3ae45 : chrome,
-      );
-    for (const s of [-1, 1]) {
-      trim.box(s * 0.405, eye - 0.36, 0.41, 0.57, 0.64, 0.145, 0x343139, -0.16);
-      trim.box(s * 0.405, eye + 0.026, 0.45, 0.345, 0.2, 0.119, dark);
-      box(
-        s * (suv ? 0.84 : 0.8),
-        suv ? 1.36 : 1.15,
-        suv ? -1.26 : -0.89,
-        0.084,
-        suv ? 0.78 : 0.67,
-        0.095,
-        dark,
-        suv ? 0.36 : 0.68,
-        s * 0.12,
-      );
-      box(
-        s * (suv ? 0.83 : 0.8),
-        suv ? 1.36 : 1.15,
-        suv ? 1.63 : 1.26,
-        0.115,
-        suv ? 0.74 : 0.6,
-        0.16,
-        paint,
-        suv ? -0.13 : -0.54,
-        s * 0.1,
-      );
-      for (const end of [-1, 1])
-        for (let j = 0; j <= 12; j++) {
-          const a = (j * Math.PI) / 12;
-          box(
-            s * (w / 2 + 0.002),
-            0.356 + 0.385 * Math.sin(a),
-            (end * axles) / 2 + 0.385 * Math.cos(a),
-            0.038,
-            0.11,
-            0.044,
-            dark,
-            -a,
-          );
-        }
-      box(s * 0.462, 0.56, d / 2 + 0.02, 0.32, 0.13, 0.046, 0x131924);
-      for (let j = 0; j < 3; j++)
-        lights.box(
-          s * (0.5 + j * 0.126),
-          0.772,
-          d / 2 + 0.024,
-          0.076,
-          0.133,
-          0.039,
-          0xff3129,
-        );
-    }
-    for (let j = -5; j <= 5; j++)
-      box(j * 0.092, 0.575, -d / 2 - 0.03, 0.022, 0.182, 0.026, chrome);
-
-    rounded(
-      0,
-      h + (suv ? 0.617 : 0.506),
-      0.22,
-      w - 0.36,
-      0.102,
-      suv ? 2.87 : 1.84,
-      0.05,
-      paint,
-    );
-    box(0, 0.33, 0, w * 0.98, 0.166, d - 0.04, dark);
-    box(0, 0.59, -d / 2, 1.2, 0.214, 0.044, dark);
-    box(0, 0.63, d / 2, 0.59, 0.15, 0.033, chrome);
-    for (const s of [-1, 1]) {
-      const x = (s * w) / 2;
-      box(
-        0.88 * x,
-        h + 0.2,
-        0.38,
-        0.06,
-        suv ? 0.79 : 0.56,
-        0.107,
-        dark,
-        0,
-        s * 0.12,
-      );
-      box(x, h + 0.14, -0.86, 0.22, 0.14, 0.22, paint);
-      for (const z of [0, 0.97]) box(x, 0.83, z, 0.024, 0.035, 0.19, chrome);
-      lights.box(0.69 * x, 0.78, -d / 2, 0.47, 0.085, 0.04, 0xfaffff);
-      lights.box(0.64 * x, 0.802, d / 2, 0.584, 0.094, 0.04, 0xff382a);
-      box(0.62 * x, 0.3, d / 2, 0.21, 0.117, 0.081, chrome);
-      if (suv) box(0.7 * x, h + 0.719, 0.22, 0.074, 0.079, 2.63, chrome);
-      else box(0.59 * x, 1.044, 1.89, 0.073, 0.23, 0.096, dark);
-    }
-    if (!suv) box(0, 1.16, 1.89, 1.76, 0.07, 0.237, paint);
   }
-  finish().castShadow = true;
-  lights.finish();
-  trim.finish();
-  const stops = parts(body, true);
-  for (const s of [-1, 1])
-    stops.box(
-      s * (bike ? 0.085 : bus ? 0.88 : 0.62),
-      bike ? 0.74 : 0.81,
-      bike ? 1.014 : models[index].d / 2 + 0.075,
-      bike ? 0.165 : bus ? 0.42 : 0.51,
-      bike ? 0.09 : 0.142,
-      0.022,
-      0xff6553,
-    );
+  if (!made) {
+    finish().castShadow = true;
+    lights.finish();
+    trim.finish();
+  }
+  let stop: T.Object3D;
+  if (made) stop = made.stop;
+  else {
+    const stops = parts(body, true);
+    for (const s of [-1, 1])
+      stops.box(s * 0.88, 0.81, 5.075, 0.42, 0.142, 0.022, 0xff6553);
+    stop = stops.finish();
+    stop.visible = false;
+  }
   const jets = parts(body, true);
   for (const s of [-1, 1]) {
     const x = s * (bike ? 0.264 : (0.62 * models[index].w) / 2),
@@ -372,38 +191,28 @@ export function build(index: number, coat?: number) {
   }
   const jet = jets.finish();
   jet.visible = false;
-  const stop = stops.finish();
-  stop.visible = false;
   function detail(distance: number, braking: boolean) {
     cabin.visible = distance < 32;
     stop.visible = braking && distance < 85;
   }
-  const indicators = [-1, 1].map((side) => {
-    const blink = parts(body, true);
-    const x = side * (bus ? 1.12 : bike ? 0.205 : models[index].w * 0.43);
-    for (const end of [-1, 1])
-      blink.box(
-        x,
-        bike ? 0.84 : 0.8,
-        end * (bus ? 5.08 : bike ? 0.98 : models[index].d / 2 + 0.04),
-        bike ? 0.095 : 0.18,
-        0.115,
-        0.065,
-        0xffad15,
-      );
-    const lamp = blink.finish();
-    lamp.visible = false;
-    return lamp;
-  });
+  const indicators =
+    made?.indicators ??
+    [-1, 1].map((side) => {
+      const blink = parts(body, true);
+      const x = side * 1.12;
+      for (const end of [-1, 1])
+        blink.box(x, 0.8, end * 5.08, 0.18, 0.115, 0.065, 0xffad15);
+      const lamp = blink.finish();
+      lamp.visible = false;
+      return lamp;
+    });
   const shadow = new T.Mesh(
-    new T.PlaneGeometry(
-      bike ? 0.76 : bus ? 2.7 : 2,
-      bike ? 2.28 : bus ? 10 : 4.6,
-    ),
+    new T.PlaneGeometry(models[index].w + 0.75, models[index].d + 0.75),
     new T.MeshBasicMaterial({
+      map: shade,
       color: 0x0a1520,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.62,
       depthWrite: false,
     }),
   );
@@ -419,7 +228,9 @@ export function build(index: number, coat?: number) {
     cabin,
     stop,
     jet,
-    rider: body.getObjectByName("rider"),
+    beacons: made?.beacons ?? [],
+    panes: made?.panes,
+    rider,
   };
 }
 function clearance(
@@ -446,7 +257,7 @@ export function motorPool(scene: T.Scene) {
   let buses: ReturnType<typeof fleet> = [],
     refresh = 0;
   const busModels: ReturnType<typeof build>[][] = Array.from(
-    { length: 5 },
+    { length: models.length },
     () => [],
   );
   const smoke = tyreSmoke(scene);
@@ -738,6 +549,10 @@ export function motorPool(scene: T.Scene) {
       root.position.set(a.x, 0, a.z);
       root.rotation.y = a.yaw;
       if (rider) rider.visible = driving;
+      // Someone at the wheel of the patrol car switches its lights on.
+      pool[slot].beacons.forEach(
+        (m, i) => (m.visible = driving && (t * 2.6 + i * 0.5) % 1 < 0.5),
+      );
       body.rotation.z = driving ? v.lean : 0;
       body.rotation.x = driving ? v.pitch : 0;
       wheels.forEach((w) => {
@@ -785,14 +600,20 @@ export function motorPool(scene: T.Scene) {
       pool.forEach((rig, j) => (rig.root.visible = j < count[i])),
     );
   }
+  let tinted: T.Object3D | undefined;
   return {
     v,
     driverView(camera: T.PerspectiveCamera, index?: number) {
       cabin?.root.removeFromParent();
+      // The driver looks out through clear glass.
+      if (tinted) tinted.visible = true;
+      tinted = undefined;
       if (index === undefined) return;
       const current = cars[index][0];
       if (!current) return;
       if (current.rider) current.rider.visible = false;
+      tinted = current.panes;
+      if (tinted) tinted.visible = false;
       cabin ??= cockpit();
       cabin.update(current.body, index, v, camera);
     },
@@ -829,7 +650,10 @@ export function motorPool(scene: T.Scene) {
       const stop = expressStops.findIndex((q) => q.name === name);
       const i =
         stop < 0
-          ? models.findIndex((m) => m.name === name)
+          ? bays.findIndex(
+              (b, i) =>
+                (i < 4 || i >= firstLaterBay) && models[b.model].name === name,
+            )
           : firstExpressBay + stop;
       if (i >= 0) {
         locations[i] = { ...bays[i] };

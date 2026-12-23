@@ -1,3 +1,4 @@
+import { sit } from "./garage";
 import * as T from "three";
 import { parts } from "./parts";
 import type { motion } from "./driving";
@@ -48,16 +49,28 @@ export function cockpit() {
         bus = index === 4;
       root.position.z = bus ? -4.08 : 0;
       body.add(root);
-      const eye = bus ? 2.15 : bike ? 1.58 : index ? 1.52 : 1.255;
+      const eye = bus
+        ? 2.15
+        : bike
+          ? 1.58
+          : index === 1
+            ? 1.52
+            : index === 6
+              ? 1.02
+              : 1.255;
       const x = bus ? -0.61 : bike ? 0 : -0.4;
-      cam.position.set(x, eye, bus ? -3.93 : bike ? 0.19 : 0.15);
+      cam.position.set(x, eye, bus ? -3.93 : bike ? 0.19 : 0.15 + sit(index));
       body.localToWorld(cam.position);
       body.getWorldQuaternion(cam.quaternion);
       cam.rotateX(bike ? -0.31 : -0.19);
       rim.visible = !bike;
-      rim.position.set(x, eye - 0.344, -0.456);
+      rim.position.set(x, eye - 0.344, -0.456 + sit(index));
       rim.rotation.set(-0.22, 0, v.steer * 2.8);
-      panel.position.set(x, eye - (bike ? 0.39 : 0.18), bike ? -0.6 : -0.775);
+      panel.position.set(
+        x,
+        eye - (bike ? 0.39 : 0.18),
+        bike ? -0.6 : -0.775 + sit(index),
+      );
       panel.scale.setScalar(bike ? 0.25 : 0.34);
       panel.scale.y *= 0.40625;
       panel.rotation.x = bike ? -0.56 : -0.16;

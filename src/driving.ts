@@ -57,15 +57,62 @@ export const models = [
     thrust: 34500,
     top: 26,
   },
+  {
+    name: "Ridgeback V8",
+    paint: 0x2f7d3b,
+    w: 1.95,
+    d: 4.9,
+    base: 2.86,
+    mass: 1650,
+    power: 262000,
+    thrust: 10400,
+    top: 60,
+  },
+  {
+    name: "Zephyr wedge",
+    paint: 0xf2c215,
+    w: 2.02,
+    d: 4.44,
+    base: 2.56,
+    mass: 1390,
+    power: 330000,
+    thrust: 11200,
+    top: 72,
+  },
+  {
+    name: "City cab",
+    paint: 0xf5b51b,
+    w: 1.88,
+    d: 4.86,
+    base: 2.88,
+    mass: 1620,
+    power: 140000,
+    thrust: 7600,
+    top: 48,
+  },
+  {
+    name: "Patrol car",
+    paint: 0xf1f4f5,
+    w: 1.88,
+    d: 4.86,
+    base: 2.88,
+    mass: 1720,
+    power: 235000,
+    thrust: 9600,
+    top: 62,
+  },
 ];
 // Only the original four models have permanent bays. Preserve legacy indices.
 const parkedModels = models.slice(0, 4);
 export const home = (i: number) => ({ x: 104 + i * 100, z: 67, yaw: 0 });
+// Later cars wait along the avenue west of the first ones.
+export const later = models
+  .slice(5)
+  .map((_, i) => ({ x: -96 - i * 100, z: 67, yaw: 0, model: 5 + i }));
 export const garages = Object.fromEntries(
-  parkedModels.map(({ name }, i) => [
-    name,
-    [home(i).x + 2.5, home(i).z + 2.7] as const,
-  ]),
+  [...parkedModels.map((_, i) => ({ ...home(i), model: i })), ...later].map(
+    ({ x, z, model }) => [models[model].name, [x + 2.5, z + 2.7] as const],
+  ),
 );
 export const wheelRadius = (model: number) => (model === 4 ? 0.52 : 0.35);
 export const motion = () => ({
@@ -133,6 +180,8 @@ for (let z = -cityBounds.z + 200; z < cityBounds.z; z += 200) {
     );
   }
 }
+export const firstLaterBay = bays.length;
+bays.push(...later);
 export function cameraDistance(
   p: Driver,
   back: number,
@@ -300,7 +349,7 @@ export function drive(
     arcade ? yawLimit * (braking ? 0.93 : 1) : lateral / Math.max(0.1, a),
   );
   // Load transfer changes how much lateral force the rear axle can provide.
-  const cg = [0.48, 0.73, 0.61, 0.56, 1.17][i];
+  const cg = [0.48, 0.73, 0.61, 0.56, 1.17, 0.52, 0.4, 0.55, 0.55][i];
   v.frontLoad = 0.52 - clamp((v.acceleration * cg) / (car.base * 9.81), 0.36);
   // Two wheels recover sooner and carry a smaller slip angle.
   const catching = v.slip * rate < 0;

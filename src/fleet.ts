@@ -73,7 +73,14 @@ export function fleet(x: number, z: number, existing: RoadUser[] = []) {
             )
           )
             continue;
-          const model = seed % 5,
+          // Cabs, patrol cars and a rare sports car mix with the usual ones.
+          const mix = (n * 13 + axis / 20 + sign * 5) & 7,
+            model =
+              seed % 5 === 0
+                ? [0, 7, 5, 7, 0, 8, 6, 7][mix]
+                : seed % 5 === 1
+                  ? [1, 1, 7, 1, 8, 1, 5, 1][mix]
+                  : seed % 5,
             { w, d, h } =
               model === 4
                 ? { w: 2.6, d: 10, h: 3.2 }

@@ -32,7 +32,9 @@ it("queues behind a pedestrian without overlapping", () => {
 });
 it("streams all vehicle types in outer districts", () => {
   const local = fleet(-3800, 2900, fleet(0, 0));
-  expect(new Set(local.map((b) => b.model)).size).toBe(5);
+  const kinds = new Set(local.map((b) => b.model));
+  expect(kinds.size).toBeGreaterThan(6);
+  for (const basic of [2, 3, 4]) expect(kinds).toContain(basic);
 });
 
 const run = (

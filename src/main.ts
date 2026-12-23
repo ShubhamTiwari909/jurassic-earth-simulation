@@ -349,11 +349,16 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       "YXZ",
     );
     if (p.vehicle !== undefined) {
-      const desired = p.vehicle === 4 ? 13 : p.vehicle < 2 ? 7.5 : 5.4;
+      const desired =
+        p.vehicle === 4 ? 13 : p.vehicle === 2 || p.vehicle === 3 ? 5.4 : 7.5;
       const back = cameraDistance(p, desired, env.blocks);
       camera.position.set(
         p.x + Math.sin(p.yaw) * back,
-        p.vehicle === 4 ? 5.65 : p.vehicle < 2 ? 3.55 : 2.7,
+        p.vehicle === 4
+          ? 5.65
+          : p.vehicle === 2 || p.vehicle === 3
+            ? 2.7
+            : 3.55,
         p.z + Math.cos(p.yaw) * back,
       );
       camera.rotation.set(-0.26 - (1 - back / desired) * 0.68, p.yaw, 0, "YXZ");
@@ -921,7 +926,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     const driving = p.vehicle !== undefined || !!p.cab;
     gauge.hidden = !playing || !driving;
     nitro.show(
-      playing && p.vehicle !== undefined && p.vehicle < 4
+      playing && p.vehicle !== undefined && p.vehicle !== 4
         ? env.motors!.v
         : undefined,
     );

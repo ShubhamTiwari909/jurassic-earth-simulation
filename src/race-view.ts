@@ -34,6 +34,8 @@ export const coats: [string, number | undefined][] = [
 ];
 const place = (n: number) => n + (["st", "nd", "rd"][n - 1] ?? "th");
 const css = (n: number) => "#" + n.toString(16).padStart(6, "0");
+// Everything but the bus. The first four keep their places in old saves.
+export const racers = models.map((_, i) => i).filter((i) => i !== 4);
 export function raceStage({ low, reduced, cue }: Setup): Stage {
   const env = runtime("city", true),
     { scene } = env;
@@ -76,7 +78,7 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
     opacity: 0.3,
     depthWrite: false,
   });
-  const ghosts = models.slice(0, 4).map((_, i) => {
+  const ghosts = models.map((_, i) => {
     let made: T.Group | undefined;
     return () => {
       if (!made) {
@@ -167,6 +169,7 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
   const key = () => "wb-race-" + circuits[pick[0]].key + "-" + pick[1];
   function fresh(choice: number[]) {
     pick = [...choice];
+    pick[1] = racers[choice[1]];
     let raw: string | null = null;
     try {
       raw = localStorage.getItem(key());
@@ -188,7 +191,7 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
     scene,
     options: [
       { name: "Circuit", values: circuits.map((c) => c.name) },
-      { name: "Vehicle", values: models.slice(0, 4).map((m) => m.name) },
+      { name: "Vehicle", values: racers.map((i) => models[i].name) },
       { name: "Time", values: ["Day", "Sunset", "Night"] },
       { name: "Rivals", values: [...levels.map((l) => l.name), "Solo"] },
       { name: "Event", values: [...events] },
@@ -294,7 +297,7 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
         3.4,
         cameraDistance(
           { x: s.x, z: s.z, yaw: heading },
-          pick[1] > 1 ? 5.6 : 7.4,
+          pick[1] === 2 || pick[1] === 3 ? 5.6 : 7.4,
           env.blocks,
         ),
       );
