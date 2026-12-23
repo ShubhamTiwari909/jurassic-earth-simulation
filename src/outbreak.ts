@@ -27,6 +27,7 @@ import {
 } from "./shore";
 import { grass, wilds } from "./wilds";
 import { below, solidBlocks } from "./below";
+import { loudness, senses, throwables } from "./senses";
 import { compound, door, inYard, refuge, tuned } from "./haven";
 import { depths, dig, flood, overPit, pits } from "./depths";
 import { climbs, isOpen, kerb, towerHeight, towers } from "./climbs";
@@ -176,13 +177,52 @@ export type Impact = {
 export const grenade = 6,
   rocket = 7,
   shotgun = 2;
-export const strains = [
+export type Strain = {
+  name: string;
+  speed: number;
+  hp: number;
+  height: number;
+  coat: number;
+  // Half the width a bullet can hit, damage of a bite, and to builds a second.
+  wide?: number;
+  bite?: number;
+  smash?: number;
+  // Armour over one part of the body. It takes this much damage, then breaks.
+  guard?: { zone: "head" | "body"; hp: number };
+};
+export const strains: Strain[] = [
   { name: "Drifter", speed: 0.86, hp: 80, height: 1.82, coat: 0x495e66 },
   { name: "Warden", speed: 0.52, hp: 180, height: 2.25, coat: 0x85362a },
   { name: "Hazmat", speed: 1.13, hp: 64, height: 1.72, coat: 0xd5a63a },
   { name: "Siren", speed: 0.92, height: 1.94, hp: 100, coat: 0xd64fa1 },
   { name: "Pouncer", speed: 1.35, height: 1.61, hp: 72, coat: 0x38d8ce },
   { name: "Blister", speed: 0.76, height: 2.01, hp: 124, coat: 0xb6dd35 },
+  {
+    name: "Brute",
+    speed: 0.8,
+    height: 2.35,
+    hp: 460,
+    coat: 0x6b5a4a,
+    wide: 0.6,
+    bite: 30,
+    smash: 45,
+  },
+  {
+    name: "Riot officer",
+    speed: 0.7,
+    height: 1.92,
+    hp: 110,
+    coat: 0x1f2c44,
+    guard: { zone: "body", hp: 240 },
+  },
+  {
+    name: "Miner",
+    speed: 0.95,
+    height: 1.76,
+    hp: 95,
+    coat: 0xc46a1c,
+    guard: { zone: "head", hp: 180 },
+  },
 ];
 const index = (x: number, z: number) =>
   Math.round(x) + edge + (Math.round(z) + edge) * width;
@@ -236,6 +276,10 @@ export type Infected = Point & {
   wet?: boolean;
   // Overgrown with fungus. Bursts into a cloud of spores.
   spore?: boolean;
+  // Has not noticed the player yet.
+  calm?: boolean;
+  // Damage the armour has taken.
+  dent?: number;
   // Height of the feet, and the speed of a fall.
   y?: number;
   vy?: number;
@@ -244,7 +288,6 @@ export type Infected = Point & {
   up?: number;
   grip?: { nx: number; nz: number; top: number };
 };
-export type Strain = (typeof strains)[number];
 // Dead Streets uses the defaults. Other arenas replace the map and the pack.
 export type Arena = {
   walls: Ruin[];
@@ -298,8 +341,12 @@ export function outbreak(
   onImpact?: (hit: Impact) => void,
 ) {
   const strains = arena?.strains ?? defaultStrains,
-    waveSize = arena?.size ?? defaultSize,
-    specials = arena?.specials ?? 3;
+    crowdSize = arena?.size ?? defaultSize,
+    specials = arena?.specials ?? 6;
+  // The Survivor run has fewer zombies that are harder to face.
+  let tough = false;
+  const waveSize = (wave: number) =>
+    tough ? Math.min(200, 60 + (wave - 1) * 15) : crowdSize(wave);
   const walls = arena?.walls ?? district(),
     player = {
       elapsed: 8,
@@ -314,6 +361,9 @@ export function outbreak(
       kills: 0,
       wave: 1,
       flares: 2,
+      bottles: 3,
+      // Which of `throwables` is ready.
+      hand: 0,
     };
   // Buildings, ladders and roofs. Other arenas stay on the ground.
   const tall = arena ? [] : towers(),
@@ -438,6 +488,7 @@ export function outbreak(
       if (Math.floor(before / 10) !== Math.floor(lift.winch / 10)) {
         // The noise carries.
         rally = Math.max(rally, 4);
+        wits?.noise({ ...player }, 60);
         cue("horde", 0);
       }
       if (!lift.winch) {
@@ -488,6 +539,7 @@ export function outbreak(
         alarm(seconds) {
           rally = Math.max(rally, seconds);
           exposed = Math.max(exposed, seconds);
+          wits?.noise({ ...player }, 70);
           cue("horde", 0);
         },
         burst(a, radius) {
@@ -814,14 +866,37 @@ export function outbreak(
       else if ((e.y ?? 0) > -0.7 && e.rung === undefined && !e.grip) far = e;
     }
     const at = far && count < 9 + player.wave * 2 && lair();
-    if (at) Object.assign(far!, at, { wet: undefined, vy: undefined });
+    if (!at) return;
+    const kind = local(far!.kind);
+    if (kind !== far!.kind) Object.assign(far!, { kind, hp: strains[kind].hp });
+    Object.assign(far!, at, {
+      wet: undefined,
+      vy: undefined,
+      calm: random() < 0.5 || undefined,
+    });
   }
-  function spawn(i: number, wave: number): Infected {
+  // `calm` ones wander until something gives the player away.
+  function spawn(i: number, wave: number, calm = false): Infected {
+    const e = appear(i, wave);
+    if (calm && over && !e.wet && i % 6) e.calm = true;
+    if (tough) e.hp = Math.round(e.hp * 1.3);
+    return e;
+  }
+  // Officers patrol the metro and miners stayed in the mine.
+  function local(kind: number) {
+    if (kind > 2) return kind;
+    const u = random();
+    return player.x > shore ? (u < 0.4 ? 8 : kind) : u < 0.2 ? 7 : kind;
+  }
+  function appear(i: number, wave: number): Infected {
     const kind = i > 3 && i % 13 === 0 ? 3 + (i % specials) : i % 3;
     if (wave === 1 && i === 0)
       return { x: 0, z: -10, kind, hp: strains[kind].hp };
     const den = player.y < -3 && lair();
-    if (den) return { ...den, kind, hp: strains[kind].hp };
+    if (den) {
+      const deeper = local(kind);
+      return { ...den, kind: deeper, hp: strains[deeper].hp };
+    }
     for (let tries = 0; ; tries++) {
       const a = random() * Math.PI * 2,
         r = tries < 100 ? 13 + random() * 48 : 12;
@@ -850,7 +925,19 @@ export function outbreak(
       if (tries === 120) return { x: 0, z: -10, kind, hp: strains[kind].hp };
     }
   }
-  const enemies = Array.from({ length: waveSize(1) }, (_, i) => spawn(i, 1));
+  const enemies = Array.from({ length: waveSize(1) }, (_, i) =>
+    spawn(i, 1, true),
+  );
+  // Only a run that has not begun can change its type.
+  function choose(harder: boolean) {
+    if (arena || harder === tough || player.elapsed > 8) return;
+    tough = harder;
+    enemies.splice(
+      0,
+      enemies.length,
+      ...Array.from({ length: waveSize(1) }, (_, i) => spawn(i, 1, true)),
+    );
+  }
   function finale(yaw: number) {
     const variant = (player.wave - 1) % 3;
     const kind = [1, 2, 0][variant];
@@ -951,7 +1038,9 @@ export function outbreak(
   // avoids fighting. Keep the same rotating strain order as normal waves.
   function reinforce() {
     hordeStart = enemies.length;
-    const count = Math.min(15, 6 + player.wave * 2);
+    const count = tough
+      ? Math.min(9, 3 + player.wave)
+      : Math.min(15, 6 + player.wave * 2);
     if (player.y < -3) {
       cue("horde", player.gun);
       for (let i = 0; i < count; i++) {
@@ -1062,6 +1151,7 @@ export function outbreak(
         cue,
         alarm(seconds) {
           rally = Math.max(rally, seconds);
+          wits?.noise({ ...player }, 90);
           cue("horde", 0);
         },
         close: (a, r) =>
@@ -1140,7 +1230,14 @@ export function outbreak(
                 x = at.x + Math.sin(a) * r,
                 z = at.z + Math.cos(a) * r;
               if (!vacant(x, z)) continue;
-              Object.assign(e, { x, z, y: 0, wet: undefined, vy: undefined });
+              Object.assign(e, {
+                x,
+                z,
+                y: 0,
+                wet: undefined,
+                vy: undefined,
+                calm: undefined,
+              });
               for (const key of ["rung", "up", "grip"] as const) delete e[key];
               n++;
               break;
@@ -1695,6 +1792,7 @@ export function outbreak(
       c.refill = 120;
     } else if (c.gun === -2) {
       player.scrap += 8;
+      player.bottles = Math.min(8, player.bottles + 2);
       player.hp = Math.min(100, player.hp + 25);
       if (cars.length) {
         const a = cars.reduce((a, b) =>
@@ -1735,6 +1833,21 @@ export function outbreak(
   const shots: Projectile[] = [];
   const blasts: (Point & { y: number; radius: number; life: number })[] = [];
   function damage(e: Infected, amount: number, blow: Blow, told = true) {
+    const { guard } = strains[e.kind];
+    if (
+      guard &&
+      e !== boss?.enemy &&
+      (e.dent ?? 0) < guard.hp &&
+      blow.cause !== "blast" &&
+      blow.cause !== "car" &&
+      (blow.zone === "head") === (guard.zone === "head")
+    ) {
+      // Most of it goes into the armour.
+      e.dent = (e.dent ?? 0) + amount;
+      cue(e.dent < guard.hp ? "ping" : "thud", 2);
+      amount = Math.round(amount * 0.15);
+    }
+    wits?.rouse(e, 0.2);
     e.hp -= amount;
     if (hit <= 0) cue("hit", player.gun);
     hit = 0.14;
@@ -1742,7 +1855,7 @@ export function outbreak(
     if (e.hp <= 0) {
       player.kills++;
       // The fallen carry a little that is of use.
-      if (home && player.kills % 5 === 0) player.scrap++;
+      if (home && player.kills % (tough ? 2 : 5) === 0) player.scrap++;
     }
     if (told) tell(e, blow);
   }
@@ -1791,6 +1904,7 @@ export function outbreak(
     const radius = a.gun === grenade ? 8 : 10;
     blasts.push({ x: a.x, y: a.y, z: a.z, radius, life: 0.36 });
     cue("blast", a.gun);
+    wits?.noise(a, 75);
     if (a.y < -3) deep?.spark(a, radius * 0.6);
     for (const e of enemies) {
       const d = Math.hypot(distance(e, a), a.y - 1 - (e.y ?? 0));
@@ -1946,7 +2060,38 @@ export function outbreak(
         settle(e);
       }
     }
-    if (near.length) cue("thud", player.blade);
+    if (near.length) {
+      cue("thud", player.blade);
+      wits?.noise({ ...player }, 7);
+    }
+  }
+  // A shot at a parked car sets off its alarm.
+  function trip(
+    dx: number,
+    dz: number,
+    slope: number,
+    eye: number,
+    far: number,
+  ) {
+    for (const a of cars) {
+      const x = a.x - player.x,
+        z = a.z - player.z,
+        t = x * dx + z * dz,
+        h = eye + slope * t - a.y;
+      if (
+        a === car ||
+        !a.hull ||
+        t < 2 ||
+        t > far + 1.6 ||
+        Math.abs(x * dz - z * dx) > 1.2 ||
+        h < 0 ||
+        h > 1.7
+      )
+        continue;
+      alarms.set(a, 15);
+      wits?.decoy({ x: a.x, y: a.y, z: a.z }, "alarm", 48, 15);
+      return;
+    }
   }
   function shoot(yaw: number, pitch: number) {
     const gun = kit(player.gun);
@@ -1958,6 +2103,7 @@ export function outbreak(
       mags[player.gun]--;
     }
     cue("shot", player.gun);
+    wits?.noise({ ...player }, loudness[player.gun]);
     cooldown = gun.interval;
     if (player.gun >= grenade) {
       const lob = player.gun === grenade,
@@ -2023,7 +2169,11 @@ export function outbreak(
           t > 0 &&
           t < nearest &&
           Math.abs(x * dz - z * dx) <
-            (boss?.enemy === e ? 1 : !e.crawl && e.kind === 1 ? 0.56 : 0.39) &&
+            (boss?.enemy === e
+              ? 1
+              : !e.crawl
+                ? (strains[e.kind].wide ?? (e.kind === 1 ? 0.56 : 0.39))
+                : 0.39) &&
           h > 0 &&
           (e.crawl || h < targetHeight(e))
         ) {
@@ -2033,6 +2183,7 @@ export function outbreak(
           side = x * dz - z * dx;
         }
       }
+      if (!victim && i === 0) trip(dx, dz, slope, eye, nearest);
       if (!victim) {
         if (nearest < 145)
           onImpact?.({
@@ -2097,6 +2248,34 @@ export function outbreak(
     width,
     width + 1,
   ];
+  // Parked cars with a running alarm.
+  const alarms = new Map<(typeof cars)[number], number>();
+  const wits = over
+    ? senses(player, world, {
+        cue,
+        enemies,
+        boss: () => boss?.enemy,
+        shielded,
+        eye: eyes,
+        hidden: () => hidden,
+        flares: () => deep!.flares,
+        visible() {
+          if (car) return 26;
+          if (hidden) return 2.4;
+          const { night } = daylight(player.elapsed),
+            dim = night || player.y < -3;
+          return (body.crouch ? 8 : 19) * (dim ? (headlamp ? 1.15 : 0.65) : 1);
+        },
+        steps() {
+          if (car) return Math.abs(engine.speed) > 2 ? 32 : 14;
+          const pace = Math.hypot(player.x - before.x, player.z - before.z);
+          Object.assign(before, { x: player.x, z: player.z });
+          // Checked every 0.3 s: a run is heard further than a walk.
+          return pace > 1.45 ? 13 : pace > 0.5 && !body.crouch ? 6 : 0;
+        },
+      })
+    : undefined;
+  const before = { x: player.x, z: player.z };
   // The roof under the player, if they stand on one.
   const perch = () =>
     player.y > 6
@@ -2192,7 +2371,14 @@ export function outbreak(
         z = player.z + Math.sin(a) * d;
       if (bed(x) > -2.6 || !within(x, z) || !world.fits(x, z, -3, 1.6, 0.4))
         continue;
-      Object.assign(e, { x, z, y: -3.4, wet: true, vy: undefined });
+      Object.assign(e, {
+        x,
+        z,
+        y: -3.4,
+        wet: true,
+        vy: undefined,
+        calm: undefined,
+      });
       return;
     }
   }
@@ -2427,7 +2613,7 @@ export function outbreak(
     if (sky.blood && !before.blood) {
       cue("horde", player.gun);
       if (!boss)
-        for (let i = 0; i < 180 && enemies.length < 780; i++)
+        for (let i = 0; i < (tough ? 45 : 180) && enemies.length < 780; i++)
           enemies.push(spawn(enemies.length, 2));
     }
     if (sky.blood && before.phase < 96 && sky.phase >= 96) {
@@ -2460,6 +2646,10 @@ export function outbreak(
       if (c.used && c.refill > 0 && (c.refill -= dt) <= 0) c.used = false;
     projectiles(dt);
     notice(dt);
+    wits?.update(dt);
+    for (const [a, left] of alarms)
+      if (left <= dt || a === car) alarms.delete(a);
+      else alarms.set(a, left - dt);
     spores(dt);
     winch(dt);
     sail(dt);
@@ -2487,7 +2677,7 @@ export function outbreak(
           0,
           enemies.length,
           ...Array.from({ length: waveSize(player.wave) }, (_, i) =>
-            spawn(i, player.wave),
+            spawn(i, player.wave, true),
           ),
         );
       }
@@ -2533,11 +2723,13 @@ export function outbreak(
             life: 0,
             gun: grenade,
           });
-        } else b.hp -= dt * (boss?.enemy === e ? 55 : 7);
+        } else
+          b.hp -= dt * (boss?.enemy === e ? 55 : (strains[e.kind].smash ?? 7));
       }
       if (e.hp <= 0) continue;
       if (e.kind === 3 && d < 11 && rally <= -6) {
         rally = 4;
+        wits?.noise({ ...e, y: e.y ?? 0 }, 30);
         cue("horde", 0);
       }
       if (e.kind === 5 && d < 2.6 && Math.abs(gap) < 2.2) {
@@ -2581,11 +2773,19 @@ export function outbreak(
         gap < (big ? 3.6 : e.crawl ? 0.9 : 1.75) &&
         gap > -1.7
       ) {
+        wits?.rouse(e, 0);
         if (hurt <= 0) {
           player.hp = Math.max(
             0,
             player.hp -
-              (boss?.enemy === e ? 32 : e.crawl ? 8 : e.kind === 1 ? 22 : 12),
+              Math.round(
+                (boss?.enemy === e
+                  ? 32
+                  : e.crawl
+                    ? 8
+                    : (strains[e.kind].bite ?? (e.kind === 1 ? 22 : 12))) *
+                  (tough ? 1.6 : 1),
+              ),
           );
           cue("hurt", player.gun);
           hurt = 0.95;
@@ -2593,13 +2793,14 @@ export function outbreak(
         continue;
       }
       if (d > 98) {
-        const replacement = spawn(e.kind, 2);
+        const replacement = spawn(i, 2, true);
         Object.assign(e, {
           x: replacement.x,
           z: replacement.z,
           y: replacement.y ?? 0,
           wet: replacement.wet,
           spore: replacement.spore,
+          calm: replacement.calm,
         });
         continue;
       }
@@ -2609,7 +2810,28 @@ export function outbreak(
           : strains[e.kind].speed *
             (e.kind === 4 && d < 7 ? 2.4 : rally > 0 && d < 16 ? 1.55 : 1) *
             (sky.blood ? 1.8 : sky.night ? 1.32 : 1) *
+            (tough ? 1.12 : 1) *
             (e.crawl ? 0.45 : 1)) * dt;
+      if (wits && !big) {
+        if (wits.startled.has(e)) continue;
+        const lure = wits.heed.get(e);
+        if (lure && lure.life > 0 && (e.calm || d > 3.5)) {
+          const far = distance(e, lure);
+          if (far > 1.6) {
+            const s = (e.calm ? rate * 0.8 : rate) / far;
+            move(e, (lure.x - e.x) * s, (lure.z - e.z) * s);
+            settle(e);
+          }
+          continue;
+        }
+        if (e.calm) {
+          const { a, going } = wits.drift(e, i, player.elapsed),
+            s = rate * 0.4;
+          if (going && Math.abs(e.y ?? 0) < 0.6 && plain[index(e.x, e.z)])
+            move(e, Math.sin(a) * s, Math.cos(a) * s);
+          continue;
+        }
+      }
       pursue(e, d, rate);
       const cell = index(e.x, e.z);
       for (const offset of neighbors)
@@ -2653,6 +2875,7 @@ export function outbreak(
       deep: deep?.save(),
       headlamp,
       home: home?.save(),
+      tough,
       boss,
       waveAge,
       hordeStart,
@@ -2678,6 +2901,7 @@ export function outbreak(
         (a.version > 2 && !Number.isFinite(a.player.y)) ||
         !finite(a.player) ||
         a.player.hp <= 0 ||
+        (a.player.hand !== undefined && !throwables[a.player.hand]) ||
         !weapons[a.player.gun] ||
         !blades[a.player.blade ?? 0] ||
         (a.mags !== undefined &&
@@ -2703,6 +2927,8 @@ export function outbreak(
             (e.crawl === undefined || typeof e.crawl === "boolean") &&
             (e.wet === undefined || typeof e.wet === "boolean") &&
             (e.spore === undefined || typeof e.spore === "boolean") &&
+            (e.calm === undefined || typeof e.calm === "boolean") &&
+            (e.dent === undefined || Number.isFinite(e.dent)) &&
             (e.y === undefined || Number.isFinite(e.y)),
         ) ||
         !Array.isArray(a.cars) ||
@@ -2747,7 +2973,13 @@ export function outbreak(
           (![0, 1, 2].includes(a.boss.variant) || !Number.isFinite(a.boss.max)))
       )
         return;
-      Object.assign(player, { y: 0, blade: 0, flares: 2 }, a.player);
+      Object.assign(
+        player,
+        { y: 0, blade: 0, flares: 2, bottles: 3, hand: 0 },
+        a.player,
+      );
+      tough = a.tough === true;
+      wits?.clear();
       deep?.load(a.deep);
       headlamp = a.headlamp !== false;
       home?.load(a.home);
@@ -2852,8 +3084,20 @@ export function outbreak(
       return headlamp;
     },
     lamp: () => (headlamp = !headlamp),
-    flare: (yaw: number, pitch: number) =>
-      !car && !body.ladder && !!deep?.toss(yaw, pitch, eyes()),
+    // Throws whatever is in the other hand.
+    flare(yaw: number, pitch: number) {
+      if (!deep || !wits || car || body.ladder) return false;
+      return player.hand
+        ? wits.toss(player.hand === 1 ? "bottle" : "radio", yaw, pitch)
+        : deep.toss(yaw, pitch, eyes());
+    },
+    swap: () => (player.hand = (player.hand + 1) % throwables.length),
+    wits,
+    alarms,
+    choose,
+    get tough() {
+      return tough;
+    },
     trace,
     // The horde has lost the player.
     get hidden() {

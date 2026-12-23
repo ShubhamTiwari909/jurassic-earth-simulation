@@ -4,17 +4,19 @@ import { width } from "./undead-pose";
 // Bodies are posed on the graphics card. A texture holds every bone of every
 // frame, so one draw covers a whole crowd of the same kind and distance.
 const pose = /* glsl */ `
-uniform highp sampler2D motion;
-uniform highp sampler2D loose;
+uniform highp sampler2DArray motion;
+uniform highp sampler2DArray loose;
 attribute vec4 joint;
 attribute vec4 place;
 attribute vec4 beat;
 attribute vec4 trait;
 attribute vec4 mood;
-mat4 row( highp sampler2D from, int b, int y ) {
-  return mat4( texelFetch( from, ivec2( b, y ), 0 ), texelFetch( from, ivec2( b + 1, y ), 0 ), texelFetch( from, ivec2( b + 2, y ), 0 ), vec4( 0., 0., 0., 1. ) );
+mat4 row( highp sampler2DArray from, int b, int y ) {
+  int l = y / PAGE;
+  y %= PAGE;
+  return mat4( texelFetch( from, ivec3( b, y, l ), 0 ), texelFetch( from, ivec3( b + 1, y, l ), 0 ), texelFetch( from, ivec3( b + 2, y, l ), 0 ), vec4( 0., 0., 0., 1. ) );
 }
-mat4 blended( highp sampler2D from, int y ) {
+mat4 blended( highp sampler2DArray from, int y ) {
   int b = int( joint.x ) * 3;
 #if DETAIL < 2
   if ( joint.z < .995 ) return row( from, b, y ) * joint.z + row( from, int( joint.y ) * 3, y ) * ( 1. - joint.z );
@@ -79,9 +81,9 @@ vec3 blood() { return gore < .5 ? vec3( .062, .055, .042 ) : gore < 1.5 ? vec3( 
 vec3 pick( vec3 a, vec3 b, vec3 c, vec3 d, float k ) { return k < .25 ? a : k < .5 ? b : k < .75 ? c : d; }
 vec3 surface() {
   int part = int( vPart + .5 );
-  // Members of a called horde wear a red armband. They carry kinds from ten up.
-  float kind = mod( vMood.z, 10. );
-  bool band = mod( floor( vMood.z * .1 ), 2. ) > .5 && abs( vRest.x ) > .25 && abs( vRest.x ) < .32 && vRest.y > 1.3 && vRest.y < 1.6;
+  // Members of a called horde wear a red armband. They carry kinds from sixteen up.
+  float kind = mod( vMood.z, 16. );
+  bool band = mod( floor( vMood.z / 16. ), 2. ) > .5 && abs( vRest.x ) > .25 && abs( vRest.x ) < .32 && vRest.y > 1.3 && vRest.y < 1.6;
   vec3 seed = vSeed, p = vRest;
   sheen = .82; glow = 0.;
   vec3 skin = pick( vec3( .235, .26, .19 ), vec3( .36, .32, .25 ), vec3( .23, .215, .225 ), vec3( .29, .305, .245 ), seed.x );
@@ -145,14 +147,19 @@ vec3 surface() {
     sheen = .24;
     vec3 raw = kind > 2.5 && kind < 3.5 ? vec3( .34, .05, .055 ) : vec3( .42, .4, .1 );
     glow = 1.;
+    // A miner's lamp.
+    if ( kind > 10.5 ) { glow = 7.; return vec3( .95, .82, .5 ); }
     return mix( raw, raw * vec3( .5, .28, .3 ), smoothstep( .3, .75, fine ) );
   }
   if ( part == 8 ) {
     sheen = .5;
+    if ( kind > 10.5 && p.y > 1.3 ) return vec3( .5, .36, .05 ) * ( .55 + .6 * fine );
     vec3 a = mix( vec3( .042, .046, .052 ), vec3( .12, .055, .03 ), smoothstep( .5, .72, broad ) * .8 );
     return mix( a, vec3( .16, .165, .17 ), smoothstep( .74, .86, fine ) ) * ( .8 + .4 * fine );
   }
-  if ( part == 9 ) cloth = vec3( .46, .3, .055 ) * ( .72 + .28 * smoothstep( .2, .6, broad ) );
+  if ( kind > 9.5 && kind < 10.5 ) cloth = vec3( .035, .05, .085 ) * ( .7 + .5 * broad );
+  if ( part == 9 && kind > 10.5 ) cloth = vec3( .42, .15, .035 ) * ( .7 + .3 * smoothstep( .2, .6, broad ) );
+  else if ( part == 9 ) cloth = vec3( .46, .3, .055 ) * ( .72 + .28 * smoothstep( .2, .6, broad ) );
   cloth *= .5 + .52 * fold + .2 * fine + .16 * rough;
   // Rips show the skin below, with frayed dark edges.
   float rip = broad * .66 + .26 * fine + .12 * rough;
@@ -164,10 +171,10 @@ vec3 surface() {
   if ( part == 1 || part == 9 ) cloth = mix( cloth, blood() * .9, clamp( stain * ( .1 + fine * .9 + rough * .4 ), 0., .75 ) );
   return cloth;
 }
-// Shelves and threads of fungus on those from the far shore, from twenty up.
+// Shelves and threads of fungus on those from the far shore, from 32 up.
 vec3 grown() {
   vec3 c = surface();
-  if ( vMood.z < 19.5 ) return c;
+  if ( vMood.z < 31.5 ) return c;
   vec3 q = vRest + vSeed * 7.;
   float g = mist( q * 8. ), f = mist( q * 38. ), ridge = abs( fract( g * 11. + f * .5 ) - .5 );
   float cap = smoothstep( .62, .68, g + f * .1 );
@@ -190,7 +197,7 @@ export const uniforms = (motion: T.Texture, loose: T.Texture) => ({
 });
 export function skins(shared: Uniforms, frames: number) {
   return [0, 1, 2].map((detail) => {
-    const defines = { DETAIL: detail, FRAMES: frames };
+    const defines = { DETAIL: detail, FRAMES: frames, PAGE: page };
     const look = new T.MeshStandardMaterial({
       side: T.DoubleSide,
       shadowSide: T.BackSide,
@@ -249,9 +256,15 @@ totalEmissiveRadiance += vec3( .2, .03, .015 ) * max( 0., vMood.w );`,
     return { look, shade };
   });
 }
+// Phones may not allow textures taller than 4096, so long tables are cut into
+// pages.
+const page = 2048;
 export function table(rows: number) {
-  const data = new Float32Array(width * 4 * rows),
-    texture = new T.DataTexture(data, width, rows, T.RGBAFormat, T.FloatType);
+  const tall = Math.min(rows, page),
+    pages = Math.ceil(rows / page),
+    data = new Float32Array(width * 4 * tall * pages),
+    texture = new T.DataArrayTexture(data, width, tall, pages);
+  texture.type = T.FloatType;
   texture.needsUpdate = true;
   return { data, texture };
 }

@@ -609,3 +609,16 @@ A run now has a goal and an ending. The rules are in `src/haven.ts` and the draw
 - **Saves** keep all of it, and older runs open with the goal at the start.
 
 379 unit tests and the production build passed. 62 of 63 Chromium tests passed in the full run. The other, the jungle vine climb, waited for one exact height that the readout skipped. It now accepts any height from 5 m, and all twelve Dead Streets tests passed after that change. In software rendering at 640 × 360 on Low the safe house took 117 ms per frame and a street crowd 200 ms. Inspected the yard from outside and inside, by day and night, the gate, a survivor, two radio parts, the helicopter in the air and landed, the ending and both phone layouts. Real phones, graphics cards and sound remain unchecked.
+
+### Smarter horde in Dead Streets
+
+Zombies now have to notice the player. Hearing, sight and lures are in `src/senses.ts`, thrown objects in `src/lures-view.ts`.
+
+- **Calm zombies.** Five in six start unaware and drift about. They wake when they see the player, are hurt or hear a sound. Each gun has its own range, from 30 m for the pistol to 72 m for the rifle. Every five seconds one nearby picks up the trail, so a run never stalls. A zombie that notices stops, jerks back and growls before it hunts.
+- **Lures.** Flares, bottles, radios and car alarms draw everyone in range who is not already close to the player.
+- **New kinds.** The Brute breaks a wall in about two seconds. The riot officer and the miner have armour that takes 85% of the damage to one part of the body until it breaks. Officers also walk the metro and miners the mine.
+- **Run types.** Horde keeps 240 zombies. Survivor starts with 60 that have 30% more health, move 12% faster, bite 60% harder and give more scrap.
+- **Sound.** Growls, footsteps, alarms and radios come from their place, and are duller from behind.
+- Body poses moved to a layered texture, because three more bodies would have passed the height some phones allow.
+
+All 389 unit tests, the production build and all 64 Chromium tests passed. A small trim to the riot officer's shin guards came after the browser run. The body tests, the build and the thirteen Dead Streets browser tests passed with it. In software rendering at 640 × 360 on Low a street crowd took 183 ms per frame and a fresh start 167 ms. A rule step takes 0.4 to 0.5 ms. Inspected the three new kinds by day and night, a calm street, a thrown radio, the run choice on a phone and both phone layouts. Real phones, graphics cards and sound remain unchecked.

@@ -130,6 +130,8 @@ Built. See CURRENT_PROGRESS.md.
 
 ### Z9. Smarter horde (M, suggestion)
 
+Built. See CURRENT_PROGRESS.md.
+
 - Make noise matter. Gunfire and car alarms draw zombies. Bottles, flares and radios distract them. Crouching avoids attention.
 - Add a Brute that breaks walls, a Crawler, an armoured riot officer and a miner with a helmet that stops headshots.
 - Offer two run types. Survivor starts with about 60 zombies that hit harder. Horde keeps the current 240.

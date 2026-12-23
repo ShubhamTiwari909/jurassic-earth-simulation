@@ -15,12 +15,19 @@ export function survivalAudio() {
     level: number,
     rough = false,
     pan = 0,
+    // Sounds from behind or behind walls lose their edge.
+    muffled = false,
   ) {
     const t = ctx.currentTime,
       volume = ctx.createGain(),
       stereo = ctx.createStereoPanner();
     stereo.pan.value = pan;
-    volume.connect(stereo).connect(mix);
+    if (muffled) {
+      const veil = ctx.createBiquadFilter();
+      veil.type = "lowpass";
+      veil.frequency.value = 520;
+      volume.connect(veil).connect(stereo).connect(mix);
+    } else volume.connect(stereo).connect(mix);
     volume.gain.setValueAtTime(0.0001, t);
     volume.gain.exponentialRampToValueAtTime(level, t + 0.012);
     volume.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
@@ -76,6 +83,34 @@ export function survivalAudio() {
     },
     close() {
       void ctx.close();
+    },
+    // A sound from a place: `near` runs from 0 far away to 1 beside the ear.
+    from(
+      event: string,
+      kind: number,
+      near: number,
+      pan: number,
+      back: boolean,
+    ) {
+      const k = Math.max(0.002, near ** 1.6),
+        // Large bodies growl lower.
+        low = [1, 0.72, 1.15, 1.5, 1.35, 0.8, 0.5, 0.85, 1.05][kind] ?? 1,
+        r = 0.9 + Math.random() * 0.25;
+      if (event === "growl") {
+        sound(112 * low * r, 58 * low, 1.1, 0.3 * k, false, pan, back);
+        sound(640 * low * r, 190 * low, 0.9, 0.32 * k, true, pan, back);
+      } else if (event === "notice") {
+        sound(150 * low, 310 * low * r, 0.55, 0.42 * k, false, pan, back);
+        sound(1500 * low, 420 * low, 0.6, 0.42 * k, true, pan, back);
+      } else if (event === "step") {
+        const heavy = kind === 6 ? 2.4 : 1;
+        sound(320 / heavy, 70, 0.1 * heavy, 0.2 * k * heavy, true, pan, back);
+      } else if (event === "alarm") {
+        sound(960, 940, 0.24, 0.3 * k, false, pan, back);
+      } else if (event === "radio") {
+        const note = [392, 440, 523, 587, 659][kind % 5];
+        sound(note, note * 0.99, 0.26, 0.2 * k, false, pan, back);
+      }
     },
     play(event: string, gun: number) {
       if (event === "boss") {
@@ -138,6 +173,9 @@ export function survivalAudio() {
       } else if (event === "motor") {
         sound(48, 92, 1.8, 0.6);
         sound(900, 300, 1.4, 0.35, true);
+      } else if (event === "glass") {
+        sound(7600, 3200, 0.22, 0.4, true);
+        sound(4100, 2700, 0.3, 0.12);
       } else if (event === "flare") sound(5200, 2600, 1.3, 0.3, true);
       else if (event === "cart") sound(260, 520, 2.4, 0.3, true);
       else if (event === "drip") sound(1500, 820, 0.09, 0.09);
