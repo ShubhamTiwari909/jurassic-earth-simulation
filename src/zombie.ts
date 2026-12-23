@@ -26,6 +26,7 @@ import {
 import { clearing, jungle, outline, raptor } from "./jungle";
 import { ruins, infected as undead, weapon } from "./ruins";
 import { parts } from "./parts";
+import { undead as risen } from "./undead";
 
 export function mountZombie(host: HTMLDivElement, hunt = false) {
   // Dino Survival shares the rules and screens with its own arena and save.
@@ -52,6 +53,8 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         Math.atan2(p.x - e.x, p.z - e.z),
         model.height,
         model.coat,
+        e.kind,
+        game.enemies.findIndex((a) => a === e),
       );
   }
   const game = outbreak(
@@ -64,7 +67,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     ),
     p = game.player;
   const log = journal(host);
-  let restored;
+  let restored: ReturnType<typeof game.resume> | undefined;
   try {
     restored = game.resume(localStorage.getItem(saveKey));
   } catch {}
@@ -148,6 +151,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   crowd.frustumCulled = false;
   crowd.castShadow = crowd.receiveShadow = true;
   scene.add(crowd);
+  const flesh = hunt ? undefined : risen(scene, size(10) + 215);
   const part = new T.Object3D(),
     tint = new T.Color();
   const caches = game.crates.map((c) => {
@@ -482,13 +486,16 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         name + "  /  " + enemy.hp + " HP" + (warning ? " • " + warning : "");
     }
     actors.forEach((actor) => (actor.root.visible = false));
-    const slots = nearestRigs(
-      game.enemies,
-      p,
-      game.hordeStart,
-      pack.length,
-      boss?.enemy,
-    );
+    const real = flesh?.ready ? flesh : undefined;
+    status.dataset.bodies = real ? "recorded" : "simple";
+    real?.begin(clock, dark);
+    // Bodies outside the view are skipped, except those casting shadows nearby.
+    const wide =
+        Math.atan(Math.tan(T.MathUtils.degToRad(34)) * camera.aspect) + 0.12,
+      edge = Math.cos(Math.min(Math.PI, wide + Math.abs(pitch) * 0.6));
+    const slots = real
+      ? new Map<number, number>()
+      : nearestRigs(game.enemies, p, game.hordeStart, pack.length, boss?.enemy);
     game.enemies.forEach((e, i) => {
       if (e.hp <= 0) return;
       alive++;
@@ -506,6 +513,22 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (d < closest) {
         closest = d;
         pan = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(0.01, d);
+      }
+      if (real) {
+        const big = boss?.enemy === e;
+        real.add(
+          e,
+          i,
+          angle,
+          d,
+          recoil,
+          d < (big ? 2.6 : 1.8),
+          low,
+          d < 16 || -dx * Math.sin(yaw) - dz * Math.cos(yaw) > d * edge,
+          member,
+          big ? boss.variant : undefined,
+        );
+        return;
       }
       if (boss?.enemy === e) {
         const k = boss.variant;
@@ -609,11 +632,15 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         );
       }
     });
-    fallen.draw(part, (color) => {
-      part.updateMatrix();
-      crowd.setMatrixAt(instances, part.matrix);
-      crowd.setColorAt(instances++, tint.setHex(color));
-    });
+    if (real) {
+      for (const a of fallen.pool) real.fall(a, low);
+      real.end();
+    } else
+      fallen.draw(part, (color) => {
+        part.updateMatrix();
+        crowd.setMatrixAt(instances, part.matrix);
+        crowd.setColorAt(instances++, tint.setHex(color));
+      });
     crowd.count = instances;
     crowd.instanceMatrix.needsUpdate = true;
     if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
@@ -775,13 +802,23 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   }
   resize();
   draw();
-  start.textContent = restored
-    ? "Resume wave " + p.wave
-    : hunt
-      ? "Enter clearing"
-      : "Enter district";
-  get("#newRun").hidden = !restored;
-  start.removeAttribute("disabled");
+  function open() {
+    if (signal.aborted) return;
+    start.textContent = restored
+      ? "Resume wave " + p.wave
+      : hunt
+        ? "Enter clearing"
+        : "Enter district";
+    get("#newRun").hidden = !restored;
+    start.removeAttribute("disabled");
+  }
+  if (flesh)
+    void flesh.loaded.then(() => {
+      if (signal.aborted) return;
+      draw();
+      open();
+    });
+  else open();
   window.addEventListener(
     "resize",
     () => {
@@ -810,6 +847,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   });
   return () => {
     smoke.dispose();
+    flesh?.dispose();
     audio?.close();
     abort.abort();
     renderer.setAnimationLoop(null);

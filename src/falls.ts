@@ -35,7 +35,19 @@ export class Fall {
   age = Infinity;
   scale = 1;
   coat = 0;
-  start(x: number, z: number, yaw: number, height: number, coat: number) {
+  kind = 0;
+  id = 0;
+  start(
+    x: number,
+    z: number,
+    yaw: number,
+    height: number,
+    coat: number,
+    kind = 0,
+    id = 0,
+  ) {
+    this.kind = kind;
+    this.id = id;
     this.age = 0;
     this.scale = height / 1.82;
     this.coat = coat;

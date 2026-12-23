@@ -513,3 +513,15 @@ The city, Street Racing and Dead Streets now share rear-wheel slip, countersteer
 ### Remove Train Surfer
 
 Removed the mode, its menu button, swipe input, tests and screenshot, plus eleven screenshots that no page linked to. Its achievement keeps an empty slot because medals are saved by position. Old links open exploration. Running on the city railway is unchanged. On short phone screens the Street Racing options pushed Start out of view, so Start now comes first there. 299 unit tests, the production build and all 54 Chromium tests passed. The next steps are in NEXT_FEATURES_PLAN.md.
+
+### Real zombies in Dead Streets
+
+The infected are now skinned people built from the two CC0 pedestrian models, with ten looks: two Drifters, Warden, Hazmat, Siren, Pouncer, Blister and the three bosses. A shader paints pale skin, veins, dried wounds, torn and dirty clothes, eyes and teeth, with colours, height and build varied per zombie. Bright coats are gone. Types differ by shape, and horde members keep their red armband. No new models were downloaded.
+
+Movement comes from CMU recordings 104_41, 104_42 (zombie walks), 20_08 (zombie march), 91_24 (hurt leg), 91_25 (dragged leg) and 09_01 (run), under the terms in "Motion data attribution". `scripts/undead-motion.mjs` finds the cleanest loop in each file and writes 32 poses to `src/undead-motion.json` (50 kB). The attack is animated in code. Raw recordings are not kept.
+
+Every pose is baked into one texture, so a whole crowd of one kind draws in one call. Four versions per body, from about 6,000 triangles down to 600 to 1,100, take over at 14, 34 and 62 m (5, 15 and 34 m on Low). Zombies outside the view are skipped beyond 16 m. Steps advance with distance covered, and the planted foot drives the body. Measured slip of the planted foot over a walk cycle fell from up to 47% of the distance to 6% or less in 14 of 15 body and walk pairs, and 17% in the last. Feet stay within 4 mm of the ground. Shot zombies fall as whole bodies.
+
+Start waits for the bodies, at most ten seconds. Blocking the model files brings back the earlier bodies, which a browser test covers. Dino Survival is unchanged. Rules, damage and numbers are unchanged.
+
+303 unit tests, the production and offline builds and all 55 Chromium tests passed. Inspected all ten bodies, walk cycles from the side, 60 zombies by day and night, the bosses and a fall. In software rendering at 640 × 360 on Low, a full first wave took 133 to 150 ms per frame against 133 ms with the old bodies. On High with 60 zombies ahead, before the simplest version was added, it was 517 against 400 ms. Real phones and graphics cards remain unmeasured.

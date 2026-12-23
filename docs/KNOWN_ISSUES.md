@@ -25,5 +25,6 @@
 - Gaps to rivals still on track when the player finishes are estimates.
 - The grapple rope is a straight constraint. It does not bend around corners or catch on buildings between the climber and the hook. All 300 random throws simulated in the city centre reached a roof. A hook that does get stuck slips and drops the climber into a safe fall.
 - Eruption Escape treats the slope as a 60 m wide corridor. The fleeing herd is decorative and has no collision. Lava, bombs and cracks are approximations, not a flow simulation.
+- The infected in Dead Streets reuse the two low-polygon pedestrian models, so faces and hands are simple up close. Clothing damage is painted, not modelled. Sharp turns can still slide a foot. If the models cannot load within ten seconds, the earlier simple bodies appear. Frame rates on phones and graphics cards are unmeasured.
 - Dino Survival shares pathfinding with Dead Streets. Animals can overlap in tight gaps, and tails can clip through trunks. Distant raptors are drawn as simple boxes.
 - The High effects were checked only with software WebGL. Their cost on real graphics cards and the threshold for switching them off have not been measured. Reflections cover the river and the conservatory pools, not wet paving or glass. Only the six closest lamps light walls. In software renders the city floor can cover road slabs near the camera.
