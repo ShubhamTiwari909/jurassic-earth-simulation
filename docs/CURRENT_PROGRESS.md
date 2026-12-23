@@ -719,3 +719,21 @@ Checks: types, 440 unit tests, 70 Chromium tests and the production, offline and
 - Browsers may keep the sound off until the first key, click or touch, because a controller button does not count as one.
 
 Checks: types, 443 unit tests and the production, offline and Cloudflare builds passed. The full Chromium run passed 71 of 72 tests. The remaining one is new and expected a wider window than the suite uses. It passed twice in a row once it set its own size. The controller was simulated in the browser. No real controller, phone or graphics card was used. Front page renders were inspected at four sizes.
+
+### Play-through of the whole game
+
+A robot played every mode with random but sensible input, and a separate simulation ran the rules of Dead Streets and Street Racing without graphics.
+
+Covered: both worlds with sound on, including all 64 places on their maps; all four modes; phone layouts with touch input; the rift, the raptor, bosses, jungle, metro, mine, roofs, safe house and river in Dead Streets; about 1,600 simulated races; and several hours of simulated Dead Streets play with saves in between.
+
+Found and fixed:
+
+- **Letting go of a ladder below a landing** left the player inside the landing, and from there it was possible to walk into the building. The same happened when a shoulder clipped an edge in a fall. 447 of 780 tested drops ended inside something solid before, none after. A fall now begins where there is room for the head, and a player who only touches an edge can no longer push further in.
+- **Continuing a run saved while crouched** under a low ceiling moved the player several metres to the nearest open street. The player now stays there, still crouched.
+- **The paused menu of Dead Streets** was covered by the mission, the live event and the level bar, which hid the title and the quality setting. They now wait behind the menu.
+- **The J key for city jobs** was not mentioned anywhere in the game. The button now reads "J · Jobs" on a keyboard, and the controls and the city guide list it.
+- **City jobs did not say what to do.** The list now explains each job. During a job a card names the step, such as "Go to Orchard Grocer to collect the groceries", with an arrow that turns with the view, the distance and the pay. A pink light stands at the place itself. The taxi job first leads to the nearest parked vehicle. Finished steps and the pay are announced.
+
+The bridge was also played for nine minutes without a break. The output peaked between 0.22 and 0.36 of full volume in every minute, never stayed silent, and memory stayed at 123 MB. So the reported silence did not come back in Chromium.
+
+Checks: types and the production, offline and Cloudflare builds passed. Unit tests: 446 of 447 passed in the full run, which shared the machine with the long bridge session. One route test ran out of time there and passed on its own. The full Chromium run passed 72 of 73 tests. The other is new and wrongly expected a start button after a reload. It passed once corrected. The offline file was opened from disk in four modes. Real phones, controllers, graphics cards and audible sound were not checked.

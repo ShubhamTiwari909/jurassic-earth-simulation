@@ -1693,13 +1693,21 @@ export function outbreak(
   }
   const stature = () => (body.crouch ? 1.05 : 1.7),
     eyes = () => player.y + (fauna?.riding ? 2.15 : body.crouch ? 0.95 : 1.55);
+  // Fall from a ladder. Right below a landing there is no room for the head,
+  // so the fall begins where the player fits, in front of the ladder if need be.
+  function letGo(l: Ladder) {
+    body.ladder = undefined;
+    body.grounded = false;
+    fall: for (let y = player.y; y > l.lo; y -= 0.1)
+      for (const { x, z } of [player, l.foot])
+        if (walkable(x, z, y, stature())) {
+          Object.assign(player, { x, y, z });
+          break fall;
+        }
+    body.from = player.y;
+  }
   function hop(dx: number, dz: number, yaw: number) {
-    if (body.ladder) {
-      body.ladder = undefined;
-      body.from = player.y;
-      body.grounded = false;
-      return;
-    }
+    if (body.ladder) return letGo(body.ladder);
     if (body.zip || body.vault || !body.grounded || car || boat) return;
     if (deep?.cart.aboard) return deep.action()!.run();
     // Out of the water, arms reach the quay.
@@ -1791,11 +1799,8 @@ export function outbreak(
       player.x = l.x - l.nx * 0.25;
       player.z = l.z - l.nz * 0.25;
       player.y += Math.max(-1, Math.min(1, push / 3)) * 2.7 * dt;
-      if (l.down) {
-        body.ladder = undefined;
-        body.from = player.y;
-        body.grounded = false;
-      } else if (player.y >= l.hi || player.y <= l.lo) {
+      if (l.down) letGo(l);
+      else if (player.y >= l.hi || player.y <= l.lo) {
         const at = player.y >= l.hi ? l.head : l.foot;
         body.ladder = undefined;
         body.from = at.y;
@@ -1819,10 +1824,14 @@ export function outbreak(
     const mx = dx * dt * slow,
       mz = dz * dt * slow;
     // A player caught inside something may always walk out of it.
-    const stuck = !walkable(player.x, player.z, player.y, height);
-    if (stuck || walkable(player.x + mx, player.z, player.y, height))
+    // One whose shoulder only touches an edge must not walk further in.
+    const stuck = !walkable(player.x, player.z, player.y, height),
+      buried = stuck && !walkable(player.x, player.z, player.y, height, 0.05),
+      open = (x: number, z: number) =>
+        buried || walkable(x, z, player.y, height, stuck ? 0.05 : undefined);
+    if (open(player.x + mx, player.z))
       player.x = Math.max(1 - edge, Math.min(limit - 1, player.x + mx));
-    if (stuck || walkable(player.x, player.z + mz, player.y, height))
+    if (open(player.x, player.z + mz))
       player.z = Math.max(1 - edge, Math.min(edge - 1, player.z + mz));
     const under = footing(player.x, player.z, player.y);
     if (body.grounded) {
@@ -3683,7 +3692,16 @@ export function outbreak(
       }
       car = cars[a.active];
       // Buildings gained doors and stairs since older saves.
-      if (!car && !boat && !walkable(player.x, player.z, player.y))
+      const tight = !walkable(player.x, player.z, player.y);
+      // Somebody who crouched under a low ceiling stays there.
+      if (
+        !car &&
+        !boat &&
+        tight &&
+        walkable(player.x, player.z, player.y, 1.05)
+      )
+        body.crouch = true;
+      else if (!car && !boat && tight)
         for (let i = 0; i < 400; i++) {
           const x = player.x + Math.sin(i * 2.4) * i * 0.06,
             z = player.z + Math.cos(i * 2.4) * i * 0.06;

@@ -465,7 +465,8 @@ function Expedition() {
           {started && ready && id === "city" && (
             <p className="fieldGuide">
               Leave trains and moving vehicles anywhere. Glide from Skyline
-              Tower. Look at a building to grapple to its roof.
+              Tower. Look at a building to grapple to its roof.{" "}
+              {touch ? "Tap Jobs" : "Press J"} for paid deliveries.
             </p>
           )}
           {started && ready && (
@@ -542,8 +543,9 @@ function Expedition() {
           ) : (
             <span>
               W A S D &nbsp; Move　 /　 Mouse or arrows &nbsp; Look　 /　 Shift
-              &nbsp; Brisk walk {id === "city" && " / Space · Jump "}　 /　 Esc
-              &nbsp; Menu　 /　 P &nbsp; Photo
+              &nbsp; Brisk walk{" "}
+              {id === "city" && " / Space · Jump / G · Grapple / J · Jobs "}　
+              /　 Esc &nbsp; Menu　 /　 P &nbsp; Photo
             </span>
           )}
           <Presets />
