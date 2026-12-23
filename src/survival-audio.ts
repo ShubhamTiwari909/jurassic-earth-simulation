@@ -1,10 +1,47 @@
 import { powertrain } from "./powertrain";
+
+// Decides which sounds may start. A crowd that shouts at once would otherwise
+// add up far beyond full volume, and a phone cannot mix that many voices.
+export const most = { all: 40, crowd: 12 };
+// Shortest time between two sounds of one kind, in seconds.
+const gaps: Record<string, number> = { notice: 0.14, plunge: 0.25 };
+export function doorman() {
+  const last = new Map<string, number>();
+  return (event: string, now: number, busy: number, crowd = false) => {
+    if (busy >= (crowd ? most.crowd : most.all)) return false;
+    const was = last.get(event) ?? -Infinity;
+    if (now >= was && now - was < (gaps[event] ?? 0.03)) return false;
+    last.set(event, now);
+    return true;
+  };
+}
 // Procedural effects share one noise buffer. Transient nodes expire on their own.
 export function survivalAudio() {
   const ctx = new AudioContext(),
     mix = ctx.createGain();
   mix.gain.value = 0.38;
-  mix.connect(ctx.destination);
+  // Holds loud moments below full volume instead of letting them distort.
+  const limit = ctx.createDynamicsCompressor(),
+    trim = ctx.createGain();
+  limit.threshold.value = -9;
+  limit.knee.value = 6;
+  limit.ratio.value = 16;
+  limit.attack.value = 0.002;
+  limit.release.value = 0.18;
+  trim.gain.value = 0.7;
+  mix.connect(limit).connect(trim).connect(ctx.destination);
+  // Phones stop the output for calls and lock screens. Ask for it again as
+  // soon as the game is played on.
+  let wanted = true;
+  const wake = () => {
+    if (wanted && ctx.state !== "running" && ctx.state !== "closed")
+      void ctx.resume().catch(() => {});
+  };
+  ctx.addEventListener("statechange", wake);
+  for (const type of ["pointerup", "keydown"] as const)
+    window.addEventListener(type, wake);
+  const allowed = doorman();
+  let busy = 0;
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -22,8 +59,10 @@ export function survivalAudio() {
       volume = ctx.createGain(),
       stereo = ctx.createStereoPanner();
     stereo.pan.value = pan;
+    const chain: AudioNode[] = [volume, stereo];
     if (muffled) {
       const veil = ctx.createBiquadFilter();
+      chain.push(veil);
       veil.type = "lowpass";
       veil.frequency.value = 520;
       volume.connect(veil).connect(stereo).connect(mix);
@@ -46,6 +85,13 @@ export function survivalAudio() {
       source instanceof OscillatorNode ? source.frequency : filter.frequency;
     f.setValueAtTime(from, t);
     f.exponentialRampToValueAtTime(to, t + seconds);
+    chain.push(source, filter);
+    busy++;
+    // Finished sounds leave the mixer at once.
+    source.onended = () => {
+      busy--;
+      for (const node of chain) node.disconnect();
+    };
     source.start(t);
     source.stop(t + seconds);
   }
@@ -54,7 +100,7 @@ export function survivalAudio() {
   // A steady engine or rumble whose pitch and level follow the player.
   let drone: { voice: OscillatorNode; level: GainNode } | undefined;
   return {
-    rev: powertrain(ctx),
+    rev: powertrain(ctx, limit),
     hum(hz: number, level: number) {
       if (!drone) {
         const voice = ctx.createOscillator(),
@@ -79,9 +125,13 @@ export function survivalAudio() {
       }
     },
     pause(paused: boolean) {
+      wanted = !paused;
       void (paused ? ctx.suspend() : ctx.resume()).catch(() => {});
     },
     close() {
+      wanted = false;
+      for (const type of ["pointerup", "keydown"] as const)
+        window.removeEventListener(type, wake);
       void ctx.close();
     },
     // A sound from a place: `near` runs from 0 far away to 1 beside the ear.
@@ -92,6 +142,7 @@ export function survivalAudio() {
       pan: number,
       back: boolean,
     ) {
+      if (!(near > 0) || !allowed(event, ctx.currentTime, busy, true)) return;
       const k = Math.max(0.002, near ** 1.6),
         // Large bodies growl lower.
         low = [1, 0.72, 1.15, 1.5, 1.35, 0.8, 0.5, 0.85, 1.05][kind] ?? 1,
@@ -113,6 +164,7 @@ export function survivalAudio() {
       }
     },
     play(event: string, gun: number) {
+      if (!allowed(event, ctx.currentTime, busy, event === "plunge")) return;
       if (event === "boss") {
         sound(225, 30, 2, 0.8);
         sound(640, 68, 2.4, 0.85, true);
@@ -150,6 +202,9 @@ export function survivalAudio() {
       } else if (event === "chomp") {
         sound(420, 60, 0.16, gun ? 0.25 : 0.45, true);
         sound(130, 50, 0.13, gun ? 0.2 : 0.4);
+      } else if (event === "plunge") {
+        // Somebody else falls in. `gun` is how close, from 0 to 1.
+        sound(1500, 220, 0.45, 0.02 + 0.2 * gun * gun, true);
       } else if (event === "stomp") {
         sound(70, 26, 0.32, 0.5 * gun);
         sound(160, 40, 0.18, 0.3 * gun, true);

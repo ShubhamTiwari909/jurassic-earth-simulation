@@ -698,3 +698,13 @@ Rules are in `src/race.ts`, the display is in `src/race-view.ts` and the tests a
 - Start now stands above the choices on every screen. With six rows it had dropped below the edge of a phone.
 
 Checks: types, 436 unit tests and the production, offline and Cloudflare builds passed. The full Chromium run passed 69 of 70 tests. The other failed because its search for the "Night" button also matched the new "Midnight" paint. The search is now exact and that file passed on a second run. Menus were inspected at desktop, phone and landscape sizes. Real phones and graphics cards were not checked.
+
+### Bridge sound
+
+A player reported that the bridge in Dead Streets was loud and distorted and then went silent.
+
+- **Cause of the noise:** the open deck lets a whole crowd see the player at once, and each zombie screamed on its own. In the real page the first second started 83 sounds, 65 of them together, and the output peaked at 1.45 times full volume. Every zombie that fell into the river also splashed at full level, however far away, about five times a second.
+- **Fix:** a crowd now shouts one after another and at most 12 of its sounds overlap. Falls are heard within 40 m and fade with distance. A limiter holds loud moments below full volume. The same second now starts 9 sounds and peaks at 0.07.
+- **Silence:** this was not reproduced. The likely reasons are an overloaded mixer or a phone that stopped the output. Finished sounds now leave the mixer at once, and the game asks for the output again when it stops or at the next touch or key.
+
+Checks: types, 440 unit tests, 70 Chromium tests and the production, offline and Cloudflare builds passed. Levels were measured in Chromium. Nobody has listened to the result, and no phone was tried.

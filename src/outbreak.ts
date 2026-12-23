@@ -2974,7 +2974,8 @@ export function outbreak(
       e.y = y + e.vy * dt;
       if (over && bed(e.x) < -1.6 && e.y < tide(player.elapsed) - 1) {
         // Water breaks the fall.
-        cue("splash", 0);
+        const near = 1 - distance(e, player) / 40;
+        if (near > 0) cue("plunge", near);
         e.vy = undefined;
         e.wet = true;
         return true;
