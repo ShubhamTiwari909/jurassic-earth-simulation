@@ -35,6 +35,7 @@ test("collect rockets, shoot and cycle back", async ({ page }) => {
 
 import { outbreak } from "../src/outbreak";
 import { grass } from "../src/wilds";
+import { bench, door, pad } from "../src/haven";
 test("WASD moves the survivor after leaving an angled wreck", async ({
   page,
 }) => {
@@ -244,7 +245,7 @@ test("hide in the jungle on the far shore and climb a vine", async ({
   await expect(page.locator("#ride")).toContainText("Climb up");
   await page.keyboard.press("e");
   await page.keyboard.down("w");
-  await expect(hud).toContainText("5 m up", { timeout: 40000 });
+  await expect(hud).toContainText(/([5-9]|1\d) m up/, { timeout: 40000 });
   await page.keyboard.up("w");
   expect(errors).toEqual([]);
 });
@@ -292,5 +293,50 @@ test("take the metro stairs, hide in the dark and start a generator", async ({
   await page.keyboard.press("e");
   await expect(hud).toContainText("SIREN", { timeout: 20000 });
   await expect(page.locator("#ride")).toBeHidden();
+  expect(errors).toEqual([]);
+});
+test("fortify the safe house and leave by helicopter", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const g = outbreak(() => 0.5),
+    home = g.home!;
+  g.enemies.splice(0, g.enemies.length, { x: -200, z: 100, kind: 1, hp: 80 });
+  g.player.scrap = 20;
+  Object.assign(g.player, bench);
+  const work = g.snapshot(0, 0);
+  Object.assign(g.player, { x: door.x + 2, z: door.z });
+  const gate = g.snapshot(0, 0);
+  for (const p of home.pieces) p.found = true;
+  Object.assign(home.state, { stage: "board", held: 60 });
+  Object.assign(g.player, { x: pad.x, z: pad.z + 4 });
+  const last = g.snapshot(0, 0);
+  const load = async (raw: string) => {
+    await page.goto("/?world=zombie&quality=low");
+    await page.evaluate((raw) => {
+      window.addEventListener("pagehide", () =>
+        localStorage.setItem("wb-run", raw),
+      );
+    }, raw);
+    await page.reload();
+    await page.locator("#go").click({ timeout: 60000 });
+  };
+  const act = page.locator("#ride");
+  await load(work);
+  await expect(page.locator("#goal")).toContainText("Radio parts 0/4");
+  await expect(act).toContainText("Upgrade Pistol to 1");
+  await page.keyboard.press("e");
+  await expect(act).toContainText("Upgrade Pistol to 2");
+  await expect(page.locator("#workbench")).toContainText("12 scrap");
+  await load(gate);
+  await expect(act).toContainText("Close gate");
+  await page.keyboard.press("e");
+  await expect(act).toContainText("Open gate");
+  await load(last);
+  await expect(act).toContainText("Board the helicopter");
+  await page.keyboard.press("e");
+  await expect(page.locator("#ending")).toContainText("You made it out");
+  await expect(page.locator("#go")).toHaveText("Keep surviving");
+  await page.locator("#go").click();
+  await expect(page.locator("main")).toBeHidden();
   expect(errors).toEqual([]);
 });

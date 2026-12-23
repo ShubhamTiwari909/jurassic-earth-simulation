@@ -122,6 +122,8 @@ Built. See CURRENT_PROGRESS.md.
 
 ### Z8. A reason to survive (M, suggestion)
 
+Built. See CURRENT_PROGRESS.md.
+
 - Give each run a goal and an ending: restore power, find radio parts across the four regions, call a helicopter and hold the landing site.
 - Add a safe house that can be fortified, with storage and weapon upgrades paid for in scrap.
 - Rescue survivors who then trade, repair cars or guard a wall.
