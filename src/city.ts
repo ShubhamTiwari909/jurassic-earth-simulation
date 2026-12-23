@@ -1,5 +1,6 @@
 import { roadSurface } from "./surfaces";
 import { frontage, downtown } from "./downtown";
+import { places, store } from "./places";
 import { cityBounds, isExpress } from "./metro";
 import { spire, towerX, towerZ, roof } from "./lookout";
 import { highrise } from "./highrise";
@@ -195,6 +196,10 @@ export function create(scene: T.Scene): World {
       solid,
     ],
     rim: [new T.TorusGeometry(0.47, 0.03, 6, 36), solid],
+    gymPlate: [
+      new T.CylinderGeometry(0.5, 0.5, 1, 20).rotateX(Math.PI / 2),
+      solid,
+    ],
     orbit: [new T.TorusGeometry(0.49, 0.01, 6, 48).rotateX(Math.PI / 2), glow],
     wall: [box, tower],
     spire: [round, tower],
@@ -205,6 +210,22 @@ export function create(scene: T.Scene): World {
     leaf: [blade, leaf],
     stem: palmStem(),
   };
+  const titles: [string, string][] = [
+    ...places.map((p): [string, string] => [p.key, p.name]),
+    ["threads", "Threads"],
+    ["fade", "Fade barber"],
+    ["kicks", "Kicks"],
+    ["volt", "Volt audio"],
+    ["petals", "Petals"],
+    ["foodhall", "Food hall"],
+  ];
+  for (const [key, name] of titles)
+    prototypes[key + "Sign"] = [
+      new T.PlaneGeometry(),
+      librarySign(name.toUpperCase().split("").join(" ")),
+    ];
+  for (let i = 1; i <= 4; i++)
+    prototypes["lane" + i] = [new T.PlaneGeometry(), librarySign("LANE " + i)];
   for (const v of venues) {
     if (!("theme" in v))
       prototypes[v.key + "Mural"] = [new T.PlaneGeometry(), panorama(v)];
@@ -708,7 +729,8 @@ export function create(scene: T.Scene): World {
             }
             continue;
           }
-          if (frontage(x, z, near, put, block)) continue;
+          if (frontage(x, z, near, put, block) || store(x, z, near, put, block))
+            continue;
           towerLot(lot, near, put, block);
         }
       if (near) {

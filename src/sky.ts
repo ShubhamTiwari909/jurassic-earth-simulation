@@ -4,6 +4,7 @@ import { celestial, skyObjects } from "./celestial";
 import { radiance } from "./lighting";
 import { forecast } from "./weather";
 import { destinations } from "./downtown";
+import { places, front } from "./places";
 import { venues, floorCount } from "./venues";
 import * as T from "three";
 import { distantShadow } from "./shade";
@@ -138,6 +139,12 @@ export function rainfall(
             .map(
               ([x, z]) =>
                 `if(all(lessThan(abs(world.xz-vec2(${x}.,${z - 17}.)),vec2(11.,10.5)))&&world.y<4.7)alpha=0.;`,
+            )
+            .join("\n")}
+          ${places
+            .map(
+              (p) =>
+                `if(abs(world.x-${p.x.toFixed(1)})<${p.half.toFixed(1)}&&abs(world.z-${(p.z + (front - p.back) / 2).toFixed(1)})<${((front + p.back) / 2).toFixed(1)}&&world.y<${p.tall.toFixed(1)})alpha=0.;`,
             )
             .join("\n")}
           if(abs(world.x-33.)<13. && abs(world.z+33.)<11. && world.y<8.) alpha=0.;

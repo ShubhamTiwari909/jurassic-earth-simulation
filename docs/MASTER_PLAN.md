@@ -109,3 +109,5 @@ The requested twentyfold increase supersedes the original 2 × 2 km city limit. 
 ## Dead Streets expansion amendment
 
 The requested survival work extends the Dead Streets map east from 336 m to 900 m, for a river, a long bridge and a far shore. All of it stays inside that separate mode. Exploration keeps its two worlds, their full dimensions and the arch routes, and stays free of combat and progression.
+
+The requested city places add six walk-in buildings to Future Civilization. The shooting range has paper targets only, its guns stay inside, and what visitors buy or train is cosmetic. Exploration stays free of combat and progression.

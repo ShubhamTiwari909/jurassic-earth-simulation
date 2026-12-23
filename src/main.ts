@@ -70,6 +70,7 @@ const views: Record<string, [number, number]> = {
 
 import { jobs } from "./jobs";
 import { steady } from "./steady";
+import { outing } from "./outing";
 export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   const log = journal(host);
   const touch =
@@ -162,6 +163,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   const nitro = nitroControl(host, signal, touch, keys);
   const look = (dx: number, dy: number) => {
     if (photo.active) return photo.look(dx * 0.005, dy * 0.005);
+    if (city.open) return city.spin(dx);
     if (!playing || busy || p.vehicle !== undefined) return;
     p.yaw -= dx * 0.005;
     p.pitch = clamp(p.pitch - dy * 0.005);
@@ -172,6 +174,30 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     signal,
     look,
   );
+  // Gym, club, shops, arcade and range.
+  const city = outing(host, {
+    renderer,
+    camera,
+    signal,
+    touch,
+    stick: controls.movement,
+    sound: () => sound,
+    low: () => low,
+    reduced: () => reduced,
+    cash: () => board.cash,
+    pay: board.pay,
+    say,
+    unlock: (i) => log.unlock(i),
+    wear: avatar.wear,
+    halt() {
+      release();
+      speed = 0;
+    },
+    resume() {
+      release();
+      if (playing) lock();
+    },
+  });
   // The directional pad rides the lift one floor at a time.
   const floor = (by: number) => (down: boolean) => {
     if (!down) return;
@@ -239,7 +265,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       camera.updateProjectionMatrix();
       lock();
     } else {
-      if (!playing || busy || lost || env.physics?.interior) return;
+      if (!playing || busy || lost || env.physics?.interior || city.open)
+        return;
       release();
       photo.open(canvas, camera);
       document.exitPointerLock?.();
@@ -421,7 +448,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       if (p.vehicle !== undefined) log.unlock(8);
       if (p.rail !== undefined || p.deck === "train") log.unlock(9);
     }
-    board.update(playing && id === "city", p, env.motors?.parking, env.scene);
+    board.update(
+      playing && id === "city" && !city.open,
+      p,
+      env.motors?.parking,
+      env.scene,
+    );
     log.draw(id, p, p.air?.heading ?? p.yaw, playing, () => [
       ...Object.values(worlds[id].places).map(([x, z]) => ({
         x,
@@ -450,6 +482,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     ]);
     const walking =
       playing &&
+      !city.open &&
       !p.mount &&
       p.depth === undefined &&
       p.vehicle === undefined &&
@@ -471,7 +504,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       y,
       phase,
       speed,
-      (third || photo.active || !!p.mount || !!wing || !!line || rolling > 0) &&
+      ((third && !city.armed) ||
+        photo.active ||
+        !!p.mount ||
+        !!wing ||
+        !!line ||
+        !!city.pose ||
+        rolling > 0) &&
         started,
       crouch,
       env.physics?.airborne ?? vy !== 0,
@@ -480,9 +519,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         ? { roll: 0, hang: aerials.hang }
         : rolling > 0
           ? { roll: reduced ? 0.4 : spin }
-          : undefined,
+          : city.pose,
       id === "earth" ? (x, z) => height("earth", x, z) : undefined,
     );
+    city.film(camera);
+    city.draw((p.time - drawn) % 1, p.time);
+    drawn = p.time;
     // Lean a little with the wing.
     if (wing && !reduced && !photo.active) camera.rotation.z = wing.bank * 0.22;
     env.wild?.course.update(course, time);
@@ -507,8 +549,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     dirty = false;
     rendered++;
   }
+  let drawn = 0;
   function change(i: Id, target: Pose) {
     if (lost) return false;
+    city.leave();
     const old = { env, id, p, y };
     try {
       if (!env || id !== i) {
@@ -551,6 +595,8 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     if (busy) return;
     if (photo.active) togglePhoto();
     playing = false;
+    city.shut();
+    city.hush();
     ride.hidden = true;
     locked = false;
     release();
@@ -575,6 +621,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     }
     preview = 0;
     started = playing = true;
+    city.wake();
     last = performance.now();
     elapsed = 0;
     menu();
@@ -621,6 +668,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     }
   }
   function cityAction() {
+    if (city.open) return;
     if (p.cab && !cabStatus(p).docked) return;
     if (p.express) return lookoutAction(p);
     const regional = railAction(p);
@@ -628,6 +676,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     return (
       lookoutAction(p) ??
       env.physics?.interior?.action(p) ??
+      (p.vehicle === undefined && p.deck === undefined && y < 1
+        ? city.action(p)
+        : undefined) ??
       env.motors?.action(p, env.blocks) ??
       transitAction(p)
     );
@@ -656,6 +707,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     if (!action) return;
     if (action.label.startsWith("Drive ")) avatar.board(p);
     action.run();
+    if ("here" in action) {
+      save();
+      refreshRide();
+      return;
+    }
     if (p.cab && !onboard(p)) {
       delete p.cab;
       seated = false;
@@ -730,7 +786,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   }
   // F: everything that is not a door, a pedal or a passenger seat.
   function stuntAction(): { label: string; run: () => void } | undefined {
-    if (!playing || busy || lost || env.physics?.interior) return;
+    if (!playing || busy || lost || env.physics?.interior || city.open) return;
     if (id === "earth") {
       if (course)
         return {
@@ -858,6 +914,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       p.deck === undefined &&
       p.rail === undefined &&
       !p.express &&
+      !city.open &&
       !env.physics?.interior;
     if (!free) target = undefined;
     else if (performance.now() - scanned > 150) {
@@ -920,6 +977,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       !playing ||
       (id !== "city" && !spar.active) ||
       !!env?.physics?.interior ||
+      city.open ||
       !!p.express ||
       !!wing ||
       !!line ||
@@ -1033,6 +1091,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         playing &&
         !busy &&
         !photo.active &&
+        !city.open &&
         board.panel.hidden
       )
         pause();
@@ -1095,7 +1154,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         release();
         save();
         audio?.suspend();
+        city.hush();
       } else {
+        city.wake();
         last = performance.now();
         elapsed = 0;
         dirty = true;
@@ -1113,9 +1174,14 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           photo.look(e.movementX * 0.003, e.movementY * 0.003);
         return;
       }
+      if (city.open && e.buttons === 1 && e.target === canvas) {
+        city.spin(e.movementX);
+        return;
+      }
       if (
         playing &&
         !busy &&
+        !city.open &&
         p.vehicle === undefined &&
         (document.pointerLockElement || e.buttons === 1)
       ) {
@@ -1151,8 +1217,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     }
     p.yaw += (key("ArrowLeft") - key("ArrowRight")) * dt * 1.6;
     p.pitch = clamp(p.pitch + (key("ArrowUp") - key("ArrowDown")) * dt);
-    const f = key("KeyW") - key("KeyS") + controls.movement.forward,
-      r = key("KeyD") - key("KeyA") + controls.movement.right,
+    const free = Number(!city.open);
+    const f = free * (key("KeyW") - key("KeyS") + controls.movement.forward),
+      r = free * (key("KeyD") - key("KeyA") + controls.movement.right),
       len = Math.hypot(f, r);
     const analog = Math.hypot(
       controls.movement.forward,
@@ -1165,6 +1232,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         : key("ShiftLeft") || key("ShiftRight")
           ? 3.8
           : 1.5;
+    speed *= city.boost;
     if (p.mount === "sky") {
       burning = exposure(p, y, y, dt);
       const from = { x: p.x, z: p.z };
@@ -1400,6 +1468,14 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         draw();
         return;
       }
+      city.update(
+        Math.min(0.1, dt),
+        p,
+        id === "city" && p.vehicle === undefined ? env.scene : undefined,
+        true,
+        p.time,
+        speed,
+      );
       elapsed += Math.min(0.18, dt);
       while (elapsed >= 1 / 60 && !busy) {
         step(1 / 60);
@@ -1616,6 +1692,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       course,
       stampede: env.wild?.stampede,
       tumbling: env.physics?.tumbling ?? 0,
+      city: city.state,
       pedestrians: env.physics?.snapshot(),
       guests: env.physics?.guests,
       ...renderer.info.memory,
@@ -1755,6 +1832,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     dispose() {
       save();
       board.dispose();
+      city.dispose();
       events.abort();
       renderer.setAnimationLoop(null);
       cancelStage();

@@ -759,3 +759,15 @@ A player reported that the game froze at the end of the map. No crash was found:
 Also fixed: **Dead Streets and the city jobs saved under the same name** and overwrote each other, which could lose tags or job money. Jobs now have their own save. What survived under the old name goes to the right place. Anything already overwritten cannot be restored.
 
 Checks: types and the production, offline and Cloudflare builds passed. All 478 unit tests passed, though the test runner itself reported one message timeout. The full Chromium run passed 75 of 76 tests. The remaining one is new and measured the wall in an unreliable way. It passed eight times in a row once corrected. The lost graphics card was simulated. Whether either cause is the freeze that the player saw is not confirmed. No phone or graphics card was used.
+
+### Six places to go in the city
+
+- [Gym, club, supermarket, mall, arcade and shooting range](views/places.jpg) stand on the grid along z = 67 and are open to walk in. `src/places.ts` holds the halls, `src/pastimes.ts` the rules of nine small games, `src/outing.ts` the controls and cards, `src/places-view.ts` the people, lights and targets.
+- `src/life.ts` keeps the look, the build, bought goods and best scores under `wb-life`. All of it is cosmetic. It never changes speed or strength and unlocks no places, so exploration stays free of combat and progression.
+- Guns at the range hit paper targets only. They fire only from a lane, and are handed back at the door. The city has no shot that can reach a person.
+- Credits come only from city jobs, the trolley dash and range rounds. Nothing can be bought with real money.
+- `src/music.ts` plays five original tunes made in code. There are no recordings and no licences to track.
+- Four new achievements bring the total to thirty.
+- People indoors cast no shadows, since the roof hides the sun. That halved the club from 629 to 318 draw calls on Medium at night, and the market from 514 to 272. A plain street draws 255. On Low every place stays between 183 and 229.
+
+Checks: types, 498 unit tests, 83 Chromium tests and the production, offline and Cloudflare builds passed. Renders were inspected for every hall, front and game, by day and at night, and on a simulated phone in portrait. No phone, controller or graphics card was used and nobody has listened to the music.
