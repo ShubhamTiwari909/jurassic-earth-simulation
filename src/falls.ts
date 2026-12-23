@@ -116,6 +116,8 @@ export type Start = {
   boss?: number;
   member?: boolean;
   solids?: Solid[];
+  // Ground height, where it is not level.
+  bed?: (x: number, z: number) => number;
 };
 const d = new Vector3(),
   side = new Vector3(),
@@ -146,6 +148,7 @@ export class Fall {
   private landed = false;
   // Height of whatever the body last touched.
   private ground = 0;
+  private bed?: Start["bed"];
 
   start(from: Start, blow: Blow, style: Style, random = Math.random) {
     const { scale, yaw } = from,
@@ -162,6 +165,7 @@ export class Fall {
       boss: from.boss,
       member: !!from.member,
       solids: from.solids ?? [],
+      bed: from.bed,
       asleep: false,
       fresh: true,
       still: 0,
@@ -263,9 +267,10 @@ export class Fall {
   }
   private contact(p: Vector3, prev: Vector3, r: number) {
     let touched = false;
-    if (p.y < r) {
-      p.y = r;
-      this.ground = 0;
+    const bed = this.bed?.(p.x, p.z) ?? 0;
+    if (p.y < bed + r) {
+      p.y = bed + r;
+      this.ground = bed;
       touched = true;
     }
     for (const b of this.solids) {

@@ -89,6 +89,8 @@ This is the foundation for Z5 to Z7. It must come first.
 
 ### Z5. River and the long bridge (L)
 
+Built. See CURRENT_PROGRESS.md.
+
 - Open the east wall onto a 240 m wide river and a ruined suspension bridge, wide enough for cars. Wrecks force the player to weave, one section has collapsed, and the wind sways the cables.
 - Make the crossing an event: lower the lifting section, hold out while it moves, then drive across. The player can blow up a span to cut off the horde.
 - Make the river usable: swim with a current, take a boat, or cross by rope. Only the pistol works while swimming. The water rises in storms.

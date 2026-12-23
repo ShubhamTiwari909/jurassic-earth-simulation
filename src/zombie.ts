@@ -17,6 +17,7 @@ import { survivalAudio } from "./survival-audio";
 import * as T from "three";
 import { touchControls } from "./controls";
 import {
+  winding,
   outbreak,
   type Infected,
   daylight,
@@ -34,6 +35,8 @@ import { debris } from "./debris";
 import { clearing, jungle, outline, raptor } from "./jungle";
 import { ruins, infected as undead } from "./ruins";
 import { parts } from "./parts";
+import { riverView } from "./river-view";
+import { bed, onBridge, panels, quay, river, shore } from "./shore";
 import { upstairs } from "./upstairs";
 import { undead as risen } from "./undead";
 
@@ -71,8 +74,16 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (a === game.car || Math.hypot(a.x - x, a.z - z) > 11) continue;
       const { w, d } = models[a.model];
       list.push(
-        { x: a.x, z: a.z, yaw: a.yaw, w, d, h: 0.85 },
-        { x: a.x, z: a.z, yaw: a.yaw, w: w * 0.85, d: d * 0.5, h: 1.35 },
+        { x: a.x, z: a.z, yaw: a.yaw, w, d, lo: a.y, h: a.y + 0.85 },
+        {
+          x: a.x,
+          z: a.z,
+          yaw: a.yaw,
+          w: w * 0.85,
+          d: d * 0.5,
+          lo: a.y,
+          h: a.y + 1.35,
+        },
       );
     }
     return list;
@@ -81,6 +92,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     if (hunt) return;
     struck.set(e, blow);
     if (sound && blow.zone === "head") audio?.play("head", p.gun);
+    if (e.wet) return stream?.ripple(e.x, e.z, 1.4);
     if (!reduced.matches && blow.cause !== "blast")
       blood?.strike(blow, e.y ?? 0, killed);
   }
@@ -118,6 +130,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         boss,
         member: id >= game.hordeStart,
         solids: around(e.x, e.y ?? 0, e.z),
+        bed: (x) => bed(x),
       },
       blow,
       fate(blow, e.crawl),
@@ -167,6 +180,9 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   const above = hunt
     ? undefined
     : upstairs(scene, game.blocks, game.ladders, game.zips);
+  const stream = hunt ? undefined : riverView(scene, !low);
+  let sway = 0,
+    ripples = 0;
   // The same sky, sunlight and weather as exploration, on a two-minute day.
   const air = sky(
     scene,
@@ -202,6 +218,12 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   let recoil = 0,
     glare = 1;
   function impact(hit: Impact) {
+    if (!hit.block && stream && river(hit.x) && hit.y < game.water) {
+      // The shot met the water before the bed.
+      const back = (game.water - hit.y) / Math.max(0.05, -hit.dy);
+      stream.ripple(hit.x - hit.dx * back, hit.z - hit.dz * back, 0.7);
+      return;
+    }
     const kind = litter.hit(hit, p.gun === 3 || p.gun === 5, glare);
     if (sound && kind === "metal") audio?.play("ping", p.gun);
   }
@@ -532,9 +554,14 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       yaw = game.car.yaw;
       pitch = -0.08;
     }
+    const { boat } = game,
+      heading = boat?.yaw ?? 0;
+    if (boat) game.helm(f, -r);
     game.aim(aiming);
     const { x: ox, z: oz } = p;
     game.step(dt, dx, dz, firing, yaw, pitch);
+    // Look along with the boat as it turns.
+    if (boat) yaw += boat.yaw - heading;
     pace += (Math.hypot(p.x - ox, p.z - oz) / dt - pace) * Math.min(1, dt * 10);
     // Most of the climb settles back by itself.
     const back = recoil * Math.min(1, dt * 7);
@@ -548,9 +575,9 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     stance += (game.eye - p.y - stance) * Math.min(1, dt * 11);
     smoke.step(
       dt,
-      game.car ?? { x: 0, z: 0, yaw: 0 },
+      game.car && game.car.y < 0.2 ? game.car : { x: 0, z: 0, yaw: 0 },
       game.car?.model,
-      game.engine.skid,
+      game.car && game.car.y > 0.2 ? 0 : game.engine.skid,
     );
     fallen.tick(dt);
     blood?.step(dt);
@@ -558,9 +585,34 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (a.asleep && !pooled.has(a) && a.age < lifetime) {
         pooled.add(a);
         const { x, y, z } = a.points[a.id % 2 ? 2 : 0];
-        blood?.settle(x, Math.max(0, y - 0.13 * a.scale), z, lifetime - a.age);
+        if (y > -0.3)
+          blood?.settle(
+            x,
+            Math.max(0, y - 0.13 * a.scale),
+            z,
+            lifetime - a.age,
+          );
       } else if (!a.asleep) pooled.delete(a);
     clock += dt;
+    if (stream && clock > ripples) {
+      // Rings around whatever is moving at the surface.
+      ripples = clock + 0.32;
+      if (game.body.swim) stream.ripple(p.x, p.z, 0.45);
+      const b = game.boat;
+      if (b && Math.abs(b.v) > 0.6)
+        stream.ripple(
+          b.x + Math.sin(b.yaw) * 2.6,
+          b.z + Math.cos(b.yaw) * 2.6,
+          1.5,
+        );
+      const near = game.enemies.filter(
+        (e) => e.wet && e.hp > 0 && Math.hypot(e.x - p.x, e.z - p.z) < 32,
+      );
+      if (near.length) {
+        const e = near[Math.floor(Math.random() * near.length)];
+        stream.ripple(e.x, e.z, 0.9);
+      }
+    }
   }
   // `dt` is the time since the last frame, for arms and small effects.
   function draw(dt = 0) {
@@ -604,8 +656,19 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       const rig = pool[slot];
       rig.jet.visible = a === game.car && game.engine.boosting;
       rig.root.visible = true;
-      rig.root.position.set(a.x, 0, a.z);
-      rig.root.rotation.y = a.yaw;
+      rig.root.position.set(a.x, a.y, a.z);
+      // Lean with the ramps of the bridge.
+      const lean =
+        a.y > 0.05 && onBridge(a.x, a.z)
+          ? game.world.floor(a.x + 1, a.z, a.y + 0.4) -
+            game.world.floor(a.x - 1, a.z, a.y + 0.4)
+          : 0;
+      rig.root.rotation.set(
+        (-Math.sin(a.yaw) * -lean) / 2,
+        a.yaw,
+        (Math.cos(a.yaw) * lean) / 2,
+        "YXZ",
+      );
       rig.detail(
         Math.hypot(a.x - p.x, a.z - p.z),
         a === game.car && game.engine.speed * game.engine.acceleration < -2,
@@ -621,8 +684,30 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     });
     nitro.show(!paused && game.car ? game.engine : undefined);
     shoot.textContent = game.car ? "Brake" : "Fire";
-    camera.position.set(p.x, game.car ? 2.2 : feet + stance, p.z);
-    camera.rotation.set(pitch, yaw, 0, "YXZ");
+    camera.position.set(p.x, game.car ? game.car.y + 2.2 : feet + stance, p.z);
+    // The deck moves in a storm, and small boats always do.
+    const roll = reduced.matches
+      ? 0
+      : game.boat || game.body.swim
+        ? 0.018 * Math.sin(clock * 1.4)
+        : stream && p.y > 4 && onBridge(p.x, p.z)
+          ? (0.002 + 0.012 * weather.storm) * Math.sin(clock * 1.3)
+          : 0;
+    sway += (roll - sway) * Math.min(1, dt * 4);
+    camera.rotation.set(pitch, yaw, sway, "YXZ");
+    stream?.update(dt, p.x, {
+      clock,
+      level: game.water,
+      storm: weather.storm,
+      down: game.lift.down
+        ? 1
+        : game.lift.winch
+          ? 1 - game.lift.winch / winding
+          : 0,
+      boats: game.boats,
+      low,
+      still: reduced.matches,
+    });
     glare = 0.25 + 0.75 * air.day;
     if (!paused) {
       held.update(dt, {
@@ -1011,6 +1096,8 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         alive +
         " left" +
         (p.y > 2 ? " · " + Math.round(p.y) + " m up" : "") +
+        (game.body.swim ? " · Swimming, pistol only" : "") +
+        bridge() +
         (horde ? " · HORDE " + horde : "");
     if (game.rally > 0)
       status.textContent += hunt ? " · PACK CALL" : " · SIREN";
@@ -1024,33 +1111,56 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (p.wave > 1) log.unlock(hunt ? 19 : 2);
       if (p.moons) log.unlock(3);
     }
-    log.draw("zombie", p, yaw, !paused, () => [
-      ...game.enemies
-        .filter((e) => e.hp > 0)
-        .map((e) => ({ x: e.x, z: e.z, color: "#ff6154" })),
-      ...game.crates
-        .filter((c) => !c.used)
-        .map((c) => ({
-          x: c.x,
-          z: c.z,
-          color: c.gun < 0 ? "#ffdf9c" : "#82efa7",
-        })),
-      ...game.cars
-        .filter(
-          (c) =>
-            c !== game.car &&
-            Math.abs(c.x - p.x) < 60 &&
-            Math.abs(c.z - p.z) < 60,
-        )
-        .map((c) => ({
-          x: c.x,
-          z: c.z,
-          color: c.hull && c.fuel ? "#83dcff" : "#aaa",
-          car: true,
-        })),
-      ...game.defenses.map((c) => ({ x: c.x, z: c.z, color: "#ffffff" })),
-    ]);
+    log.draw(
+      "zombie",
+      p,
+      yaw,
+      !paused,
+      () => [
+        ...game.enemies
+          .filter((e) => e.hp > 0)
+          .map((e) => ({ x: e.x, z: e.z, color: "#ff6154" })),
+        ...game.crates
+          .filter((c) => !c.used)
+          .map((c) => ({
+            x: c.x,
+            z: c.z,
+            color: c.gun < 0 ? "#ffdf9c" : "#82efa7",
+          })),
+        ...game.cars
+          .filter(
+            (c) =>
+              c !== game.car &&
+              Math.abs(c.x - p.x) < 60 &&
+              Math.abs(c.z - p.z) < 60,
+          )
+          .map((c) => ({
+            x: c.x,
+            z: c.z,
+            color: c.hull && c.fuel ? "#83dcff" : "#aaa",
+            car: true,
+          })),
+        ...game.defenses.map((c) => ({ x: c.x, z: c.z, color: "#ffffff" })),
+        ...game.boats
+          .filter((b) => b !== game.boat)
+          .map((b) => ({ x: b.x, z: b.z, color: "#ffb14a" })),
+      ],
+      hunt ? undefined : [quay, shore],
+    );
     screen.render(scene, camera, low, budget.scale);
+  }
+  // What the lifting span is doing, for anyone near it.
+  function bridge() {
+    const { winch, fuse } = game.lift;
+    if (hunt || Math.abs(p.x - panels[0].x) > 110) return "";
+    if (fuse) return " · CHARGES " + Math.ceil(fuse);
+    if (!winch) return "";
+    return (
+      " · " +
+      (game.winding ? "Bridge lowering " : "Return to the winch ") +
+      Math.ceil(winch) +
+      " s"
+    );
   }
   function dispose(mesh: T.Mesh) {
     mesh.geometry.dispose();

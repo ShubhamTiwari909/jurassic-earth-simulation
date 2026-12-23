@@ -19,14 +19,16 @@ export function ruins(scene: T.Scene, walls: Ruin[]) {
   }
   const texture = new T.CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = T.RepeatWrapping;
-  texture.repeat.set(90, 90);
+  texture.repeat.set(104, 142);
   texture.colorSpace = T.SRGBColorSpace;
   const road = new T.Mesh(
-    new T.PlaneGeometry(710, 710),
+    new T.PlaneGeometry(820, 1120),
     new T.MeshStandardMaterial({ map: texture }),
   );
   road.receiveShadow = true;
   road.rotation.x = -Math.PI / 2;
+  // Up to the river.
+  road.position.x = 350 - 410;
   scene.add(road);
   const batches = new Map<string, ReturnType<typeof parts>>();
   function batch(x: number, z: number) {
@@ -158,9 +160,10 @@ export function ruins(scene: T.Scene, walls: Ruin[]) {
       batch(i * 56, j * 8).box(i * 56, 0.014, j * 8, 0.16, 0.02, 3, 0xc4a359);
       batch(j * 8, i * 56).box(j * 8, 0.014, i * 56, 3, 0.02, 0.16, 0xc4a359);
     }
+  // The east side is open to the river.
+  batch(0, 0).box(-337, 3, 0, 2, 6, 676, 0x565249);
   for (const s of [-1, 1]) {
-    batch(0, 0).box(337 * s, 3, 0, 2, 6, 676, 0x565249);
-    batch(0, 0).box(0, 3, 337 * s, 676, 6, 2, 0x565249);
+    batch(0, 0).box(6, 3, 337 * s, 688, 6, 2, 0x565249);
   }
   for (const b of batches.values()) {
     const mesh = b.finish();

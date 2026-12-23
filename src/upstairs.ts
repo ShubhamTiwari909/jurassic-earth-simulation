@@ -19,6 +19,8 @@ export function upstairs(
     const { box } = batch(b.x, b.z),
       lo = b.lo ?? 0,
       look = b.look ?? 0x777777;
+    // Drawn with the river.
+    if (look < 0) continue;
     if (!b.ramp) {
       box(b.x, (lo + b.h) / 2, b.z, b.w, b.h - lo, b.d, look);
       continue;
