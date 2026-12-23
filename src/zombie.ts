@@ -44,6 +44,7 @@ import { depthsView } from "./depths-view";
 import { havenView } from "./haven-view";
 import { luresView } from "./lures-view";
 import { extrasView, fitting } from "./extras-view";
+import { perksView } from "./perks-view";
 import { best, score, today } from "./daily";
 import { name as dogName } from "./hound";
 import { radioCost, throwables } from "./senses";
@@ -442,7 +443,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     tally.hidden = !game.daily;
     if (!game.daily) return;
     const now = score({
-      kills: p.kills,
+      points: game.rise.state.points,
       wave: p.wave,
       parts: home?.pieces.filter((f) => f.found).length ?? 0,
       saved: home?.folk.filter((f) => f.safe).length ?? 0,
@@ -516,6 +517,14 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     }
     if (paused) saveRun();
     if (paused) rank();
+    const owned = get("#owned"),
+      { points, best: chained } = game.rise.state;
+    owned.hidden = !points;
+    owned.textContent =
+      points +
+      " points · Longest chain " +
+      chained +
+      (growing.list() ? " · " + growing.list() : "");
     get("#newRun").hidden = !p.hp;
     log.draw("zombie", p, yaw, !paused, () => []);
     get("#workbench").hidden = value;
@@ -544,6 +553,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   );
   get("#menu").addEventListener("click", () => pause(true), { signal });
   get("#cycle").addEventListener("click", game.cycle, { signal });
+  const growing = perksView(host, scene, game.rise, touch, signal);
   let denied = 0;
   const where: Record<string, string> = {
     behind: "behind you",
@@ -588,6 +598,8 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (e.code === "KeyG" && !e.repeat) game.flare(yaw, pitch);
       if (deep && e.code === "KeyH" && !e.repeat) game.swap();
       if (planner && e.code === "KeyY" && !e.repeat) game.plan();
+      if (/^Digit[1-3]$/.test(e.code) && !e.repeat)
+        growing.pick(Number(e.code[5]) - 1);
       if (e.code === "Space") {
         e.preventDefault();
         if (!e.repeat) leap();
@@ -1267,6 +1279,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       game.defenses,
       game.burning,
     );
+    growing.update(dt, paused, game.arcs);
     if (planner) {
       const { name, cost } = builds[p.build];
       get("#trap").textContent = (touch ? "" : "T · ") + name + " " + cost;
@@ -1618,7 +1631,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     last = now;
     while (dt > 0) {
       const s = Math.min(dt, 1 / 50);
-      update(s);
+      update(s * growing.pace(s));
       dt -= s;
     }
     draw(elapsed);

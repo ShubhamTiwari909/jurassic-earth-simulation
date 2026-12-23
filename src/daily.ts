@@ -28,13 +28,13 @@ export function rules(date: string) {
   };
 }
 export const score = (a: {
-  kills: number;
+  points: number;
   wave: number;
   parts: number;
   saved: number;
   out: boolean;
 }) =>
-  a.kills * 10 +
+  a.points +
   (a.wave - 1) * 250 +
   a.parts * 200 +
   a.saved * 300 +
