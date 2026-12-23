@@ -81,7 +81,7 @@ vec3 surface() {
   int part = int( vPart + .5 );
   // Members of a called horde wear a red armband. They carry kinds from ten up.
   float kind = mod( vMood.z, 10. );
-  bool band = vMood.z > 9.5 && abs( vRest.x ) > .25 && abs( vRest.x ) < .32 && vRest.y > 1.3 && vRest.y < 1.6;
+  bool band = mod( floor( vMood.z * .1 ), 2. ) > .5 && abs( vRest.x ) > .25 && abs( vRest.x ) < .32 && vRest.y > 1.3 && vRest.y < 1.6;
   vec3 seed = vSeed, p = vRest;
   sheen = .82; glow = 0.;
   vec3 skin = pick( vec3( .235, .26, .19 ), vec3( .36, .32, .25 ), vec3( .23, .215, .225 ), vec3( .29, .305, .245 ), seed.x );
@@ -164,6 +164,20 @@ vec3 surface() {
   if ( part == 1 || part == 9 ) cloth = mix( cloth, blood() * .9, clamp( stain * ( .1 + fine * .9 + rough * .4 ), 0., .75 ) );
   return cloth;
 }
+// Shelves and threads of fungus on those from the far shore, from twenty up.
+vec3 grown() {
+  vec3 c = surface();
+  if ( vMood.z < 19.5 ) return c;
+  vec3 q = vRest + vSeed * 7.;
+  float g = mist( q * 8. ), f = mist( q * 38. ), ridge = abs( fract( g * 11. + f * .5 ) - .5 );
+  float cap = smoothstep( .62, .68, g + f * .1 );
+  c *= vec3( .62, .7, .48 );
+  c = mix( c, vec3( .3, .32, .2 ), smoothstep( .06, .0, abs( mist( q * 13. ) - .5 ) ) * .7 );
+  c = mix( c, mix( vec3( .46, .19, .05 ), vec3( .7, .56, .3 ), ridge * 1.6 ) * ( .6 + .6 * f ), cap );
+  sheen = mix( sheen, .55, cap );
+  glow = max( glow, cap * .8 );
+  return c;
+}
 `;
 export type Uniforms = ReturnType<typeof uniforms>;
 export const uniforms = (motion: T.Texture, loose: T.Texture) => ({
@@ -204,7 +218,7 @@ vSeed = fract( trait.w * vec3( 1., 7.13, 23.7 ) );`,
         .replace("#include <common>", "#include <common>\n" + paint)
         .replace(
           "#include <color_fragment>",
-          "diffuseColor.rgb = surface() * ( 1. + .5 * max( 0., vMood.w ) );",
+          "diffuseColor.rgb = grown() * ( 1. + .5 * max( 0., vMood.w ) );",
         )
         .replace(
           "#include <roughnessmap_fragment>",

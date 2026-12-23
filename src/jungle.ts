@@ -3,6 +3,7 @@ import { runner } from "./ecology";
 import { hash } from "./geo";
 import type { Arena, Ruin, Strain } from "./outbreak";
 import { parts } from "./parts";
+import { fern, greens, scatter, type Plant } from "./plants";
 
 // Dino Survival: the Dead Streets wave system in a fern clearing.
 const pack: Strain[] = [
@@ -88,49 +89,14 @@ export function clearing(scene: T.Scene, walls: Ruin[]) {
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
-  const o = new T.Object3D(),
-    color = new T.Color();
-  function scatter(
-    geometry: T.BufferGeometry,
-    material: T.Material,
-    list: {
-      x: number;
-      y: number;
-      z: number;
-      s: [number, number, number];
-      yaw: number;
-      tilt?: number;
-      color: number;
-    }[],
-  ) {
-    // Split by region so distant thickets are culled.
-    const cells = new Map<string, typeof list>();
-    for (const a of list) {
-      const key = [Math.floor(a.x / 110), Math.floor(a.z / 110)].join();
-      cells.set(key, [...(cells.get(key) ?? []), a]);
-    }
-    for (const group of cells.values()) {
-      const mesh = new T.InstancedMesh(geometry, material, group.length);
-      group.forEach((a, i) => {
-        o.position.set(a.x, a.y, a.z);
-        o.rotation.set(a.tilt ?? 0, a.yaw, 0, "YXZ");
-        o.scale.set(...a.s);
-        o.updateMatrix();
-        mesh.setMatrixAt(i, o.matrix);
-        mesh.setColorAt(i, color.setHex(a.color));
-      });
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.computeBoundingSphere();
-      scene.add(mesh);
-    }
-  }
-  type Items = Parameters<typeof scatter>[2];
+  const plant = (g: T.BufferGeometry, m: T.Material, list: Plant[]) =>
+    scatter(scene, g, m, list);
+  type Items = Plant[];
   const trunks: Items = [],
     crowns: Items = [],
     rocks: Items = [],
     logs: Items = [],
     ferns: Items = [];
-  const greens = [0x3f6b2c, 0x55803a, 0x2f5a34, 0x6b8d3c];
   const b = parts(scene);
   for (const [i, { x, z, w, d, h }] of walls.entries()) {
     const u = hash(i, 411),
@@ -214,41 +180,20 @@ export function clearing(scene: T.Scene, walls: Ruin[]) {
       color: greens[i % 4],
     });
   }
-  // A fern is eight arching two-segment fronds in one mesh.
-  const fern = new T.BufferGeometry(),
-    at: number[] = [];
-  for (let k = 0; k < 8; k++) {
-    const c = Math.cos(k * 0.785),
-      s = Math.sin(k * 0.785);
-    const p = (r: number, y: number, w: number) => [
-      r * c - w * s,
-      y,
-      r * s + w * c,
-    ];
-    const [a, m1, m2, e] = [
-      p(0.05, 0.05, 0),
-      p(0.55, 0.52, 0.13),
-      p(0.55, 0.52, -0.13),
-      p(1.1, 0.3, 0),
-    ];
-    at.push(...a, ...m2, ...m1, ...m1, ...m2, ...e);
-  }
-  fern.setAttribute("position", new T.Float32BufferAttribute(at, 3));
-  fern.computeVertexNormals();
   const leaf = new T.MeshStandardMaterial({
     side: T.DoubleSide,
     roughness: 0.85,
   });
   const bark = new T.MeshStandardMaterial({ roughness: 1 });
-  scatter(new T.CylinderGeometry(0.7, 1.15, 1, 9), bark, trunks);
-  scatter(new T.IcosahedronGeometry(1, 1), leaf, crowns);
-  scatter(
+  plant(new T.CylinderGeometry(0.7, 1.15, 1, 9), bark, trunks);
+  plant(new T.IcosahedronGeometry(1, 1), leaf, crowns);
+  plant(
     new T.DodecahedronGeometry(1),
     new T.MeshStandardMaterial({ roughness: 1, flatShading: true }),
     rocks,
   );
-  scatter(new T.CylinderGeometry(0.82, 0.95, 1, 9), bark, logs);
-  scatter(fern, leaf, ferns);
+  plant(new T.CylinderGeometry(0.82, 0.95, 1, 9), bark, logs);
+  plant(fern(), leaf, ferns);
   const cliff = parts(scene);
   for (const s of [-1, 1]) {
     cliff.box(338 * s, 7, 0, 4, 14, 680, 0x59604b);

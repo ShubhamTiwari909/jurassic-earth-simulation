@@ -34,6 +34,7 @@ test("collect rockets, shoot and cycle back", async ({ page }) => {
 });
 
 import { outbreak } from "../src/outbreak";
+import { grass } from "../src/wilds";
 test("WASD moves the survivor after leaving an angled wreck", async ({
   page,
 }) => {
@@ -204,5 +205,46 @@ test("sail a boat, swim and lower the bridge", async ({ page }) => {
   await expect(hud).toContainText("Bridge lowering");
   await expect(hud).not.toContainText("Bridge lowering", { timeout: 40000 });
   await expect(action).toContainText("Blow up the span");
+  expect(errors).toEqual([]);
+});
+test("hide in the jungle on the far shore and climb a vine", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const g = outbreak(() => 0.5),
+    vine = g.wild!.ladders[0];
+  g.enemies.splice(0, g.enemies.length, { x: 700, z: 0, kind: 1, hp: 80 });
+  Object.assign(g.player, vine.foot);
+  const climb = g.snapshot(Math.PI, 0);
+  let spot = { x: 0, z: 0 };
+  for (let x = 660; x < 760 && !spot.x; x += 2)
+    for (let z = 60; z < 200; z += 2)
+      if (grass(x, z) && grass(x + 1, z) && grass(x, z + 1)) spot = { x, z };
+  Object.assign(g.player, spot, { y: 0 });
+  Object.assign(g.enemies[0], { x: spot.x + 60, z: spot.z });
+  const hide = g.snapshot(0, 0);
+  const load = async (raw: string) => {
+    await page.goto("/?world=zombie&quality=low");
+    await page.evaluate((raw) => {
+      window.addEventListener("pagehide", () =>
+        localStorage.setItem("wb-run", raw),
+      );
+    }, raw);
+    await page.reload();
+    await page.locator("#go").click({ timeout: 60000 });
+  };
+  const hud = page.locator("#vitals");
+  await load(hide);
+  await page.keyboard.press("c");
+  await expect(hud).toContainText("HIDDEN", { timeout: 30000 });
+  await page.keyboard.press("c");
+  await expect(hud).not.toContainText("HIDDEN", { timeout: 30000 });
+  await load(climb);
+  await expect(page.locator("#ride")).toContainText("Climb up");
+  await page.keyboard.press("e");
+  await page.keyboard.down("w");
+  await expect(hud).toContainText("5 m up", { timeout: 40000 });
+  await page.keyboard.up("w");
   expect(errors).toEqual([]);
 });

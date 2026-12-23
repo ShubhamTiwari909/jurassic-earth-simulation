@@ -101,6 +101,8 @@ Built. See CURRENT_PROGRESS.md.
 
 ### Z6. Jungle on the far shore (M)
 
+Built. See CURRENT_PROGRESS.md.
+
 - Build an overgrown region with giant trees, vines to climb, tall grass, waterfalls, a rope bridge and an abandoned research camp. Reuse the plants from Dino Survival.
 - Tall grass hides crawling zombies and also hides the player when crouched.
 - Give the region its own infected, with fungus growing on them, and better supplies than the city.

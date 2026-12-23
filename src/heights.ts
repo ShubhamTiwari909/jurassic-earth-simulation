@@ -29,6 +29,8 @@ export type Ladder = {
   nz: number;
   // Loose ladders can be kicked away and set up again.
   loose?: boolean;
+  // Drawn as a vine.
+  vine?: boolean;
   down?: boolean;
 };
 export type Zip = { from: Spot; to: Spot };
