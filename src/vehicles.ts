@@ -42,6 +42,35 @@ const shade = (() => {
   map.needsUpdate = true;
   return map;
 })();
+type Made = ReturnType<typeof car> | ReturnType<typeof motorbike>;
+const molds = new Map<string, Made>(),
+  rims = new Map<number, T.Group>();
+// Vehicles of one model and colour share their shapes and materials.
+function stock(index: number, coat?: number): Made {
+  const key = index + "-" + coat;
+  let mold = molds.get(key);
+  if (!mold) {
+    mold =
+      index === 2 || index === 3 ? motorbike(index, coat) : car(index, coat);
+    molds.set(key, mold);
+  }
+  const body = mold.body.clone(true),
+    twin = new Map<T.Object3D, T.Object3D>(),
+    list: T.Object3D[] = [];
+  mold.body.traverse((o) => list.push(o));
+  let i = 0;
+  body.traverse((o) => twin.set(list[i++], o));
+  const same = <O extends T.Object3D>(o: O) => twin.get(o) as O;
+  return {
+    body,
+    cabin: same(mold.cabin),
+    beacons: mold.beacons.map(same),
+    stop: same(mold.stop),
+    indicators: mold.indicators.map(same),
+    panes: same(mold.panes),
+    rider: mold.rider?.clone(true),
+  } as Made;
+}
 export function build(index: number, coat?: number) {
   const root = new T.Group(),
     body = new T.Group();
@@ -83,11 +112,16 @@ export function build(index: number, coat?: number) {
   const axles = bus ? 6.1 : models[index].base;
   for (const end of [-1, 1]) {
     for (const side of bike ? [0] : [-1, 1]) {
-      const rig = wheel(
-        index,
-        style?.rim ?? (bike ? "blade" : "steel"),
-        style?.metal ?? 0xaab3b8,
-      );
+      let mold = rims.get(index);
+      if (!mold) {
+        mold = wheel(
+          index,
+          style?.rim ?? (bike ? "blade" : "steel"),
+          style?.metal ?? 0xaab3b8,
+        );
+        rims.set(index, mold);
+      }
+      const rig = mold.clone(true);
       // Chassis pitch and roll compress the suspension above grounded axles.
       (bike ? body : root).add(rig);
       wheels.push(rig);
@@ -99,11 +133,7 @@ export function build(index: number, coat?: number) {
       );
     }
   }
-  const made = style
-      ? car(index, coat)
-      : bike
-        ? motorbike(index, coat)
-        : undefined,
+  const made = bus ? undefined : stock(index, coat),
     cabin = made?.cabin ?? new T.Group();
   body.add(made?.body ?? cabin);
   const rider = made?.rider;
@@ -199,6 +229,7 @@ export function build(index: number, coat?: number) {
     stop,
     jet,
     beacons: made?.beacons ?? [],
+    panes: made?.panes,
     rider,
   };
 }
@@ -569,14 +600,20 @@ export function motorPool(scene: T.Scene) {
       pool.forEach((rig, j) => (rig.root.visible = j < count[i])),
     );
   }
+  let tinted: T.Object3D | undefined;
   return {
     v,
     driverView(camera: T.PerspectiveCamera, index?: number) {
       cabin?.root.removeFromParent();
+      // The driver looks out through clear glass.
+      if (tinted) tinted.visible = true;
+      tinted = undefined;
       if (index === undefined) return;
       const current = cars[index][0];
       if (!current) return;
       if (current.rider) current.rider.visible = false;
+      tinted = current.panes;
+      if (tinted) tinted.visible = false;
       cabin ??= cockpit();
       cabin.update(current.body, index, v, camera);
     },

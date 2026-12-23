@@ -308,7 +308,7 @@ export function fitting(model: number) {
   const ram = new T.Group(),
     spikes = new T.Group(),
     turret = new T.Group(),
-    roof = suv ? 1.86 : 1.5;
+    roof = suv ? 1.89 : 1.44;
   {
     const { box, finish } = parts(ram);
     for (const s of [-1, 1]) {

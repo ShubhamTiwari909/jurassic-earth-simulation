@@ -195,6 +195,19 @@ Written on December 23, 2026, after Z1 to Z10 landed. The city now has plenty to
 
 Rules for all phases: no payments, no penalty for missing a day, nothing leaves the device, and exploration stays free of combat and progression.
 
+## 5c. Third round: a city worth living in
+
+Written on December 23, 2026. The owner asked for better vehicles, more places in the city and ideas in the spirit of classic open-city games. All designs, names, maps and jobs are original. Real cars and other games are never copied.
+
+| Phase               | What                                                                                                       |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- |
+| V1 Vehicles (built) | New bodies for every car and motorcycle, four new cars, a mixed traffic and more choice in Street Racing   |
+| V2 City places      | Gym, club, supermarket, shopping mall, arcade, and a weapon shop whose guns only work in its indoor range  |
+| V3 City life        | Tuning with hydraulics, clothes and haircuts, BMX, jetpack, parachute, car radio, taxi and delivery shifts |
+| V4 Action mode      | A separate open-city mode with a guarded military base, police, a wanted level and missions                |
+
+Exploration stays free of combat and progression. Everything with weapons aimed at people belongs to V4, which needs an amendment to `docs/MASTER_PLAN.md` like Dead Streets did.
+
 ## 6. Rules and risks
 
 - **Project rules.** The larger map stays inside Dead Streets, the separate survival mode. Exploration keeps its two worlds and stays free of combat. `docs/MASTER_PLAN.md` needs a short amendment before Z5.

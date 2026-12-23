@@ -737,3 +737,14 @@ Found and fixed:
 The bridge was also played for nine minutes without a break. The output peaked between 0.22 and 0.36 of full volume in every minute, never stayed silent, and memory stayed at 123 MB. So the reported silence did not come back in Chromium.
 
 Checks: types and the production, offline and Cloudflare builds passed. Unit tests: 446 of 447 passed in the full run, which shared the machine with the long bridge session. One route test ran out of time there and passed on its own. The full Chromium run passed 72 of 73 tests. The other is new and wrongly expected a start button after a reload. It passed once corrected. The offline file was opened from disk in four modes. Real phones, controllers, graphics cards and audible sound were not checked.
+
+### New bodies for every vehicle
+
+- All cars and motorcycles were [remodelled](views/vehicles.jpg). `src/bodywork.ts` lofts a smooth shell with real wheel arches, and `src/garage.ts` and `src/bikes.ts` add lamps, grilles, bumpers, mirrors, glass, seats, wheels and exhausts. Each borrows the general manner of a well-known kind of car: a rear-engined coupe, a boxy off-roader, a sixties muscle car, an eighties wedge and a plain sedan as cab and patrol car. Every design and name is original, with no logos. They are made in code, so there are no licences to track.
+- **Ridgeback V8**, **Zephyr wedge**, **City cab** and **Patrol car** are new. Each has its own weight, power, top speed and engine note. They are parked along the avenue west of the conservatory, stand on the map, drive in traffic and can race. Old parking places, saves and lap times keep their numbers.
+- Stop lamps and indicators follow the curve of each body. The patrol car flashes red and blue while the player drives it. The bus keeps its body.
+- Driver view shows each car's own dashboard. The driver sits further back where the windscreen does, and looks through clear glass.
+- Vehicles of one model and colour share their shapes. Building one more takes 0.3 ms instead of about 30 ms. A vehicle has 15 to 20 draw calls and 15,000 to 22,000 triangles nearby, fewer beyond 32 m when the small parts disappear.
+- The first version stopped a race at the countdown, because the new cars had no engine note. A unit test now covers every model's sound, and a browser test races the Zephyr wedge.
+
+Checks: types, 475 unit tests, 73 Chromium tests and the production, offline and Cloudflare builds passed. About 2,000 simulated races with the new cars ran without an error. Renders were inspected for every model, the driver's view, Street Racing, Dead Streets, night and Low quality, all on a software renderer. No phone or graphics card was used and nobody has listened to the new engine notes.

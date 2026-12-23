@@ -214,6 +214,9 @@ const coupe: Style = {
     rim: "steel",
     metal: 0x9aa4a9,
   };
+// Drivers sit further back where the windscreen starts further back.
+export const sit = (index: number) =>
+  Math.max(0, (styles[index]?.cabin[0] ?? -1) + 0.95);
 export const styles: Record<number, Style> = {
   0: coupe,
   1: boxy,
@@ -623,7 +626,10 @@ export function car(index: number, coat?: number) {
     to - from,
     0x1b1d21,
   );
-  const seats = suv || cab || police ? [0.42, 1.22] : [0.42],
+  const seats =
+      suv || cab || police
+        ? [0.42 + sit(index), 1.22 + sit(index)]
+        : [0.42 + sit(index)],
     shelf = seats.at(-1)! + 0.2;
   if (to > shelf)
     matt.box(
@@ -651,25 +657,33 @@ export function car(index: number, coat?: number) {
       [x, y, z],
       [tilt, 0, 0],
     );
-  matt.add(new RoundedBoxGeometry(bw * 1.84, 0.24, 0.4, 2, 0.05), 0x24272c, [
+  matt.add(new RoundedBoxGeometry(bw * 1.84, 0.24, 0.38, 2, 0.05), 0x24272c, [
     0,
     eye - 0.38,
-    c0 + (suv ? 0.2 : 0.32),
+    c0 + (suv ? 0.2 : 0.23),
   ]);
   matt.box(
     0,
     eye - 0.256,
-    c0 + (suv ? 0.2 : 0.32),
+    c0 + (suv ? 0.2 : 0.23),
     bw * 1.78,
     0.012,
-    0.38,
+    0.36,
     dark,
   );
-  fine.box(0, eye - 0.35, c0 + (suv ? 0.41 : 0.53), 0.36, 0.13, 0.02, 0x3d7f9c);
+  fine.box(
+    0,
+    eye - 0.35,
+    c0 + (suv ? 0.395 : 0.425),
+    0.36,
+    0.13,
+    0.02,
+    0x17333f,
+  );
   matt.box(0, seat + 0.03, 0.1, 0.2, 0.22, 1.2, 0x22262b);
   for (const z of seats)
     for (const side of [-1, 1]) {
-      const x = side * (z > 1 ? 0.36 : 0.4),
+      const x = side * (z !== seats[0] ? 0.36 : 0.4),
         h = eye - 0.1 - seat;
       soft(x, seat + 0.07, z - 0.22, 0.5, 0.15, 0.52, 0.06);
       soft(x, seat + 0.05 + h / 2, z + 0.06, 0.48, h, 0.13, -0.16);
@@ -1156,5 +1170,13 @@ export function car(index: number, coat?: number) {
     m.visible = false;
     body.add(m);
   }
-  return { body, cabin, beacons, stop, indicators, rider: undefined };
+  return {
+    body,
+    cabin,
+    beacons,
+    stop,
+    indicators,
+    panes,
+    rider: undefined,
+  };
 }

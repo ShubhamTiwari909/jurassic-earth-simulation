@@ -40,12 +40,18 @@ test("races from the menu with a chosen car, pauses and restarts", async ({
     .toBe(350);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Solo" }).click();
+  await page.getByRole("button", { name: "Zephyr wedge" }).click();
   await expect(page.locator("#go")).toHaveText("Start", { timeout: 60000 });
   await page.locator("#go").click();
   await expect
     .poll(async () => (await info(page)).rivals.length, { timeout: 20000 })
     .toBe(0);
   await expect(page.locator("#vitals")).not.toContainText("of 4");
+  await page.keyboard.down("w");
+  await expect
+    .poll(async () => (await info(page)).speed, { timeout: 60000 })
+    .toBeGreaterThan(8);
+  await page.keyboard.up("w");
   await page.reload();
   await expect(
     page.getByRole("button", { name: "Night", exact: true }),

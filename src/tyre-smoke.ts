@@ -66,11 +66,11 @@ export function tyreSmoke(scene: T.Scene) {
       skid = 0,
     ) {
       const time = (clock.value += dt);
-      if (index !== undefined && index < 4 && skid > 0.04 && time >= next) {
+      if (index !== undefined && index !== 4 && skid > 0.04 && time >= next) {
         const s = Math.sin(p.yaw),
           c = Math.cos(p.yaw),
           back = models[index].base / 2;
-        for (const side of index < 2 ? [-1, 1] : [0]) {
+        for (const side of index === 2 || index === 3 ? [0] : [-1, 1]) {
           const offset = side * models[index].w * 0.46;
           births.setXYZW(
             slot,

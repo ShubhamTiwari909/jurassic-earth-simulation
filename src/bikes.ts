@@ -450,6 +450,7 @@ export function bike(index: number, coat?: number) {
     beacons: [] as T.Mesh[],
     stop,
     indicators,
+    panes: screen,
     rider: rider(cruiser) as T.Group | undefined,
   };
 }

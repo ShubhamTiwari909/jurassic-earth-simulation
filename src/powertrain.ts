@@ -9,9 +9,9 @@ export type MotorSound = { model: number; v: Motor };
 // Fundamental firing rate for each four-stroke engine, in Hz.
 export function revs({ model, v }: MotorSound) {
   const { rpm, gear } = instruments(v.speed, model === 2 || model === 3);
-  const cylinders = [8, 6, 4, 2, 6][model];
-  const idle = [840, 720, 1450, 980, 590][model],
-    redline = [7800, 6200, 13900, 7700, 2600][model];
+  const cylinders = [8, 6, 4, 2, 6, 8, 12, 4, 8][model];
+  const idle = [840, 720, 1450, 980, 590, 690, 950, 760, 720][model],
+    redline = [7800, 6200, 13900, 7700, 2600, 6100, 8400, 5800, 6600][model];
   const fraction = Math.min(
     1,
     Math.max(0, rpm / 100 - 0.12) +
