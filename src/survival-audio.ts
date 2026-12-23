@@ -124,6 +124,19 @@ export function survivalAudio() {
       } else if (event === "shot" && gun === 9) {
         sound(1500, 300, 0.07, 0.42, true);
         sound(330, 92, 0.14, 0.34);
+      } else if (event === "level") {
+        for (const [i, note] of [523, 659, 784].entries())
+          setTimeout(() => sound(note, note, 0.4, 0.2), i * 90);
+      } else if (event === "perk") sound(660, 1320, 0.35, 0.24);
+      else if (event === "spree") {
+        sound(300 + gun * 60, 900 + gun * 120, 0.4, 0.24);
+        sound(150, 60, 0.4, 0.3);
+      } else if (event === "zap") {
+        sound(5200, 900, 0.16, 0.32, true);
+        sound(1700, 240, 0.12, 0.14);
+      } else if (event === "wind") {
+        sound(80, 340, 0.9, 0.5);
+        sound(420, 1500, 0.8, 0.24, true);
       } else if (event === "turret") {
         sound(3900, 300, 0.07, 0.34, true);
         sound(190, 60, 0.1, 0.2);

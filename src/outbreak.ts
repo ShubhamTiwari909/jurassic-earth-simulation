@@ -29,6 +29,7 @@ import { grass, wilds } from "./wilds";
 import { below, solidBlocks } from "./below";
 import { dice, rules, seedOf, valid as dated } from "./daily";
 import { hound } from "./hound";
+import { growth } from "./perks";
 import { loudness, senses, throwables } from "./senses";
 import {
   garage as spot,
@@ -420,6 +421,13 @@ export function outbreak(
       // Which of `builds` is ready.
       build: 0,
     };
+  const rise = growth(!arena, () => random(), cue);
+  // Sparks that jump between zombies.
+  const arcs: {
+    from: Point & { y: number };
+    to: Point & { y: number };
+    life: number;
+  }[] = [];
   // Buildings, ladders and roofs. Other arenas stay on the ground.
   const tall = arena ? [] : towers(),
     { blocks, ladders, zips, caches } = climbs(tall),
@@ -670,7 +678,11 @@ export function outbreak(
         w: horizontal ? 3.2 : 1.6,
         d: horizontal ? 1.6 : 3.2,
       }),
-      ...(turret && { kind: "turret" as const, rounds: 160, aim: yaw }),
+      ...(turret && {
+        kind: "turret" as const,
+        rounds: 160 + 80 * rise.has("tech"),
+        aim: yaw,
+      }),
     };
     if (
       car ||
@@ -1294,7 +1306,11 @@ export function outbreak(
       cooled.set(b, wait);
       if (wait > 0) continue;
       const lo = b.lo ?? 0,
-        hit = snipe({ x: b.x, y: lo + 1.3, z: b.z }, 22, 27);
+        hit = snipe(
+          { x: b.x, y: lo + 1.3, z: b.z },
+          22,
+          27 * (1 + 0.5 * rise.has("tech")),
+        );
       cooled.set(b, hit ? 0.3 : 0.25);
       if (!hit) continue;
       b.aim = Math.atan2(b.x - hit.x, b.z - hit.z);
@@ -2086,8 +2102,21 @@ export function outbreak(
     }
     if (e.hp <= 0) {
       player.kills++;
+      const head = mine && blow.zone === "head";
+      rise.kill(
+        e === boss?.enemy
+          ? 250
+          : (mine ? 10 : 6) + (head ? 5 : 0) + (guard ? 10 : 0),
+      );
+      if (head && rise.has("wire")) shock(e);
+      if (rise.has("medic") && player.kills % 10 === 0)
+        player.hp = Math.min(100, player.hp + 8 * rise.has("medic"));
       // The fallen carry a little that is of use.
-      if (home && player.kills % (tough ? 2 : 5) === 0) player.scrap++;
+      if (
+        home &&
+        player.kills % Math.max(1, (tough ? 2 : 5) - rise.has("scrap")) === 0
+      )
+        player.scrap++;
     }
     if (told) tell(e, blow);
   }
@@ -2133,7 +2162,7 @@ export function outbreak(
     return false;
   }
   function detonate(a: Projectile) {
-    const radius = a.gun === grenade ? 8 : 10;
+    const radius = (a.gun === grenade ? 8 : 10) * 1.2 ** rise.has("blast");
     blasts.push({ x: a.x, y: a.y, z: a.z, radius, life: 0.36 });
     cue("blast", a.gun);
     wits?.noise(a, 75);
@@ -2202,14 +2231,16 @@ export function outbreak(
   // A gun with the work done on it at the bench.
   const kit = (i: number) => {
     const gun = weapons[i],
-      level = home?.tune[i];
-    if (!level) return gun;
+      level = home?.tune[i] ?? 0,
+      hands = rise.has("hands"),
+      pockets = gun.mag > 1 ? rise.has("pockets") : 0;
+    if (!level && !hands && !pockets) return gun;
     const t = tuned(level);
     return {
       ...gun,
       damage: Math.round(gun.damage * t.damage),
-      mag: Math.round(gun.mag * t.mag),
-      load: gun.load * t.load,
+      mag: Math.round(gun.mag * t.mag * (1 + 0.3 * pockets)),
+      load: gun.load * t.load * 0.8 ** hands,
     };
   };
   function reload() {
@@ -2325,6 +2356,50 @@ export function outbreak(
       return;
     }
   }
+  const hush = () => (rise.has("quiet") ? 0.7 : 1);
+  let hits = 0;
+  // A shock that jumps to the two closest zombies.
+  function shock(from: Infected) {
+    const at = { x: from.x, y: (from.y ?? 0) + 1.2, z: from.z };
+    const near = enemies
+      .filter(
+        (e) =>
+          e.hp > 0 &&
+          distance(e, from) < 7 &&
+          Math.abs((e.y ?? 0) - (from.y ?? 0)) < 2,
+      )
+      .sort((a, b) => distance(a, from) - distance(b, from))
+      .slice(0, 2);
+    for (const e of near) {
+      arcs.push({
+        from: at,
+        to: { x: e.x, y: (e.y ?? 0) + 1.2, z: e.z },
+        life: 0.35,
+      });
+      singe(e, 70 * rise.has("wire"));
+    }
+    if (near.length) cue("zap", 0);
+  }
+  // The dog goes for whatever is awake and close to it.
+  let snap = 0;
+  function bite(dt: number) {
+    if (!pal?.dog.tame || pal.dog.hidden || !rise.has("dog")) return;
+    if ((snap -= dt) > 0) return;
+    snap = 0.4;
+    const { dog } = pal,
+      prey = enemies.find(
+        (e) =>
+          e.hp > 0 &&
+          !e.calm &&
+          distance(e, dog) < 3.6 &&
+          Math.abs((e.y ?? 0) - dog.y) < 1.5,
+      );
+    if (!prey) return;
+    snap = 1.1;
+    dog.alert = Math.max(dog.alert, 0.4);
+    singe(prey, 55 * rise.has("dog"));
+    cue("thud", 1);
+  }
   function shoot(yaw: number, pitch: number) {
     const gun = kit(player.gun);
     if (cooldown > 0 || swing > 0 || (body.swim && player.gun)) return;
@@ -2335,8 +2410,8 @@ export function outbreak(
       mags[player.gun]--;
     }
     cue("shot", player.gun);
-    wits?.noise({ ...player }, loudness[player.gun]);
-    cooldown = gun.interval;
+    wits?.noise({ ...player }, loudness[player.gun] * hush());
+    cooldown = gun.interval * (rise.worth > 2 ? 0.83 ** rise.has("rush") : 1);
     if (player.gun === flamer) return scorch(yaw, pitch);
     if (stocked(player.gun)) {
       const lob = player.gun === grenade,
@@ -2442,7 +2517,9 @@ export function outbreak(
               victim.crawl,
             ),
         worth = Math.round(
-          gun.damage * (big && zone === "head" ? 1.5 : harm[zone]),
+          gun.damage *
+            (big && zone === "head" ? 1.5 : harm[zone]) *
+            (zone === "head" ? 1 + 0.3 * rise.has("hunter") : 1),
         );
       const last = struck.get(victim),
         blow: Blow = {
@@ -2458,6 +2535,7 @@ export function outbreak(
         };
       struck.set(victim, blow);
       damage(victim, worth, blow, false);
+      if (rise.has("fire") && ++hits % 5 === 0) burning.set(victim, 3);
       if (zone === "leg" && !big && !victim.crawl) {
         victim.legs = (victim.legs ?? 0) + worth;
         if (victim.hp > 0 && victim.legs >= strains[victim.kind].hp * 0.45)
@@ -2505,14 +2583,20 @@ export function outbreak(
           if (hidden) return 2.4;
           const { night } = daylight(player.elapsed),
             dim = night || player.y < -3;
-          return (body.crouch ? 8 : 19) * (dim ? (headlamp ? 1.15 : 0.65) : 1);
+          return (
+            (body.crouch ? 8 : 19) *
+            (dim ? (headlamp ? 1.15 : 0.65) : 1) *
+            hush()
+          );
         },
         steps() {
           if (car) return Math.abs(engine.speed) > 2 ? 32 : 14;
           const pace = Math.hypot(player.x - before.x, player.z - before.z);
           Object.assign(before, { x: player.x, z: player.z });
           // Checked every 0.3 s: a run is heard further than a walk.
-          return pace > 1.45 ? 13 : pace > 0.5 && !body.crouch ? 6 : 0;
+          return (
+            (pace > 1.45 ? 13 : pace > 0.5 && !body.crouch ? 6 : 0) * hush()
+          );
         },
       })
     : undefined;
@@ -2874,7 +2958,13 @@ export function outbreak(
       player.hp = 100;
       cue("victory", player.gun);
     }
-    const steady = aiming && !car ? 0.55 : 1;
+    const had = player.hp;
+    rise.update(dt);
+    for (let i = arcs.length - 1; i >= 0; i--)
+      if ((arcs[i].life -= dt) <= 0) arcs.splice(i, 1);
+    bite(dt);
+    const steady =
+      (aiming && !car ? 0.55 : 1) * (1 + 0.08 * rise.has("runner"));
     if (!car) walk(dt, dx * steady, dz * steady, yaw);
     loaded(dt);
     swung(dt, yaw, pitch);
@@ -3128,6 +3218,22 @@ export function outbreak(
         }
         defenses.splice(i, 1);
       }
+    endure(had);
+  }
+  // Perks that soften blows look at what the whole step cost.
+  function endure(had: number) {
+    const lost = had - player.hp;
+    if (lost > 0 && rise.has("skin"))
+      player.hp = Math.min(
+        had,
+        player.hp + Math.round(lost * 0.15 * rise.has("skin")),
+      );
+    if (!player.hp && rise.has("wind") && rise.state.spared !== player.wave) {
+      rise.state.spared = player.wave;
+      player.hp = 40;
+      hurt = 2.2;
+      cue("wind", 0);
+    }
   }
   function snapshot(yaw: number, pitch: number) {
     return JSON.stringify({
@@ -3151,6 +3257,7 @@ export function outbreak(
       daily,
       seed: seeded?.state(),
       dog: pal?.save(),
+      rise: rise.save(),
       boss,
       waveAge,
       hordeStart,
@@ -3273,6 +3380,7 @@ export function outbreak(
       daily = dated(a.daily) ? a.daily : "";
       seeded = daily ? dice(Number(a.seed) || 0) : undefined;
       pal?.load(a.dog);
+      rise.load(a.rise);
       cooled.clear();
       burning.clear();
       wits?.clear();
@@ -3393,6 +3501,8 @@ export function outbreak(
     choose,
     pal,
     burning,
+    rise,
+    arcs,
     fitted,
     // Where the gun on the roof points.
     get roof() {

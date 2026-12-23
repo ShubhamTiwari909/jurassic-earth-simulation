@@ -635,3 +635,14 @@ The dog is in `src/hound.ts`, the daily run in `src/daily.ts` and the drawing in
 - **Saves** keep all of it. Runs from before the two new guns still open.
 
 All 401 unit tests, all 65 Chromium tests and the production, offline and Cloudflare builds passed. In software rendering at 640 × 360 on Low a street crowd and a fresh start took 167 ms per frame each, and a street with the dog, a turret and nail boards 117 ms. A rule step takes about 0.4 ms. Inspected both guns, fire on three zombies, the dog, a turret, nail boards, fittings on both car models, the daily run menu and both phone layouts. Real phones, graphics cards and sound remain unchecked.
+
+### Combos and perks
+
+The rules are in `src/perks.ts` and the display in `src/perks-view.ts`. Dead Streets and Dino Survival share them.
+
+- Kills within four seconds of each other form a chain. The multiplier rises every four kills up to ×5. Kills by turrets, fire and the dog count for less.
+- Points fill a level bar. A level offers three perks and slows time to a fifth for up to six seconds. A perk can be taken one to three times.
+- Points now also make up most of the daily score.
+- Chains end when a run is saved and opened again. Points, levels, perks and open cards are kept, and older runs start at level one.
+
+Checked on December 23, 2026: all 409 unit tests and 66 Chromium tests pass, and the production, offline and Cloudflare builds succeed. A fresh start at Low quality took 133 ms per frame in software rendering at 640 × 360. The cards, counter and level bar were inspected at desktop size and at two phone sizes. Real phones, graphics cards and the new sounds were not checked.

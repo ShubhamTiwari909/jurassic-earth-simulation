@@ -250,7 +250,7 @@ it("scores and dates a daily run", () => {
     expect(
       weapons[rules("2026-02-" + String(i).padStart(2, "0")).gun],
     ).toBeTruthy();
-  const a = { kills: 12, wave: 2, parts: 1, saved: 1, out: false };
+  const a = { points: 120, wave: 2, parts: 1, saved: 1, out: false };
   expect(score(a)).toBe(870);
   expect(score({ ...a, out: true })).toBe(3870);
   // Without storage the current score is the best one.

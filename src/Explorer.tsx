@@ -210,6 +210,7 @@ function Zombie({ hunt }: { hunt: boolean }) {
             </div>
           )}
           {!hunt && <p id="daily" hidden />}
+          <p id="owned" hidden />
           <button id="go" disabled>
             {hunt ? "Preparing clearing…" : "Preparing district…"}
           </button>

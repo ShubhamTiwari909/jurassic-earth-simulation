@@ -413,3 +413,41 @@ test("play the daily run with a dog, a turret and a roof gun", async ({
   await expect(page.locator("#daily")).toContainText("Score 0");
   expect(errors).toEqual([]);
 });
+
+test("a chain of kills levels up and a card picks a perk", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const game = outbreak(() => 0.5);
+  game.enemies.splice(
+    0,
+    game.enemies.length,
+    ...Array.from({ length: 9 }, (_, i) => ({
+      x: 0,
+      z: -7 - i,
+      y: 0,
+      kind: 0,
+      hp: 5,
+    })),
+    { x: -200, z: 0, y: 0, kind: 0, hp: 80, calm: true },
+  );
+  await page.addInitScript(
+    (run) => {
+      if (!localStorage.getItem("wb-run")) localStorage.setItem("wb-run", run);
+    },
+    game.snapshot(0, 0),
+  );
+  await page.goto("/?world=zombie&quality=low");
+  await page.locator("#go").click({ timeout: 60000 });
+  await page.keyboard.down("f");
+  const cards = page.locator("#cards button");
+  await expect(cards).toHaveCount(3, { timeout: 30000 });
+  await expect(page.locator("#chain")).toBeVisible();
+  await page.keyboard.up("f");
+  const name = await cards.nth(1).locator("strong").textContent();
+  await page.keyboard.press("2");
+  await expect(page.locator("#owned")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#owned")).toContainText(name!);
+  await expect(page.locator("#owned")).toContainText("points");
+  expect(errors).toEqual([]);
+});
