@@ -72,6 +72,7 @@ import { jobs } from "./jobs";
 import { steady } from "./steady";
 import { outing } from "./outing";
 import { wheels } from "./wheels";
+import { freestyle } from "./freestyle";
 export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   const log = journal(host);
   const touch =
@@ -222,6 +223,22 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   });
   board.hooks.noise = city.desk.noise;
   board.hooks.unlock = (i) => log.unlock(i);
+  // BMX, jetpack and parachute jumps.
+  const air = freestyle({
+    touch,
+    sound: () => sound,
+    say,
+    noise: (event) => city.desk.noise(event),
+    pay: board.pay,
+    unlock: (i) => log.unlock(i),
+    toss,
+    free() {
+      release();
+      wing = line = undefined;
+      crouch = false;
+      refreshRide();
+    },
+  });
   // The directional pad rides the lift one floor at a time.
   const floor = (by: number) => (down: boolean) => {
     if (!down) return;
@@ -513,6 +530,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       playing &&
       !city.open &&
       !p.mount &&
+      !air.active &&
       p.depth === undefined &&
       p.vehicle === undefined &&
       !p.deck &&
@@ -538,6 +556,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         !!p.mount ||
         !!wing ||
         !!line ||
+        air.active ||
         !!city.pose ||
         rolling > 0) &&
         started,
@@ -548,9 +567,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         ? { roll: 0, hang: aerials.hang }
         : rolling > 0
           ? { roll: reduced ? 0.4 : spin }
-          : city.pose,
+          : (air.pose ?? city.pose),
       id === "earth" ? (x, z) => height("earth", x, z) : undefined,
     );
+    if (!photo.active) air.film(camera, p, env.blocks);
+    air.draw(id === "city" ? env.scene : undefined, p, avatar.body);
     city.film(camera);
     // Beside the car while its card is open.
     if (city.open && p.vehicle !== undefined) {
@@ -605,6 +626,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       p = target;
       spar = new Spar();
       wing = line = course = undefined;
+      air.reset(id !== old.id);
       env.motors?.dress(rides.kits, rides.springs);
       env.land(p, low);
       y =
@@ -641,6 +663,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     city.shut();
     city.hush();
     rides.hush();
+    air.hush();
     ride.hidden = true;
     locked = false;
     release();
@@ -713,6 +736,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   }
   function cityAction() {
     if (city.open) return;
+    if (air.active) return air.action(p, y);
     if (p.cab && !cabStatus(p).docked) return;
     if (p.express) return lookoutAction(p);
     const regional = railAction(p);
@@ -722,6 +746,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       env.physics?.interior?.action(p) ??
       (p.vehicle === undefined && p.deck === undefined && y < 1
         ? city.action(p)
+        : undefined) ??
+      (p.vehicle === undefined && p.deck === undefined
+        ? air.action(p, y)
         : undefined) ??
       rides.action(p, env.motors?.v.speed ?? 0) ??
       env.motors?.action(p, env.blocks) ??
@@ -787,6 +814,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   function toss(l: Launch) {
     release();
     wing = line = undefined;
+    air.reset();
     if (l.y > 0) p.streetY = l.y;
     else delete p.streetY;
     env.stream(p.x, p.z, low);
@@ -859,6 +887,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           }
         : undefined;
     }
+    if (air.active) return air.stunt();
     if (wing)
       return {
         label: "Drop",
@@ -910,6 +939,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       };
     if (p.deck === undefined && y > 12)
       return { label: "Open glider", run: fly };
+    if (p.deck === undefined) return air.stunt();
   }
   // Leave the rope with whatever speed the swing has built up.
   function letGo() {
@@ -924,7 +954,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     });
   }
   function hook() {
-    if (!playing || busy || lost || id !== "city") return;
+    if (!playing || busy || lost || id !== "city" || air.active) return;
     if (line) {
       letGo();
       return;
@@ -955,6 +985,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       playing &&
       id === "city" &&
       !line &&
+      !air.active &&
       p.vehicle === undefined &&
       p.deck === undefined &&
       p.rail === undefined &&
@@ -1026,6 +1057,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       !!p.express ||
       !!wing ||
       !!line ||
+      air.falling ||
       (!p.cab && onboard(p));
     const driving = p.vehicle !== undefined || !!p.cab;
     gauge.hidden = !playing || !driving || city.open;
@@ -1056,11 +1088,13 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     mountButton.classList.toggle("railSwitch", !!p.cab);
     jump.textContent = spar.active
       ? "Block"
-      : driving
-        ? p.vehicle !== undefined && env.motors!.v.skid > 0.04
-          ? "Drift"
-          : "Brake"
-        : "Jump";
+      : !driving && air.button && id === "city"
+        ? air.button
+        : driving
+          ? p.vehicle !== undefined && env.motors!.v.skid > 0.04
+            ? "Drift"
+            : "Brake"
+          : "Jump";
     ride.hidden = !action;
     const label = action ? (touch ? "" : "E · ") + action.label : "";
     if (ride.textContent !== label) ride.textContent = label;
@@ -1068,6 +1102,20 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   function hop() {
     if (line && playing && !busy && !lost) return letGo();
     if (wing || line) return;
+    if (
+      playing &&
+      !busy &&
+      !lost &&
+      !city.open &&
+      id === "city" &&
+      p.vehicle === undefined &&
+      p.deck === undefined &&
+      p.rail === undefined &&
+      !p.express &&
+      !env.physics?.interior &&
+      air.hop(y)
+    )
+      return;
     if (playing && !busy && !lost && !p.express && p.vehicle === undefined) {
       if (spar.active) {
         spar.block(p.time);
@@ -1090,8 +1138,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   jump.addEventListener(
     "pointerdown",
     (e) => {
-      if (p.vehicle !== undefined || p.cab) {
+      if (p.vehicle !== undefined || p.cab || air.lifting) {
         jump.setPointerCapture(e.pointerId);
+        if (air.lifting && !air.active) hop();
         handBrake = true;
       }
     },
@@ -1163,11 +1212,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         return;
       }
       if (playing && !e.repeat && e.code === "KeyV") switchView();
-      if (playing && !e.repeat && e.code === "KeyC") duck();
+      if (playing && !e.repeat && e.code === "KeyC" && !air.active) duck();
       if (e.code === "Space" && playing) {
         e.preventDefault();
-        if (p.vehicle !== undefined || p.cab) keys.add(e.code);
-        else if (!e.repeat) hop();
+        if (p.vehicle === undefined && !p.cab && !e.repeat) hop();
+        // Taking off lets go of every key, so this one is held afterwards.
+        if (p.vehicle !== undefined || p.cab || air.lifting) keys.add(e.code);
         return;
       }
       if (e.code === "KeyR" && !e.repeat) toggleRide();
@@ -1201,6 +1251,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         audio?.suspend();
         city.hush();
         rides.hush();
+        air.hush();
       } else {
         city.wake();
         last = performance.now();
@@ -1304,6 +1355,25 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       y = height("earth", p.x, p.z);
       speed = 0;
       vy = 0;
+      return;
+    }
+    if (air.active) {
+      const from = y;
+      y = air.step(
+        dt,
+        p,
+        {
+          forward: f,
+          right: r,
+          lift:
+            Number(handBrake || keys.has("Space")) -
+            Number(keys.has("KeyC") || keys.has("KeyQ")),
+        },
+        env.blocks,
+        env.motors?.buses,
+      );
+      speed = 0;
+      vy = (y - from) / dt;
       return;
     }
     if (wing) {
@@ -1523,6 +1593,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         speed,
       );
       rides.update(dt, p, id === "city");
+      air.breathe();
       elapsed += Math.min(0.18, dt);
       while (elapsed >= 1 / 60 && !busy) {
         step(1 / 60);
@@ -1609,6 +1680,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       if (wing)
         msg.textContent =
           Math.round(wing.speed * 3.6) + " km/h · " + Math.round(wing.y) + " m";
+      if (air.active) msg.textContent = air.text() ?? "";
       if (env.wild?.stampede && Math.hypot(p.x + 2200, p.z) < 120)
         log.unlock(15);
       const room = env.physics?.interior;
@@ -1744,6 +1816,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       stampede: env.wild?.stampede,
       tumbling: env.physics?.tumbling ?? 0,
       city: city.state,
+      sport: air.state,
       radio: rides.playing ? rides.station : undefined,
       hop: rides.springs.lift,
       kits: rides.kits,
@@ -1889,6 +1962,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       board.dispose();
       city.dispose();
       rides.dispose();
+      air.dispose();
       events.abort();
       renderer.setAnimationLoop(null);
       cancelStage();

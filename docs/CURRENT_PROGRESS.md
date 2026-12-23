@@ -781,3 +781,14 @@ Checks: types, 498 unit tests, 83 Chromium tests and the production, offline and
 - Two new achievements bring the total to thirty-two. Controllers use the directional pad for the radio and the hop.
 
 Checks: types, 505 unit tests, 88 Chromium tests and the production, offline and Cloudflare builds passed. Renders of the bay, the hops, the underglow by day and night, the card and the waiting rider were inspected. The flying parcel was tested but not seen in a picture. No phone, controller or graphics card was used and nobody has listened to the radio in the car.
+
+### BMX, jetpack and skydiving
+
+- **Freestyle Park** and the **Sky Club** fill the two empty squares beside the conservatory. Ramps and counters are solid for walkers and cars. Both are destinations in Explore.
+- **BMX** (`src/sports.ts`): pedalling, slopes, hops, flips and spins follow one small set of rules at 60 steps a second. A key held at take-off keeps pedalling; only a new press starts a trick. A bad landing or a fast hit throws the rider off, and the bike stays where it fell.
+- **Jetpack**: up to 320 m, no fuel. Letting go sinks at 2.4 m/s. The pack stays on after a landing.
+- **Skydive**: five rings, a parachute that opens by itself at 125 m, and pay by distance from the middle of the target.
+- [Bodies](views/air.jpg) reach for the bars, pedals, controls and brake handles. Haze above 290 m hides the edge of the drawn city.
+- Three new achievements bring the total to thirty-five.
+
+Checks: types, 512 unit tests, 92 Chromium tests and the production, offline and Cloudflare builds passed. The jet and wind sounds came after the full browser run; the 16 city tests were repeated with them and passed. On Medium, draw calls at the start went from 314 to 323. Riding, a backflip, the jetpack, the fall and the parachute were inspected in renders. No phone, controller or graphics card was used.

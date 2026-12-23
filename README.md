@@ -83,7 +83,7 @@ Open the map with **M** or **☰** after entering the world. Tap the on-screen a
 - Roofs are not safe. Zombies queue up ladders and stairs, and Pouncers and bosses scale the walls. Press **E** at the top of a yellow ladder with zombies on it to kick it away, or **B** to block a doorway or stairwell. Zombies that fall a long way end up crawling or dead.
 - The north-up minimap marks enemies red, weapons green, supplies gold, cars with blue icons and defenses white. Gray car icons need fuel or repairs. In exploration, look for gold landmarks, the green companion and blue traffic.
 - **Controllers** with the standard layout work in every world and mode. Connect one and press a button, and the menu lists what each button does. The [first page](docs/views/front-door.jpg) has a picture card for each world and mode.
-- The pause menu tracks thirty-two achievements across all modes. Dead Streets saves a living run to local browser storage every three seconds and on pause or page exit. Death ends the run. Achievements survive death and new runs. In-flight projectiles, short effects and vehicle velocity reset on resume.
+- The pause menu tracks thirty-five achievements across all modes. Dead Streets saves a living run to local browser storage every three seconds and on pause or page exit. Death ends the run. Achievements survive death and new runs. In-flight projectiles, short effects and vehicle velocity reset on resume.
 
 The infected are people now: they shamble, limp, drag a leg and run on recorded human movement. Learn their shapes. A **Warden** is broad and wears riot armour, a **Hazmat** wears a torn yellow suit, a **Siren** has long black hair and a raw glowing throat, a **Pouncer** is thin with long arms, and a **Blister** has a swollen belly with glowing sores.
 
@@ -249,6 +249,10 @@ Look beside the Conservatory pools or outside Orchard Grocer for people chatting
 **Daily routines** • Meet Kai outside Orchard Grocer around 08:45, Mira at Cobalt Records and Alex at Harbor Apartments. Approach on foot to see their activity. Rain can delay the afternoon delivery.
 
 **City jobs** • Press J or tap Jobs to start or cancel a route. A card says what to do at each step, with an arrow, the distance and the pay. A pink light marks the place. Spend 120 credits per property for 25 extra credits per job. Deeds and progress stay in this browser.
+
+**Freestyle Park** • East of the start. Take a free **BMX** from the rack: W pedals, Space hops, and in the air [W or S flips and A or D spins](docs/views/air.jpg). Press E in the park for a scored 60 second run.
+
+**Sky Club** • West of the start. Put on the **jetpack** and hold Space to climb, or **skydive** from 800 m: fall through the five rings, open the parachute with F and brake with S to land on the target.
 
 **Shifts** • The Jobs list also starts open-ended work. On a **taxi shift** you drive a City cab, stop next to the waving rider and take them to the pink light before the clock runs out. Smooth driving earns a tip. On a **courier round** you ride a motorcycle past the doors, and every parcel adds time.
 

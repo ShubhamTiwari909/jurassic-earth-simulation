@@ -145,15 +145,18 @@ export function rig(root: T.Object3D) {
   // Direct control of single joints, in the same bind-space axes.
   const set = (name: string, x: number, y: number, z: number) =>
     joints.get(name)?.(x, y, z);
-  return Object.assign(pose, { set, hold: grasp(root) });
+  return Object.assign(pose, {
+    set,
+    hold: grasp(root, ["UpperArm", "LowerArm", "Hand"]),
+    // The same for a leg, with the knee towards the given direction.
+    stand: grasp(root, ["UpperLeg", "LowerLeg", "Foot"]),
+  });
 }
 // Bend an arm so that its hand reaches a point in the world. The elbow drops
 // towards the given direction.
-function grasp(root: T.Object3D) {
+function grasp(root: T.Object3D, names: string[]) {
   const bone = (n: string) => root.getObjectByName(n);
-  const arms = ["L", "R"].map((s) =>
-    ["UpperArm", "LowerArm", "Hand"].map((n) => bone(n + s)),
-  );
+  const arms = ["L", "R"].map((s) => names.map((n) => bone(n + s)));
   const [s, e, h, to, pole, was, now] = Array.from(
       { length: 7 },
       () => new T.Vector3(),

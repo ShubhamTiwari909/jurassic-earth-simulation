@@ -317,7 +317,11 @@ export function runtime(id: Id, quiet = false) {
       scene.userData.rain = air.rain;
       scene.userData.gust = reduced ? 0 : air.weather.gust;
       if (elevated > 0 && scene.fog instanceof T.FogExp2)
-        scene.fog.density *= 1 - 0.825 * Math.min(1, elevated / 155);
+        // Far above the roofs, haze hides the edge of the drawn city.
+        scene.fog.density *=
+          1 -
+          0.825 * Math.min(1, elevated / 155) +
+          0.12 * Math.max(0, Math.min(1, (elevated - 290) / 330));
       if (platform) {
         platform.visible = altitude < roof - 0.1;
         platform.position.y = altitude - 0.09;

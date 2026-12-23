@@ -102,6 +102,9 @@ const achievements = [
   "Bullseye",
   "Five star driver",
   "Low and slow",
+  "Upside down",
+  "On the spot",
+  "Rocket commute",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,

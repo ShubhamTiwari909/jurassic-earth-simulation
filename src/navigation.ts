@@ -59,6 +59,8 @@ export const worlds = {
       "Skyline Tower": [133, 118],
       ...destinations,
       ...addresses,
+      "Freestyle Park": [38, 25],
+      "Sky Club": [-72, 34],
       ...garages,
       ...expressPlaces,
       ...regionalPlaces,
