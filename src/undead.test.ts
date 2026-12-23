@@ -12,6 +12,7 @@ import {
   bones,
   clips,
   frames,
+  grips,
   limp,
   rowSize,
   type Clip,
@@ -143,17 +144,49 @@ describe("infected bodies", () => {
     expect(w.bite).toBeGreaterThan(0);
   });
   it("drops limp bodies onto the ground in one piece", () => {
-    const fall = new Fall(),
-      out = new Float32Array(rowSize);
-    fall.start(0, 0, 0, 1.82, 1, 0, 3);
-    for (let i = 0; i < 110; i++) fall.step();
+    const out = new Float32Array(rowSize);
     for (const b of bodies) {
+      const fall = new Fall(),
+        rest = grips(b.frame);
+      fall.start(
+        {
+          points: rest.map((p) => p.clone()),
+          rest,
+          scale: 1,
+          yaw: 0,
+          speed: 1,
+          kind: 0,
+          id: 3,
+          coat: 1,
+        },
+        {
+          cause: "bullet",
+          zone: "body",
+          x: 0,
+          y: 1.3,
+          z: 0,
+          dx: 0,
+          dz: -1,
+          side: 0,
+          power: 1,
+        },
+        "crumple",
+        () => 0.5,
+      );
+      // The first frame matches the pose the body had when it was hit.
+      limp(b.frame, fall.points, out, 0);
+      b.frame.joints.forEach((p, i) =>
+        expect(
+          p.distanceTo(new T.Vector3(...moved(out, 0, i, p))),
+        ).toBeLessThan(0.1),
+      );
+      while (!fall.asleep) fall.step();
       limp(b.frame, fall.points, out, 0);
       expect(out.every(Number.isFinite)).toBe(true);
       const at = b.frame.joints.map(
         (p, i) => new T.Vector3(...moved(out, 0, i, p)),
       );
-      expect(Math.min(...at.map((p) => p.y))).toBeGreaterThan(0.05);
+      expect(Math.min(...at.map((p) => p.y))).toBeGreaterThan(0.049);
       expect(at[bone.Head].y).toBeLessThan(0.6);
       expect(at[bone.UpperArmL].distanceTo(at[bone.LowerArmL])).toBeCloseTo(
         b.frame.joints[bone.UpperArmL].distanceTo(

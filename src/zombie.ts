@@ -1,5 +1,7 @@
 import { tyreSmoke } from "./tyre-smoke";
-import { falls } from "./falls";
+import { chooser, type Blow } from "./blow";
+import { falls, lifetime, standing, type Solid } from "./falls";
+import { gore, levels, saveLevel, savedLevel } from "./gore";
 import { nearestRigs, reactions } from "./crowd-detail";
 import { nitroControl } from "./nitro";
 import { settings, watch } from "./quality";
@@ -9,11 +11,13 @@ import { FrameBudget } from "./performance";
 import { forecast } from "./weather";
 import { journal } from "./journal";
 import { build } from "./vehicles";
+import { models } from "./driving";
 import { survivalAudio } from "./survival-audio";
 import * as T from "three";
 import { touchControls } from "./controls";
 import {
   outbreak,
+  type Infected,
   daylight,
   sunClock,
   weapons,
@@ -39,23 +43,93 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   let audio: ReturnType<typeof survivalAudio> | undefined,
     sound = true;
   const fallen = falls();
-  function allowFalls() {
-    return !hunt && !low && !reduced.matches && budget.scale > 0.75;
-  }
-  function topple(e: { x: number; z: number; kind: number }) {
-    if (!allowFalls() || Math.hypot(p.x - e.x, p.z - e.z) > 18) return;
-    const model = pack[e.kind];
-    fallen.pool
-      .find((a) => a.age >= 2)
-      ?.start(
-        e.x,
-        e.z,
-        Math.atan2(p.x - e.x, p.z - e.z),
-        model.height,
-        model.coat,
-        e.kind,
-        game.enemies.findIndex((a) => a === e),
+  const fate = chooser(),
+    struck = new WeakMap<object, Blow>();
+  // Bodies that may lie around at once.
+  const room = () =>
+    Math.round(
+      { low: 10, medium: 18, high: 28, ultra: 40 }[graphics.tier] *
+        (budget.scale > 0.75 ? 1 : 0.5),
+    );
+  // Whatever a falling body can land on or hit.
+  function around(x: number, z: number) {
+    const list: Solid[] = [],
+      near = (b: Solid) =>
+        Math.abs(b.x - x) < b.w / 2 + 9 && Math.abs(b.z - z) < b.d / 2 + 9;
+    for (const b of game.walls)
+      if (near(b)) {
+        list.push(b);
+        if (b.w === 38) list.push({ ...b, w: 41, d: 41, h: kerb });
+      }
+    for (const b of game.defenses) if (!b.trap && near(b)) list.push(b);
+    for (const a of game.cars) {
+      if (a === game.car || Math.hypot(a.x - x, a.z - z) > 11) continue;
+      const { w, d } = models[a.model];
+      list.push(
+        { x: a.x, z: a.z, yaw: a.yaw, w, d, h: 0.85 },
+        { x: a.x, z: a.z, yaw: a.yaw, w: w * 0.85, d: d * 0.5, h: 1.35 },
       );
+    }
+    return list;
+  }
+  const kerb = 0.13,
+    blocks = new Set<string>();
+  const block = (v: number) => Math.round((v - 28) / 56) * 56 + 28;
+  // Pavements around the towers stand a little above the road.
+  function floor(x: number, z: number) {
+    const bx = block(x),
+      bz = block(z);
+    if (!blocks.has(bx + "," + bz)) return 0;
+    const inside = 20.5 - Math.max(Math.abs(x - bx), Math.abs(z - bz));
+    return kerb * T.MathUtils.clamp(inside / 0.25 + 0.5, 0, 1);
+  }
+  function strike(e: Infected, blow: Blow, killed = false) {
+    if (hunt) return;
+    struck.set(e, blow);
+    if (sound && blow.zone === "head") audio?.play("head", p.gun);
+    if (!reduced.matches && blow.cause !== "blast")
+      blood?.strike(blow, floor(e.x, e.z), killed);
+  }
+  function topple(e: Infected, blow: Blow) {
+    strike(e, blow, true);
+    if (hunt || Math.hypot(p.x - e.x, p.z - e.z) > 90) return;
+    const boss = game.boss?.enemy === e ? game.boss.variant : undefined,
+      { height, coat } = pack[e.kind],
+      yaw = Math.atan2(p.x - e.x, p.z - e.z),
+      c = Math.cos(yaw),
+      s = Math.sin(yaw),
+      id = game.enemies.indexOf(e),
+      scale = (height / 1.82) * (boss === undefined ? 1 : 2.2);
+    const body = fallen.next(room());
+    body.start(
+      {
+        // Without a pose on screen, fall from an ordinary standing one.
+        ...(flesh?.launch(e) ?? {
+          points: standing.map(
+            (v) =>
+              new T.Vector3(
+                e.x + (v.x * c + v.z * s) * scale,
+                v.y * scale * (e.crawl ? 0.35 : 1),
+                e.z + (v.z * c - v.x * s) * scale,
+              ),
+          ),
+          rest: standing,
+          scale,
+          speed: pack[e.kind].speed,
+        }),
+        yaw,
+        kind: e.kind,
+        id,
+        coat,
+        boss,
+        member: id >= game.hordeStart,
+        solids: around(e.x, e.z),
+      },
+      blow,
+      fate(blow, e.crawl),
+    );
+    // Without motion, the body simply lies where it would have landed.
+    if (reduced.matches) while (!body.asleep) body.step();
   }
   const game = outbreak(
       Math.random,
@@ -63,9 +137,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         if (sound) audio?.play(event, gun);
       },
       arena,
+      strike,
       topple,
     ),
     p = game.player;
+  for (const b of game.walls) if (b.w === 38) blocks.add(b.x + "," + b.z);
   const log = journal(host);
   let restored: ReturnType<typeof game.resume> | undefined;
   try {
@@ -146,11 +222,15 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   const crowd = new T.InstancedMesh(
     new T.DodecahedronGeometry(1),
     new T.MeshStandardMaterial(),
-    (size(10) + 215) * 7 + 60,
+    (size(10) + 215) * 7 + 40 * 10,
   );
   crowd.frustumCulled = false;
   crowd.castShadow = crowd.receiveShadow = true;
   scene.add(crowd);
+  const blood = hunt ? undefined : gore(scene),
+    pooled = new Set<object>();
+  let bloody = savedLevel();
+  blood?.set(bloody);
   const flesh = hunt ? undefined : risen(scene, size(10) + 215);
   const part = new T.Object3D(),
     tint = new T.Color();
@@ -221,6 +301,22 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       sound = !sound;
       toggle.textContent = sound ? "Sound on" : "Sound off";
       toggle.setAttribute("aria-pressed", String(sound));
+    },
+    { signal },
+  );
+  const vein = host.querySelector<HTMLElement>("#blood");
+  function label() {
+    if (vein) vein.textContent = "Blood: " + levels[bloody];
+  }
+  label();
+  vein?.addEventListener(
+    "click",
+    () => {
+      bloody = (bloody + 1) % levels.length;
+      saveLevel(bloody);
+      blood?.set(bloody);
+      label();
+      draw();
     },
     { signal },
   );
@@ -386,11 +482,18 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       game.car?.model,
       game.engine.skid,
     );
-    fallen.tick(dt, allowFalls());
+    fallen.tick(dt);
+    blood?.step(dt);
+    for (const a of fallen.pool)
+      if (a.asleep && !pooled.has(a) && a.age < lifetime) {
+        pooled.add(a);
+        const { x, y, z } = a.points[a.id % 2 ? 2 : 0];
+        blood?.settle(x, Math.max(0, y - 0.13 * a.scale), z, lifetime - a.age);
+      } else if (!a.asleep) pooled.delete(a);
     clock += dt;
   }
   function draw() {
-    const { flash, hit, hurt } = game.effects();
+    const { flash, hit, hurt, marked } = game.effects();
     const now = daylight(p.elapsed),
       weather = forecast("zombie", p.elapsed, p.x, p.z);
     if (!paused && sound) audio?.storm(p.elapsed, weather.thunder, weather.pan);
@@ -488,11 +591,18 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     actors.forEach((actor) => (actor.root.visible = false));
     const real = flesh?.ready ? flesh : undefined;
     status.dataset.bodies = real ? "recorded" : "simple";
-    real?.begin(clock, dark);
+    status.dataset.fallen = String(
+      fallen.pool.filter((a) => a.age < lifetime).length,
+    );
+    real?.begin(clock, dark, bloody);
+    blood?.draw();
     // Bodies outside the view are skipped, except those casting shadows nearby.
     const wide =
         Math.atan(Math.tan(T.MathUtils.degToRad(34)) * camera.aspect) + 0.12,
       edge = Math.cos(Math.min(Math.PI, wide + Math.abs(pitch) * 0.6));
+    const seen = (x: number, z: number, d: number) =>
+      d < 16 ||
+      (p.x - x) * Math.sin(yaw) + (p.z - z) * Math.cos(yaw) > d * edge;
     const slots = real
       ? new Map<number, number>()
       : nearestRigs(game.enemies, p, game.hordeStart, pack.length, boss?.enemy);
@@ -516,18 +626,30 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       }
       if (real) {
         const big = boss?.enemy === e;
-        real.add(
-          e,
-          i,
-          angle,
-          d,
-          recoil,
-          d < (big ? 2.6 : 1.8),
+        const { zone, side = 0 } = struck.get(e) ?? {},
+          jolt = recoil * (big ? 0.3 : 1),
+          to = side < 0 ? -1 : 1;
+        real.add(e, {
+          id: i,
+          y: floor(e.x, e.z),
+          yaw: angle,
+          distance: d,
+          hit: recoil,
+          // A shot head snaps back, a shot leg buckles, an arm turns the body.
+          flinch:
+            zone === "head"
+              ? [-0.75 * jolt, 0.15 * to * jolt]
+              : zone === "leg"
+                ? [0.4 * jolt, 0.3 * to * jolt]
+                : zone === "arm"
+                  ? [-0.15 * jolt, 0.5 * to * jolt]
+                  : [-0.45 * jolt, 0.2 * to * jolt],
+          biting: d < (big ? 2.6 : 1.8),
           low,
-          d < 16 || -dx * Math.sin(yaw) - dz * Math.cos(yaw) > d * edge,
+          visible: seen(e.x, e.z, d),
           member,
-          big ? boss.variant : undefined,
-        );
+          boss: big ? boss.variant : undefined,
+        });
         return;
       }
       if (boss?.enemy === e) {
@@ -585,7 +707,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       ) {
         part.position.set(
           e.x + (x * c + z * s) * scale,
-          y * scale,
+          y * scale * (e.crawl ? 0.35 : 1),
           e.z + (z * c - x * s) * scale,
         );
         part.rotation.set(tilt, angle, 0, "YXZ");
@@ -633,7 +755,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       }
     });
     if (real) {
-      for (const a of fallen.pool) real.fall(a, low);
+      fallen.pool.forEach((a, i) => {
+        const { x, z } = a.points[0],
+          d = Math.hypot(x - p.x, z - p.z);
+        real.fall(a, i, d, low, seen(x, z, d));
+      });
       real.end();
     } else
       fallen.draw(part, (color) => {
@@ -758,6 +884,8 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     if (game.rally > 0)
       status.textContent += hunt ? " · PACK CALL" : " · SIREN";
     get("#aim").textContent = hit > 0 ? "✕" : "+";
+    // Gold marks a headshot.
+    get("#aim").style.color = hit > 0 && marked ? "var(--gold)" : "";
     get("#aim").style.boxShadow = hurt > 0.67 ? "inset 0 0 100px #d32e19" : "";
     if (!paused) {
       if (p.kills >= 10) log.unlock(0);
@@ -848,6 +976,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   return () => {
     smoke.dispose();
     flesh?.dispose();
+    blood?.dispose();
     audio?.close();
     abort.abort();
     renderer.setAnimationLoop(null);

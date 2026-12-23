@@ -1,4 +1,5 @@
 import * as T from "three";
+import { joints } from "./falls";
 import motion from "./undead-motion.json";
 
 // Skeleton shared by every infected body, parents first. The recordings store
@@ -45,6 +46,7 @@ export const clips = [
   "run",
   "idle",
   "attack",
+  "crawl",
 ] as const;
 export type Clip = (typeof clips)[number];
 type Pose = { root: T.Vector3; turns: T.Quaternion[] };
@@ -76,7 +78,7 @@ function recorded(name: keyof typeof motion.clips): Pose[] {
     return pose;
   });
 }
-const upper = bones.map((_, i) => i).filter((i) => i > 0 && !legs(i));
+const trunk = bones.map((_, i) => i).filter((i) => i > 0 && !legs(i));
 function legs(i: number) {
   return /Leg|Foot/.test(bones[i]);
 }
@@ -129,14 +131,14 @@ function attack(): Pose[] {
         turns: planted.turns.map((a) => a.clone()),
       };
     p.root.z += 0.1 * hit - 0.05 * back;
-    twist(p, upper, 0.42 * hit - 0.2 * back, 0.14 * Math.sin(t * 6.283));
+    twist(p, trunk, 0.42 * hit - 0.2 * back, 0.14 * Math.sin(t * 6.283));
     twist(p, arm("L"), 0.62 * hit - 0.95 * back, -0.12 * hit);
     twist(p, arm("R"), 0.5 * hit - 0.8 * back, 0.16 * hit);
     twist(p, [bone.Neck, bone.Head], -0.5 * hit + 0.12 * back);
     return p;
   });
 }
-function poses(clip: Clip) {
+function poses(clip: Exclude<Clip, "crawl">) {
   if (clip === "lope") return lope();
   if (clip === "attack") return attack();
   return recorded(clip);
@@ -153,6 +155,7 @@ const travel: Record<Clip, number> = {
   run: distance("run"),
   idle: 0,
   attack: 0,
+  crawl: 0,
 };
 export const seconds = { idle: 2.2, attack: 0.95 };
 
@@ -244,6 +247,14 @@ export function bake(frame: Frame, out: Float32Array, offset: number) {
     hips = frame.joints[0].y,
     root = new T.Vector3();
   return clips.map((clip, c) => {
+    if (clip === "crawl") {
+      for (let n = 0; n < frames; n++) {
+        const p = crawl(frame, n);
+        solve(frame, p.turns, p.root);
+        write(frame, p.turns, out, offset + (c * frames + n) * rowSize);
+      }
+      return crawlStride;
+    }
     if (!library.has(clip)) library.set(clip, poses(clip));
     const list = library.get(clip)!,
       feet = list.map((p) => {
@@ -341,58 +352,161 @@ function aim(out: T.Quaternion, rest: T.Vector3, base: T.Quaternion) {
   d.normalize().applyQuaternion(q);
   out.setFromUnitVectors(rest, d).premultiply(base);
 }
-// Pose a body from the eleven points of a fall. Points are in body space.
+// Where the points of a fall sit on this body at rest.
+const carried = joints.map((name) => bone[name as Bone]);
+export const grips = (frame: Frame) => carried.map((b) => frame.joints[b]);
+const lower = new T.Quaternion(),
+  upper = new T.Quaternion(),
+  middle = new T.Vector3(),
+  collar = new T.Vector3();
+// How far a pair of points and the line above them have turned since the rest.
+function turned(
+  out: T.Quaternion,
+  left: T.Vector3,
+  rightSide: T.Vector3,
+  from: T.Vector3,
+  to: T.Vector3,
+) {
+  x.subVectors(left, rightSide);
+  y.subVectors(to, from);
+  basis(out);
+}
+const still = new T.Quaternion(),
+  restMiddle = new T.Vector3(),
+  restCollar = new T.Vector3();
+function frameTurn(
+  out: T.Quaternion,
+  p: T.Vector3[],
+  g: T.Vector3[],
+  pair: 0 | 2,
+  head: boolean,
+) {
+  const [a, b] = head ? [collar, p[4]] : [middle, collar],
+    [ra, rb] = head ? [restCollar, g[4]] : [restMiddle, restCollar];
+  turned(still, g[pair], g[pair + 1], ra, rb);
+  turned(out, p[pair], p[pair + 1], a, b);
+  out.multiply(still.invert());
+}
+// Pose a body from the thirteen points of a fall. Points are in body space.
 export function limp(
   frame: Frame,
   p: T.Vector3[],
   out: Float32Array,
   offset: number,
 ) {
-  y.subVectors(p[1], p[0]);
-  x.subVectors(p[4], p[3]).add(p[8]).sub(p[7]);
-  const trunk = loose[0];
-  basis(trunk);
-  for (const i of [
-    bone.Abdomen,
-    bone.Torso,
-    bone.Chest,
-    bone.ShoulderL,
-    bone.ShoulderR,
-  ])
-    loose[i].copy(trunk);
-  y.subVectors(p[2], p[1]);
-  x.set(1, 0, 0).applyQuaternion(trunk);
-  basis(loose[bone.Neck]);
+  const g = grips(frame);
+  middle.addVectors(p[0], p[1]).multiplyScalar(0.5);
+  collar.addVectors(p[2], p[3]).multiplyScalar(0.5);
+  restMiddle.addVectors(g[0], g[1]).multiplyScalar(0.5);
+  restCollar.addVectors(g[2], g[3]).multiplyScalar(0.5);
+  frameTurn(lower, p, g, 0, false);
+  frameTurn(upper, p, g, 2, false);
+  loose[bone.Hips].copy(lower);
+  // The spine shares the twist between the hips and the shoulders.
+  loose[bone.Abdomen].slerpQuaternions(lower, upper, 0.33);
+  loose[bone.Torso].slerpQuaternions(lower, upper, 0.7);
+  for (const b of [bone.Chest, bone.ShoulderL, bone.ShoulderR])
+    loose[b].copy(upper);
+  frameTurn(loose[bone.Neck], p, g, 2, true);
   loose[bone.Head].copy(loose[bone.Neck]);
-  for (const [s, elbow, hand, knee, boot, sign] of [
-    ["L", 4, 6, 8, 10, 1],
-    ["R", 3, 5, 7, 9, -1],
-  ] as const) {
-    const arm = bone[`UpperArm${s}`],
-      leg = bone[`UpperLeg${s}`];
-    right.set(sign, 0, 0);
-    d.set(sign * 0.15, 0, 0)
-      .applyQuaternion(trunk)
-      .add(p[1])
-      .sub(p[elbow])
-      .negate();
-    aim(loose[arm], right, trunk);
-    d.subVectors(p[hand], p[elbow]);
-    aim(loose[arm + 1], right, trunk);
+  for (const s of [0, 1]) {
+    const arm = s ? bone.UpperArmR : bone.UpperArmL,
+      leg = s ? bone.UpperLegR : bone.UpperLegL;
+    right.set(s ? -1 : 1, 0, 0);
+    d.subVectors(p[5 + s], p[2 + s]);
+    aim(loose[arm], right, upper);
+    d.subVectors(p[7 + s], p[5 + s]);
+    aim(loose[arm + 1], right, loose[arm]);
     loose[arm + 2].copy(loose[arm + 1]);
-    d.set(sign * 0.11, 0, 0)
-      .applyQuaternion(trunk)
-      .add(p[0])
-      .sub(p[knee])
-      .negate();
-    aim(loose[leg], down, trunk);
-    d.subVectors(p[boot], p[knee]);
-    aim(loose[leg + 1], down, trunk);
+    d.subVectors(p[9 + s], p[s]);
+    aim(loose[leg], down, lower);
+    d.subVectors(p[11 + s], p[9 + s]);
+    aim(loose[leg + 1], down, loose[leg]);
     loose[leg + 2].copy(loose[leg + 1]);
   }
-  solve(frame, loose, d.copy(p[0]));
+  d.subVectors(frame.joints[0], restMiddle).applyQuaternion(lower).add(middle);
+  solve(frame, loose, d);
   // Limbs are thicker than the points that carry them.
-  const low = 0.08 - Math.min(...at.map((a) => a.y));
+  const low = 0.05 - Math.min(...at.map((a) => a.y));
   if (low > 0) for (const a of at) a.y += low;
   write(frame, loose, out, offset);
+}
+// Joint positions held in one row, so a fall starts from the pose on screen.
+export function held(
+  frame: Frame,
+  data: Float32Array,
+  row: number,
+  out: T.Vector3[],
+) {
+  carried.forEach((b, i) => {
+    const o = row * rowSize + b * 12,
+      g = frame.joints[b];
+    const at3 = (r: number) =>
+      data[o + r] * g.x +
+      data[o + r + 1] * g.y +
+      data[o + r + 2] * g.z +
+      data[o + r + 3];
+    out[i].set(at3(0), at3(4), at3(8));
+  });
+  return out;
+}
+
+const pitch = (angle: number, turn = 0) =>
+  new T.Quaternion().setFromEuler(new T.Euler(angle, turn, 0, "YXZ"));
+export const crawlStride = 0.76;
+// Shot legs trail behind while the arms haul the body along, hand over hand.
+// Each hand stays on one spot for half the cycle.
+function crawl(frame: Frame, n: number) {
+  const t = n / frames,
+    sway = Math.sin(t * Math.PI * 2),
+    turns = bones.map(() => new T.Quaternion()),
+    chest = pitch(1.3, sway * 0.2);
+  turns[bone.Hips] = pitch(1.5, -sway * 0.12);
+  turns[bone.Abdomen] = pitch(1.44, -sway * 0.03);
+  turns[bone.Torso] = pitch(1.36, sway * 0.1);
+  for (const b of [bone.Chest, bone.ShoulderL, bone.ShoulderR])
+    turns[b] = chest.clone();
+  turns[bone.Neck] = pitch(0.75, sway * 0.12);
+  turns[bone.Head] = pitch(0.2, sway * 0.06);
+  for (const s of [1, -1]) {
+    const leg = s > 0 ? bone.UpperLegL : bone.UpperLegR;
+    turns[leg] = pitch(1.53, -sway * 0.1 + s * 0.09);
+    turns[leg + 1] = pitch(1.6 + 0.05 * s, s * 0.06 + sway * 0.05);
+    turns[leg + 2] = pitch(2.75, s * 0.4);
+  }
+  const root = new T.Vector3(0, 0.15, 0);
+  solve(frame, turns, root);
+  for (const s of [1, -1]) {
+    const arm = s > 0 ? bone.UpperArmL : bone.UpperArmR,
+      shoulder = at[arm].clone(),
+      a = frame.joints[arm].distanceTo(frame.joints[arm + 1]),
+      b = frame.joints[arm + 1].distanceTo(frame.joints[arm + 2]),
+      u = (t + (s > 0 ? 0 : 0.5)) % 1,
+      swing = Math.max(0, (u - 0.5) * 2),
+      reach = u < 0.5 ? 1 - u * 2 : swing * swing * (3 - 2 * swing),
+      // Both hands work around the resting place of the shoulders.
+      hand = new T.Vector3(
+        s * 0.2,
+        0.05 + 0.15 * Math.sin(Math.PI * swing),
+        0.41 + (a + b - 0.42) * 0.6 + (reach * crawlStride) / 2,
+      ),
+      line = hand.sub(shoulder),
+      c = Math.min(line.length(), (a + b) * 0.995),
+      along = (a * a + c * c - b * b) / (2 * c);
+    line.normalize();
+    const pole = new T.Vector3(s * 0.8, 0.6, -0.3);
+    pole.addScaledVector(line, -pole.dot(line)).normalize();
+    const elbow = line
+      .clone()
+      .multiplyScalar(along)
+      .addScaledVector(pole, Math.sqrt(Math.max(0, a * a - along * along)));
+    right.set(s, 0, 0);
+    d.copy(elbow);
+    aim(turns[arm], right, chest);
+    d.copy(line).multiplyScalar(c).sub(elbow);
+    aim(turns[arm + 1], right, turns[arm]);
+    // Palm down, fingers forward.
+    turns[arm + 2].setFromEuler(new T.Euler(0, -s * (Math.PI / 2 - 0.25), 0));
+  }
+  return { root, turns };
 }

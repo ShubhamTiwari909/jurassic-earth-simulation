@@ -1,6 +1,12 @@
 import * as T from "three";
 import { model } from "./assets";
-import type { Fall } from "./falls";
+import {
+  capacity as fallen,
+  joints,
+  lifetime,
+  type Fall,
+  type Start,
+} from "./falls";
 import {
   cells,
   geometry,
@@ -13,6 +19,8 @@ import {
   bake,
   clips,
   frames,
+  grips,
+  held,
   limp,
   seconds,
   rowSize,
@@ -49,6 +57,16 @@ export type Walker = {
   mix: number;
   bite: number;
   seen: number;
+  last?: {
+    body: number;
+    row: number;
+    at: number;
+    lean: number;
+    roll: number;
+    yaw: number;
+    tall: number;
+    y: number;
+  };
 };
 // Feet stay planted because a step only advances with the ground it covers.
 export function stepped(
@@ -61,6 +79,7 @@ export function stepped(
   scale: number,
   seed: number,
   biting: boolean,
+  crawling = false,
 ) {
   let moved = Math.hypot(x - w.x, z - w.z);
   w.x = x;
@@ -70,8 +89,9 @@ export function stepped(
   const list = gaits[body],
     running = w.to === "run" ? 2.5 : 3,
     hurried = w.to === "lope" || w.to === "run" ? 1.45 : 1.75;
-  const walk =
-    w.speed < (w.to === "idle" ? 0.2 : 0.1)
+  const walk = crawling
+    ? "crawl"
+    : w.speed < (w.to === "idle" ? 0.2 : 0.1)
       ? "idle"
       : w.speed > running
         ? "run"
@@ -92,14 +112,14 @@ export function stepped(
   w.phase += span ? moved / span : 0;
   if (w.to === "idle") w.phase += (dt / seconds.idle) * w.mix;
   w.phase %= 1;
-  w.bite = biting ? w.bite + dt / seconds.attack : 0;
+  w.bite = biting && !crawling ? w.bite + dt / seconds.attack : 0;
   return w;
 }
 const slots = 16;
 export function undead(scene: T.Scene, capacity: number) {
   const count = looks.length,
     motion = table(count * clips.length * frames),
-    loose = table(6),
+    loose = table(fallen),
     shared = uniforms(motion.texture, loose.texture),
     levels = skins(shared, frames);
   const strides: number[][] = [];
@@ -185,44 +205,72 @@ export function undead(scene: T.Scene, capacity: number) {
   }
   const row = (body: number, clip: Clip) =>
     (body * clips.length + clips.indexOf(clip)) * frames;
-  const local = Array.from({ length: 11 }, () => new T.Vector3());
+  const local = Array.from({ length: joints.length }, () => new T.Vector3());
+  const rows: (Fall | undefined)[] = [],
+    bend = new T.Euler(),
+    place = new T.Vector3();
   let step = 0,
-    limps = 0;
+    moved = false;
+  function who(kind: number, id: number, boss?: number) {
+    const seed = (id * 0.61803 + 0.137) % 1,
+      options = wardrobe[kind];
+    return {
+      seed,
+      body:
+        boss === undefined
+          ? options[Math.floor(seed * 41) % options.length]
+          : bosses[boss],
+      tall:
+        (heights[kind] / 1.82) *
+        (boss === undefined ? 0.95 + 0.1 * ((seed * 13) % 1) : 2.2),
+    };
+  }
   return {
     loaded,
     get ready() {
       return !!bodies;
     },
-    begin(now: number, dark: number) {
+    begin(now: number, dark: number, gore: number) {
       step = Math.max(0, Math.min(0.1, now - clock));
       clock = now;
-      limps = 0;
+      moved = false;
+      shared.gore.value = gore;
       shared.dark.value = dark;
       shared.pulse.value = Math.sin(now * 3.1);
       for (const b of batches) b.used = 0;
     },
     add(
-      e: { x: number; z: number; kind: number },
-      id: number,
-      yaw: number,
-      distance: number,
-      hit: number,
-      biting: boolean,
-      low: boolean,
-      visible: boolean,
-      member: boolean,
-      boss?: number,
+      e: { x: number; z: number; kind: number; crawl?: boolean },
+      {
+        id,
+        y,
+        yaw,
+        distance,
+        hit,
+        flinch,
+        biting,
+        low,
+        visible,
+        member,
+        boss,
+      }: {
+        id: number;
+        // Height of the ground under the feet.
+        y: number;
+        yaw: number;
+        distance: number;
+        hit: number;
+        // Radians a hit bends the body forwards and to the side.
+        flinch: [number, number];
+        biting: boolean;
+        low: boolean;
+        visible: boolean;
+        member: boolean;
+        boss?: number;
+      },
     ) {
       if (!bodies) return;
-      const seed = (id * 0.61803 + 0.137) % 1,
-        options = wardrobe[e.kind],
-        body =
-          boss === undefined
-            ? options[Math.floor(seed * 41) % options.length]
-            : bosses[boss],
-        tall =
-          (heights[e.kind] / 1.82) *
-          (boss === undefined ? 0.95 + 0.1 * ((seed * 13) % 1) : 2.2);
+      const { seed, body, tall } = who(e.kind, id, boss);
       let w = walkers.get(e);
       if (!w) {
         w = {
@@ -238,18 +286,42 @@ export function undead(scene: T.Scene, capacity: number) {
         };
         walkers.set(e, w);
       }
-      stepped(w, e.x, e.z, step, body, strides[body], tall, seed, biting);
+      stepped(
+        w,
+        e.x,
+        e.z,
+        step,
+        body,
+        strides[body],
+        tall,
+        seed,
+        biting,
+        e.crawl,
+      );
+      const lunge = Math.min(1, w.bite * 6),
+        at = w.phase * frames,
+        // Everyone carries their weight differently. Crawlers lie flat.
+        lean = e.crawl ? 0 : 0.16 * ((seed * 53) % 1) - 0.04 + flinch[0],
+        roll = e.crawl ? 0 : 0.22 * (((seed * 71) % 1) - 0.5) + flinch[1];
+      w.last = {
+        body,
+        row: row(body, lunge > 0.5 ? "attack" : w.mix < 0.5 ? w.from : w.to),
+        at: lunge > 0.5 ? (w.bite % 1) * frames : at,
+        lean,
+        roll,
+        yaw,
+        tall,
+        y,
+      };
       if (!visible) return;
       const near = low ? reach.low : reach.high,
         detail =
           boss !== undefined ? 0 : near.filter((m) => distance >= m).length;
-      const lunge = Math.min(1, w.bite * 6),
-        at = w.phase * frames,
-        // The simplest bodies play one walk, so they show the stronger one.
-        single = detail > 1 && w.mix < 0.5 ? w.from : w.to;
+      // The simplest bodies play one walk, so they show the stronger one.
+      const single = detail > 1 && w.mix < 0.5 ? w.from : w.to;
       put(body, detail, (out, o) => {
         out[o] = e.x;
-        out[o + 1] = 0;
+        out[o + 1] = y;
         out[o + 2] = e.z;
         out[o + 3] = yaw;
         out[o + 4] = row(body, single);
@@ -260,46 +332,81 @@ export function undead(scene: T.Scene, capacity: number) {
         out[o + 9] = tall;
         out[o + 10] = 0.94 + 0.13 * ((seed * 29) % 1);
         out[o + 11] = seed;
-        // Everyone carries their weight differently. Hits throw them back.
-        out[o + 12] =
-          0.16 * ((seed * 53) % 1) -
-          0.04 -
-          hit * (boss === undefined ? 0.5 : 0.2);
-        out[o + 13] = 0.22 * (((seed * 71) % 1) - 0.5) + hit * 0.12;
+        out[o + 12] = lean;
+        out[o + 13] = roll;
         out[o + 14] = (body < 2 ? 0 : body - 1) + (member ? 10 : 0);
         out[o + 15] = hit;
       });
     },
-    fall(a: Fall, low: boolean) {
-      if (!bodies || a.age >= 2 || limps >= 6) return;
-      const options = wardrobe[a.kind],
-        seed = (a.id * 0.61803 + 0.137) % 1,
-        body = options[Math.floor(seed * 41) % options.length],
-        slot = limps++,
+    // The pose on screen, ready to fall. Only bodies drawn before have one.
+    launch(
+      e: object,
+    ): Pick<Start, "points" | "rest" | "scale" | "speed"> | undefined {
+      const w = walkers.get(e),
+        l = w?.last;
+      if (!bodies || !w || !l) return;
+      const { frame } = bodies[l.body],
+        c = Math.cos(l.yaw),
+        s = Math.sin(l.yaw),
+        points = held(
+          frame,
+          motion.data,
+          l.row + (Math.floor(l.at) % frames),
+          joints.map(() => new T.Vector3()),
+        );
+      for (const p of points) {
+        // The same bend the shader adds above the hips.
+        const k = T.MathUtils.smoothstep(p.y, 0.75, 1.5);
+        p.y -= 0.85;
+        p.applyEuler(bend.set(l.lean * k, 0, l.roll * k, "ZYX"));
+        p.y += 0.85;
+        p.set(p.x * c + p.z * s, p.y, p.z * c - p.x * s)
+          .multiplyScalar(l.tall)
+          .add(place.set(w.x, l.y, w.z));
+      }
+      return { points, rest: grips(frame), scale: l.tall, speed: w.speed };
+    },
+    fall(
+      a: Fall,
+      slot: number,
+      distance: number,
+      low: boolean,
+      visible: boolean,
+    ) {
+      if (!bodies || a.age >= lifetime + 1.5) return;
+      const { body, seed } = who(a.kind, a.id, a.boss),
         hips = a.points[0];
-      a.points.forEach((p, i) =>
-        local[i]
-          .copy(p)
-          .sub(hips)
-          .divideScalar(a.scale)
-          .setY(p.y / a.scale),
-      );
-      limp(bodies[body].frame, local, loose.data, slot * rowSize);
-      put(body, low ? 1 : 0, (out, o) => {
+      if (a.fresh || rows[slot] !== a) {
+        a.points.forEach((p, i) =>
+          local[i]
+            .copy(p)
+            .sub(hips)
+            .divideScalar(a.scale)
+            .setY(p.y / a.scale),
+        );
+        limp(bodies[body].frame, local, loose.data, slot * rowSize);
+        rows[slot] = a;
+        a.fresh = false;
+        moved = true;
+      }
+      if (!visible) return;
+      const near = low ? reach.low : reach.high;
+      put(body, near.filter((m) => distance >= m).length, (out, o) => {
         out.fill(0, o, o + slots);
         out[o] = hips.x;
-        // Bodies settle into the ground at the end.
-        out[o + 1] = -Math.max(0, a.age - 1.6) * 0.9;
+        // Old bodies sink into the ground.
+        out[o + 1] = -Math.max(0, a.age - lifetime) * 0.4 * a.scale;
         out[o + 2] = hips.z;
         out[o + 4] = -slot - 1;
         out[o + 9] = a.scale;
-        out[o + 10] = 0.94 + 0.13 * ((seed * 29) % 1);
+        out[o + 10] = 1;
         out[o + 11] = seed;
-        out[o + 14] = body < 2 ? 0 : body - 1;
+        out[o + 14] = (body < 2 ? 0 : body - 1) + (a.member ? 10 : 0);
+        out[o + 15] = -1;
       });
     },
     end() {
-      if (limps) loose.texture.needsUpdate = true;
+      if (moved) loose.texture.needsUpdate = true;
       let drawn = 0;
       for (const b of batches) {
         b.mesh.visible = b.used > 0;
