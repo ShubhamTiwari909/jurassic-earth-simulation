@@ -1,5 +1,6 @@
 import { tyreSmoke } from "./tyre-smoke";
 import { finishMap } from "./coachwork";
+import { coats, glows, type Hydraulics, type Kits } from "./tuning";
 import { bike as motorbike } from "./bikes";
 import { car, styles, wheel } from "./garage";
 import type { Launch } from "./tracks";
@@ -248,8 +249,50 @@ function clearance(
     Math.max(0, Math.abs(x * s + z * c) - d / 2),
   );
 }
+// Light on the road below a car, stronger towards the middle.
+function underglow(model: number, color: number) {
+  const { w, d } = models[model],
+    mesh = new T.Mesh(
+      new T.PlaneGeometry(w + 2.1, d + 1.7).rotateX(-Math.PI / 2),
+      new T.MeshBasicMaterial({
+        map: shade,
+        color,
+        transparent: true,
+        opacity: 0.8,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      }),
+    );
+  mesh.position.y = 0.05;
+  mesh.renderOrder = 1;
+  const tubes = parts(mesh, true);
+  for (const s of [-1, 1])
+    tubes.box(s * (w / 2 - 0.13), 0.12, 0, 0.03, 0.03, d * 0.46, color);
+  tubes.finish();
+  return mesh;
+}
 export function motorPool(scene: T.Scene) {
-  const locations = bays.map((q) => ({ ...q }));
+  const locations: ((typeof bays)[number] & { mine?: boolean })[] = bays.map(
+    (q) => ({ ...q }),
+  );
+  // Tuned cars. The kit belongs to a model, and the last one driven wears it.
+  let kits: Kits = {},
+    bounce: Hydraulics | undefined;
+  const special = new Map<string, ReturnType<typeof build>>();
+  let current: ReturnType<typeof build> | undefined;
+  function tuned(model: number) {
+    const kit = kits[model];
+    if (!kit || (!kit.coat && !kit.glow)) return;
+    const key = [model, kit.coat, kit.glow].join();
+    let rig = special.get(key);
+    if (!rig) {
+      rig = build(model, kit.coat ? coats[kit.coat].color : undefined);
+      if (kit.glow) rig.root.add(underglow(model, glows[kit.glow].color));
+      scene.add(rig.root);
+      special.set(key, rig);
+    }
+    return rig;
+  }
   // Reuse the nearest visible vehicles instead of building hundreds of rigs.
   const cars: ReturnType<typeof build>[][] = models.map(() => []);
   const interiors = venues.map(({ x, z }) => ({ x, z, w: 21, d: 19.6 }));
@@ -456,7 +499,9 @@ export function motorPool(scene: T.Scene) {
     }
     return roadBlocks;
   }
-  let braking = false;
+  let braking = false,
+    // The hardest knock since somebody last asked.
+    jolt = 0;
   function step(
     p: Pose,
     dt: number,
@@ -525,37 +570,60 @@ export function motorPool(scene: T.Scene) {
       boost,
     );
     smoke.step(dt, p, p.vehicle, v.skid);
+    jolt = Math.max(jolt, v.impact);
     Object.assign(locations[active!], { x: p.x, z: p.z, yaw: p.yaw });
   }
   function update(x: number, z: number, t: number) {
     lights.update(x, z, t);
     const used = models.map(() => 0);
     for (const pool of cars) for (const rig of pool) rig.root.visible = false;
+    for (const rig of special.values()) rig.root.visible = false;
+    current = undefined;
     const ids = active === undefined ? nearby : [active, ...nearby];
     for (const i of ids) {
       const a = locations[i],
         driving = active === i;
       if (!driving && Math.hypot(a.x - x, a.z - z) > 98) continue;
-      const pool = cars[a.model],
-        slot = used[a.model]++;
-      if (slot === pool.length) {
-        pool.push(build(a.model));
-        scene.add(pool[slot].root);
+      if (driving && !a.mine && kits[a.model]) {
+        for (const q of locations) if (q.model === a.model) q.mine = false;
+        a.mine = true;
       }
-      pool[slot].detail(Math.hypot(x - a.x, z - a.z), driving && braking);
-      pool[slot].jet.visible = driving && v.boosting;
-      const { root, body, wheels, rider } = pool[slot];
+      let rig = a.mine ? tuned(a.model) : undefined;
+      if (!rig) {
+        const pool = cars[a.model],
+          slot = used[a.model]++;
+        if (slot === pool.length) {
+          pool.push(build(a.model));
+          scene.add(pool[slot].root);
+        }
+        rig = pool[slot];
+      }
+      if (driving) current = rig;
+      rig.detail(Math.hypot(x - a.x, z - a.z), driving && braking);
+      rig.jet.visible = driving && v.boosting;
+      const { root, body, wheels, rider } = rig;
       root.visible = true;
       root.position.set(a.x, 0, a.z);
       root.rotation.y = a.yaw;
       if (rider) rider.visible = driving;
       // Someone at the wheel of the patrol car switches its lights on.
-      pool[slot].beacons.forEach(
+      rig.beacons.forEach(
         (m, i) => (m.visible = driving && (t * 2.6 + i * 0.5) % 1 < 0.5),
       );
       body.rotation.z = driving ? v.lean : 0;
       body.rotation.x = driving ? v.pitch : 0;
-      wheels.forEach((w) => {
+      // Hydraulics lift the body first and then the wheels.
+      const hop = driving && kits[a.model]?.hop ? bounce : undefined,
+        size = models[a.model],
+        lift = hop?.pose(size.base, size.w);
+      body.position.y = lift?.y ?? 0;
+      if (lift) {
+        body.rotation.z += lift.roll;
+        body.rotation.x += lift.pitch;
+      }
+      wheels.forEach((w, i) => {
+        if (wheels.length === 4)
+          w.position.y = wheelRadius(a.model) + 0.006 + (hop?.wheel(i) ?? 0);
         w.rotation.order = "YXZ";
         w.rotation.y = driving && w.position.z < 0 ? v.steer : 0;
         w.rotation.x = driving ? v.spin : runaway?.i === i ? runaway.roll : 0;
@@ -603,13 +671,32 @@ export function motorPool(scene: T.Scene) {
   let tinted: T.Object3D | undefined;
   return {
     v,
+    get jolt() {
+      const n = jolt;
+      jolt = 0;
+      return n;
+    },
+    dress(next: Kits, springs: Hydraulics) {
+      kits = next;
+      bounce = springs;
+    },
+    // The closest vehicle of some kind that can be taken, parked or in traffic.
+    find(models: number[], x: number, z: number) {
+      const list: { x: number; z: number }[] = [
+        ...locations.filter((q) => models.includes(q.model)),
+        ...buses.filter((q) => models.includes(q.model)),
+      ];
+      const far = (q: { x: number; z: number }) => Math.hypot(q.x - x, q.z - z);
+      return list.length
+        ? list.reduce((a, b) => (far(b) < far(a) ? b : a))
+        : undefined;
+    },
     driverView(camera: T.PerspectiveCamera, index?: number) {
       cabin?.root.removeFromParent();
       // The driver looks out through clear glass.
       if (tinted) tinted.visible = true;
       tinted = undefined;
       if (index === undefined) return;
-      const current = cars[index][0];
       if (!current) return;
       if (current.rider) current.rider.visible = false;
       tinted = current.panes;
@@ -662,7 +749,12 @@ export function motorPool(scene: T.Scene) {
     dispose() {
       smoke.dispose();
       cabin?.dispose();
-      for (const { root } of [...cars.flat(), ...busModels.flat(), lights]) {
+      for (const { root } of [
+        ...cars.flat(),
+        ...special.values(),
+        ...busModels.flat(),
+        lights,
+      ]) {
         root.removeFromParent();
         root.traverse((m) => {
           if (m instanceof T.Mesh) {

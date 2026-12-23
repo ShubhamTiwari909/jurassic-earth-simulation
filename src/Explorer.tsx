@@ -544,8 +544,9 @@ function Expedition() {
             <span>
               W A S D &nbsp; Move　 /　 Mouse or arrows &nbsp; Look　 /　 Shift
               &nbsp; Brisk walk{" "}
-              {id === "city" && " / Space · Jump / G · Grapple / J · Jobs "}　
-              /　 Esc &nbsp; Menu　 /　 P &nbsp; Photo
+              {id === "city" &&
+                " / Space · Jump / G · Grapple / J · Jobs / B · Car radio / H · Hop "}
+              　 /　 Esc &nbsp; Menu　 /　 P &nbsp; Photo
             </span>
           )}
           <Presets />

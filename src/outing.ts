@@ -133,7 +133,10 @@ export function outing(host: HTMLElement, h: Hooks) {
     canvas: HTMLCanvasElement | undefined,
     pen: CanvasRenderingContext2D | null = null,
     // Which body movement and camera belong to the open card.
-    scene3d: "press" | "run" | "bag" | "dance" | "mirror" | undefined,
+    scene3d: "press" | "run" | "bag" | "dance" | "mirror" | "car" | undefined,
+    // The bounce contest passes its steps on to the car.
+    beat: ((key: Key) => void) | undefined,
+    judged: ((g: Dance) => void) | undefined,
     turn = 0,
     clock = 0,
     beats = 0,
@@ -203,7 +206,10 @@ export function outing(host: HTMLElement, h: Hooks) {
     open = true;
     card.hidden = false;
     card.classList.toggle("wide", wide);
-    card.classList.toggle("side", scene3d === "dance" || scene3d === "mirror");
+    card.classList.toggle(
+      "side",
+      scene3d === "dance" || scene3d === "mirror" || scene3d === "car",
+    );
     grace = 0.15;
     document.exitPointerLock?.();
   }
@@ -283,7 +289,7 @@ export function outing(host: HTMLElement, h: Hooks) {
       }
     card.append(canvas, pads);
     show(!body);
-    if (k === "dance" && h.sound()) {
+    if ((k === "dance" || k === "bounce") && h.sound()) {
       band ??= music();
       band.start(0);
     }
@@ -295,6 +301,7 @@ export function outing(host: HTMLElement, h: Hooks) {
     held.add(key);
     if (game && !game.over) {
       game.press(key);
+      if (kind === "bounce") beat?.(key);
       return;
     }
     // A menu: move between its buttons.
@@ -343,7 +350,8 @@ export function outing(host: HTMLElement, h: Hooks) {
         " · +" +
         pay +
         " cr";
-      if (g.grade >= 0.8) h.unlock(28);
+      if (k === "bounce") judged?.(g);
+      else if (g.grade >= 0.8) h.unlock(28);
     }
     const best = note(life, k, g.score);
     keep();
@@ -942,7 +950,8 @@ export function outing(host: HTMLElement, h: Hooks) {
       return jitters > 0 ? 1.35 : 1;
     },
     get pose() {
-      return open && scene3d ? pose : undefined;
+      // The driver stays in the car.
+      return open && scene3d && scene3d !== "car" ? pose : undefined;
     },
     get state() {
       return {
@@ -964,6 +973,31 @@ export function outing(host: HTMLElement, h: Hooks) {
     },
     action,
     shut,
+    // The card and its helpers, for whatever else opens one.
+    desk: {
+      get open() {
+        return open;
+      },
+      title,
+      rows: (list: Row[]) => rows(list),
+      show: () => {
+        scene3d = "car";
+        show();
+      },
+      shut,
+      best: (k: Score) => life.best[k],
+      noise: (event: string) => noise(event),
+      contest(
+        name: string,
+        line: string,
+        step: (key: Key) => void,
+        done: (g: Dance) => void,
+      ) {
+        beat = step;
+        judged = done;
+        play("bounce", () => new Dance(), name, line, "car");
+      },
+    },
     // Dragging in front of the mirror turns the visitor.
     spin(dx: number) {
       turn += dx * 0.01;
@@ -1008,8 +1042,11 @@ export function outing(host: HTMLElement, h: Hooks) {
             (gap ? 0.55 * (1 - gap / 40) ** 2 : 1),
           gap ? Math.min(0.9, 0.35 + gap / 30) : 0,
         );
-      } else band?.level(0);
-      const heard = near?.key === "club" ? band?.time : undefined;
+        // The bounce contest brings its own loudspeakers.
+      } else
+        band?.level(open && kind === "bounce" && h.sound() && active ? 0.6 : 0);
+      const heard =
+        near?.key === "club" || kind === "bounce" ? band?.time : undefined;
       beats =
         heard === undefined
           ? clock * (Dance.bpm / 60)
@@ -1238,3 +1275,4 @@ export function outing(host: HTMLElement, h: Hooks) {
     },
   };
 }
+export type desk = ReturnType<typeof outing>["desk"];

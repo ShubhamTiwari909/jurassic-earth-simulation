@@ -1,6 +1,9 @@
 import * as T from "three";
 import { destinations } from "./downtown";
 import { jobsKey, separate } from "./saves";
+import { tuneBay } from "./downtown";
+import { cab, fits, Shift, type Kind } from "./shifts";
+import { shiftView } from "./shifts-view";
 export const routes = [
   {
     name: "Grocery delivery",
@@ -74,7 +77,18 @@ export function purchase(a: Account, i: number) {
   a.owned[i] = true;
   return true;
 }
-type Player = { x: number; z: number; yaw?: number; vehicle?: number };
+type Player = {
+  x: number;
+  z: number;
+  yaw?: number;
+  vehicle?: number;
+  time?: number;
+};
+export type Drive = {
+  speed: number;
+  impact: number;
+  find: (models: number[], x: number, z: number) => Spot | undefined;
+};
 type Spot = { x: number; z: number };
 const away = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 // What to do right now, and where. A driving job first leads to a vehicle.
@@ -129,7 +143,14 @@ export function beacon() {
   root.visible = false;
   return {
     root,
-    show(scene: T.Scene | undefined, at: Spot | undefined, t: number) {
+    show(
+      scene: T.Scene | undefined,
+      at: Spot | undefined,
+      t: number,
+      // Only the ring, so that the light does not hide who is standing in it.
+      low = false,
+    ) {
+      beam.visible = !low;
       root.visible = !!at && !!scene;
       if (!at || !scene) return;
       if (root.parent !== scene) scene.add(root);
@@ -196,9 +217,49 @@ export function jobs(host: HTMLElement, touch = false) {
   box.append(toggle, panel, card);
   card.hidden = true;
   host.append(box);
-  const light = beacon();
+  const light = beacon(),
+    people = shiftView();
+  let shift: Shift | undefined,
+    // Showing the way to the tune bay.
+    bay = false,
+    clock = 0;
+  const hooks = {
+    noise: (_event: string) => {},
+    unlock: (_i: number) => {},
+  };
+  const records: Record<Kind, number> = { taxi: 0, courier: 0 };
+  try {
+    const r = JSON.parse(localStorage.getItem("wb-shifts") ?? "{}");
+    for (const k of ["taxi", "courier"] as const)
+      if (Number.isSafeInteger(r[k]) && r[k] > 0) records[k] = r[k];
+  } catch {}
+  const label = { taxi: "Taxi shift", courier: "Courier round" };
+  // Ends a shift, with a line about how it went.
+  function off(why: string) {
+    const s = shift!;
+    shift = undefined;
+    const best = s.earned > records[s.kind];
+    if (best) {
+      records[s.kind] = s.earned;
+      try {
+        localStorage.setItem("wb-shifts", JSON.stringify(records));
+      } catch {}
+    }
+    commit(
+      why +
+        label[s.kind] +
+        " over · " +
+        s.done +
+        (s.kind === "taxi" ? " fares · " : " parcels · ") +
+        s.earned +
+        " cr" +
+        (best ? " · New best" : ""),
+      10,
+    );
+  }
   // A message that stays for a while, such as the pay for a finished job.
-  let news = "",
+  let here: Spot = { x: 0, z: 0 },
+    news = "",
     until = 0,
     last = "",
     pin: { x: number; z: number; color: string } | undefined;
@@ -228,6 +289,15 @@ export function jobs(host: HTMLElement, touch = false) {
       panel.append(p);
     };
     const active = routes[a.job];
+    if (shift) {
+      line(
+        shift.kind === "taxi"
+          ? "Every fare on time brings the next one. Smooth driving earns a tip."
+          : "Every parcel adds time. The round ends when the clock does.",
+      );
+      button("End the " + label[shift.kind].toLowerCase(), () => off(""));
+      return;
+    }
     line(
       active
         ? "Follow the arrow and the pink light to the next stop."
@@ -248,6 +318,31 @@ export function jobs(host: HTMLElement, touch = false) {
         });
         line(r.about);
       });
+    if (!active) {
+      for (const kind of ["taxi", "courier"] as const) {
+        button(
+          label[kind] +
+            (records[kind] ? " · best " + records[kind] + " cr" : ""),
+          () => {
+            shift = new Shift(kind, here);
+            bay = false;
+            panel.hidden = true;
+            commit(label[kind] + " started");
+          },
+        );
+        line(
+          kind === "taxi"
+            ? "Drive a City cab. One fare after the other, for as long as you are on time."
+            : "Ride a motorcycle past the doors. The parcels fly on their own.",
+        );
+      }
+      button("Show the tune bay", () => {
+        bay = true;
+        panel.hidden = true;
+        commit();
+      });
+      line("Paint, underglow and hydraulics for any car, at Canal Parking.");
+    }
     panel.append("Rent +25 cr per deed per job");
     deeds.forEach((name, i) =>
       button(
@@ -261,17 +356,94 @@ export function jobs(host: HTMLElement, touch = false) {
       ),
     );
   }
+  // One frame of a shift.
+  function work(p: Player, dt: number, t: number, drive: Drive) {
+    const s = shift!,
+      at = s.goal;
+    switch (s.step(dt, { ...p, speed: drive.speed, impact: drive.impact })) {
+      case "in":
+        hooks.noise("gate");
+        return commit("Your rider is in");
+      case "bump":
+        hooks.noise("lost");
+        return commit(s.tip ? "Careful! Less tip" : "No more tip");
+      case "paid":
+        a.cash += s.pay;
+        people.dropped(at, t);
+        hooks.noise("pickup");
+        if (s.done >= 5) hooks.unlock(31);
+        return commit("Paid " + s.pay + " cr · Next rider is waiting", 6);
+      case "dropped":
+        a.cash += s.pay;
+        people.thrown(p, at, t);
+        hooks.noise("pickup");
+        return commit("Delivered · +" + s.pay + " cr", 3);
+      case "late":
+        hooks.noise("lost");
+        return off("Your rider got out. ");
+      case "out":
+        hooks.noise("lost");
+        return off("Time is up. ");
+    }
+  }
   toggle.onclick = () => {
+    render();
     panel.hidden = !panel.hidden;
     if (!panel.hidden) document.exitPointerLock?.();
   };
   render();
-  function draw(p: Player, cars: Spot[]) {
-    const now = guide(a, p, cars, touch),
+  // The card for a shift or the way to the tune bay.
+  function errand(p: Player, find: Drive["find"]) {
+    if (!shift && !bay) return;
+    let goal: Spot = { x: tuneBay.x, z: tuneBay.z + tuneBay.v },
+      title = "Tune bay",
+      text =
+        p.vehicle === undefined
+          ? "Take a car along. " +
+            (touch ? "Tap Drive" : "Press E") +
+            " next to one."
+          : "Drive into Canal Parking and stop in the lit frame.",
+      extra = "";
+    if (shift) {
+      const ready = fits(shift.kind, p.vehicle);
+      goal =
+        (!ready && find(shift.kind === "taxi" ? [cab] : [2, 3], p.x, p.z)) ||
+        shift.goal;
+      title =
+        label[shift.kind] +
+        " · " +
+        shift.done +
+        " done · " +
+        shift.earned +
+        " cr";
+      text = shift.text(p, touch);
+      if (shift.left !== undefined)
+        extra = " · " + Math.ceil(shift.left) + " s left";
+    }
+    return {
+      ...goal,
+      title,
+      text,
+      extra,
+      pay: 0,
+      distance: Math.round(away(goal, p)),
+      turn: Math.atan2(goal.x - p.x, p.z - goal.z) + (p.yaw ?? 0),
+    };
+  }
+  function draw(p: Player, cars: Spot[], find: Drive["find"]) {
+    const now: (ReturnType<typeof guide> & { extra?: string }) | undefined =
+        errand(p, find) ?? guide(a, p, cars, touch),
       fresh = performance.now() < until;
     card.hidden = !panel.hidden || (!now && !fresh);
     if (card.hidden) return now;
-    const key = [news, fresh, now?.title, now?.text, now?.distance].join();
+    const key = [
+      news,
+      fresh,
+      now?.title,
+      now?.text,
+      now?.distance,
+      now?.extra,
+    ].join();
     if (key !== last) {
       last = key;
       card.replaceChildren();
@@ -288,7 +460,10 @@ export function jobs(host: HTMLElement, touch = false) {
         const way = add("p", "");
         const arrow = document.createElement("i");
         arrow.textContent = "➤";
-        way.append(arrow, now.distance + " m · pays " + now.pay + " cr");
+        way.append(
+          arrow,
+          now.distance + " m" + (now.extra ?? " · pays " + now.pay + " cr"),
+        );
       }
     }
     const arrow = card.querySelector("i");
@@ -310,15 +485,30 @@ export function jobs(host: HTMLElement, touch = false) {
     toggle,
     box,
     panel,
+    hooks,
+    get shift() {
+      return shift;
+    },
     get pins() {
       return pin ? [pin] : [];
     },
     // Called every frame. Cars are the parked ones nearby.
-    update(active: boolean, p: Player, cars: Spot[] = [], scene?: T.Scene) {
+    update(
+      active: boolean,
+      p: Player,
+      cars: Spot[] = [],
+      scene?: T.Scene,
+      drive: Drive = { speed: 0, impact: 0, find: () => undefined },
+    ) {
+      const t = p.time ?? 0,
+        dt = Math.max(0, Math.min(0.25, t - clock));
+      clock = t;
+      here = p;
       box.hidden = !active;
       if (!active) {
         panel.hidden = true;
         light.show(undefined, undefined, 0);
+        people.update(undefined, shift, p, t);
         return;
       }
       const before = routes[a.job],
@@ -337,14 +527,23 @@ export function jobs(host: HTMLElement, touch = false) {
             9,
           );
         else commit(before.done[step]);
-      const now = draw(p, cars);
+      if (bay && Math.hypot(p.x - tuneBay.x, p.z - tuneBay.z) < 8) bay = false;
+      if (shift) work(p, dt, t, drive);
+      people.update(scene, shift, p, t);
+      const now = draw(p, cars, drive.find);
       pin = now && { x: now.x, z: now.z, color: "#ff55ab" };
-      light.show(scene, now, performance.now() / 1000);
+      const waits =
+        shift?.kind === "taxi" &&
+        shift.phase === "seek" &&
+        now?.x === shift.goal.x &&
+        now.distance < 45;
+      light.show(scene, now, performance.now() / 1000, waits);
       const title = (touch ? "" : "J · ") + "Jobs";
       if (toggle.textContent !== title) toggle.textContent = title;
     },
     dispose() {
       light.dispose();
+      people.dispose();
       box.remove();
     },
   };

@@ -100,6 +100,8 @@ const achievements = [
   "King of the floor",
   "New look",
   "Bullseye",
+  "Five star driver",
+  "Low and slow",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,

@@ -771,3 +771,13 @@ Checks: types and the production, offline and Cloudflare builds passed. All 478 
 - People indoors cast no shadows, since the roof hides the sun. That halved the club from 629 to 318 draw calls on Medium at night, and the market from 514 to 272. A plain street draws 255. On Low every place stays between 183 and 229.
 
 Checks: types, 498 unit tests, 83 Chromium tests and the production, offline and Cloudflare builds passed. Renders were inspected for every hall, front and game, by day and at night, and on a simulated phone in portrait. No phone, controller or graphics card was used and nobody has listened to the music.
+
+### Radio, tuning and shifts
+
+- **Shifts** (`src/shifts.ts`): taxi fares in a City cab and courier rounds on a motorcycle go on until the player is late. Stops are 80 kerbs around the centre. A unit test checks that each one is free pavement. The rider waits, waves and gets in or out.
+- **Tune bay** in Canal Parking (`src/tuning.ts`, `src/wheels.ts`): nine paints, four underglow colours and [hydraulics](views/wheels.jpg) for the seven cars. A kit belongs to a model and is kept under `wb-tuning`. It changes looks only, not speed or grip. Hops in time with the landing go higher, up to a limit.
+- **Bounce contest**: the steps of the dance game, performed by the car.
+- **Radio**: the five tunes made in code play in every vehicle while sound is on. The station is remembered.
+- Two new achievements bring the total to thirty-two. Controllers use the directional pad for the radio and the hop.
+
+Checks: types, 505 unit tests, 88 Chromium tests and the production, offline and Cloudflare builds passed. Renders of the bay, the hops, the underglow by day and night, the card and the waiting rider were inspected. The flying parcel was tested but not seen in a picture. No phone, controller or graphics card was used and nobody has listened to the radio in the car.
