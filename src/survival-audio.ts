@@ -102,13 +102,11 @@ export function survivalAudio() {
         sound(185, 400, 1.7, 0.24);
       } else if (event === "pickup") sound(390, 1330, 0.32, 0.25);
       else if (event === "hit") sound(1100, 230, 0.14, 0.55, true);
-      else if (event === "coin") sound(980, 1650, 0.1, 0.14);
       else if (event === "gate") sound(520, 780, 0.2, 0.24);
       else if (event === "tick") sound(440, 430, 0.16, 0.3);
       else if (event === "go") sound(880, 870, 0.5, 0.34);
       else if (event === "jump") sound(240, 420, 0.18, 0.12);
       else if (event === "lost") sound(330, 90, 0.4, 0.2);
-      else if (event === "scrape") sound(2600, 500, 0.25, 0.3, true);
       else if (event === "bomb") sound(1500, 260, 1.7, 0.1);
     },
     ambience(time: number, distance: number, pan: number) {

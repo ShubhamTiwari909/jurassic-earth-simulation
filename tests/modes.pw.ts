@@ -53,28 +53,6 @@ test("races from the menu with a chosen car, pauses and restarts", async ({
   );
   expect(errors).toEqual([]);
 });
-test("surfs across the tracks until the lives run out", async ({ page }) => {
-  const errors = await open(page, "surf");
-  await page.locator("#go").click();
-  await page.keyboard.press("a");
-  await expect.poll(async () => (await info(page)).lane).toBe(-1);
-  await page.keyboard.press("ArrowRight");
-  await expect.poll(async () => (await info(page)).lane).toBe(0);
-  await page.keyboard.press("w");
-  await expect
-    .poll(async () => (await info(page)).height, { timeout: 20000 })
-    .toBeGreaterThan(0.2);
-  await expect(page.locator("#results h2")).toContainText("metres", {
-    timeout: 200000,
-  });
-  await expect(page.locator("#go")).toHaveText("Play again");
-  expect(
-    await page.evaluate(() => localStorage.getItem("wb-best-surf")),
-  ).toBeTruthy();
-  await page.locator("#go").click();
-  await expect.poll(async () => (await info(page)).lives).toBe(3);
-  expect(errors).toEqual([]);
-});
 test("lava ends an escape when the rider stops", async ({ page }) => {
   const errors = await open(page, "escape");
   await page.getByRole("button", { name: "Stegosaurus" }).click();
@@ -112,38 +90,14 @@ test("keeps the raptor hunt apart from the zombie run", async ({ page }) => {
 });
 test.describe("touch", () => {
   test.use({ hasTouch: true, viewport: { width: 740, height: 360 } });
-  test("swipes change track and Start stays on a short screen", async ({
+  test("Start stays on a short screen and a retired mode opens exploration", async ({
     page,
   }) => {
-    const errors = await open(page, "surf");
+    const errors = await open(page, "race");
     await expect(page.locator("#go")).toBeInViewport({ ratio: 1 });
-    await page.locator("#go").tap();
-    const swipe = (dx: number, dy: number) =>
-      page.evaluate(
-        ([dx, dy]) => {
-          const canvas = document.querySelector("canvas")!;
-          canvas.setPointerCapture = () => {};
-          const send = (type: string, x: number, y: number) =>
-            canvas.dispatchEvent(
-              new PointerEvent(type, {
-                pointerId: 9,
-                pointerType: "touch",
-                clientX: x,
-                clientY: y,
-                bubbles: true,
-              }),
-            );
-          send("pointerdown", 400, 180);
-          for (let i = 1; i <= 4; i++)
-            send("pointermove", 400 + (dx * i) / 4, 180 + (dy * i) / 4);
-          send("pointerup", 400 + dx, 180 + dy);
-        },
-        [dx, dy],
-      );
-    await swipe(90, 5);
-    await expect.poll(async () => (await info(page)).lane).toBe(1);
-    await swipe(-90, 0);
-    await expect.poll(async () => (await info(page)).lane).toBe(0);
+    await page.goto("/?quality=low&world=surf");
+    await expect(page.locator('#modes [data-mode="race"]')).toBeVisible();
+    await expect(page.locator('#modes [data-mode="surf"]')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });
