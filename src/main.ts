@@ -71,7 +71,9 @@ const views: Record<string, [number, number]> = {
 import { jobs } from "./jobs";
 export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   const log = journal(host);
-  const board = jobs(host);
+  const touch =
+    matchMedia("(any-pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+  const board = jobs(host, touch);
   const events = new AbortController();
   const { signal } = events;
   const msg = host.querySelector("output")!,
@@ -114,8 +116,6 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   }
   viewButton.addEventListener("click", switchView, { signal });
   crouchButton.addEventListener("click", duck, { signal });
-  const touch =
-    matchMedia("(any-pointer: coarse)").matches || navigator.maxTouchPoints > 0;
   let graphics = settings();
   const lowStart = graphics.low;
   const visit = lastVisit(
@@ -415,7 +415,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       if (p.vehicle !== undefined) log.unlock(8);
       if (p.rail !== undefined || p.deck === "train") log.unlock(9);
     }
-    board.update(playing && id === "city", p);
+    board.update(playing && id === "city", p, env.motors?.parking, env.scene);
     log.draw(id, p, p.air?.heading ?? p.yaw, playing, () => [
       ...Object.values(worlds[id].places).map(([x, z]) => ({
         x,
@@ -1740,7 +1740,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     },
     dispose() {
       save();
-      board.box.remove();
+      board.dispose();
       events.abort();
       renderer.setAnimationLoop(null);
       cancelStage();

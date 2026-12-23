@@ -1,19 +1,40 @@
+import * as T from "three";
 import { destinations } from "./downtown";
 export const routes = [
   {
     name: "Grocery delivery",
     pay: 120,
+    about: "Collect groceries and carry them to a customer.",
     stops: ["Orchard Grocer", "Harbor Apartments"],
+    todo: [
+      "Go to Orchard Grocer to collect the groceries.",
+      "Bring the groceries to the door of Harbor Apartments.",
+    ],
+    done: ["Groceries collected"],
   },
   {
     name: "Record run",
     pay: 170,
+    about: "Collect records and drop them off at two places.",
     stops: ["Cobalt Records", "Orchard Grocer", "Canal Parking"],
+    todo: [
+      "Go to Cobalt Records to collect two boxes of records.",
+      "Drop the first box at Orchard Grocer.",
+      "Drop the last box at Canal Parking.",
+    ],
+    done: ["Records collected", "First box delivered"],
   },
   {
     name: "Taxi • drive",
     pay: 240,
+    about: "Take any car or bike, pick up a rider and drive them home.",
     stops: ["Canal Parking", "Harbor Apartments", "Cobalt Records"],
+    todo: [
+      "Drive to Canal Parking, where the shift starts.",
+      "Drive to Harbor Apartments to pick up your rider.",
+      "Drive your rider to Cobalt Records.",
+    ],
+    done: ["Shift started", "Your rider is in"],
     drive: true,
   },
 ] as const;
@@ -52,7 +73,77 @@ export function purchase(a: Account, i: number) {
   a.owned[i] = true;
   return true;
 }
-type Player = { x: number; z: number; vehicle?: number };
+type Player = { x: number; z: number; yaw?: number; vehicle?: number };
+type Spot = { x: number; z: number };
+const away = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
+// What to do right now, and where. A driving job first leads to a vehicle.
+export function guide(a: Account, p: Player, cars: Spot[] = [], touch = false) {
+  const route = routes[a.job];
+  if (!route) return;
+  const [x, z] = destinations[route.stops[a.step]];
+  let goal: Spot = { x, z },
+    text: string = route.todo[a.step];
+  if ("drive" in route && p.vehicle === undefined) {
+    const near = cars.reduce<Spot | undefined>(
+      (best, c) => (!best || away(c, p) < away(best, p) ? c : best),
+      undefined,
+    );
+    text =
+      "You need a vehicle. Walk up to a parked one and " +
+      (touch ? "tap Drive." : "press E.");
+    if (near) goal = near;
+  }
+  return {
+    x: goal.x,
+    z: goal.z,
+    title: route.name + " · Step " + (a.step + 1) + " of " + route.stops.length,
+    text,
+    pay: route.pay + 25 * a.owned.filter(Boolean).length,
+    distance: Math.round(away(goal, p)),
+    // Clockwise from straight ahead.
+    turn: Math.atan2(goal.x - p.x, p.z - goal.z) + (p.yaw ?? 0),
+  };
+}
+// A column of light and a ring on the ground where the job continues.
+export function beacon() {
+  const root = new T.Group(),
+    paint = (opacity: number) =>
+      new T.MeshBasicMaterial({
+        color: 0xff55ab,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        side: T.DoubleSide,
+      }),
+    beam = new T.Mesh(
+      new T.CylinderGeometry(0.55, 0.55, 60, 14, 1, true).translate(0, 30, 0),
+      paint(0.28),
+    ),
+    ring = new T.Mesh(
+      new T.RingGeometry(1.5, 1.9, 36).rotateX(-Math.PI / 2),
+      paint(0.85),
+    );
+  ring.position.y = 0.2;
+  root.add(beam, ring);
+  root.visible = false;
+  return {
+    root,
+    show(scene: T.Scene | undefined, at: Spot | undefined, t: number) {
+      root.visible = !!at && !!scene;
+      if (!at || !scene) return;
+      if (root.parent !== scene) scene.add(root);
+      root.position.set(at.x, 0, at.z);
+      ring.scale.setScalar(1 + 0.16 * Math.sin(t * 3));
+    },
+    dispose() {
+      root.removeFromParent();
+      for (const m of [beam, ring]) {
+        m.geometry.dispose();
+        m.material.dispose();
+      }
+    },
+  };
+}
 export function checkpoint(a: Account, p: Player) {
   const route = routes[a.job];
   if (!route) return;
@@ -85,7 +176,7 @@ export function checkpoint(a: Account, p: Player) {
   a.step = 0;
   return { reward };
 }
-export function jobs(host: HTMLElement) {
+export function jobs(host: HTMLElement, touch = false) {
   const key = "wb-career";
   let a: Account = blank(),
     warning = "";
@@ -96,15 +187,22 @@ export function jobs(host: HTMLElement) {
   }
   const box = document.createElement("div"),
     toggle = document.createElement("button"),
-    panel = document.createElement("div");
+    panel = document.createElement("div"),
+    card = document.createElement("section");
   box.id = "jobs";
   box.hidden = panel.hidden = true;
-  box.append(toggle, panel);
+  box.append(toggle, panel, card);
+  card.hidden = true;
   host.append(box);
-  let status = "",
+  const light = beacon();
+  // A message that stays for a while, such as the pay for a finished job.
+  let news = "",
+    until = 0,
+    last = "",
     pin: { x: number; z: number; color: string } | undefined;
-  function commit(message = "") {
-    status = message;
+  function commit(message = "", seconds = 4) {
+    news = message;
+    until = message ? performance.now() + seconds * 1000 : 0;
     pin = undefined;
     try {
       localStorage.setItem(key, JSON.stringify({ ...a, version: 1 }));
@@ -122,7 +220,17 @@ export function jobs(host: HTMLElement) {
   }
   function render() {
     panel.textContent = "City jobs · " + a.cash + " cr" + warning;
+    const line = (text: string) => {
+      const p = document.createElement("p");
+      p.textContent = text;
+      panel.append(p);
+    };
     const active = routes[a.job];
+    line(
+      active
+        ? "Follow the arrow and the pink light to the next stop."
+        : "Pick a job. An arrow and a pink light then show where to go, and each step says what to do.",
+    );
     if (active) {
       button("Cancel " + active.name, () => {
         a.job = -1;
@@ -130,13 +238,14 @@ export function jobs(host: HTMLElement) {
         commit();
       });
     } else
-      routes.forEach((r, i) =>
+      routes.forEach((r, i) => {
         button(r.name + " +" + r.pay, () => {
           a.job = i;
           panel.hidden = true;
           commit();
-        }),
-      );
+        });
+        line(r.about);
+      });
     panel.append("Rent +25 cr per deed per job");
     deeds.forEach((name, i) =>
       button(
@@ -155,6 +264,36 @@ export function jobs(host: HTMLElement) {
     if (!panel.hidden) document.exitPointerLock?.();
   };
   render();
+  function draw(p: Player, cars: Spot[]) {
+    const now = guide(a, p, cars, touch),
+      fresh = performance.now() < until;
+    card.hidden = !panel.hidden || (!now && !fresh);
+    if (card.hidden) return now;
+    const key = [news, fresh, now?.title, now?.text, now?.distance].join();
+    if (key !== last) {
+      last = key;
+      card.replaceChildren();
+      const add = (tag: string, text: string) => {
+        const e = document.createElement(tag);
+        e.textContent = text;
+        card.append(e);
+        return e;
+      };
+      if (fresh) add("em", news);
+      if (now) {
+        add("b", now.title);
+        add("span", now.text);
+        const way = add("p", "");
+        const arrow = document.createElement("i");
+        arrow.textContent = "➤";
+        way.append(arrow, now.distance + " m · pays " + now.pay + " cr");
+      }
+    }
+    const arrow = card.querySelector("i");
+    if (arrow && now)
+      arrow.style.transform = "rotate(" + (now.turn - Math.PI / 2) + "rad)";
+    return now;
+  }
   return {
     toggle,
     box,
@@ -162,21 +301,39 @@ export function jobs(host: HTMLElement) {
     get pins() {
       return pin ? [pin] : [];
     },
-    update(active: boolean, p: Player) {
+    // Called every frame. Cars are the parked ones nearby.
+    update(active: boolean, p: Player, cars: Spot[] = [], scene?: T.Scene) {
       box.hidden = !active;
       if (!active) {
         panel.hidden = true;
+        light.show(undefined, undefined, 0);
         return;
       }
+      const before = routes[a.job],
+        step = a.step;
       const target = checkpoint(a, p);
       if (target && "reward" in target)
-        commit(target.reward ? "Earned " + target.reward + " cr" : "Next stop");
-      else if (target) {
-        pin = { x: target.x, z: target.z, color: "#ff55ab" };
-        status = target.label;
-      }
-      const title = "Jobs" + (status ? " · " + status : "");
+        if (target.reward)
+          commit(
+            "Job done · +" +
+              target.reward +
+              " cr · You have " +
+              a.cash +
+              " cr. " +
+              (touch ? "Tap Jobs" : "Press J") +
+              " for another.",
+            9,
+          );
+        else commit(before.done[step]);
+      const now = draw(p, cars);
+      pin = now && { x: now.x, z: now.z, color: "#ff55ab" };
+      light.show(scene, now, performance.now() / 1000);
+      const title = (touch ? "" : "J · ") + "Jobs";
       if (toggle.textContent !== title) toggle.textContent = title;
+    },
+    dispose() {
+      light.dispose();
+      box.remove();
     },
   };
 }

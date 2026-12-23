@@ -838,6 +838,39 @@ canvas,
   width: 100%;
   margin: 5px 0;
 }
+#jobs div p {
+  margin: 4px 2px 8px;
+  max-width: 230px;
+  opacity: 0.8;
+}
+#jobs section:not([hidden]) {
+  display: grid;
+  gap: 4px;
+  width: min(270px, 62vw);
+  margin-top: 6px;
+  padding: 10px 12px;
+  background: #102321e0;
+  border-left: 4px solid #ff55ab;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+#jobs section em {
+  color: #ffd27a;
+  font-style: normal;
+  font-weight: 700;
+}
+#jobs section p {
+  margin: 0;
+  color: #ffc2e0;
+}
+#jobs section i {
+  display: inline-block;
+  margin-right: 8px;
+  font-size: 17px;
+  font-style: normal;
+}
 #jobs button:disabled {
   opacity: 0.65;
   cursor: default;
@@ -1273,6 +1306,10 @@ footer .presets {
  #nitro:not(.touchBoost){ bottom:64px }
 }
 .framing #nitro {display:none}
+/* Panels of the run wait behind the menu. */
+#outbreak:has(> main:not([hidden])) > :is(#goal, #rise, #live) {
+  display: none !important;
+}
 #rise {
   position: fixed;
   z-index: 2;

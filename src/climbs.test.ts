@@ -35,6 +35,44 @@ const settle = (g: Game, n = 100) => {
 };
 
 describe("climbing", () => {
+  it("lets go of any ladder at any height without entering a wall", () => {
+    const g = outbreak(() => 0.5);
+    g.enemies.splice(1);
+    g.enemies[0].x = g.enemies[0].z = -300;
+    let tried = 0;
+    for (const l of g.ladders.filter((_, i) => i % 5 === 0))
+      for (const left of [0.05, 0.6, 1.3, 2.2]) {
+        const y = l.hi - left;
+        if (y < l.lo + 0.3) continue;
+        Object.assign(g.player, { x: l.x, y, z: l.z, hp: 100 });
+        g.body.ladder = l;
+        g.step(1 / 60, 0, 0, false, 0, 0);
+        g.hop(0, 0, 0);
+        tried++;
+        // Push at the wall for a moment while falling. Shoulders may brush an
+        // edge on the way down, but the body stays out of everything solid.
+        for (let i = 0; i < 30; i++) {
+          g.step(1 / 60, l.nx * 3.6, l.nz * 3.6, false, 0, 0);
+          expect(
+            g.world.fits(g.player.x, g.player.z, g.player.y, 1.7, 0.02),
+            JSON.stringify([l.x, y, l.z, i]),
+          ).toBe(true);
+        }
+      }
+    expect(tried).toBeGreaterThan(100);
+  });
+  it("stays crouched under a low ceiling when a run is continued", () => {
+    const g = outbreak(() => 0.5),
+      low = { x: 5, z: 9, w: 3, d: 3, lo: 1.2, h: 1.6, look: 0 };
+    const again = outbreak(() => 0.5);
+    for (const q of [g, again]) q.world.add?.(low as never);
+    Object.assign(g.player, { x: 5, z: 9, y: 0 });
+    expect(again.resume(g.snapshot(0, 0))).toBeDefined();
+    if (!again.world.fits(5, 9, 0, 1.7, 0.28)) {
+      expect(again.body.crouch).toBe(true);
+      expect(again.player.x).toBe(5);
+    }
+  });
   it("goes street, ladders, roof, gangway, roof, zip line and street", () => {
     const g = alone(),
       p = g.player;

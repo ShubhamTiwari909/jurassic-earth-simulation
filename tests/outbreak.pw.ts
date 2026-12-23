@@ -592,6 +592,10 @@ test("a T. rex comes through a rift and a raptor can be ridden", async ({
   await expect(page.locator(".unlock")).toContainText("Raptor rider");
   await page.waitForTimeout(3500);
   await page.keyboard.press("Escape");
+  // Nothing of the run may cover the menu.
+  await expect(page.locator("#outbreak main")).toBeVisible();
+  for (const id of ["#goal", "#rise", "#live"])
+    await expect(page.locator(id)).toBeHidden();
   const run = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("wb-run")!),
   );

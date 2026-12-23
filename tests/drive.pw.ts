@@ -99,3 +99,27 @@ test("drive and reload in the outer districts beyond the original map", async ({
     await page.locator("#go").click();
   }
 });
+test("the menu and the button name the key for city jobs", async ({ page }) => {
+  await page.goto("/?world=city&quality=low");
+  await expect(page.locator("footer")).toContainText("J · Jobs", {
+    timeout: 60000,
+  });
+  await page.locator("#go").click({ timeout: 60000 });
+  await expect(page.locator("#jobs > button")).toHaveText("J · Jobs");
+  await page.keyboard.press("j");
+  await expect(page.getByText("City jobs")).toBeVisible();
+  // A job says what to do, how far it is and what it pays.
+  await page.getByRole("button", { name: "Grocery delivery" }).click();
+  const card = page.locator("#jobs section");
+  await expect(card).toContainText("Step 1 of 2");
+  await expect(card).toContainText("collect the groceries");
+  await expect(card).toContainText(/\d+ m · pays 120 cr/);
+  // The next step is kept across a reload.
+  await page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem("wb-career")!);
+    localStorage.setItem("wb-career", JSON.stringify({ ...save, step: 1 }));
+  });
+  // A reload during a visit goes straight back to it.
+  await page.reload();
+  await expect(card).toContainText("Harbor Apartments", { timeout: 60000 });
+});
