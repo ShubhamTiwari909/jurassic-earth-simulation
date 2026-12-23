@@ -1,5 +1,6 @@
 import { validCab } from "./rail-clock";
 import { destinations } from "./downtown";
+import { addresses } from "./places";
 import { type Air, validAir } from "./soaring";
 import {
   type Bond,
@@ -57,6 +58,7 @@ export const worlds = {
       "East bus crossing": [502.25, 15],
       "Skyline Tower": [133, 118],
       ...destinations,
+      ...addresses,
       ...garages,
       ...expressPlaces,
       ...regionalPlaces,

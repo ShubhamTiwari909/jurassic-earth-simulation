@@ -5,6 +5,8 @@ import { model } from "./assets";
 import { cameraDistance } from "./driving";
 import type { Pose } from "./navigation";
 import type { Hang } from "./aerial-view";
+import type { Look } from "./life";
+import { dresser } from "./outfit";
 import type { Block } from "./types";
 
 // Express rotations in bind-space axes so left and right bones can have different rolls.
@@ -194,7 +196,13 @@ function grasp(root: T.Object3D) {
   };
 }
 // Whole-body motion for rolls in radians, or a body hung from a wing or rope.
-export type Stunt = { roll: number; hang?: Hang };
+export type Rig = ReturnType<typeof rig>;
+export type Stunt = {
+  roll: number;
+  hang?: Hang;
+  // Takes over the whole body. The caller places the camera.
+  act?: (animate: Rig, body: T.Group) => void;
+};
 const elbows = new T.Vector3();
 export function explorer() {
   let animate: ReturnType<typeof rig> | undefined,
@@ -202,8 +210,13 @@ export function explorer() {
     disposed = false;
   const body = new T.Group();
   let entry: { x: number; z: number; time: number } | undefined;
+  let look: Look | undefined, dress: ReturnType<typeof dresser> | undefined;
   return {
     body,
+    wear(next: Look) {
+      look = next;
+      dress?.wear(next);
+    },
     board(p: Pose) {
       entry = { x: p.x, z: p.z, time: p.time };
     },
@@ -237,6 +250,8 @@ export function explorer() {
           .then(({ root }) => {
             if (disposed) return;
             animate = rig(root);
+            dress = dresser(root);
+            if (look) dress.wear(look);
             body.add(root);
           })
           .catch(() => {
@@ -245,6 +260,14 @@ export function explorer() {
       }
       if (!animate) return;
       if (body.parent !== scene) scene.add(body);
+      if (stunt?.act) {
+        entry = undefined;
+        body.rotation.set(0, 0, 0, "YXZ");
+        body.position.set(p.x, feet, p.z);
+        body.visible = true;
+        stunt.act(animate, body);
+        return;
+      }
       let bend = crouch ? 1 : 0,
         reach = 0;
       body.position.set(p.x, feet, p.z);
@@ -345,6 +368,7 @@ export function explorer() {
     dispose() {
       disposed = true;
       body.removeFromParent();
+      dress?.dispose();
       body.traverse((b) => {
         if (b instanceof T.SkinnedMesh) b.skeleton.dispose();
       });

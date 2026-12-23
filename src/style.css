@@ -1762,3 +1762,189 @@ main [data-chosen] {
   color: #ffb59c;
   font-weight: 700;
 }
+
+/* Things to do in the city: small games, shops and the range. */
+#pastime {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 90px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  color: #fff;
+  background: #0d1c22e8;
+  border: 1px solid #ffffff40;
+  border-radius: 16px;
+  font-size: 14px;
+}
+#pastime.wide {
+  bottom: auto;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(460px, calc(100vw - 24px));
+  background: #0b0a1cf5;
+}
+#pastime header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#pastime header strong {
+  font-size: 17px;
+}
+#pastime p {
+  margin: 4px 0 8px;
+  opacity: 0.85;
+}
+#pastime canvas {
+  position: static;
+  width: auto;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  max-height: min(46dvh, 420px);
+}
+#pastime.wide canvas {
+  max-height: min(64dvh, 560px);
+  background: #05040f;
+  border-radius: 10px;
+}
+#pastime button {
+  font: inherit;
+  color: inherit;
+  padding: 8px 12px;
+  background: #1d343b;
+  border: 1px solid #ffffff45;
+  border-radius: 10px;
+  cursor: pointer;
+}
+#pastime button:hover:enabled,
+#pastime button:focus-visible {
+  background: #31565f;
+  outline: 2px solid var(--gold);
+}
+#pastime button[aria-current="true"] {
+  border-color: var(--gold);
+  background: #3c4a2e;
+}
+#pastime button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#pastime .rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+}
+#pastime .rows button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#pastime .rows i {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid #ffffff80;
+}
+#pastime .rows small {
+  display: inline;
+  letter-spacing: 0;
+  font-size: 12px;
+  opacity: 0.75;
+}
+#pastime .rows small::before,
+#pastime .rows small::after {
+  content: none;
+}
+/* Beside the body on wide screens, below it on upright phones. */
+@media (min-aspect-ratio: 1/1) {
+  #pastime.side {
+    left: auto;
+    right: 18px;
+    bottom: auto;
+    top: 55%;
+    transform: translateY(-50%);
+    width: min(400px, 46vw);
+    max-height: calc(100dvh - 110px);
+  }
+  #pastime.side canvas {
+    max-height: min(62dvh, 460px);
+  }
+}
+#pastime .pads2 {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+#pastime .pads2 button {
+  flex: 1;
+  max-width: 130px;
+  min-height: 62px;
+  font-size: 24px;
+  touch-action: none;
+  user-select: none;
+}
+#pastime .result {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  text-align: center;
+}
+#pastime .result strong {
+  font-size: 24px;
+  color: var(--gold);
+}
+#tally {
+  position: fixed;
+  z-index: 3;
+  top: max(64px, 9vh);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(520px, 60vw);
+  padding: 8px 14px;
+  text-align: center;
+  color: #fff;
+  background: #102321e0;
+  border-left: 4px solid var(--gold);
+  border-radius: 10px;
+  font-size: 15px;
+  pointer-events: none;
+}
+#trigger {
+  position: fixed;
+  z-index: 3;
+  right: 6vw;
+  bottom: 236px;
+  width: 70px;
+  height: 70px;
+  color: #fff;
+  background: #873215c9;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  touch-action: none;
+  user-select: none;
+}
+@media (max-height: 480px) {
+  #pastime:not(.wide, .side) {
+    left: auto;
+    right: 12px;
+    bottom: 10px;
+    transform: none;
+    width: min(380px, 52vw);
+    max-height: calc(100dvh - 20px);
+  }
+  #pastime:not(.wide, .side) canvas {
+    max-height: 40dvh;
+  }
+}

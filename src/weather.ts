@@ -1,5 +1,6 @@
 import { hash, ramp, noise } from "./geo";
 import { destinations } from "./downtown";
+import { inside } from "./places";
 import { building } from "./venues";
 import type { Id } from "./types";
 
@@ -8,6 +9,7 @@ export function sheltered(x: number, z: number) {
     (Math.abs(x) < 15 && Math.abs(z) < 22) ||
     (Math.abs(x - 33) < 13 && Math.abs(z + 33) < 11) ||
     !!building(x, z) ||
+    !!inside(x, z) ||
     Object.values(destinations).some(
       ([a, b]) => Math.abs(x - a) < 11 && Math.abs(z - b + 17) < 10.5,
     )

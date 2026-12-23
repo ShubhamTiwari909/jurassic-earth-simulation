@@ -297,6 +297,16 @@ export function jobs(host: HTMLElement, touch = false) {
     return now;
   }
   return {
+    get cash() {
+      return a.cash;
+    },
+    // Money from and for everything else in the city.
+    pay(amount: number) {
+      if (!Number.isSafeInteger(amount) || a.cash + amount < 0) return false;
+      a.cash += amount;
+      commit(news, Math.max(0, until - performance.now()) / 1000);
+      return true;
+    },
     toggle,
     box,
     panel,

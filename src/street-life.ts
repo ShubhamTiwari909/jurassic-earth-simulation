@@ -49,7 +49,7 @@ export function expression(
   };
 }
 const shirts = [0x367782, 0x93492d, 0x2c486d, 0xc68e36, 0x426246, 0x793b65];
-function actor(root: T.Object3D) {
+export function actor(root: T.Object3D) {
   const animate = rig(root),
     cloth: T.MeshStandardMaterial[] = [],
     skin: T.MeshStandardMaterial[] = [];

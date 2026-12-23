@@ -96,6 +96,10 @@ const achievements = [
   "Raptor rider",
   "Last car standing",
   "Sideways",
+  "Fighting fit",
+  "King of the floor",
+  "New look",
+  "Bullseye",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,
