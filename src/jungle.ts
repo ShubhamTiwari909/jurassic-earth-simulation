@@ -2,6 +2,7 @@ import * as T from "three";
 import { runner } from "./ecology";
 import { hash } from "./geo";
 import type { Arena, Ruin, Strain } from "./outbreak";
+import { boundary } from "./boundary";
 import { parts } from "./parts";
 import { fern, greens, scatter, type Plant } from "./plants";
 
@@ -200,6 +201,19 @@ export function clearing(scene: T.Scene, walls: Ruin[]) {
     cliff.box(0, 7, 338 * s, 680, 14, 4, 0x59604b);
   }
   cliff.finish();
+  const inner = 335.96,
+    long = inner * 2;
+  boundary(
+    scene,
+    [
+      { x: -inner, z: 0, long, yaw: Math.PI / 2 },
+      { x: inner, z: 0, long, yaw: -Math.PI / 2 },
+      { x: 0, z: -inner, long, yaw: 0 },
+      { x: 0, z: inner, long, yaw: Math.PI },
+    ],
+    14,
+    true,
+  );
 }
 // Multiplied with the rust-coloured hide, one tint for each kind.
 const hides: [number, number, number][] = [

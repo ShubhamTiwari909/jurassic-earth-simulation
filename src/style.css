@@ -1757,3 +1757,8 @@ main [data-chosen] {
     margin-left: 0.22em;
   }
 }
+
+.trouble {
+  color: #ffb59c;
+  font-weight: 700;
+}

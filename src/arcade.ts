@@ -1,3 +1,4 @@
+import { guard, steady, trouble } from "./steady";
 import { nitroControl } from "./nitro";
 import { settings, watch } from "./quality";
 import * as T from "three";
@@ -131,6 +132,7 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     });
   } catch {}
   let paused = true,
+    broken = false,
     ready = false,
     queued = false,
     running = false,
@@ -260,7 +262,11 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     if (r.medal !== undefined) log.unlock(r.medal);
     pause(true);
   }
-  go.addEventListener("click", () => pause(false), { signal });
+  go.addEventListener(
+    "click",
+    () => (broken ? location.reload() : pause(false)),
+    { signal },
+  );
   restart.addEventListener(
     "click",
     () => {
@@ -284,7 +290,7 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     "keydown",
     (e) => {
       if (paused) {
-        if (e.code === "Enter" && e.target === document.body) pause(false);
+        if (e.code === "Enter" && e.target === document.body) go.click();
         return;
       }
       if (e.code === "Escape" || e.code === "KeyM") return pause(true);
@@ -408,7 +414,14 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
   }
   resize();
   mark();
-  renderer.setAnimationLoop(frame);
+  function halt(text: string) {
+    broken = true;
+    trouble(host, text);
+    pause(true);
+    go.textContent = "Reload";
+  }
+  guard(canvas, signal, () => halt("The graphics card dropped the game."));
+  renderer.setAnimationLoop(steady(frame, () => halt("Something went wrong.")));
   Object.assign(window, {
     arcade: () => ({
       ready,

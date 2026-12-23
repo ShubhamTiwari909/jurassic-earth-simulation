@@ -1,4 +1,5 @@
 import * as T from "three";
+import { boundary } from "./boundary";
 import { parts } from "./parts";
 import { pierce } from "./depths-view";
 import { type Ruin, strains } from "./outbreak";
@@ -166,6 +167,15 @@ export function ruins(scene: T.Object3D, walls: Ruin[]) {
   for (const s of [-1, 1]) {
     batch(0, 0).box(6, 3, 337 * s, 688, 6, 2, 0x565249);
   }
+  boundary(
+    scene,
+    [
+      { x: -335.96, z: 0, long: 672, yaw: Math.PI / 2 },
+      { x: 7, z: -335.96, long: 686, yaw: 0 },
+      { x: 7, z: 335.96, long: 686, yaw: Math.PI },
+    ],
+    6,
+  );
   for (const b of batches.values()) {
     const mesh = b.finish();
     mesh.castShadow = mesh.receiveShadow = true;

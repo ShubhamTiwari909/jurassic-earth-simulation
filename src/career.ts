@@ -1,3 +1,4 @@
+import { careerKey, separate } from "./saves";
 // What carries over between runs: tags, daily contracts and the locker.
 // Everything stays in this browser. Missing a day costs nothing.
 import { dice, seedOf, valid } from "./daily";
@@ -219,7 +220,7 @@ export const rankOf = (earned: number) => {
 export const wages = (a: { points: number; wave: number; out: boolean }) =>
   Math.floor(a.points / 200) + (a.wave - 1) * 10 + (a.out ? 40 : 0);
 
-const key = "wb-career";
+const key = careerKey;
 export function career(date: string, say: (text: string) => void = () => {}) {
   const state = {
     tags: 0,
@@ -236,6 +237,7 @@ export function career(date: string, say: (text: string) => void = () => {}) {
   const count = (n: unknown): n is number =>
     typeof n === "number" && Number.isFinite(n) && n >= 0;
   try {
+    separate();
     const a = JSON.parse(localStorage.getItem(key) ?? "{}");
     for (const k of ["tags", "earned", "runs", "top"] as const)
       if (count(a[k])) state[k] = Math.floor(a[k]);
