@@ -62,6 +62,8 @@ Built. See CURRENT_PROGRESS.md. Low uses the same falling bodies as the other le
 
 ### Z3. Weapons (L)
 
+Built. See CURRENT_PROGRESS.md. The hands are modelled in code, because the explorer model has no separate fingers to close around a grip.
+
 - Model eight distinct weapons with real proportions, rounded metal, wood and polymer, scratches and worn edges.
 - Show arms and hands holding each one, using the explorer's model.
 - Move the parts: slide, bolt, pump, drum. Eject shells, and add muzzle flash, smoke and a kick that settles.

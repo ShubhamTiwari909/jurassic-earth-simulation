@@ -1,7 +1,7 @@
 // How the infected are struck, and the falls that suit each cause.
 export type Zone = "head" | "body" | "arm" | "leg";
 export type Blow = {
-  cause: "bullet" | "pellets" | "blast" | "car";
+  cause: "bullet" | "pellets" | "blast" | "car" | "blunt" | "blade";
   zone: Zone;
   // Where it landed and the direction it travelled.
   x: number;
@@ -62,6 +62,7 @@ function suited(b: Blow, crawling: boolean): Style[] {
   if (b.cause === "blast") return ["flung", "tumble"];
   if (b.cause === "car") return ["tumble", "flung"];
   if (crawling) return ["slump", "roll"];
+  if (b.cause === "blunt") return ["thrown", "spin", "back"];
   if (b.cause === "pellets" && b.power >= 3) return ["thrown", "spin"];
   if (b.zone === "head") return ["back", "crumple", "knees"];
   if (b.zone === "leg") return ["forward", "crumple"];

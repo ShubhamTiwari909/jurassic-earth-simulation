@@ -25,11 +25,14 @@ import {
   strains,
   waveSize,
   grenade,
-  rocket,
-  lengths,
+  itemName,
+  type Impact,
 } from "./outbreak";
+import { arms } from "./arms";
+import { material, model, type Rig } from "./arsenal";
+import { debris } from "./debris";
 import { clearing, jungle, outline, raptor } from "./jungle";
-import { ruins, infected as undead, weapon } from "./ruins";
+import { ruins, infected as undead } from "./ruins";
 import { parts } from "./parts";
 import { upstairs } from "./upstairs";
 import { undead as risen } from "./undead";
@@ -126,10 +129,12 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       Math.random,
       (event, gun) => {
         if (sound) audio?.play(event, gun);
+        if (event === "shot") fired(gun);
       },
       arena,
       strike,
       topple,
+      impact,
     ),
     p = game.player;
   const log = journal(host);
@@ -188,16 +193,44 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   fort.castShadow = fort.receiveShadow = true;
   scene.add(fort);
   const rigs: ReturnType<typeof build>[][] = [[], []];
-  const gun = new T.Group();
-  camera.add(gun);
-  const guns = weapons.map((_, i) => weapon(gun, i));
-  const hand = parts(gun);
-  hand.box(0, -0.15, 0.09, 0.125, 0.142, 0.13, 0x383a36);
-  hand.box(0.04, -0.2, 0.23, 0.144, 0.16, 0.26, 0x555544, 0.36);
-  hand.finish();
-  const flare = parts(gun, true);
-  flare.box(0, 0, 0, 0.112, 0.18, 0.14, 0xffd96e, 0, 0.6);
-  const spark = flare.finish();
+  // Guns and hands. Crates share one plain copy of the same surface.
+  const held = arms(camera, renderer, !low),
+    litter = debris(scene),
+    plain = material(false);
+  const spot = new T.Vector3(),
+    speed = new T.Vector3();
+  let recoil = 0,
+    glare = 1;
+  function impact(hit: Impact) {
+    const kind = litter.hit(hit, p.gun === 3 || p.gun === 5, glare);
+    if (sound && kind === "metal") audio?.play("ping", p.gun);
+  }
+  function fired(id: number) {
+    held.fire();
+    const { kick, pellets } = weapons[id];
+    recoil += kick * (reduced.matches ? 0.4 : 1);
+    pitch = Math.min(1.3, pitch + kick * (reduced.matches ? 0.4 : 1));
+    yaw += (Math.random() - 0.5) * kick * 0.5;
+    if (id === grenade) return;
+    camera.updateMatrixWorld();
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw);
+    camera.localToWorld(held.muzzle(spot));
+    if (!reduced.matches)
+      litter.puff(spot, speed.set(-s * 1.4, 0, -c * 1.4), kick * 14, glare);
+    if (!pellets) return;
+    camera.localToWorld(held.port(spot));
+    const out = 1.5 + Math.random() * 0.7;
+    litter.eject(
+      spot,
+      speed.set(
+        c * out + s * 0.3,
+        1.5 + Math.random() * 0.6,
+        -s * out + c * 0.3,
+      ),
+      id,
+    );
+  }
   const effects = Array.from({ length: 8 }, () => {
     const mesh = new T.Mesh(
       new T.IcosahedronGeometry(1, 2),
@@ -244,7 +277,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     } else light.box(0, 0.44, 0, 1.02, 0.05, 0.62, 0x96ffca);
     b.finish();
     light.finish();
-    return { root, id: -2, item: undefined as T.InstancedMesh | undefined };
+    return { root, id: -2, item: undefined as Rig | undefined };
   });
   const abort = new AbortController(),
     { signal } = abort;
@@ -255,6 +288,9 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   let yaw = restored?.yaw ?? 0,
     pitch = restored?.pitch ?? 0,
     fire = false,
+    aiming = false,
+    turned = 0,
+    pace = 0,
     paused = true,
     clock = 0,
     // The view follows the feet and the stance with a little delay.
@@ -270,6 +306,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   watch(signal, (next) => {
     graphics = next;
     low = next.low;
+    held.detail(!low);
     budget.reset(next.effects ? 60 : 30);
     renderer.shadowMap.enabled = !low;
     screen.retry();
@@ -285,8 +322,10 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   }
   function look(x: number, y: number) {
     if (paused) return;
-    yaw -= x * 0.003;
-    pitch = T.MathUtils.clamp(pitch - y * 0.003, -1.3, 1.3);
+    // Zoomed views turn more slowly.
+    const rate = (0.003 * camera.fov) / 68;
+    yaw -= x * rate;
+    pitch = T.MathUtils.clamp(pitch - y * rate, -1.3, 1.3);
   }
   const stick = touchControls(pad, canvas, signal, look);
   const toggle = get("#survivalSound");
@@ -339,6 +378,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     },
     { signal },
   );
+  const touchKeys = ["#jump", "#duck", "#sights", "#reload", "#swing"];
   function pause(value: boolean) {
     if (!value && sound && !audio && window.AudioContext) {
       try {
@@ -357,12 +397,12 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     if (paused) bar.hidden = true;
     keys.clear();
     nitro.show();
-    fire = false;
+    fire = aiming = false;
     stick.reset();
     menu.hidden = !paused;
     get("aside").hidden = get("#aim").hidden = paused;
     pad.hidden = shoot.hidden = paused || !touch;
-    get("#jump").hidden = get("#duck").hidden = paused || !touch;
+    for (const id of touchKeys) get(id).hidden = paused || !touch;
     action.hidden = true;
     if (paused) {
       if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -398,6 +438,8 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (e.code === "KeyQ" && !e.repeat) game.cycle();
       if (e.code === "KeyE" && !e.repeat) game.use();
       if (e.code === "KeyC" && !e.repeat) game.crouch();
+      if (e.code === "KeyR" && !e.repeat) game.reload();
+      if (e.code === "KeyV" && !e.repeat) game.strike();
       if (e.code === "Space") {
         e.preventDefault();
         if (!e.repeat) leap();
@@ -429,31 +471,35 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     { signal },
   );
   canvas.oncontextmenu = (e) => e.preventDefault();
-  for (const node of [shoot, canvas]) {
-    node.addEventListener(
-      "pointerdown",
-      (e) => {
-        if (
-          paused ||
-          e.button !== 0 ||
-          (node === canvas && e.pointerType !== "mouse")
-        )
-          return;
-        fire = true;
-        if (node === shoot) node.setPointerCapture(e.pointerId);
-      },
-      { signal },
-    );
-  }
+  shoot.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (paused || e.button !== 0) return;
+      fire = true;
+      shoot.setPointerCapture(e.pointerId);
+    },
+    { signal },
+  );
   for (const type of ["pointerup", "pointercancel"])
-    window.addEventListener(
-      type,
-      (e) => {
-        if (e.target === shoot || (e as PointerEvent).pointerType === "mouse")
-          fire = false;
-      },
-      { signal },
-    );
+    shoot.addEventListener(type, () => (fire = false), { signal });
+  // Mouse events report each button, so aiming and firing can overlap.
+  canvas.addEventListener(
+    "mousedown",
+    (e) => {
+      if (paused) return;
+      if (e.button === 0) fire = true;
+      if (e.button === 2) aiming = true;
+    },
+    { signal },
+  );
+  window.addEventListener(
+    "mouseup",
+    (e) => {
+      if (e.button === 0) fire = false;
+      if (e.button === 2) aiming = false;
+    },
+    { signal },
+  );
   const axis = (pos: string, neg: string) =>
     Number(keys.has(pos)) - Number(keys.has(neg));
   // World speed asked for by the keys or the stick.
@@ -471,6 +517,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   }
   get("#jump").addEventListener("click", leap, { signal });
   get("#duck").addEventListener("click", () => game.crouch(), { signal });
+  get("#sights").addEventListener("click", () => (aiming = !aiming), {
+    signal,
+  });
+  get("#reload").addEventListener("click", game.reload, { signal });
+  get("#swing").addEventListener("click", game.strike, { signal });
   function update(dt: number) {
     yaw += axis("ArrowLeft", "ArrowRight") * dt * 1.8;
     look(0, axis("ArrowDown", "ArrowUp") * dt * 380);
@@ -481,7 +532,14 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       yaw = game.car.yaw;
       pitch = -0.08;
     }
+    game.aim(aiming);
+    const { x: ox, z: oz } = p;
     game.step(dt, dx, dz, firing, yaw, pitch);
+    pace += (Math.hypot(p.x - ox, p.z - oz) / dt - pace) * Math.min(1, dt * 10);
+    // Most of the climb settles back by itself.
+    const back = recoil * Math.min(1, dt * 7);
+    recoil -= back;
+    pitch -= back * 0.75;
     const off = p.y - feet;
     feet =
       Math.abs(off) > 1.2 || !game.body.grounded
@@ -504,7 +562,8 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       } else if (!a.asleep) pooled.delete(a);
     clock += dt;
   }
-  function draw() {
+  // `dt` is the time since the last frame, for arms and small effects.
+  function draw(dt = 0) {
     const { flash, hit, hurt, marked } = game.effects();
     const now = daylight(p.elapsed),
       weather = forecast("zombie", p.elapsed, p.x, p.z);
@@ -560,20 +619,50 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       for (let n = usedCars[i]; n < pool.length; n++)
         pool[n].root.visible = false;
     });
-    gun.visible = !game.car && !game.body.ladder && !game.body.vault;
     nitro.show(!paused && game.car ? game.engine : undefined);
     shoot.textContent = game.car ? "Brake" : "Fire";
     camera.position.set(p.x, game.car ? 2.2 : feet + stance, p.z);
     camera.rotation.set(pitch, yaw, 0, "YXZ");
-    gun.position.set(
-      Math.min(0.18, camera.aspect * 0.2),
-      p.gun === rocket ? -0.235 : -0.167,
-      -0.44 + Math.max(0, flash),
-    );
-    gun.rotation.set(0.045 + Math.max(0, flash) * 1.4, 0.126, 0);
-    guns.forEach((g, i) => (g.visible = p.gun === i));
-    spark.visible = flash > 0;
-    spark.position.set(0, 0.03, -lengths[p.gun] - 0.08);
+    glare = 0.25 + 0.75 * air.day;
+    if (!paused) {
+      held.update(dt, {
+        gun: p.gun,
+        blade: p.blade,
+        aspect: camera.aspect,
+        loading: game.loading,
+        swing: game.swing,
+        aiming: aiming && game.aim(aiming),
+        empty: !!weapons[p.gun].mag && !game.mags[p.gun],
+        speed: game.car || !game.body.grounded ? 0 : pace,
+        night: dark,
+        turn: dt
+          ? Math.atan2(Math.sin(yaw - turned), Math.cos(yaw - turned)) / dt / 4
+          : 0,
+        reduced: reduced.matches,
+      });
+      litter.tick(
+        dt,
+        (x, z, y) => game.world.floor(x, z, y),
+        canvas.height * 0.75,
+      );
+    }
+    turned = yaw;
+    // Zoom in while aiming. The Marksman looks through its scope.
+    const scoped = p.gun === 3 && held.aim > 0.9 && !game.car,
+      zoom = [56, 48, 58, 15, 54, 54, 62, 48][p.gun],
+      fov = game.car
+        ? 68
+        : scoped
+          ? zoom
+          : T.MathUtils.lerp(68, Math.max(40, zoom), held.aim);
+    if (Math.abs(camera.fov - fov) > 0.05) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    get("#scope").hidden = paused || !scoped;
+    get("#aim").style.opacity = held.aim > 0.6 ? "0" : "";
+    const free = !game.car && !game.body.ladder && !game.body.vault;
+    held.root.visible = free && !scoped;
     effects.forEach((mesh, i) => {
       const shot = game.shots[i],
         blast = game.blasts[i - game.shots.length],
@@ -619,7 +708,9 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     blood?.draw();
     // Bodies outside the view are skipped, except those casting shadows nearby.
     const wide =
-        Math.atan(Math.tan(T.MathUtils.degToRad(34)) * camera.aspect) + 0.12,
+        Math.atan(
+          Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * camera.aspect,
+        ) + 0.12,
       edge = Math.cos(
         Math.min(Math.PI, wide + Math.abs(pitch) * (p.y > 3 ? 1.3 : 0.6)),
       );
@@ -811,14 +902,18 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (a.id !== c.gun) {
         if (a.item) {
           a.root.remove(a.item);
-          dispose(a.item);
+          a.item.traverse((o) => o instanceof T.Mesh && o.geometry.dispose());
         }
         a.id = c.gun;
-        a.item = weapon(a.root, a.id);
-        a.item.scale.setScalar(1.35);
+        a.item = model(a.id, plain);
+        a.item.scale.setScalar(a.id === grenade ? 2.4 : 1.35);
+        // Blades lie on their side.
+        if (a.id >= weapons.length) a.item.rotation.z = 1.35;
+        a.root.add(a.item);
       }
       a.item!.position.set(0.14, 0.96 + 0.06 * Math.sin(clock * 2), 0);
-      a.item!.rotation.y = 1.57 + Math.sin(clock) * 0.38;
+      a.item!.rotation.y =
+        (a.id >= weapons.length ? 0 : 1.57) + Math.sin(clock) * 0.38;
     });
     get("#workbench").hidden = paused || !!game.car;
     get("#workbench span").textContent =
@@ -872,13 +967,13 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
           : near.gun < 0
             ? "Heal"
             : "Take " +
-              weapons[near.gun].name +
-              (near.gun >= grenade ? " +5" : ""));
+              itemName(near.gun) +
+              (weapons[near.gun] && near.gun >= grenade ? " +5" : ""));
     const motor = game.motorAction();
     get("#duck").textContent = game.body.crouch ? "Stand" : "Crouch";
-    get("#jump").style.visibility = get("#duck").style.visibility = game.car
-      ? "hidden"
-      : "";
+    for (const id of touchKeys)
+      get(id).style.visibility = game.car ? "hidden" : "";
+    get("#sights").classList.toggle("on", aiming);
     if (motor && !paused) {
       action.hidden = false;
       action.textContent = (touch ? "" : "E · ") + motor;
@@ -903,7 +998,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         p.hp +
         "　 " +
         weapons[p.gun].name +
-        (p.gun >= grenade ? " × " + game.ammo[p.gun] : "  ∞") +
+        (p.gun >= grenade
+          ? " × " + game.ammo[p.gun]
+          : game.loading !== undefined && p.gun !== 2
+            ? " reloading"
+            : " " + game.mags[p.gun] + " / ∞") +
         "　 Wave " +
         p.wave +
         "  /  " +
@@ -997,7 +1096,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       update(s);
       dt -= s;
     }
-    draw();
+    draw(elapsed);
     if (budget.sample(elapsed)) resize();
     if (clock - saved > 3) {
       saveRun();
@@ -1008,6 +1107,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   return () => {
     smoke.dispose();
     flesh?.dispose();
+    held.dispose();
     blood?.dispose();
     audio?.close();
     abort.abort();

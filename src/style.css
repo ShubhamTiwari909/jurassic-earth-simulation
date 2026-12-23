@@ -511,7 +511,10 @@ canvas,
   user-select: none;
 }
 #outbreak #jump,
-#outbreak #duck {
+#outbreak #duck,
+#outbreak #sights,
+#outbreak #reload,
+#outbreak #swing {
   position: fixed;
   z-index: 2;
   right: calc(6vw + 78px);
@@ -530,6 +533,34 @@ canvas,
 #outbreak #duck {
   right: 6vw;
   bottom: 174px;
+}
+#outbreak #sights {
+  bottom: 154px;
+}
+#outbreak #sights.on {
+  background: #8a6a1dcd;
+}
+#outbreak #reload {
+  right: calc(6vw + 148px);
+}
+#outbreak #swing {
+  right: calc(6vw + 148px);
+  bottom: 154px;
+}
+#scope {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(#0a0a0acc, #0a0a0acc) center / 1.5px 78vmin no-repeat,
+    linear-gradient(#0a0a0acc, #0a0a0acc) center / 78vmin 1.5px no-repeat,
+    radial-gradient(
+      circle at center,
+      #0000 37vmin,
+      #0008 38.6vmin,
+      #020202 39.4vmin
+    );
 }
 #gauge {
   position: fixed;
