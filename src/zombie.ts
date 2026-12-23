@@ -45,6 +45,8 @@ import { havenView } from "./haven-view";
 import { luresView } from "./lures-view";
 import { extrasView, fitting } from "./extras-view";
 import { perksView } from "./perks-view";
+import { career, wages, type Fact } from "./career";
+import { careerView } from "./career-view";
 import { best, score, today } from "./daily";
 import { name as dogName } from "./hound";
 import { radioCost, throwables } from "./senses";
@@ -457,6 +459,92 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       " · Your best " +
       best(game.daily, began ? now : 0);
   }
+  // Tags, contracts and the locker. Only the city has them.
+  const past = hunt ? undefined : career(today(), (text) => log.say(text));
+  function dress() {
+    if (!past) return;
+    const items = past.items,
+      has = (id: string) => items.some((i) => i.id === id);
+    held.coat(items.find((i) => i.group === "finish")?.color);
+    if (restored || began) return;
+    game.outfit({
+      scrap: has("scrap"),
+      dog: has("dog"),
+      car: has("car"),
+      perk: has("perk"),
+      gun: items.find((i) => i.group === "gun")?.gun,
+    });
+    rank();
+  }
+  const ledger = past && careerView(get("#career"), past, dress, signal);
+  ledger?.draw();
+  // How much of the run the contracts have already counted.
+  const told = { kill: p.kills, ...game.feats };
+  function tellContracts() {
+    if (!past || paused) return;
+    const { feats, rise } = game,
+      now = { kill: p.kills, ...feats };
+    for (const k of [
+      "kill",
+      "head",
+      "blade",
+      "car",
+      "blast",
+      "quiet",
+      "boss",
+      "built",
+    ] as const) {
+      if (now[k] > told[k]) past.note(k, now[k] - told[k]);
+      told[k] = now[k];
+    }
+    const best: [Fact, number][] = [
+      ["chain", rise.state.chain],
+      ["wave", p.wave],
+      ["night", daylight(p.elapsed).day],
+      ["roof", game.body.grounded ? p.y : 0],
+      ["jungle", Number(p.x > shore + 20 && p.y > -1)],
+      ["mine", Number(p.x > shore && p.y < -4)],
+      ["metro", Number(p.x < shore && p.y < -4 && !river(p.x))],
+      ["part", Number(home?.pieces.some((f) => f.found) ?? false)],
+      ["saved", Number(home?.folk.some((f) => f.safe) ?? false)],
+      ["perk", rise.state.owned.reduce((a, b) => a + b, 0)],
+    ];
+    for (const [fact, n] of best) if (n) past.note(fact, n);
+  }
+  // Pays for the run so far. The end of a run also brings a report.
+  function settleUp() {
+    if (!past) return;
+    const { state } = game.rise,
+      out = home?.state.stage === "away",
+      owed = wages({ points: state.points, wave: p.wave, out }),
+      fresh = Math.max(0, owed - game.feats.paid);
+    if (fresh) {
+      past.pay(fresh);
+      game.feats.paid = owed;
+    }
+    const ended = began && (!p.hp || escaped);
+    if (ended) {
+      const record = state.points > past.state.top;
+      if (!p.hp) past.state.runs++;
+      past.state.top = Math.max(past.state.top, state.points);
+      ledger!.show({
+        title: out
+          ? "Escaped on day " + daylight(p.elapsed).day
+          : `Fell in wave ${p.wave} on day ${daylight(p.elapsed).day}`,
+        lines: [
+          [
+            "Points",
+            state.points + (record && state.points ? " · Your best" : ""),
+          ],
+          ["Cleared", String(p.kills)],
+          ["Headshots", String(game.feats.head)],
+          ["Longest chain", String(state.best)],
+          ["Tags earned", String(owed)],
+        ],
+      });
+    } else ledger!.show(undefined);
+    past.save();
+  }
   function choose(pick: number) {
     const harder = pick === 1;
     game.choose(harder, pick === 2 ? today() : "");
@@ -480,6 +568,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       b?.addEventListener("click", () => choose(i), { signal }),
     );
   }
+  dress();
   function saveRun() {
     if (!began || discard) return;
     try {
@@ -515,8 +604,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       began = true;
       if (runs) runs.hidden = true;
     }
-    if (paused) saveRun();
-    if (paused) rank();
+    if (paused) {
+      settleUp();
+      saveRun();
+      rank();
+    }
     const owned = get("#owned"),
       { points, best: chained } = game.rise.state;
     owned.hidden = !points;
@@ -1407,6 +1499,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (game.pal?.dog.tame) log.unlock(22);
       if (p.wave > 1) log.unlock(hunt ? 19 : 2);
       if (p.moons) log.unlock(3);
+      tellContracts();
     }
     // Only what shares the player's level shows on the radar.
     const level = (y = 0) => p.y < -3 === y < -3;

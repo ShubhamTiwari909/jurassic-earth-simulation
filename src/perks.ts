@@ -173,6 +173,13 @@ export function growth(
   return {
     state,
     has,
+    // A free pick before the first shot, or none.
+    grant(on: boolean) {
+      if (state.level || state.points || on === state.offer.length > 0) return;
+      state.offer = [];
+      state.waiting = Number(on);
+      if (on) deal();
+    },
     get worth() {
       return worth(state.chain);
     },

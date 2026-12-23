@@ -1199,7 +1199,11 @@ type Skin = T.MeshStandardMaterial & { defines: Record<string, unknown> };
 export const material = (fine = true) => {
   const m = new T.MeshStandardMaterial({ vertexColors: true }) as Skin;
   m.defines = { ...m.defines, FINE: fine ? 1 : 0 };
+  // A colour for the metal parts. The alpha is how strongly it covers.
+  const paint = { value: new T.Vector4() };
+  m.userData.paint = paint.value;
   m.onBeforeCompile = (s) => {
+    s.uniforms.uPaint = paint;
     s.vertexShader =
       "attribute vec2 finish;varying vec2 vFinish;varying vec3 vLocal;\n" +
       s.vertexShader.replace(
@@ -1207,7 +1211,7 @@ export const material = (fine = true) => {
         "#include <begin_vertex>\nvFinish=finish;vLocal=position;",
       );
     s.fragmentShader =
-      `varying vec2 vFinish;varying vec3 vLocal;
+      `uniform vec4 uPaint;varying vec2 vFinish;varying vec3 vLocal;
 float grain(vec3 p){return fract(sin(dot(floor(p),vec3(12.99,78.23,37.72)))*43758.5);}
 float soft(vec3 p){vec3 f=fract(p);f=f*f*(3.-2.*f);vec3 i=floor(p);
 return mix(mix(mix(grain(i),grain(i+vec3(1,0,0)),f.x),mix(grain(i+vec3(0,1,0)),grain(i+vec3(1,1,0)),f.x),f.y),
@@ -1225,7 +1229,8 @@ scratch=smoothstep(.86,.97,soft(vLocal*vec3(900.,620.,45.)+7.))*smoothstep(.35,.
 // Bare metal shows through scratches. Wood gets grain, cloth gets weave.
 diffuseColor.rgb*=mix(mix(.72,1.12,wear),mix(.86,1.08,patches),vFinish.x);
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55),scratch*.55*vFinish.x);
-#endif`,
+#endif
+diffuseColor.rgb=mix(diffuseColor.rgb,uPaint.rgb*(.45+2.2*dot(diffuseColor.rgb,vec3(.333))),uPaint.a*smoothstep(.3,.7,vFinish.x));`,
         )
         .replace(
           "#include <roughnessmap_fragment>",

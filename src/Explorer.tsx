@@ -220,6 +220,7 @@ function Zombie({ hunt }: { hunt: boolean }) {
           >
             Back to exploration
           </button>
+          {!hunt && <div id="career" />}
         </section>
       </main>
       <div className="radar" hidden />

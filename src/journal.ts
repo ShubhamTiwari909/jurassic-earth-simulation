@@ -130,6 +130,11 @@ export function journal(host: HTMLElement) {
         localStorage.setItem("wb-medals", JSON.stringify([...earned]));
       } catch {}
     },
+    // A short line in the same place as a new achievement.
+    say(text: string) {
+      notice.textContent = "★ " + text;
+      until = performance.now() + 3500;
+    },
     draw(
       id: Id | "zombie",
       p: Point,

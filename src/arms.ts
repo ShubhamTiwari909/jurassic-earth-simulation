@@ -206,6 +206,16 @@ export function arms(
 
   return {
     root,
+    // A finish from the locker, or plain metal.
+    coat(color?: number) {
+      const c = new T.Color(color ?? 0);
+      (skin.userData.paint as T.Vector4).set(
+        c.r,
+        c.g,
+        c.b,
+        color === undefined ? 0 : 0.85,
+      );
+    },
     detail(on: boolean) {
       if (skin.defines.FINE === Number(on)) return;
       skin.defines.FINE = Number(on);

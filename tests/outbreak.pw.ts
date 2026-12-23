@@ -451,3 +451,59 @@ test("a chain of kills levels up and a card picks a perk", async ({ page }) => {
   await expect(page.locator("#owned")).toContainText("points");
   expect(errors).toEqual([]);
 });
+
+test("contracts, the locker and the report of a run", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("wb-career"))
+      localStorage.setItem(
+        "wb-career",
+        JSON.stringify({ tags: 150, earned: 150 }),
+      );
+  });
+  await page.goto("/?world=zombie&quality=low");
+  await expect(page.locator("#go")).toBeEnabled({ timeout: 60000 });
+  const career = page.locator("#career");
+  await expect(career.locator(".job")).toHaveCount(3);
+  await expect(career.locator(".rank")).toContainText("Survivor");
+  await career.getByText("Locker").click();
+  await expect(career.locator('[data-item="gold"]')).toBeDisabled();
+  await career.locator('[data-item="carbine"]').click();
+  await expect(career.locator('[data-item="carbine"]')).toContainText("In use");
+  await expect(career.locator(".rank")).toContainText("80 tags");
+  await page.locator("#go").click();
+  await expect(page.locator("#vitals")).toContainText("Carbine");
+  await page.keyboard.press("Escape");
+  await expect(career.locator(".report")).toHaveCount(0);
+  // A run that ends brings a report.
+  const game = outbreak(() => 0.5);
+  game.player.hp = 1;
+  game.rise.kill(40);
+  Object.assign(game.rise.state, { points: 2000 });
+  game.enemies.splice(
+    0,
+    game.enemies.length,
+    ...Array.from({ length: 6 }, (_, i) => ({
+      x: 0.6 * Math.sin(i),
+      z: 0.6 * Math.cos(i),
+      y: 0,
+      kind: 0,
+      hp: 900,
+    })),
+  );
+  await page.evaluate(
+    (run) => {
+      addEventListener("pagehide", () => localStorage.setItem("wb-run", run));
+    },
+    game.snapshot(0, 0),
+  );
+  await page.reload();
+  await page.locator("#go").click({ timeout: 60000 });
+  await expect(career.locator(".report")).toContainText("Fell in wave 1", {
+    timeout: 20000,
+  });
+  await expect(career.locator(".report")).toContainText("2000 · Your best");
+  await expect(career.locator(".rank")).toContainText("90 tags");
+  expect(errors).toEqual([]);
+});

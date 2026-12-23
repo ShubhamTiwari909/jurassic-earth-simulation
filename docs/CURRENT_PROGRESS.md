@@ -646,3 +646,16 @@ The rules are in `src/perks.ts` and the display in `src/perks-view.ts`. Dead Str
 - Chains end when a run is saved and opened again. Points, levels, perks and open cards are kept, and older runs start at level one.
 
 Checked on December 23, 2026: all 409 unit tests and 66 Chromium tests pass, and the production, offline and Cloudflare builds succeed. A fresh start at Low quality took 133 ms per frame in software rendering at 640 × 360. The cards, counter and level bar were inspected at desktop size and at two phone sizes. Real phones, graphics cards and the new sounds were not checked.
+
+### Contracts, a locker and run reports
+
+The rules are in `src/career.ts` and the panel in `src/career-view.ts`. Only Dead Streets uses them.
+
+- The date picks three of twenty contracts, always about different things. Each pays 15 to 30 tags once a day, and all three pay 25 more.
+- A run pays a tag for every 200 points, 10 for each wave cleared and 40 for escaping. It is paid whenever the game is paused, so a run given up still counts.
+- Eleven locker items: four starting guns, extra scrap, the dog, a ram car, a free perk and three gun finishes. Daily runs ignore all but the finish.
+- Ranks follow the tags ever earned, so spending never lowers them.
+- The report offers a share button. Text leaves the device only through the share sheet or clipboard, when pressed.
+- `wb-career` in local storage holds all of it. Broken data starts afresh.
+
+Checked on December 23, 2026: all 416 unit tests and 67 Chromium tests pass, and the production, offline and Cloudflare builds succeed. A fresh start at Low quality took 167 ms per frame in software rendering at 640 × 360. The panel was inspected at desktop size and two phone sizes. The share sheet was not tried on a real phone.
