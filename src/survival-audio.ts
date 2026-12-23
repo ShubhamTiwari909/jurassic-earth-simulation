@@ -137,6 +137,13 @@ export function survivalAudio() {
       } else if (event === "wind") {
         sound(80, 340, 0.9, 0.5);
         sound(420, 1500, 0.8, 0.24, true);
+      } else if (event === "radio") {
+        sound(2600, 2400, 0.12, 0.12, true);
+        for (const i of [0, 1])
+          setTimeout(() => sound(880, 880, 0.14, 0.2), 140 + i * 210);
+      } else if (event === "win") {
+        for (const [i, note] of [392, 523, 659, 784].entries())
+          setTimeout(() => sound(note, note, 0.3, 0.2), i * 110);
       } else if (event === "turret") {
         sound(3900, 300, 0.07, 0.34, true);
         sound(190, 60, 0.1, 0.2);

@@ -659,3 +659,16 @@ The rules are in `src/career.ts` and the panel in `src/career-view.ts`. Only Dea
 - `wb-career` in local storage holds all of it. Broken data starts afresh.
 
 Checked on December 23, 2026: all 416 unit tests and 67 Chromium tests pass, and the production, offline and Cloudflare builds succeed. A fresh start at Low quality took 167 ms per frame in software rendering at 640 × 360. The panel was inspected at desktop size and two phone sizes. The share sheet was not tried on a real phone.
+
+### Live events
+
+The rules are in `src/live.ts` and the display in `src/live-view.ts`. Only Dead Streets has them.
+
+- The first event comes after 45 seconds outdoors, the next ones 50 to 95 seconds after the last. The same kind never comes twice in a row. Nothing starts on roofs, below ground or on the river.
+- Spots are open to the sky and reachable on foot. If there is no fitting spot, another kind is tried.
+- Supply drop: 4 rockets, 4 grenades, 4 scrap, a flare and 40 health. It draws zombies when it lands.
+- Dead fog: 60 seconds. Beacon: 20 seconds inside a 9 m ring for a perk. Golden zombie: 260 health, 45 seconds, 6 scrap and points. Air strike: 20 seconds, seven bombs in a 13 m circle that hurt the player too.
+- The daily dice also draw the events. A running event is part of a saved run.
+- Two contracts ask for won events.
+
+Checked on December 23, 2026: all 424 unit tests and 68 Chromium tests pass, and the production, offline and Cloudflare builds succeed. A fresh start at Low quality took 167 ms per frame in software rendering at 640 × 360. All five events were inspected at desktop size, and the banner at two phone sizes. Sounds and real devices were not checked.

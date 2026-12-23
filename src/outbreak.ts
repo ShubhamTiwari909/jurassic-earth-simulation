@@ -30,6 +30,7 @@ import { below, solidBlocks } from "./below";
 import { dice, rules, seedOf, valid as dated } from "./daily";
 import { hound } from "./hound";
 import { growth } from "./perks";
+import { crater, live, type Kind } from "./live";
 import { loudness, senses, throwables } from "./senses";
 import {
   garage as spot,
@@ -440,6 +441,7 @@ export function outbreak(
     quiet: 0,
     boss: 0,
     built: 0,
+    event: 0,
     paid: 0,
   };
   // Sparks that jump between zombies.
@@ -2625,6 +2627,68 @@ export function outbreak(
         away: () => !!(car || boat || body.swim || body.ladder || body.zip),
       })
     : undefined;
+  // Supply drops, fog and other surprises. Only the city has them.
+  const show = over
+    ? live(player, {
+        enemies,
+        random: () => random(),
+        cue,
+        boss: () => boss?.enemy,
+        open: (x, z) =>
+          clear(x, z) &&
+          free(x, z, 0, 30, 0.9) &&
+          walkable(x, z) &&
+          reachable(x, z),
+        outside: () => Math.abs(player.y) < 2.5 && !river(player.x),
+        noise: (at, reach) => wits?.noise(at, reach),
+        boom(at, reach) {
+          blasts.push({ ...at, radius: reach, life: 0.4 });
+          cue("blast", rocket);
+          wits?.noise(at, 80);
+          for (const e of enemies) {
+            const d = Math.hypot(distance(e, at), at.y - 1 - (e.y ?? 0));
+            if (e.hp > 0 && d < reach)
+              damage(e, 420, push("blast", e, at, 1 - d / reach));
+          }
+          if (Math.hypot(distance(player, at), player.y + 1 - at.y) < reach)
+            wound(22);
+        },
+        won: reward,
+      })
+    : undefined;
+  function reward(kind: Kind) {
+    feats.event++;
+    cue("win", 0);
+    if (kind === "drop") {
+      ammo[rocket] += 4;
+      ammo[grenade] += 4;
+      player.scrap += 4;
+      player.flares++;
+      player.hp = Math.min(100, player.hp + 40);
+    } else if (kind === "gold") {
+      player.scrap += 6;
+      rise.kill(250);
+    } else if (kind === "hold") {
+      player.scrap += 4;
+      rise.gift();
+    }
+  }
+  // Runs from the player and slips along walls.
+  function flee(e: Infected, d: number, dt: number) {
+    const a = Math.atan2(e.x - player.x, e.z - player.z);
+    for (const turn of [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1]) {
+      const x = Math.sin(a + turn),
+        z = Math.cos(a + turn);
+      if (!clear(e.x + x * 2.4, e.z + z * 2.4)) continue;
+      // Slower than a sprint, and it waits when nobody follows.
+      const pace = (d > 45 ? 0.8 : 4.4) * dt;
+      return move(e, x * pace, z * pace);
+    }
+  }
+  const reachable = (x: number, z: number) => {
+    const n = routes.nearest(x, z, 0);
+    return n >= 0 && next[n] >= 0;
+  };
   // Parked cars with a running alarm.
   const alarms = new Map<(typeof cars)[number], number>();
   const wits = over
@@ -2642,6 +2706,7 @@ export function outbreak(
           const { night } = daylight(player.elapsed),
             dim = night || player.y < -3;
           return (
+            (1 - 0.5 * (show?.fog ?? 0)) *
             (body.crouch ? 8 : 19) *
             (dim ? (headlamp ? 1.15 : 0.65) : 1) *
             hush()
@@ -3037,6 +3102,8 @@ export function outbreak(
     projectiles(dt);
     notice(dt);
     wits?.update(dt);
+    show?.update(dt);
+    rise.double = !!show?.fog;
     for (const [a, left] of alarms)
       if (left <= dt || a === car) alarms.delete(a);
       else alarms.set(a, left - dt);
@@ -3233,6 +3300,10 @@ export function outbreak(
             (e.crawl ? 0.45 : 1)) *
         (snagged ? 0.3 : 1) *
         dt;
+      if (e === show?.state.prey) {
+        flee(e, d, dt);
+        continue;
+      }
       if (wits && !big) {
         if (wits.startled.has(e)) continue;
         const lure = wits.heed.get(e);
@@ -3318,6 +3389,7 @@ export function outbreak(
       dog: pal?.save(),
       rise: rise.save(),
       feats,
+      show: show?.save(),
       boss,
       waveAge,
       hordeStart,
@@ -3505,6 +3577,7 @@ export function outbreak(
         }
       boss = a.boss ? { ...a.boss, enemy: enemies[0] } : undefined;
       waveAge = a.waveAge;
+      show?.load(a.show);
       hordeStart = a.hordeStart ?? Infinity;
       rally = a.rally;
       return { yaw: Number(a.yaw), pitch: Number(a.pitch) };
@@ -3563,6 +3636,7 @@ export function outbreak(
     choose,
     pal,
     burning,
+    show,
     outfit,
     feats,
     rise,

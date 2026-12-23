@@ -47,6 +47,7 @@ import { extrasView, fitting } from "./extras-view";
 import { perksView } from "./perks-view";
 import { career, wages, type Fact } from "./career";
 import { careerView } from "./career-view";
+import { liveView } from "./live-view";
 import { best, score, today } from "./daily";
 import { name as dogName } from "./hound";
 import { radioCost, throwables } from "./senses";
@@ -493,6 +494,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       "quiet",
       "boss",
       "built",
+      "event",
     ] as const) {
       if (now[k] > told[k]) past.note(k, now[k] - told[k]);
       told[k] = now[k];
@@ -646,6 +648,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   get("#menu").addEventListener("click", () => pause(true), { signal });
   get("#cycle").addEventListener("click", game.cycle, { signal });
   const growing = perksView(host, scene, game.rise, touch, signal);
+  const happening = game.show && liveView(host, scene, game.show);
   let denied = 0;
   const where: Record<string, string> = {
     behind: "behind you",
@@ -856,7 +859,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     const woods = hunt
       ? 0
       : T.MathUtils.smoothstep(p.x, shore - 10, shore + 60);
-    haze.fog = 0.011 + 0.009 * woods * (p.y > 6 ? 0.4 : 1);
+    const murk = game.show?.fog ?? 0;
+    haze.fog =
+      0.011 +
+      0.009 * woods * (p.y > 6 ? 0.4 : 1) +
+      0.034 * murk * (p.y > 6 ? 0.5 : 1);
     air.update(sunClock(now.phase), p.x, p.z, low, reduced.matches, {
       weather,
       clock: p.elapsed,
@@ -1372,6 +1379,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       game.burning,
     );
     growing.update(dt, paused, game.arcs);
+    happening?.update(dt, p, yaw, paused);
     if (planner) {
       const { name, cost } = builds[p.build];
       get("#trap").textContent = (touch ? "" : "T · ") + name + " " + cost;
@@ -1543,6 +1551,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
           color: "#5fd0c4",
         })),
         ...game.defenses.map((c) => ({ x: c.x, z: c.z, color: "#ffffff" })),
+        ...(happening?.pins() ?? []),
         ...(home
           ? [
               ...home.folk

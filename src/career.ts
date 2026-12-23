@@ -20,7 +20,8 @@ export type Fact =
   | "part"
   | "saved"
   | "perk"
-  | "built";
+  | "built"
+  | "event";
 type Contract = {
   text: string;
   fact: Fact;
@@ -85,6 +86,8 @@ export const pool: Contract[] = [
     pay: 20,
     sum: false,
   },
+  { text: "Win 2 live events", fact: "event", goal: 2, pay: 20, sum: true },
+  { text: "Win 4 live events", fact: "event", goal: 4, pay: 30, sum: true },
   { text: "Build 5 defences", fact: "built", goal: 5, pay: 15, sum: true },
 ];
 // Paid on top when all three are done.
