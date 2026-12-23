@@ -50,6 +50,8 @@ Built. See CURRENT_PROGRESS.md. A reaction when a zombie first notices the playe
 
 ### Z2. Hits and deaths (M)
 
+Built. See CURRENT_PROGRESS.md. Low uses the same falling bodies as the other levels, because they cost too little to need a recorded fall. Dead Streets has no stairs yet, so landing on them comes with Z4. The phone speed test is still open.
+
 - Separate head, body, arm and leg hits. Headshots do much more damage. A leg hit can turn a zombie into a crawler.
 - Match the death to the cause: a crumple, a spin from a side hit, thrown back by the scattergun, flung by a blast, a slow drop to the knees.
 - Drive the real body with the existing falling physics, so it lands on kerbs, cars and stairs. Leave bodies for about 20 seconds, with a limit for each quality level.

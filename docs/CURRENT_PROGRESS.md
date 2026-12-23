@@ -525,3 +525,15 @@ Every pose is baked into one texture, so a whole crowd of one kind draws in one 
 Start waits for the bodies, at most ten seconds. Blocking the model files brings back the earlier bodies, which a browser test covers. Dino Survival is unchanged. Rules, damage and numbers are unchanged.
 
 303 unit tests, the production and offline builds and all 55 Chromium tests passed. Inspected all ten bodies, walk cycles from the side, 60 zombies by day and night, the bosses and a fall. In software rendering at 640 × 360 on Low, a full first wave took 133 to 150 ms per frame against 133 ms with the old bodies. On High with 60 zombies ahead, before the simplest version was added, it was 517 against 400 ms. Real phones and graphics cards remain unmeasured.
+
+### Hits and deaths in Dead Streets
+
+Shots now land on the head, body, arm or leg. The head takes 2.5 times the damage, arms 0.6 and legs 0.7. Bosses take 1.5 times from headshots. When leg damage reaches 45% of a zombie's starting health, it drops and crawls at 45% speed with a weaker bite. Crawlers are saved with the run, and older saves still load. The crawl is animated in code, with each hand planted for half the cycle. Living zombies flinch by the part that was hit.
+
+There are ten falls: crumple, knees, back, forward, spin, thrown, flung, tumble, and two for crawlers. The cause picks a group of two to four, and the same fall never comes twice in a row. A fall starts from the pose on screen and runs on 13 linked points with knees that bend one way. Bodies land on the road, pavements, cars, barricades and walls. They rest for 20 seconds, then sink. The limit is 10 bodies on Low, 18 on Medium, 28 on High and 40 on Ultra, halved when the game lowers its own resolution. With reduced motion, a body appears already lying down and there is no spray.
+
+The Blood setting offers Off, Mild and Full, starts at Mild and is stored in the browser. Off replaces the spray with dust and turns stains brown. No new models, recordings or other assets were added.
+
+Also fixed: since the real zombies were added, Dead Streets bosses were drawn at about half their intended height. They are back to 2.2 times the size of a normal zombie, which matches where shots hit them.
+
+320 unit tests, the production and offline builds and all 57 Chromium tests passed. Over 4,000 simulated falls, no head rose more than 0.3 m after landing. Inspected every fall and the crawl as frame sequences, plus kills on Low and High, a rocket hitting seven zombies, all three blood settings and the three bosses. In software rendering at 640 × 360, `main` and this version measured the same within noise: 167 to 183 against 183 to 200 ms per frame on Low with a large crowd, and 633 against 550 ms on High. Forty bodies falling at once took 0.3 ms per physics step. Sound, real phones and graphics cards remain unchecked.
