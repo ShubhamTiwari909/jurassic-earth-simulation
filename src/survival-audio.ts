@@ -83,14 +83,35 @@ export function survivalAudio() {
         sound(640, 68, 2.4, 0.85, true);
       } else if (event === "victory") sound(280, 880, 1.1, 0.35);
       else if (event === "shot") {
-        sound(
-          [4200, 6400, 2650, 5100, 7200, 3500, 620, 1600][gun],
-          95,
-          [0.32, 0.18, 0.58, 0.73, 0.12, 0.37, 0.15, 0.7][gun],
-          0.86,
-          true,
-        );
-        sound([172, 222, 114, 138, 255, 120, 340, 88][gun], 33, 0.24, 0.47);
+        // Crack, body and tail, so each gun can be told apart by ear.
+        const [crack, body, tail, low] = [
+          [4800, 0.09, 0.22, 175],
+          [6900, 0.06, 0.2, 230],
+          [2500, 0.16, 0.62, 96],
+          [5600, 0.12, 0.95, 124],
+          [7800, 0.05, 0.12, 290],
+          [3300, 0.11, 0.34, 108],
+          [700, 0.12, 0.14, 330],
+          [1500, 0.3, 0.9, 74],
+        ][gun];
+        sound(crack, 240, body, 0.95, true);
+        sound(crack * 0.35, 70, tail, 0.5, true);
+        sound(low, 32, body * 2.2, 0.52);
+      } else if (event === "reload") {
+        // Each gun has its own release and its own way of closing.
+        sound([2600, 2100, 1500, 1700, 2900, 1100][gun], 500, 0.07, 0.3, true);
+      } else if (event === "shell") sound(1900, 600, 0.06, 0.32, true);
+      else if (event === "loaded") {
+        sound([3400, 2600, 1300, 2300, 3700, 1200][gun], 420, 0.06, 0.42, true);
+        sound([620, 480, 260, 540, 760, 210][gun], 160, 0.09, 0.2);
+      } else if (event === "swing")
+        sound([900, 1700, 700][gun], 240, 0.2, 0.22, true);
+      else if (event === "thud") {
+        sound([420, 1500, 520][gun], 60, 0.16, 0.6, true);
+        sound(130, 45, 0.14, 0.45);
+      } else if (event === "ping") {
+        sound(2700, 1500, 0.18, 0.12);
+        sound(5200, 1800, 0.06, 0.2, true);
       } else if (event === "blast") {
         sound(3200, 43, 1.2, 0.92, true);
         sound(120, 22, 0.86, 0.83);

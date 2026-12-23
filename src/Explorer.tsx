@@ -184,13 +184,14 @@ function Zombie({ hunt }: { hunt: boolean }) {
             shots.
           </p>
           <p>
-            WASD to move · Mouse or arrows to aim · Click or F to shoot · Space
-            to jump and climb over things · C to crouch · E to pick up, climb
-            and ride · Q or tap Cycle to switch · Esc for menu
+            WASD to move · Mouse or arrows to aim · Click or F to shoot · Right
+            click to look down the sights · R to reload · V to swing · Space to
+            jump and climb over things · C to crouch · E to pick up, climb and
+            ride · Q or tap Cycle to switch · Esc for menu
           </p>
           <p>
-            On touch, use the stick, swipe to aim and hold Fire. Jump and Crouch
-            have buttons.
+            On touch, use the stick, swipe to aim and hold Fire. Aim, Reload,
+            Swing, Jump and Crouch have buttons.
           </p>
           <p>
             {hunt
@@ -245,6 +246,16 @@ function Zombie({ hunt }: { hunt: boolean }) {
       <button id="duck" hidden>
         Crouch
       </button>
+      <button id="sights" hidden>
+        Aim
+      </button>
+      <button id="reload" hidden>
+        Reload
+      </button>
+      <button id="swing" hidden>
+        Swing
+      </button>
+      <div id="scope" hidden />
     </div>
   );
 }

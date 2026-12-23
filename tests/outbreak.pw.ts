@@ -134,3 +134,32 @@ test("climb a fire escape, jump and crouch", async ({ page }) => {
   expect(saved.version).toBe(3);
   expect(saved.player.y).toBeGreaterThan(3.4);
 });
+test("magazines empty, reload and the blade swings", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const g = outbreak(() => 0.5);
+  g.enemies.splice(0, g.enemies.length, { x: 80, z: 0, kind: 1, hp: 80 });
+  g.player.gun = 3;
+  await page.addInitScript(
+    (raw) => localStorage.setItem("wb-run", raw),
+    g.snapshot(0, 0),
+  );
+  await page.goto("/?world=zombie&quality=low");
+  await page.locator("#go").click({ timeout: 60000 });
+  const hud = page.locator("#vitals");
+  await expect(hud).toContainText("Marksman 5 / ∞");
+  await page.mouse.move(400, 250);
+  await page.mouse.down({ button: "right" });
+  await expect(page.locator("#scope")).toBeVisible({ timeout: 20000 });
+  await page.mouse.down();
+  await expect(hud).toContainText("Marksman 4 / ∞", { timeout: 20000 });
+  await page.mouse.up();
+  await page.mouse.up({ button: "right" });
+  await expect(page.locator("#scope")).toBeHidden({ timeout: 20000 });
+  await page.keyboard.press("v");
+  await page.waitForTimeout(3000);
+  await page.keyboard.press("r");
+  await expect(hud).toContainText("Marksman reloading", { timeout: 20000 });
+  await expect(hud).toContainText("Marksman 5 / ∞", { timeout: 40000 });
+  expect(errors).toEqual([]);
+});

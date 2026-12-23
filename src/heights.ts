@@ -138,6 +138,8 @@ export function sight(
   dz: number,
   slope: number,
   far: number,
+  // Filled with the block that was hit.
+  hit?: { block?: Block },
 ) {
   let nearest = far;
   for (const b of list) {
@@ -156,6 +158,7 @@ export function sight(
           h = y + slope * t;
         if (h <= topAt(b, px, pz) && h >= baseAt(b, px, pz)) {
           nearest = t;
+          if (hit) hit.block = b;
           break;
         }
       }
@@ -167,7 +170,10 @@ export function sight(
       c = (b.h - y) / s;
     from = Math.max(from, Math.min(a, c));
     to = Math.min(to, Math.max(a, c));
-    if (from <= to) nearest = Math.min(nearest, from);
+    if (from <= to && from < nearest) {
+      nearest = from;
+      if (hit) hit.block = b;
+    }
   }
   return nearest;
 }

@@ -17,15 +17,41 @@ export const edge = 336;
 const width = edge * 2 + 1;
 type Point = { x: number; z: number };
 export type Ruin = Block;
+// `mag` rounds load in `load` seconds, or `load` a shell for the Scattergun.
+// `spread` is the scatter of hip fire in radians and `kick` the climb.
 export const weapons = [
-  { name: "Pistol", damage: 42, interval: 0.26, pellets: 1, color: 0xcdd4c9 },
-  { name: "Carbine", damage: 32, interval: 0.105, pellets: 1, color: 0x72d5d1 },
+  {
+    name: "Pistol",
+    damage: 42,
+    interval: 0.26,
+    pellets: 1,
+    color: 0xcdd4c9,
+    mag: 12,
+    load: 1.25,
+    spread: 0.012,
+    kick: 0.018,
+  },
+  {
+    name: "Carbine",
+    damage: 32,
+    interval: 0.105,
+    pellets: 1,
+    color: 0x72d5d1,
+    mag: 30,
+    load: 1.9,
+    spread: 0.022,
+    kick: 0.009,
+  },
   {
     name: "Scattergun",
     damage: 25,
     interval: 0.75,
     pellets: 8,
     color: 0xffab52,
+    mag: 6,
+    load: 0.45,
+    spread: 0.14,
+    kick: 0.05,
   },
   {
     name: "Marksman",
@@ -33,27 +59,98 @@ export const weapons = [
     interval: 0.86,
     pellets: 1,
     color: 0xa4c771,
+    mag: 5,
+    load: 2.3,
+    spread: 0.05,
+    kick: 0.055,
   },
-  { name: "SMG", damage: 22, interval: 0.065, pellets: 1, color: 0xbc93ff },
+  {
+    name: "SMG",
+    damage: 22,
+    interval: 0.065,
+    pellets: 1,
+    color: 0xbc93ff,
+    mag: 40,
+    load: 1.6,
+    spread: 0.034,
+    kick: 0.007,
+  },
   {
     name: "Heavy repeater",
     damage: 65,
     interval: 0.16,
     pellets: 1,
     color: 0xff6659,
+    mag: 100,
+    load: 3.6,
+    spread: 0.036,
+    kick: 0.013,
   },
-  { name: "Grenade", damage: 320, interval: 0.85, pellets: 0, color: 0xb3ca58 },
+  {
+    name: "Grenade",
+    damage: 320,
+    interval: 0.85,
+    pellets: 0,
+    color: 0xb3ca58,
+    mag: 0,
+    load: 0,
+    spread: 0,
+    kick: 0,
+  },
   {
     name: "Rocket launcher",
     damage: 480,
     interval: 1.2,
     pellets: 0,
     color: 0xff822f,
+    mag: 0,
+    load: 0,
+    spread: 0,
+    kick: 0.05,
   },
 ];
+// Quiet weapons for close quarters. Crates number them after the guns.
+export const blades = [
+  {
+    name: "Nailed bat",
+    damage: 85,
+    time: 0.6,
+    reach: 2,
+    arc: 0.95,
+    targets: 2,
+  },
+  {
+    name: "Machete",
+    damage: 110,
+    time: 0.46,
+    reach: 1.9,
+    arc: 0.8,
+    targets: 2,
+  },
+  {
+    name: "Fire axe",
+    damage: 240,
+    time: 0.95,
+    reach: 2.15,
+    arc: 1.05,
+    targets: 3,
+  },
+];
+export const itemName = (gun: number) =>
+  (weapons[gun] ?? blades[gun - weapons.length]).name;
+// Where a shot met a wall, floor or road.
+export type Impact = {
+  x: number;
+  y: number;
+  z: number;
+  dx: number;
+  dy: number;
+  dz: number;
+  block?: Block;
+};
 export const grenade = 6,
-  rocket = 7;
-export const lengths = [0.3, 0.56, 0.68, 0.8, 0.44, 0.72, 0.08, 0.81];
+  rocket = 7,
+  shotgun = 2;
 export const strains = [
   { name: "Drifter", speed: 0.86, hp: 80, height: 1.82, coat: 0x495e66 },
   { name: "Warden", speed: 0.52, hp: 180, height: 2.25, coat: 0x85362a },
@@ -169,6 +266,7 @@ export function outbreak(
   // Every hit that lands, and every kill with the blow that caused it.
   onStrike?: (target: Infected, blow: Blow) => void,
   onDefeat?: (target: Infected, blow: Blow) => void,
+  onImpact?: (hit: Impact) => void,
 ) {
   const strains = arena?.strains ?? defaultStrains,
     waveSize = arena?.size ?? defaultSize,
@@ -181,6 +279,7 @@ export function outbreak(
       x: 0,
       z: 0,
       y: 0,
+      blade: 0,
       hp: 100,
       gun: 0,
       kills: 0,
@@ -417,7 +516,31 @@ export function outbreak(
   // Older saves know only the crates on the streets.
   const streetCrates = crates.length;
   for (const c of caches) crates.push({ ...c, used: false, refill: 0 });
-  const ammo = weapons.map(() => 0);
+  // One blade waits on the ground floor of each open building.
+  for (const [i, b] of tall.filter((b) => b.open).entries())
+    for (let k = 0; k < 300; k++) {
+      const x = b.x + Math.sin(k * 2.4) * (4 + k * 0.05),
+        z = b.z + Math.cos(k * 2.4) * (4 + k * 0.05),
+        y = world.floor(x, z, 0.3);
+      if (
+        y > 0.6 ||
+        !world.fits(x, z, y, 1.7, 0.7) ||
+        crates.some((c) => Math.abs(c.y - y) < 2 && distance(c, { x, z }) < 2.5)
+      )
+        continue;
+      crates.push({
+        gun: weapons.length + 1 + (i % 2),
+        x,
+        z,
+        y,
+        used: false,
+        refill: 0,
+      });
+      break;
+    }
+  const ammo = weapons.map(() => 0),
+    // Rounds left in each gun.
+    mags = weapons.map((a) => a.mag);
   let primary = 0;
   // Other maps have their own obstacles. Move supplies to open ground.
   if (arena)
@@ -578,6 +701,11 @@ export function outbreak(
     hordeStart = Infinity;
   }
   let rally = 0;
+  let loading = 0,
+    loadingGun = 0,
+    aiming = false,
+    swing = 0,
+    landed = true;
   let cooldown = 0,
     hurt = 0,
     flash = 0,
@@ -1004,13 +1132,19 @@ export function outbreak(
     } else if (c.gun === -1) {
       player.hp = Math.min(100, player.hp + 40);
       c.used = true;
-    } else if (c.gun >= grenade) {
+    } else if (c.gun >= weapons.length)
+      [player.blade, c.gun] = [
+        c.gun - weapons.length,
+        player.blade + weapons.length,
+      ];
+    else if (c.gun >= grenade) {
       player.gun = c.gun;
       ammo[c.gun] += 5;
       c.used = true;
       c.refill = 15;
     } else {
       [primary, c.gun] = [c.gun, primary];
+      mags[primary] = weapons[primary].mag;
       player.gun = primary;
     }
   }
@@ -1133,9 +1267,96 @@ export function outbreak(
     }
   }
   // Clip the aim ray against full building and wreck bounds before resolving hits.
+  function reload() {
+    const gun = weapons[player.gun];
+    if (loading > 0 || swing > 0 || mags[player.gun] >= gun.mag) return;
+    loading = gun.load;
+    loadingGun = player.gun;
+    cue("reload", player.gun);
+  }
+  function loaded(dt: number) {
+    if (loading <= 0) {
+      if (weapons[player.gun].mag && !mags[player.gun] && cooldown <= 0)
+        reload();
+      return;
+    }
+    if (loadingGun !== player.gun || car) {
+      loading = 0;
+      return;
+    }
+    if ((loading -= dt) > 0) return;
+    const gun = weapons[player.gun];
+    if (player.gun !== shotgun) mags[player.gun] = gun.mag;
+    else if (++mags[player.gun] < gun.mag) {
+      loading += gun.load;
+      cue("shell", player.gun);
+    }
+    if (loading <= 0) cue("loaded", player.gun);
+  }
+  // Swing the blade. It lands a third of the way through.
+  function strike() {
+    if (swing > 0 || car || body.ladder || body.zip || body.vault) return;
+    loading = 0;
+    swing = blades[player.blade].time;
+    landed = false;
+    cue("swing", player.blade);
+  }
+  function swung(dt: number, yaw: number, pitch: number) {
+    if (swing <= 0) return;
+    const blade = blades[player.blade];
+    swing -= dt;
+    if (landed || swing > blade.time * 0.62) return;
+    landed = true;
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    const near = enemies
+      .filter((e) => {
+        const d = distance(e, player),
+          big = boss?.enemy === e ? 0.8 : 0;
+        return (
+          e.hp > 0 &&
+          d < blade.reach + big &&
+          Math.abs((e.y ?? 0) - player.y) < 1.5 &&
+          (d < 0.5 ||
+            ((e.x - player.x) * fx + (e.z - player.z) * fz) / d >
+              Math.cos(blade.arc)) &&
+          !shielded({ ...player, y: eyes() }, e)
+        );
+      })
+      .sort((a, b) => distance(a, player) - distance(b, player))
+      .slice(0, blade.targets);
+    for (const e of near) {
+      const d = Math.max(0.3, distance(e, player)),
+        dx = (e.x - player.x) / d,
+        dz = (e.z - player.z) / d,
+        high = !e.crawl && pitch > -0.25;
+      damage(e, blade.damage, {
+        cause: player.blade ? "blade" : "blunt",
+        zone: high ? "head" : "body",
+        x: e.x - dx * 0.2,
+        y: (e.y ?? 0) + (e.crawl ? 0.4 : high ? 1.62 : 1.15),
+        z: e.z - dz * 0.2,
+        dx,
+        dz,
+        side: 0.1,
+        power: 2,
+      });
+      if (e.hp > 0 && boss?.enemy !== e) {
+        move(e, dx * 0.55, dz * 0.55);
+        settle(e);
+      }
+    }
+    if (near.length) cue("thud", player.blade);
+  }
   function shoot(yaw: number, pitch: number) {
     const gun = weapons[player.gun];
-    if (cooldown > 0) return;
+    if (cooldown > 0 || swing > 0) return;
+    if (gun.mag) {
+      if (!mags[player.gun]) return reload();
+      if (loading > 0 && player.gun !== shotgun) return;
+      loading = 0;
+      mags[player.gun]--;
+    }
     cue("shot", player.gun);
     cooldown = gun.interval;
     if (player.gun >= grenade) {
@@ -1160,10 +1381,14 @@ export function outbreak(
     // Pellets that meet the same body count as one blow.
     const struck = new Map<Infected, Blow>();
     for (let i = 0; i < gun.pellets; i++) {
-      const a = yaw + (i ? random() * 0.14 - 0.07 : 0);
-      const slope = Math.tan(pitch + (i ? random() * 0.11 - 0.055 : 0));
+      // Aiming steadies single shots and narrows a pattern a little.
+      const wide =
+        gun.spread * (gun.pellets > 1 ? (aiming ? 0.7 : 1) : aiming ? 0.06 : 1);
+      const a = yaw + (random() - 0.5) * wide;
+      const slope = Math.tan(pitch + (random() - 0.5) * wide * 0.8);
       const dx = -Math.sin(a) || 1e-10,
         dz = -Math.cos(a) || 1e-10;
+      const met: { block?: Block } = {};
       let nearest = sight(
         everything,
         player.x,
@@ -1173,7 +1398,15 @@ export function outbreak(
         dz,
         slope,
         145,
+        met,
       );
+      // The road ends a shot too.
+      const low = street(player.x + dx * 3, player.z + dz * 3),
+        road = slope < 0 ? (eye - low) / -slope : Infinity;
+      if (road < nearest) {
+        nearest = road;
+        met.block = undefined;
+      }
       let victim,
         side = 0,
         depth = 0;
@@ -1199,7 +1432,19 @@ export function outbreak(
           side = x * dz - z * dx;
         }
       }
-      if (!victim) continue;
+      if (!victim) {
+        if (nearest < 145)
+          onImpact?.({
+            x: player.x + dx * nearest,
+            y: eye + slope * nearest,
+            z: player.z + dz * nearest,
+            dx,
+            dy: slope,
+            dz,
+            block: met.block,
+          });
+        continue;
+      }
       const big = boss?.enemy === victim,
         base = victim.y ?? 0,
         y = eye - base + slope * nearest,
@@ -1464,7 +1709,10 @@ export function outbreak(
       player.hp = 100;
       cue("victory", player.gun);
     }
-    if (!car) walk(dt, dx, dz, yaw);
+    const steady = aiming && !car ? 0.55 : 1;
+    if (!car) walk(dt, dx * steady, dz * steady, yaw);
+    loaded(dt);
+    swung(dt, yaw, pitch);
     rally -= dt;
     cooldown -= dt;
     hurt -= dt;
@@ -1631,6 +1879,7 @@ export function outbreak(
       enemies,
       crates,
       ammo,
+      mags,
       primary,
       defenses,
       cars,
@@ -1659,6 +1908,11 @@ export function outbreak(
         !finite(a.player) ||
         a.player.hp <= 0 ||
         !weapons[a.player.gun] ||
+        !blades[a.player.blade ?? 0] ||
+        (a.mags !== undefined &&
+          (!Array.isArray(a.mags) ||
+            a.mags.length !== weapons.length ||
+            !a.mags.every(Number.isFinite))) ||
         !Number.isInteger(a.primary) ||
         a.primary < 0 ||
         a.primary >= grenade ||
@@ -1694,13 +1948,14 @@ export function outbreak(
               : c.model === 0 || c.model === 1),
         ) ||
         !Array.isArray(a.crates) ||
-        a.crates.length !== (a.version > 2 ? crates.length : streetCrates) ||
+        a.crates.length < streetCrates ||
+        a.crates.length > crates.length ||
         !a.crates.every(
           (c: (typeof crates)[number]) =>
             valid(c) &&
             Number.isInteger(c.gun) &&
             c.gun >= -2 &&
-            c.gun < weapons.length,
+            c.gun < weapons.length + blades.length,
         ) ||
         !Array.isArray(a.defenses) ||
         a.defenses.length > 24 ||
@@ -1712,17 +1967,18 @@ export function outbreak(
           (![0, 1, 2].includes(a.boss.variant) || !Number.isFinite(a.boss.max)))
       )
         return;
-      Object.assign(player, { y: 0 }, a.player);
+      Object.assign(player, { y: 0, blade: 0 }, a.player);
       Object.assign(body, { from: player.y, grounded: true, vy: 0 });
       // Climbers left halfway start again from the ground or drop.
       for (const e of a.enemies)
         for (const key of ["rung", "up", "grip", "vy"]) delete e[key];
-      if (a.version < 3)
-        a.crates = a.crates
-          .map((c: object) => ({ ...c, y: 0 }))
-          .concat(crates.slice(streetCrates));
+      // Newer versions only ever add crates at the end.
+      a.crates = a.crates
+        .map((c: object) => ({ y: 0, ...c }))
+        .concat(crates.slice(a.crates.length));
       primary = a.primary;
       ammo.splice(0, ammo.length, ...a.ammo);
+      weapons.forEach((w, i) => (mags[i] = a.mags?.[i] ?? w.mag));
       enemies.splice(0, enemies.length, ...a.enemies);
       crates.splice(0, crates.length, ...a.crates);
       defenses.splice(0, defenses.length, ...a.defenses);
@@ -1818,5 +2074,19 @@ export function outbreak(
       return hordeStart;
     },
     effects: () => ({ hurt, hit, flash, marked }),
+    reload,
+    strike,
+    mags,
+    aim(on: boolean) {
+      aiming = on && !car && !body.ladder && !body.zip && !body.vault;
+      return aiming;
+    },
+    // Shares of a reload and a swing done so far, or nothing.
+    get loading() {
+      return loading > 0 ? 1 - loading / weapons[loadingGun].load : undefined;
+    },
+    get swing() {
+      return swing > 0 ? 1 - swing / blades[player.blade].time : undefined;
+    },
   };
 }
