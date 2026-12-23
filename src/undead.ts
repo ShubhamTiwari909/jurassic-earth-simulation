@@ -222,7 +222,7 @@ export function undead(scene: T.Scene, capacity: number) {
             : bosses[boss],
         tall =
           (heights[e.kind] / 1.82) *
-          (boss === undefined ? 0.95 + 0.1 * ((seed * 13) % 1) : 1.12);
+          (boss === undefined ? 0.95 + 0.1 * ((seed * 13) % 1) : 2.2);
       let w = walkers.get(e);
       if (!w) {
         w = {
