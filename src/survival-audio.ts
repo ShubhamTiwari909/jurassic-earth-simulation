@@ -109,6 +109,10 @@ export function survivalAudio() {
       else if (event === "tick") sound(440, 430, 0.16, 0.3);
       else if (event === "go") sound(880, 870, 0.5, 0.34);
       else if (event === "jump") sound(240, 420, 0.18, 0.12);
+      else if (event === "vault") sound(520, 120, 0.22, 0.2, true);
+      else if (event === "land") sound(300, 50, 0.2, 0.4, true);
+      else if (event === "ladder") sound(1700, 420, 0.24, 0.24, true);
+      else if (event === "zip") sound(2600, 900, 1.8, 0.2, true);
       else if (event === "lost") sound(330, 90, 0.4, 0.2);
       else if (event === "bomb") sound(1500, 260, 1.7, 0.1);
     },

@@ -80,8 +80,11 @@ export function stepped(
   seed: number,
   biting: boolean,
   crawling = false,
+  // Metres climbed since the last step, or nothing when not climbing.
+  rise?: number,
 ) {
-  let moved = Math.hypot(x - w.x, z - w.z);
+  let moved =
+    rise === undefined ? Math.hypot(x - w.x, z - w.z) : Math.abs(rise);
   w.x = x;
   w.z = z;
   if (moved > 2 || dt <= 0) moved = 0;
@@ -89,15 +92,18 @@ export function stepped(
   const list = gaits[body],
     running = w.to === "run" ? 2.5 : 3,
     hurried = w.to === "lope" || w.to === "run" ? 1.45 : 1.75;
-  const walk = crawling
-    ? "crawl"
-    : w.speed < (w.to === "idle" ? 0.2 : 0.1)
-      ? "idle"
-      : w.speed > running
-        ? "run"
-        : w.speed > hurried
-          ? "lope"
-          : list[Math.floor(seed * 97) % list.length];
+  const walk =
+    rise !== undefined
+      ? "climb"
+      : crawling
+        ? "crawl"
+        : w.speed < (w.to === "idle" ? 0.2 : 0.1)
+          ? "idle"
+          : w.speed > running
+            ? "run"
+            : w.speed > hurried
+              ? "lope"
+              : list[Math.floor(seed * 97) % list.length];
   if (walk !== w.to && w.mix >= 1) {
     w.from = w.to;
     w.to = walk;
@@ -112,7 +118,10 @@ export function stepped(
   w.phase += span ? moved / span : 0;
   if (w.to === "idle") w.phase += (dt / seconds.idle) * w.mix;
   w.phase %= 1;
-  w.bite = biting && !crawling ? w.bite + dt / seconds.attack : 0;
+  w.bite =
+    biting && !crawling && rise === undefined
+      ? w.bite + dt / seconds.attack
+      : 0;
   return w;
 }
 const slots = 16;
@@ -253,6 +262,7 @@ export function undead(scene: T.Scene, capacity: number) {
         visible,
         member,
         boss,
+        climbing = false,
       }: {
         id: number;
         // Height of the ground under the feet.
@@ -267,6 +277,7 @@ export function undead(scene: T.Scene, capacity: number) {
         visible: boolean;
         member: boolean;
         boss?: number;
+        climbing?: boolean;
       },
     ) {
       if (!bodies) return;
@@ -297,12 +308,14 @@ export function undead(scene: T.Scene, capacity: number) {
         seed,
         biting,
         e.crawl,
+        climbing ? y - (w.last?.y ?? y) : undefined,
       );
       const lunge = Math.min(1, w.bite * 6),
         at = w.phase * frames,
         // Everyone carries their weight differently. Crawlers lie flat.
-        lean = e.crawl ? 0 : 0.16 * ((seed * 53) % 1) - 0.04 + flinch[0],
-        roll = e.crawl ? 0 : 0.22 * (((seed * 71) % 1) - 0.5) + flinch[1];
+        flat = e.crawl || climbing,
+        lean = flat ? 0 : 0.16 * ((seed * 53) % 1) - 0.04 + flinch[0],
+        roll = flat ? 0 : 0.22 * (((seed * 71) % 1) - 0.5) + flinch[1];
       w.last = {
         body,
         row: row(body, lunge > 0.5 ? "attack" : w.mix < 0.5 ? w.from : w.to),

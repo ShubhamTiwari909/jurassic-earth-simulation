@@ -7,11 +7,11 @@ test("third mode starts independently and fires at the street target", async ({
   await expect(page.locator("#survivalSound")).toHaveText("Sound off");
   await page.locator("#survivalSound").click();
   await page.locator("#go").click({ timeout: 60000 });
-  await page.keyboard.down("Space");
+  await page.keyboard.down("f");
   await expect(page.locator("#vitals")).toContainText("1 kills", {
     timeout: 30000,
   });
-  await page.keyboard.up("Space");
+  await page.keyboard.up("f");
   await page.keyboard.press("m");
   await expect(page.locator("#go")).toHaveText("Resume");
 });
@@ -26,9 +26,9 @@ test("collect rockets, shoot and cycle back", async ({ page }) => {
   await page.keyboard.press("e");
   const hud = page.locator("#vitals");
   await expect(hud).toContainText("× 5");
-  await page.keyboard.down("Space");
+  await page.keyboard.down("f");
   await expect(hud).toContainText("× 4");
-  await page.keyboard.up("Space");
+  await page.keyboard.up("f");
   await page.keyboard.press("q");
   await expect(hud).toContainText("Pistol");
 });
@@ -86,9 +86,9 @@ test("a kill leaves a body on the lowest quality", async ({ page }) => {
     vitals = page.locator("#vitals");
   await go.click({ timeout: 60000 });
   await expect(vitals).toHaveAttribute("data-fallen", "0");
-  await page.keyboard.down("Space");
+  await page.keyboard.down("f");
   await expect(vitals).toContainText(/[1-9]\d* kills/, { timeout: 40000 });
-  await page.keyboard.up("Space");
+  await page.keyboard.up("f");
   await expect(vitals).not.toHaveAttribute("data-fallen", "0");
 });
 test("simple bodies stand in when the models cannot load", async ({ page }) => {
@@ -106,4 +106,31 @@ test("simple bodies stand in when the models cannot load", async ({ page }) => {
     "data-bodies",
     "recorded",
   );
+});
+test("climb a fire escape, jump and crouch", async ({ page }) => {
+  const g = outbreak(() => 0.5),
+    ladder = g.ladders.find((l) => l.loose && l.x === -8.5)!;
+  g.enemies.splice(0, g.enemies.length, { x: 80, z: 0, kind: 1, hp: 80 });
+  Object.assign(g.player, { ...ladder.foot });
+  await page.addInitScript(
+    (raw) => localStorage.setItem("wb-run", raw),
+    g.snapshot(Math.PI / 2, 0),
+  );
+  await page.goto("/?world=zombie&quality=low");
+  await page.locator("#go").click({ timeout: 60000 });
+  await expect(page.locator("#ride")).toContainText("Climb up");
+  await page.keyboard.press("e");
+  await page.keyboard.down("w");
+  await expect(page.locator("#vitals")).toContainText("4 m up", {
+    timeout: 40000,
+  });
+  await page.keyboard.up("w");
+  await page.keyboard.press("c");
+  await page.keyboard.press("m");
+  await expect(page.locator("#go")).toHaveText("Resume");
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("wb-run")!),
+  );
+  expect(saved.version).toBe(3);
+  expect(saved.player.y).toBeGreaterThan(3.4);
 });

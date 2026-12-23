@@ -537,3 +537,15 @@ The Blood setting offers Off, Mild and Full, starts at Mild and is stored in the
 Also fixed: since the real zombies were added, Dead Streets bosses were drawn at about half their intended height. They are back to 2.2 times the size of a normal zombie, which matches where shots hit them.
 
 320 unit tests, the production and offline builds and all 57 Chromium tests passed. Over 4,000 simulated falls, no head rose more than 0.3 m after landing. Inspected every fall and the crawl as frame sequences, plus kills on Low and High, a rocket hitting seven zombies, all three blood settings and the three bosses. In software rendering at 640 × 360, `main` and this version measured the same within noise: 167 to 183 against 183 to 200 ms per frame on Low with a large crowd, and 633 against 550 ms on High. Forty bodies falling at once took 0.3 ms per physics step. Sound, real phones and graphics cards remain unchecked.
+
+### Climbing in Dead Streets
+
+The player and the zombies now have a height. Space jumps and vaults onto anything up to chest height, including cars. C crouches. Firing moved to click or F. Falls above about 4.5 m hurt. Touch screens have Jump and Crouch buttons.
+
+Towers up to 24 m have fire escapes with four-metre flights and a loose yellow ladder at the bottom. Eight buildings are open, with doors, rooms, stairs, windows and supply crates on every other floor. Two gangways and four zip lines join roofs. `src/heights.ts` holds blocks, floors and routes. `src/climbs.ts` lays out the buildings, and `src/upstairs.ts` draws them in 56 m batches.
+
+Zombies search one route map that joins the street grid to floors, roofs, ladders and drops. They queue on ladders, climb hand over hand, use the stairs and drop after the player. Pouncers and bosses scale walls. A long fall leaves them crawling or dead. The player can kick a loose ladder away while zombies are on it, set it up again, or block a doorway or stairwell with a barricade. Shots, blasts, falling bodies and blood stop at floors and walls.
+
+Saves are now version 3. Runs from versions 1 and 2 still open. They gain the new crates, and a player caught inside a new wall is moved to the street.
+
+331 unit tests passed. One checks that every crate, ladder and zip line can be reached from the street, and one plays the whole route from street to ladder, roof, gangway, roof, zip line and down again. In the full Chromium run 57 of 58 tests passed. The new climbing test let go of the key too early, and it passed after that was corrected, together with the other six Dead Streets tests. The production build passed. The rules take 0.5 to 0.6 ms per step against 0.2 to 0.4 ms before, and a new run is set up in about 0.2 s. In software rendering at 640 × 360, a crowd took 150 ms per frame on Low before and after, and 517 against 483 ms on High. A fresh start on Low took 167 against 133 ms. Inspected the doors, rooms, fire escapes, roofs, zip line, climbing pose and both phone layouts. Real phones, graphics cards and sound remain unchecked.

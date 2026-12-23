@@ -47,6 +47,7 @@ export const clips = [
   "idle",
   "attack",
   "crawl",
+  "climb",
 ] as const;
 export type Clip = (typeof clips)[number];
 type Pose = { root: T.Vector3; turns: T.Quaternion[] };
@@ -138,7 +139,7 @@ function attack(): Pose[] {
     return p;
   });
 }
-function poses(clip: Exclude<Clip, "crawl">) {
+function poses(clip: Exclude<Clip, "crawl" | "climb">) {
   if (clip === "lope") return lope();
   if (clip === "attack") return attack();
   return recorded(clip);
@@ -156,6 +157,7 @@ const travel: Record<Clip, number> = {
   idle: 0,
   attack: 0,
   crawl: 0,
+  climb: 0,
 };
 export const seconds = { idle: 2.2, attack: 0.95 };
 
@@ -247,13 +249,13 @@ export function bake(frame: Frame, out: Float32Array, offset: number) {
     hips = frame.joints[0].y,
     root = new T.Vector3();
   return clips.map((clip, c) => {
-    if (clip === "crawl") {
+    if (clip === "crawl" || clip === "climb") {
       for (let n = 0; n < frames; n++) {
-        const p = crawl(frame, n);
+        const p = (clip === "crawl" ? crawl : climb)(frame, n);
         solve(frame, p.turns, p.root);
         write(frame, p.turns, out, offset + (c * frames + n) * rowSize);
       }
-      return crawlStride;
+      return clip === "crawl" ? crawlStride : climbStride;
     }
     if (!library.has(clip)) library.set(clip, poses(clip));
     const list = library.get(clip)!,
@@ -453,7 +455,84 @@ export function held(
 
 const pitch = (angle: number, turn = 0) =>
   new T.Quaternion().setFromEuler(new T.Euler(angle, turn, 0, "YXZ"));
-export const crawlStride = 0.76;
+export const crawlStride = 0.76,
+  climbStride = 1.1;
+// Bend an arm or leg so that its end meets a point. `pole` is where the elbow
+// or knee points.
+function bend(
+  frame: Frame,
+  turns: T.Quaternion[],
+  limb: number,
+  rest: T.Vector3,
+  base: T.Quaternion,
+  end: T.Vector3,
+  pole: T.Vector3,
+) {
+  const a = frame.joints[limb].distanceTo(frame.joints[limb + 1]),
+    b = frame.joints[limb + 1].distanceTo(frame.joints[limb + 2]),
+    line = end.clone().sub(at[limb]),
+    c = Math.min(line.length(), (a + b) * 0.995),
+    along = (a * a + c * c - b * b) / (2 * c);
+  line.normalize();
+  pole.addScaledVector(line, -pole.dot(line)).normalize();
+  const joint = line
+    .clone()
+    .multiplyScalar(along)
+    .addScaledVector(pole, Math.sqrt(Math.max(0, a * a - along * along)));
+  d.copy(joint);
+  aim(turns[limb], rest, base);
+  d.copy(line).multiplyScalar(c).sub(joint);
+  aim(turns[limb + 1], rest, turns[limb]);
+}
+// How far a planted hand or foot has fallen behind, from 1 to 0 and back.
+function cycle(u: number) {
+  const swing = Math.max(0, (u % 1) * 2 - 1);
+  return {
+    swing,
+    lead: u % 1 < 0.5 ? 1 - (u % 1) * 2 : swing * swing * (3 - 2 * swing),
+  };
+}
+// Up a ladder or wall. Opposite hand and foot move together.
+function climb(frame: Frame, n: number) {
+  const t = n / frames,
+    sway = Math.sin(t * Math.PI * 2),
+    turns = bones.map(() => new T.Quaternion()),
+    lower = pitch(0.16, sway * 0.12),
+    chest = pitch(0.12, -sway * 0.14);
+  turns[bone.Hips] = lower;
+  turns[bone.Abdomen] = pitch(0.16, sway * 0.04);
+  turns[bone.Torso] = pitch(0.14, -sway * 0.06);
+  for (const b of [bone.Chest, bone.ShoulderL, bone.ShoulderR])
+    turns[b] = chest.clone();
+  turns[bone.Neck] = pitch(-0.25, -sway * 0.08);
+  turns[bone.Head] = pitch(-0.55);
+  const root = new T.Vector3(sway * 0.03, frame.joints[0].y, -0.2);
+  solve(frame, turns, root);
+  for (const s of [1, -1]) {
+    const hand = cycle(t + (s > 0 ? 0 : 0.5)),
+      foot = cycle(t + (s > 0 ? 0.5 : 0));
+    const lift = (a: { swing: number }) => Math.sin(Math.PI * a.swing);
+    const palm = new T.Vector3(
+        s * 0.2,
+        1.32 + (hand.lead * climbStride) / 2,
+        0.2 - 0.1 * lift(hand),
+      ),
+      sole = new T.Vector3(
+        s * 0.13,
+        0.12 + (foot.lead * climbStride) / 2,
+        0.1 - 0.12 * lift(foot),
+      );
+    right.set(s, 0, 0);
+    const arm = s > 0 ? bone.UpperArmL : bone.UpperArmR,
+      leg = s > 0 ? bone.UpperLegL : bone.UpperLegR;
+    bend(frame, turns, arm, right, chest, palm, new T.Vector3(s, -0.7, -0.5));
+    turns[arm + 2].copy(turns[arm + 1]);
+    bend(frame, turns, leg, down, lower, sole, new T.Vector3(s * 0.45, 0, 1));
+    turns[leg + 2] = pitch(0.1);
+  }
+  return { root, turns };
+}
+
 // Shot legs trail behind while the arms haul the body along, hand over hand.
 // Each hand stays on one spot for half the cycle.
 function crawl(frame: Frame, n: number) {
@@ -478,33 +557,26 @@ function crawl(frame: Frame, n: number) {
   solve(frame, turns, root);
   for (const s of [1, -1]) {
     const arm = s > 0 ? bone.UpperArmL : bone.UpperArmR,
-      shoulder = at[arm].clone(),
-      a = frame.joints[arm].distanceTo(frame.joints[arm + 1]),
-      b = frame.joints[arm + 1].distanceTo(frame.joints[arm + 2]),
-      u = (t + (s > 0 ? 0 : 0.5)) % 1,
-      swing = Math.max(0, (u - 0.5) * 2),
-      reach = u < 0.5 ? 1 - u * 2 : swing * swing * (3 - 2 * swing),
+      long =
+        frame.joints[arm].distanceTo(frame.joints[arm + 1]) +
+        frame.joints[arm + 1].distanceTo(frame.joints[arm + 2]),
+      { swing, lead } = cycle(t + (s > 0 ? 0 : 0.5)),
       // Both hands work around the resting place of the shoulders.
       hand = new T.Vector3(
         s * 0.2,
         0.05 + 0.15 * Math.sin(Math.PI * swing),
-        0.41 + (a + b - 0.42) * 0.6 + (reach * crawlStride) / 2,
-      ),
-      line = hand.sub(shoulder),
-      c = Math.min(line.length(), (a + b) * 0.995),
-      along = (a * a + c * c - b * b) / (2 * c);
-    line.normalize();
-    const pole = new T.Vector3(s * 0.8, 0.6, -0.3);
-    pole.addScaledVector(line, -pole.dot(line)).normalize();
-    const elbow = line
-      .clone()
-      .multiplyScalar(along)
-      .addScaledVector(pole, Math.sqrt(Math.max(0, a * a - along * along)));
+        0.41 + (long - 0.42) * 0.6 + (lead * crawlStride) / 2,
+      );
     right.set(s, 0, 0);
-    d.copy(elbow);
-    aim(turns[arm], right, chest);
-    d.copy(line).multiplyScalar(c).sub(elbow);
-    aim(turns[arm + 1], right, turns[arm]);
+    bend(
+      frame,
+      turns,
+      arm,
+      right,
+      chest,
+      hand,
+      new T.Vector3(s * 0.8, 0.6, -0.3),
+    );
     // Palm down, fingers forward.
     turns[arm + 2].setFromEuler(new T.Euler(0, -s * (Math.PI / 2 - 0.25), 0));
   }
