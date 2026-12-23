@@ -38,6 +38,8 @@ import { parts } from "./parts";
 import { wildsView } from "./wilds-view";
 import { depthsView } from "./depths-view";
 import { havenView } from "./haven-view";
+import { luresView } from "./lures-view";
+import { radioCost, throwables } from "./senses";
 import { inYard, yard } from "./haven";
 import { dig, pits } from "./depths";
 import { riverView } from "./river-view";
@@ -203,6 +205,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     camp = home ? havenView(scene, home) : undefined,
     aimless = host.querySelector<HTMLElement>("#goal"),
     finale = host.querySelector<HTMLElement>("#ending");
+  const { wits } = game,
+    decoys = wits ? luresView(scene) : undefined,
+    // Which way everyone looks, so that they turn and do not snap round.
+    facing = new WeakMap<object, number>(),
+    shocked = new WeakSet<object>();
   let escaped = home?.state.stage === "away";
   // The street stays out of sight deep underground, and the other way round.
   const layer = { high: true, low: false },
@@ -407,6 +414,31 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   let began = false,
     discard = false,
     saved = 0;
+  // The type of run is chosen before it begins.
+  const runs = host.querySelector<HTMLElement>("#runs"),
+    choices = ["#runHorde", "#runSurvivor"].map((s) =>
+      host.querySelector<HTMLElement>(s),
+    );
+  function choose(harder: boolean) {
+    game.choose(harder);
+    choices.forEach((b, i) =>
+      b?.setAttribute("aria-pressed", String(!!i === game.tough)),
+    );
+    try {
+      localStorage.setItem("wb-run-type", harder ? "survivor" : "horde");
+    } catch {}
+  }
+  if (runs && !restored) {
+    runs.hidden = false;
+    let last: string | null = null;
+    try {
+      last = localStorage.getItem("wb-run-type");
+    } catch {}
+    choose(last === "survivor");
+    choices.forEach((b, i) =>
+      b?.addEventListener("click", () => choose(!!i), { signal }),
+    );
+  }
   function saveRun() {
     if (!began || discard) return;
     try {
@@ -438,7 +470,10 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     }
     audio?.pause(value || !sound);
     paused = value;
-    if (!paused) began = true;
+    if (!paused) {
+      began = true;
+      if (runs) runs.hidden = true;
+    }
     if (paused) saveRun();
     get("#newRun").hidden = !p.hp;
     log.draw("zombie", p, yaw, !paused, () => []);
@@ -472,6 +507,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   function construct(trap: boolean) {
     if (!paused && !game.place(yaw, trap)) denied = clock + 1.3;
   }
+  // Fingers need no key names.
+  if (touch) {
+    get("#wall").textContent = "Wall 2";
+    get("#trap").textContent = "Trap 3";
+  }
   get("#wall").addEventListener("click", () => construct(false), { signal });
   get("#trap").addEventListener("click", () => construct(true), { signal });
   action.addEventListener("click", game.use, { signal });
@@ -479,6 +519,9 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     lampKey = host.querySelector<HTMLElement>("#lamp");
   flare?.addEventListener("click", () => game.flare(yaw, pitch), { signal });
   lampKey?.addEventListener("click", () => game.lamp(), { signal });
+  host
+    .querySelector("#swap")
+    ?.addEventListener("click", () => game.swap(), { signal });
   window.addEventListener(
     "keydown",
     (e) => {
@@ -495,6 +538,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (e.code === "KeyV" && !e.repeat) game.strike();
       if (deep && e.code === "KeyL" && !e.repeat) game.lamp();
       if (e.code === "KeyG" && !e.repeat) game.flare(yaw, pitch);
+      if (deep && e.code === "KeyH" && !e.repeat) game.swap();
       if (e.code === "Space") {
         e.preventDefault();
         if (!e.repeat) leap();
@@ -870,6 +914,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     get("#cycle").hidden = !game.ammo.some((n) => n > 0);
     let horde = 0,
       alive = 0,
+      hunting = 0,
       instances = 0,
       closest = Infinity,
       pan = 0;
@@ -902,12 +947,14 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     const seen = (x: number, z: number, d: number) =>
       d < 16 ||
       (p.x - x) * Math.sin(yaw) + (p.z - z) * Math.cos(yaw) > d * edge;
+    heard.length = 0;
     const slots = real
       ? new Map<number, number>()
       : nearestRigs(game.enemies, p, game.hordeStart, pack.length, boss?.enemy);
     game.enemies.forEach((e, i) => {
       if (e.hp <= 0) return;
       alive++;
+      if (!e.calm) hunting++;
       const member = i >= game.hordeStart;
       if (member) horde++;
       const dx = e.x - p.x,
@@ -917,16 +964,29 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         hold = e.grip ?? rung,
         // Climbers face the wall. Everyone else faces the player, or the
         // place where they lost the player.
-        angle = hold
+        lure = wits?.heed.get(e),
+        look = hold
           ? Math.atan2(hold.nx, hold.nz)
-          : game.hidden
-            ? Math.atan2(game.trace.x - e.x, game.trace.z - e.z) +
-              0.6 * Math.sin(clock * 0.7 + i)
-            : Math.atan2(-dx, -dz),
+          : lure
+            ? Math.atan2(lure.x - e.x, lure.z - e.z)
+            : e.calm
+              ? wits!.drift(e, i, p.elapsed).a
+              : game.hidden
+                ? Math.atan2(game.trace.x - e.x, game.trace.z - e.z) +
+                  0.6 * Math.sin(clock * 0.7 + i)
+                : Math.atan2(-dx, -dz),
+        shock = wits?.startled.get(e) ?? 0,
+        angle = hunt || hold ? look : turning(e, look, dt),
         // Sample distant poses at 12 Hz, keeping one absolute phase across levels.
         time =
           d > 28 && boss?.enemy !== e ? Math.floor(clock * 12) / 12 : clock,
         t = time * (hunt ? 4 : 2.1 + pack[e.kind].speed * 2.2) + i * 3;
+      if (shock && !shocked.has(e)) {
+        shocked.add(e);
+        if (!paused && sound && d < 45)
+          audio?.from("notice", e.kind, 1 - d / 45, ...side(dx, dz, d));
+      } else if (!shock) shocked.delete(e);
+      if (wits && d < 26) heard.push({ e, d, dx, dz });
       const recoil = reaction(e, clock);
       if (d < closest) {
         closest = d;
@@ -952,7 +1012,10 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
                 ? [0.4 * jolt, 0.3 * to * jolt]
                 : zone === "arm"
                   ? [-0.15 * jolt, 0.5 * to * jolt]
-                  : [-0.45 * jolt, 0.2 * to * jolt],
+                  : [
+                      -0.45 * jolt - 0.5 * Math.min(1, shock * 3),
+                      0.2 * to * jolt,
+                    ],
           biting: d < (big ? 2.6 : 1.8),
           low,
           visible: shown(e.y) && seen(e.x, e.z, d),
@@ -1086,7 +1149,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
           ? { model: game.car.model, v: game.engine }
           : undefined,
       );
-    if (!paused && sound) audio?.ambience(clock, closest, pan);
+    if (!paused && sound) {
+      // Dead Streets places every voice. Elsewhere one stands for all.
+      audio?.ambience(clock, wits ? 99 : closest, pan);
+      if (wits) voices();
+    }
     if (deep && !paused && sound) {
       if (buried > 0.8 && clock > drip) {
         drip = clock + 1.4 + Math.random() * 3.5;
@@ -1129,7 +1196,13 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     get("#workbench").hidden = paused || !!game.car;
     get("#workbench span").textContent =
       denied > clock ? "Cannot place" : p.scrap + " scrap";
-    if (flare) flare.textContent = (touch ? "" : "G · ") + "Flare " + p.flares;
+    if (flare)
+      flare.textContent =
+        (touch ? "" : "G · ") +
+        throwables[p.hand] +
+        " " +
+        [p.flares, p.bottles, radioCost][p.hand];
+    if (wits) decoys?.(wits.thrown, wits.lures, game.alarms, clock);
     if (lampKey) {
       lampKey.textContent = (touch ? "" : "L · ") + "Lamp";
       lampKey.style.opacity = game.headlamp ? "" : "0.5";
@@ -1232,6 +1305,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         (p.y > 2 ? " · " + Math.round(p.y) + " m up" : "") +
         (buried ? " · " + Math.round(-p.y) + " m below" : "") +
         (game.hidden ? " · HIDDEN" : "") +
+        (wits ? " · " + hunting + " hunting" : "") +
         (game.body.swim ? " · Swimming, pistol only" : "") +
         bridge() +
         (horde ? " · HORDE " + horde : "");
@@ -1259,7 +1333,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       () => [
         ...game.enemies
           .filter((e) => e.hp > 0 && level(e.y))
-          .map((e) => ({ x: e.x, z: e.z, color: "#ff6154" })),
+          .map((e) => ({
+            x: e.x,
+            z: e.z,
+            color: e.calm ? "#a8796f" : "#ff6154",
+          })),
         ...game.crates
           .filter((c) => !c.used && level(c.y))
           .map((c) => ({
@@ -1306,6 +1384,69 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       p.y < -3 && !river(p.x) ? deep?.rooms : undefined,
     );
     screen.render(scene, camera, low, budget.scale);
+  }
+  const heard: { e: Infected; d: number; dx: number; dz: number }[] = [];
+  let growl = 0,
+    tread = 0,
+    beep = 0;
+  const side = (dx: number, dz: number, d: number): [number, boolean] => [
+    (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(0.5, d),
+    dx * Math.sin(yaw) + dz * Math.cos(yaw) > d * 0.35,
+  ];
+  // Growls and steps come from whoever makes them.
+  function voices() {
+    if (!audio || !wits) return;
+    if (heard.length && clock > growl) {
+      growl =
+        clock + 0.25 + Math.random() * (1.6 - Math.min(1.1, heard.length / 12));
+      const { e, d, dx, dz } = heard[Math.floor(Math.random() * heard.length)];
+      audio.from(
+        "growl",
+        e.kind,
+        (1 - d / 26) * (e.calm ? 0.6 : 1),
+        ...side(dx, dz, d),
+      );
+    }
+    if (clock > tread) {
+      tread = clock + 0.17;
+      const close = heard
+        .filter(({ e, d }) => !e.calm && d < (e.kind === 6 ? 24 : 12))
+        .sort((a, b) => a.d - b.d)
+        .slice(0, 4);
+      if (close.length) {
+        const { e, d, dx, dz } =
+          close[Math.floor(Math.random() * close.length)];
+        audio.from(
+          "step",
+          e.kind,
+          1 - d / (e.kind === 6 ? 24 : 12),
+          ...side(dx, dz, d),
+        );
+      }
+    }
+    if (clock > beep) {
+      beep = clock + 0.32;
+      for (const l of wits.lures) {
+        if (l.kind !== "alarm" && l.kind !== "radio") continue;
+        const dx = l.x - p.x,
+          dz = l.z - p.z,
+          d = Math.hypot(dx, dz);
+        if (d < 70)
+          audio.from(
+            l.kind,
+            Math.floor(clock * 3.1) * 3,
+            1 - d / 70,
+            ...side(dx, dz, d),
+          );
+      }
+    }
+  }
+  function turning(e: object, to: number, dt: number) {
+    const was = facing.get(e) ?? to,
+      off = Math.atan2(Math.sin(to - was), Math.cos(to - was)),
+      now = was + off * Math.min(1, dt * 7);
+    facing.set(e, now);
+    return now;
   }
   // The next objective, with an arrow and a distance.
   function guide() {

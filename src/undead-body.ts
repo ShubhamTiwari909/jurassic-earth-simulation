@@ -249,6 +249,13 @@ function tailor(shape: Shape, joints: T.Vector3[], eye: T.Vector3) {
       b: Bone,
       part: number,
     ) => add(new T.SphereGeometry(1, 8, 6), at, size, b, part),
+    slab: (
+      at: T.Vector3Like,
+      size: [number, number, number],
+      b: Bone,
+      part: number,
+      turn: [number, number, number] = [0, 0, 0],
+    ) => add(new T.BoxGeometry(1, 1, 1), at, size, b, part, turn),
     spike: (
       at: T.Vector3Like,
       size: [number, number, number],
@@ -627,6 +634,123 @@ export const looks: Look[] = [
             spur,
             [0, 0, s * 0.5],
           );
+    },
+  },
+  {
+    // A wall of a man in a torn vest, all shoulders and fists.
+    name: "Brute",
+    from: "commuter",
+    gait: "bent",
+    mouth: 1.3,
+    warp(p, part, j) {
+      bulk(p, part, 0.6, 0.55);
+      thick(p, part, j, 1.15);
+      head(p, j, -0.16);
+      const hand = j[bone.HandL].x;
+      if (part >= 0 && Math.abs(p.x) > hand && p.y > 1.2) {
+        const y = j[bone.HandL].y;
+        p.y = y + (p.y - y) * 1.6;
+        p.x += Math.sign(p.x) * (Math.abs(p.x) - hand) * 0.35;
+      }
+    },
+    dress(b) {
+      trousers(b);
+      b.remove((a) => a.part === hair);
+      // The sleeves are gone.
+      b.paint(skin, (a) => a.part === top && Math.abs(a.p.x) > 0.2);
+      for (const s of [-1, 1])
+        b.ball(
+          { x: s * 0.19, y: 1.53, z: 0.02 },
+          [0.11, 0.075, 0.1],
+          "Chest",
+          skin,
+        );
+    },
+  },
+  {
+    // Police armour with a helmet, a visor and a shield on the arm.
+    name: "Riot officer",
+    from: "commuter",
+    gait: "stiff",
+    warp(p, part) {
+      bulk(p, part, 0.16, 0.26);
+    },
+    dress(b) {
+      trousers(b);
+      b.remove((a) => a.part === hair);
+      b.shell(
+        armor,
+        0.026,
+        (a) => a.part === top && Math.abs(a.p.x) < 0.22 && a.p.y > 0.98,
+      );
+      b.shell(
+        armor,
+        0.02,
+        (a) => a.part === legs && a.p.y > 0.24 && a.p.y < 0.62,
+      );
+      const { y, z } = b.eye;
+      b.ball(
+        { x: 0, y: y + 0.055, z: z - 0.09 },
+        [0.125, 0.125, 0.145],
+        "Head",
+        armor,
+      );
+      b.slab(
+        { x: 0, y: y + 0.035, z: z + 0.062 },
+        [0.17, 0.05, 0.012],
+        "Head",
+        armor,
+      );
+      for (const s of [-1, 1])
+        b.ball(
+          { x: s * 0.215, y: 1.48, z: 0.05 },
+          [0.09, 0.06, 0.09],
+          s > 0 ? "UpperArmL" : "UpperArmR",
+          armor,
+        );
+      b.slab(
+        { x: 0.63, y: 1.27, z: 0.02 },
+        [0.03, 0.86, 0.5],
+        "LowerArmL",
+        armor,
+      );
+      b.slab(
+        { x: 0.65, y: 1.4, z: 0.02 },
+        [0.012, 0.09, 0.36],
+        "LowerArmL",
+        spur,
+      );
+    },
+  },
+  {
+    // Overalls, a hard hat and a lamp that still burns.
+    name: "Miner",
+    from: "local",
+    gait: "bent",
+    dress(b) {
+      trousers(b, suit);
+      b.paint(suit, (a) => a.part === top || a.part === legs);
+      b.remove((a) => a.part === hair);
+      const { y, z } = b.eye;
+      b.ball(
+        { x: 0, y: y + 0.075, z: z - 0.085 },
+        [0.118, 0.098, 0.14],
+        "Head",
+        armor,
+      );
+      b.ball(
+        { x: 0, y: y + 0.05, z: z - 0.07 },
+        [0.145, 0.012, 0.18],
+        "Head",
+        armor,
+      );
+      b.ball(
+        { x: 0, y: y + 0.105, z: z + 0.045 },
+        [0.036, 0.036, 0.024],
+        "Head",
+        sore,
+      );
+      b.slab({ x: 0, y: 1.02, z: 0.03 }, [0.36, 0.05, 0.28], "Abdomen", armor);
     },
   },
 ];

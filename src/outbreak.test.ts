@@ -3,6 +3,8 @@ import { outbreak } from "./outbreak";
 test("slow pursuit, unlimited shots, contact and weapon swaps", () => {
   const g = outbreak(() => 0.5),
     e = g.enemies[0];
+  // The others wander, so keep them out of the line of fire.
+  for (const o of g.enemies.slice(1)) o.x = 20;
   g.step(0.05, 0, 0, false, 0, 0);
   expect(e.z).toBeGreaterThan(-10);
   expect(e.z).toBeLessThan(-9.9);

@@ -29,7 +29,7 @@ import {
 import { skins, table, uniforms } from "./undead-skin";
 
 // Which bodies each kind can wear, in the order of `strains`, then the bosses.
-const wardrobe = [[0, 1], [2], [3], [4], [5], [6]],
+const wardrobe = [[0, 1], [2], [3], [4], [5], [6], [10], [11], [12]],
   bosses = [7, 8, 9];
 // The slow walks each body picks from.
 const gaits: Clip[][] = [
@@ -43,8 +43,11 @@ const gaits: Clip[][] = [
   ["trudge"],
   ["reach"],
   ["lope"],
+  ["drag", "trudge"],
+  ["trudge"],
+  ["shamble", "stagger"],
 ];
-const heights = [1.82, 2.25, 1.72, 1.94, 1.61, 2.01];
+const heights = [1.82, 2.25, 1.72, 1.94, 1.61, 2.01, 2.35, 1.92, 1.76];
 // Where each simpler version of a body takes over, in metres.
 export const reach = { high: [14, 34, 62], low: [5, 15, 34] } as const;
 export type Walker = {
@@ -350,7 +353,7 @@ export function undead(scene: T.Scene, capacity: number) {
         out[o + 12] = lean;
         out[o + 13] = roll;
         out[o + 14] =
-          (body < 2 ? 0 : body - 1) + (member ? 10 : 0) + (spore ? 20 : 0);
+          (body < 2 ? 0 : body - 1) + (member ? 16 : 0) + (spore ? 32 : 0);
         out[o + 15] = hit;
       });
     },
@@ -418,7 +421,7 @@ export function undead(scene: T.Scene, capacity: number) {
         out[o + 10] = 1;
         out[o + 11] = seed;
         out[o + 14] =
-          (body < 2 ? 0 : body - 1) + (a.member ? 10 : 0) + (a.spore ? 20 : 0);
+          (body < 2 ? 0 : body - 1) + (a.member ? 16 : 0) + (a.spore ? 32 : 0);
         out[o + 15] = -1;
       });
     },

@@ -48,8 +48,8 @@ function moved(data: Float32Array, row: number, b: number, p: T.Vector3) {
   );
 }
 describe("infected bodies", () => {
-  it("builds ten people that get simpler with distance", () => {
-    expect(bodies).toHaveLength(10);
+  it("builds thirteen people that get simpler with distance", () => {
+    expect(bodies).toHaveLength(13);
     for (const b of bodies) {
       const faces = b.levels.map((l) => l.faces.length / 3);
       expect(faces).toEqual([...faces].sort((i, j) => j - i));

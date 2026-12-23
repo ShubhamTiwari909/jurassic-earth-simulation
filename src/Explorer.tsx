@@ -197,11 +197,17 @@ function Zombie({ hunt }: { hunt: boolean }) {
           <p>
             {hunt
               ? "Raptor packs hunt in the open and call for help. Fight from the trees. Gold crates supply scrap. B builds a wall, T sets a trap. Every seventh night is an Ember Night."
-              : "Find four radio parts, call a helicopter from the safe house and hold the landing site to escape. Yellow ladders lead to roofs, gangways and zip lines, and some buildings are open. Zombies climb too. Gold depots supply scrap. B builds a wall, T sets a trap. Follow car icons on the minimap. Every seventh night brings a Blood Moon."}
+              : "Find four radio parts, call a helicopter from the safe house and hold the landing site to escape. Yellow ladders lead to roofs, gangways and zip lines, and some buildings are open. Zombies climb too. Most have not noticed you yet: crouch, stay out of sight and keep quiet, or lead them away with a bottle, a radio or a car alarm. Gold depots supply scrap. B builds a wall, T sets a trap, G throws and H changes what you throw. Follow car icons on the minimap. Every seventh night brings a Blood Moon."}
           </p>
           <button id="newRun" hidden>
             New run
           </button>
+          {!hunt && (
+            <div id="runs" hidden>
+              <button id="runHorde">Horde · 240 zombies</button>
+              <button id="runSurvivor">Survivor · 60 harder zombies</button>
+            </div>
+          )}
           <button id="go" disabled>
             {hunt ? "Preparing clearing…" : "Preparing district…"}
           </button>
@@ -234,6 +240,11 @@ function Zombie({ hunt }: { hunt: boolean }) {
         <button id="trap">T · Trap 3</button>
         {!hunt && <button id="lamp">L · Lamp</button>}
         {!hunt && <button id="flare">G · Flare 2</button>}
+        {!hunt && (
+          <button id="swap" aria-label="Change what to throw">
+            ⇄
+          </button>
+        )}
       </div>
       {!hunt && (
         <div id="goal" hidden>

@@ -683,6 +683,22 @@ canvas,
 #goal i {
   font-style: normal;
 }
+#runs:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+#outbreak #runs button {
+  width: auto;
+  padding: 0 16px;
+  opacity: 0.72;
+}
+#outbreak #runs button[aria-pressed="true"] {
+  opacity: 1;
+  border-color: var(--gold);
+  color: var(--gold);
+}
 #ending {
   color: var(--gold);
   font-size: 18px;

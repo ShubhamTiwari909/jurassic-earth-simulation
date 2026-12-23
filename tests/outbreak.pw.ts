@@ -340,3 +340,29 @@ test("fortify the safe house and leave by helicopter", async ({ page }) => {
   await expect(page.locator("main")).toBeHidden();
   expect(errors).toEqual([]);
 });
+test("choose a harder run, stay unseen and throw a bottle", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/?world=zombie&quality=low");
+  const survivor = page.locator("#runSurvivor");
+  await expect(survivor).toBeVisible({ timeout: 60000 });
+  await survivor.click();
+  await expect(survivor).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#go").click({ timeout: 60000 });
+  const hud = page.locator("#vitals"),
+    hand = page.locator("#flare");
+  await expect(hud).toContainText("60 left");
+  await expect(hud).toContainText(/ \d hunting| 1\d hunting/);
+  await expect(hand).toContainText("Flare 2");
+  await page.keyboard.press("h");
+  await expect(hand).toContainText("Bottle 3");
+  await page.keyboard.press("g");
+  await expect(hand).toContainText("Bottle 2");
+  await page.locator("#swap").evaluate((b: HTMLElement) => b.click());
+  await expect(hand).toContainText("Radio 2");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#runs")).toBeHidden();
+  expect(errors).toEqual([]);
+});
