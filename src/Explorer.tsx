@@ -178,6 +178,7 @@ function Zombie({ hunt }: { hunt: boolean }) {
             <br />
             <i>{hunt ? "Survival" : "Streets"}</i>
           </h1>
+          {!hunt && <p id="ending" hidden />}
           <p>
             Defeat each wave’s boss to advance. Find weapons on green crates and
             health at red crosses. Each grenade or rocket pickup adds five
@@ -196,7 +197,7 @@ function Zombie({ hunt }: { hunt: boolean }) {
           <p>
             {hunt
               ? "Raptor packs hunt in the open and call for help. Fight from the trees. Gold crates supply scrap. B builds a wall, T sets a trap. Every seventh night is an Ember Night."
-              : "Yellow ladders lead to roofs, gangways and zip lines, and some buildings are open. Zombies climb too. Gold depots supply scrap. B builds a wall, T sets a trap. Follow car icons on the minimap. Every seventh night brings a Blood Moon."}
+              : "Find four radio parts, call a helicopter from the safe house and hold the landing site to escape. Yellow ladders lead to roofs, gangways and zip lines, and some buildings are open. Zombies climb too. Gold depots supply scrap. B builds a wall, T sets a trap. Follow car icons on the minimap. Every seventh night brings a Blood Moon."}
           </p>
           <button id="newRun" hidden>
             New run
@@ -234,6 +235,12 @@ function Zombie({ hunt }: { hunt: boolean }) {
         {!hunt && <button id="lamp">L · Lamp</button>}
         {!hunt && <button id="flare">G · Flare 2</button>}
       </div>
+      {!hunt && (
+        <div id="goal" hidden>
+          <i aria-hidden="true">➤</i>
+          <span />
+        </div>
+      )}
       <div id="aim" hidden />
       <div id="walk" hidden>
         <div />

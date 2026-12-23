@@ -596,3 +596,16 @@ A real level about 9 m below the map, cut from a list of rooms in `src/depths.ts
 - Building the walking routes was made faster to pay for the larger map.
 
 373 unit tests, the production build and all 62 Chromium tests passed. In software rendering at 640 × 360 a lit platform took 67 ms per frame on Low and 233 ms on High, against 183 ms on Low for a street crowd. Inspected a station on both quality levels, stairs, a train, the line, a generator room, a flare, the mine entrance, gallery, chamber, shaft and rubble, and the phone layout in both orientations. Real phones, graphics cards and sound remain unchecked.
+
+### Safe house, survivors and a way out of Dead Streets
+
+A run now has a goal and an ending. The rules are in `src/haven.ts` and the drawing in `src/haven-view.ts`.
+
+- **Goal.** Four radio parts, one in each region, then power at Mercy Cross, a call from the safe house, 90 seconds until the helicopter arrives and 60 seconds holding the landing site against the horde. Time only counts inside the circle. Boarding shows an ending with the day, kills and survivors, and play can go on.
+- **Safe house.** A walled yard near the start with a gate that zombies attack and break. It can be repaired, rebuilt and strengthened three times. Nothing spawns inside.
+- **Workbench and chest.** Every gun has three upgrades to damage, magazine and reload. The chest keeps up to five spare guns.
+- **Survivors.** A mechanic, a trader and a guard. Each is rescued once no zombie is within nine metres.
+- **Scrap.** Every fifth kill adds one, so upgrades do not depend on depots alone.
+- **Saves** keep all of it, and older runs open with the goal at the start.
+
+379 unit tests and the production build passed. 62 of 63 Chromium tests passed in the full run. The other, the jungle vine climb, waited for one exact height that the readout skipped. It now accepts any height from 5 m, and all twelve Dead Streets tests passed after that change. In software rendering at 640 × 360 on Low the safe house took 117 ms per frame and a street crowd 200 ms. Inspected the yard from outside and inside, by day and night, the gate, a survivor, two radio parts, the helicopter in the air and landed, the ending and both phone layouts. Real phones, graphics cards and sound remain unchecked.

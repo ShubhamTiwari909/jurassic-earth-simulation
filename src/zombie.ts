@@ -37,6 +37,8 @@ import { ruins, infected as undead } from "./ruins";
 import { parts } from "./parts";
 import { wildsView } from "./wilds-view";
 import { depthsView } from "./depths-view";
+import { havenView } from "./haven-view";
+import { inYard, yard } from "./haven";
 import { dig, pits } from "./depths";
 import { riverView } from "./river-view";
 import { bed, onBridge, panels, quay, river, shore } from "./shore";
@@ -196,7 +198,12 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   const stream = hunt ? undefined : riverView(scene, !low);
   const forest = game.wild ? wildsView(scene, game.wild, !low) : undefined;
   const { deep } = game,
-    cellar = deep ? depthsView(scene, deep, !low) : undefined;
+    cellar = deep ? depthsView(scene, deep, !low) : undefined,
+    { home } = game,
+    camp = home ? havenView(scene, home) : undefined,
+    aimless = host.querySelector<HTMLElement>("#goal"),
+    finale = host.querySelector<HTMLElement>("#ending");
+  let escaped = home?.state.stage === "away";
   // The street stays out of sight deep underground, and the other way round.
   const layer = { high: true, low: false },
     shown = (y = 0) => (y < -1.5 ? layer.low : layer.high);
@@ -690,12 +697,27 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     torch.angle = 0.46 + 0.3 * buried;
     above?.(p.x, p.z, game.body.zip ? camera.position : undefined);
     cellar?.update(p, clock, reduced.matches, layer.low);
+    camp?.update(
+      dt,
+      p,
+      clock,
+      game.defenses.some((b) => b.gate),
+      layer,
+      reduced.matches,
+    );
+    guide();
+    const yardLit = !!home && dark > 0.4 && p.y > -1 && inYard(p.x, p.z, 6);
     muzzle.intensity = reduced.matches ? 0 : Math.max(0, flash) * 900;
     muzzle.position.set(0.2, -0.1, -1.4);
     muzzle.color.setHex(0xffb658);
-    const lamp = cellar?.glow;
+    const lamp:
+      { x: number; y: number; z: number; d: number; hot: boolean } | undefined =
+      cellar?.glow ??
+      (yardLit
+        ? { x: yard.x + 9, y: 3, z: yard.z - 6, d: 9, hot: false }
+        : undefined);
     if (buried) torch.intensity *= lamp && lamp.d < 14 ? 0.4 : 0.75;
-    if (lamp && !muzzle.intensity && (buried || lamp.hot)) {
+    if (lamp && !muzzle.intensity && (buried || lamp.hot || yardLit)) {
       // Between shots the same light stands in for the closest lamp or flare.
       camera.updateMatrixWorld();
       camera.worldToLocal(muzzle.position.set(lamp.x, lamp.y, lamp.z));
@@ -1075,10 +1097,13 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
           deep.power[i] ? Math.hypot(m.x - p.x, m.z - p.z, m.y - p.y) : 99,
         ),
       );
-      audio?.hum(
-        deep.cart.aboard ? 40 + deep.cart.v * 9 : 58,
-        deep.cart.aboard ? 0.16 : 0.2 * Math.max(0, 1 - away / 26) ** 2,
-      );
+      const rotor = camp?.noise ?? 0;
+      if (rotor > 0.02) audio?.hum(27, 0.6 * rotor);
+      else
+        audio?.hum(
+          deep.cart.aboard ? 40 + deep.cart.v * 9 : 58,
+          deep.cart.aboard ? 0.16 : 0.2 * Math.max(0, 1 - away / 26) ** 2,
+        );
     }
     game.crates.forEach((c, i) => {
       const a = caches[i];
@@ -1111,6 +1136,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     }
     let count = 0;
     for (const b of game.defenses) {
+      if (b.gate) continue;
       for (let i = 0; i < 5; i++) {
         const post = i > 2;
         const along = b.w > b.d;
@@ -1217,7 +1243,9 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     get("#aim").style.boxShadow = hurt > 0.67 ? "inset 0 0 100px #d32e19" : "";
     if (!paused) {
       if (p.kills >= 10) log.unlock(0);
-      if (game.defenses.length) log.unlock(1);
+      if (game.defenses.some((b) => !b.gate)) log.unlock(1);
+      if (home?.state.stage === "away") log.unlock(20);
+      if (home?.folk.every((f) => f.safe)) log.unlock(21);
       if (p.wave > 1) log.unlock(hunt ? 19 : 2);
       if (p.moons) log.unlock(3);
     }
@@ -1259,6 +1287,17 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
           color: "#5fd0c4",
         })),
         ...game.defenses.map((c) => ({ x: c.x, z: c.z, color: "#ffffff" })),
+        ...(home
+          ? [
+              ...home.folk
+                .filter((f) => !f.safe && level(f.y))
+                .map((f) => ({ x: f.x, z: f.z, color: "#ff9ae0" })),
+              ...home.pieces
+                .filter((f) => !f.found && level(f.y))
+                .map((f) => ({ x: f.x, z: f.z, color: "#ffcf3f" })),
+              { x: yard.x, z: yard.z, color: "#ffcf3f" },
+            ]
+          : []),
         ...game.boats
           .filter((b) => b !== game.boat)
           .map((b) => ({ x: b.x, z: b.z, color: "#ffb14a" })),
@@ -1267,6 +1306,47 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       p.y < -3 && !river(p.x) ? deep?.rooms : undefined,
     );
     screen.render(scene, camera, low, budget.scale);
+  }
+  // The next objective, with an arrow and a distance.
+  function guide() {
+    if (!home || !aimless) return;
+    const { text, at } = home.goal();
+    aimless.hidden = paused || !text;
+    if (!at || aimless.hidden) return;
+    // Places underground are reached by the nearest way down.
+    let to: { x: number; z: number } = at;
+    if (at.y < -3 !== p.y < -3) {
+      const from = at.y < -3 ? at : p;
+      to = pits
+        .map((q) => ({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2 }))
+        .reduce((a, b) =>
+          Math.hypot(a.x - from.x, a.z - from.z) <
+          Math.hypot(b.x - from.x, b.z - from.z)
+            ? a
+            : b,
+        );
+    }
+    const dx = to.x - p.x,
+      dz = to.z - p.z,
+      line = text + " · " + Math.round(Math.hypot(dx, dz)) + " m",
+      span = aimless.querySelector("span")!;
+    if (span.textContent !== line) span.textContent = line;
+    const ahead = -dx * Math.sin(yaw) - dz * Math.cos(yaw),
+      right = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+    aimless.querySelector("i")!.style.transform =
+      `rotate(${(Math.atan2(right, ahead) - Math.PI / 2).toFixed(2)}rad)`;
+  }
+  // The run is won. Play may go on from the same menu.
+  function escape() {
+    escaped = true;
+    if (finale) {
+      finale.hidden = false;
+      finale.textContent =
+        `You made it out on day ${daylight(p.elapsed).day}, with ${p.kills} cleared` +
+        ` and ${home!.folk.filter((f) => f.safe).length} of ${home!.folk.length} survivors saved.`;
+    }
+    pause(true);
+    start.textContent = "Keep surviving";
   }
   // What the lifting span is doing, for anyone near it.
   function bridge() {
@@ -1332,6 +1412,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       saved = clock;
     }
     if (!p.hp) pause(true);
+    else if (!escaped && home?.state.stage === "away") escape();
   });
   return () => {
     smoke.dispose();

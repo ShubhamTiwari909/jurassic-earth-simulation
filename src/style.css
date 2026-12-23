@@ -647,7 +647,7 @@ canvas,
 @media (pointer: coarse), (max-width: 600px) {
   #boss {
     bottom: auto;
-    top: 100px;
+    top: 118px;
     font-size: 11px;
   }
 }
@@ -663,6 +663,29 @@ canvas,
   padding: 6px 12px;
   font-size: 12px;
   z-index: 3;
+}
+#goal:not([hidden]) {
+  position: fixed;
+  z-index: 2;
+  left: 18px;
+  top: 68px;
+  max-width: min(420px, 56vw);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 12px;
+  background: #151211c9;
+  border-radius: 14px;
+  color: #ffe3a8;
+  font-size: 12px;
+  pointer-events: none;
+}
+#goal i {
+  font-style: normal;
+}
+#ending {
+  color: var(--gold);
+  font-size: 18px;
 }
 #workbench button {
   padding: 7px;
