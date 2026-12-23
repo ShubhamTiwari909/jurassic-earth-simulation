@@ -25,9 +25,10 @@ export const modeLinks = [
   ["race", "Street Racing"],
   ["escape", "Eruption Escape"],
   ["hunt", "Dino Survival"],
+  ["heat", "Crosstown Heat"],
 ] as const;
 export function modeOf(search: string) {
   const w = new URLSearchParams(search).get("world") ?? "";
-  if (w === "zombie" || w === "hunt") return w;
+  if (w === "zombie" || w === "hunt" || w === "heat") return w;
   return w in arcade ? (w as ModeKey) : undefined;
 }

@@ -4,6 +4,7 @@ import zombie from "./cards/zombie.jpg";
 import race from "./cards/race.jpg";
 import escape from "./cards/escape.jpg";
 import hunt from "./cards/hunt.jpg";
+import heat from "./cards/heat.jpg";
 
 // The offline file embeds pictures as text. The site serves them as files.
 const url = (picture: unknown) =>
@@ -46,6 +47,12 @@ export const doors = [
     hook: "Hold out against raptor packs",
     picture: url(hunt),
   },
+  {
+    key: "heat",
+    name: "Crosstown Heat",
+    hook: "Take jobs, cars and a tank. Lose the police",
+    picture: url(heat),
+  },
 ] as const;
 // One line about the player's own progress, or nothing before the first game.
 export function note(
@@ -59,6 +66,14 @@ export function note(
         ),
         wave = run?.player?.wave;
       return Number.isInteger(wave) && wave > 0 ? "Continue wave " + wave : "";
+    }
+    if (key === "heat") {
+      const done = JSON.parse(store.getItem("wb-heat") ?? "null")?.done;
+      return Number.isInteger(done) && done > 0
+        ? done > 7
+          ? "All jobs done"
+          : "Jobs " + done + " of 8"
+        : "";
     }
     const names = Array.from(
         { length: store.length },

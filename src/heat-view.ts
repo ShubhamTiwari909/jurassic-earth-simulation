@@ -1,0 +1,1349 @@
+// Crosstown Heat on screen: camera, controls, effects and panels.
+import * as T from "three";
+import { material } from "./arsenal";
+import { baseView, lamps } from "./base-view";
+import { capers } from "./capers";
+import { touchControls } from "./controls";
+import {
+  armoury,
+  base,
+  cases,
+  fence,
+  inBase,
+  places,
+  props,
+  wayTo,
+  tills,
+  type Spot,
+} from "./crosstown";
+import { debris } from "./debris";
+import { display } from "./display";
+import { gamepad, layouts } from "./gamepad";
+import {
+  heat,
+  order,
+  slab,
+  stock,
+  type Person,
+  type Point,
+  type Save,
+} from "./heat";
+import { cast, hero, motors } from "./heat-cast";
+import { journal } from "./journal";
+import { nitroControl } from "./nitro";
+import { grenade, rocket, weapons } from "./outbreak";
+import { parts } from "./parts";
+import { FrameBudget } from "./performance";
+import { settings, watch } from "./quality";
+import { runtime } from "./runtime";
+import { signals } from "./signals";
+import { guard, steady, trouble } from "./steady";
+import { survivalAudio } from "./survival-audio";
+import { tyreSmoke } from "./tyre-smoke";
+import type { Block } from "./types";
+
+const { sin, cos, min, max, hypot, abs } = Math;
+const saveKey = "wb-heat";
+const wrap = (a: number) => Math.atan2(sin(a), cos(a));
+const credits = (n: number) => n.toLocaleString("en-US");
+
+// A name that floats over a door.
+function label(text: string, color: string) {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 96;
+  const g = c.getContext("2d")!;
+  g.font = "700 46px Arial";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.lineWidth = 10;
+  g.strokeStyle = "#0a1216d0";
+  g.strokeText(text, 256, 48);
+  g.fillStyle = color;
+  g.fillText(text, 256, 48);
+  const map = new T.CanvasTexture(c);
+  map.colorSpace = T.SRGBColorSpace;
+  const s = new T.Sprite(
+    new T.SpriteMaterial({ map, depthWrite: false, fog: false }),
+  );
+  s.scale.set(5.4, 1.02, 1);
+  return s;
+}
+// Rings on the ground and the column of light over the current goal.
+// Everything that offers something, wherever it stands.
+const spots = [
+  ...Object.values(places),
+  { ...armoury, name: "Armoury", color: "#c9d27a" },
+];
+function markers(scene: T.Scene) {
+  const flat = new T.RingGeometry(0.82, 1, 44).rotateX(-Math.PI / 2),
+    rings = Array.from({ length: 12 }, () => {
+      const m = new T.Mesh(
+        flat,
+        new T.MeshBasicMaterial({
+          transparent: true,
+          opacity: 0.8,
+          depthWrite: false,
+          toneMapped: false,
+        }),
+      );
+      m.visible = false;
+      scene.add(m);
+      return m;
+    });
+  const column = new T.Mesh(
+    new T.CylinderGeometry(1, 1, 1, 32, 1, true).translate(0, 0.5, 0),
+    new T.ShaderMaterial({
+      uniforms: {
+        tint: { value: new T.Color(0xffc845) },
+        t: { value: 0 },
+        power: { value: 1 },
+      },
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      blending: T.AdditiveBlending,
+      vertexShader: `varying float up;void main(){up=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying float up;uniform vec3 tint;uniform float t,power;
+void main(){float a=.2*power*pow(1.-up,1.7)*(.82+.18*sin(up*40.-t*5.));gl_FragColor=vec4(tint*a,1.);
+#include <colorspace_fragment>
+}`,
+    }),
+  );
+  column.visible = false;
+  scene.add(column);
+  // The armoury has a sign on its wall.
+  const signs = [
+    ...Object.values(places).map((q) => ({
+      x: q.x as number,
+      z: q.z as number,
+      s: label(q.name, q.color),
+    })),
+    ...tills.map((q) => ({ x: q.x, z: q.z, s: label(q.name, "#f4e9c8") })),
+  ];
+  for (const { x, z, s } of signs) {
+    s.position.set(x, 3.7, z);
+    scene.add(s);
+  }
+  return {
+    draw(
+      list: (Spot & { r: number; color: string })[],
+      goal: (Spot & { r: number }) | undefined,
+      p: Spot,
+      t: number,
+    ) {
+      rings.forEach((m, i) => {
+        const q = list[i];
+        m.visible = !!q;
+        if (!q) return;
+        m.position.set(q.x, 0.06, q.z);
+        m.scale.setScalar(q.r * (1 + 0.04 * sin(t * 3 + i)));
+        m.material.color.set(q.color);
+      });
+      column.visible = !!goal;
+      if (goal) {
+        const d = hypot(goal.x - p.x, goal.z - p.z);
+        column.position.set(goal.x, 0, goal.z);
+        // Taller and wider from afar, so that it shows over the roofs.
+        column.scale.set(
+          min(goal.r, 2.4) * (0.6 + d / 200),
+          14 + d * 0.32,
+          min(goal.r, 2.4) * (0.6 + d / 200),
+        );
+        column.material.uniforms.t.value = t;
+        // Close by, the ring on the ground is enough.
+        column.material.uniforms.power.value = min(1, max(0.12, (d - 4) / 40));
+      }
+      for (const { x, z, s } of signs) s.visible = hypot(x - p.x, z - p.z) < 70;
+    },
+  };
+}
+export function mountHeat(host: HTMLElement) {
+  const get = <E extends HTMLElement = HTMLElement>(s: string) =>
+    host.querySelector<E>(s)!;
+  let graphics = settings(),
+    low = graphics.low;
+  const touch =
+      matchMedia("(any-pointer: coarse)").matches ||
+      navigator.maxTouchPoints > 0,
+    reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const renderer = new T.WebGLRenderer({
+    antialias: !low,
+    powerPreference: "high-performance",
+  });
+  renderer.shadowMap.enabled = !low;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = low ? 1 : 0.94;
+  const canvas = renderer.domElement,
+    screen = display(renderer, () => graphics),
+    budget = new FrameBudget(
+      graphics.effects ? 60 : 30,
+      new URLSearchParams(location.search).has("fixedQuality"),
+    ),
+    camera = new T.PerspectiveCamera(66, 1, 0.12, 2500);
+  host.append(canvas);
+  const log = journal(host);
+  let saved: Partial<Save> | undefined;
+  try {
+    saved = JSON.parse(localStorage.getItem(saveKey) ?? "null") ?? undefined;
+  } catch {}
+  let game = heat(Math.random, saved, low);
+  const env = runtime("city", true, {
+      cleared: (x, z) => inBase(x, z),
+      blocks: props,
+      lamps,
+    }),
+    { scene } = env;
+  const fort = baseView(scene),
+    lights = signals(scene, (x, z) => inBase(x, z, 1)),
+    plain = material(false),
+    folk = cast(scene, plain),
+    me = hero(scene, plain),
+    garage = motors(scene),
+    litter = debris(scene),
+    smoke = tyreSmoke(scene),
+    marks = markers(scene);
+  // Tracers, blasts and the flash of a shot.
+  const beam = new T.InstancedMesh(
+      new T.BoxGeometry(0.014, 0.014, 1),
+      new T.MeshBasicMaterial({
+        color: 0xffe2a0,
+        transparent: true,
+        opacity: 0.8,
+        depthWrite: false,
+      }),
+      40,
+    ),
+    tracers: { from: T.Vector3; to: T.Vector3; age: number }[] = [];
+  beam.frustumCulled = false;
+  beam.count = 0;
+  scene.add(beam);
+  const balls = Array.from({ length: 8 }, () => {
+    const mesh = new T.Mesh(
+      new T.IcosahedronGeometry(1, 3),
+      new T.MeshBasicMaterial({ transparent: true, depthWrite: false }),
+    );
+    mesh.visible = false;
+    scene.add(mesh);
+    return { mesh, age: 9, size: 1 };
+  });
+  let nextBall = 0;
+  const flash = new T.PointLight(0xffb658, 0, 26, 1.6);
+  scene.add(flash);
+  const shells = Array.from({ length: 8 }, () => {
+    const g = new T.Group(),
+      { box, finish } = parts(g);
+    box(0, 0, 0, 0.1, 0.1, 0.34, 0x3c4433);
+    box(0, 0, 0.2, 0.05, 0.05, 0.12, 0xffb13d);
+    finish();
+    g.visible = false;
+    scene.add(g);
+    return g;
+  });
+  // Cash, rounds, sticks and hidden cases on the ground.
+  const loot = Array.from({ length: 14 }, () => {
+    const m = new T.Mesh(
+      new T.BoxGeometry(0.42, 0.26, 0.16),
+      new T.MeshStandardMaterial({ roughness: 0.4, emissiveIntensity: 0.5 }),
+    );
+    m.castShadow = true;
+    m.visible = false;
+    scene.add(m);
+    return m;
+  });
+
+  const abort = new AbortController(),
+    { signal } = abort;
+  const menu = get("main"),
+    go = get<HTMLButtonElement>("#go"),
+    fresh = get("#newRun"),
+    abandon = get("#abandon"),
+    record = get("#record"),
+    status = get("#vitals"),
+    message = get("output"),
+    meters = get("#meters"),
+    stars = get("#stars"),
+    headline = get("#headline"),
+    shop = get("#shop"),
+    goalLine = get("#goal"),
+    veil = get("#blackout"),
+    pad = get("#walk"),
+    shoot = get("#shoot"),
+    jump = get("#jump"),
+    duck = get("#duck"),
+    sights = get("#sights"),
+    action = get("#ride"),
+    toggle = get("#survivalSound");
+  const keys = new Set<string>(),
+    nitro = nitroControl(host, signal, touch, keys);
+  let audio: ReturnType<typeof survivalAudio> | undefined,
+    sound = true,
+    paused = true,
+    began = false,
+    ready = false,
+    broken = false,
+    dirty = true,
+    last = performance.now(),
+    yaw = 0,
+    pitch = -0.08,
+    fire = false,
+    aiming = false,
+    crouched = false,
+    lifting = false,
+    sinking = false,
+    recoil = 0,
+    rest = 0,
+    clock = 40,
+    back = 3,
+    side = 0.55,
+    // Seconds since the player last moved the view.
+    still = 9,
+    shake = 0,
+    hurt = 0,
+    peak = 0,
+    wail = 0,
+    fainted = false,
+    glow = 0;
+  const was = { x: game.player.x, z: game.player.z };
+  const way = { x: 0, z: 0 };
+  const friend: Person = {
+    id: 0,
+    role: "civil",
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    hp: 1,
+    speed: 0,
+    phase: 0,
+    state: "post",
+    age: 0,
+    cool: 0,
+    aim: 0,
+    leg: 0,
+    notice: 0,
+  };
+
+  function look(x: number, y: number) {
+    if (paused) return;
+    const rate = (0.0029 * camera.fov) / 66;
+    yaw -= x * rate;
+    pitch = T.MathUtils.clamp(pitch - y * rate, -1.25, 1.1);
+    still = 0;
+  }
+  const stick = touchControls(pad, canvas, signal, look);
+  let handheld = touch;
+  const pads = gamepad(
+    host,
+    signal,
+    {
+      ...layouts.fight,
+      help: "Left stick to move, right stick to aim · RT fire, or throttle · LT sights, or brake · LB fire from a car · A jump, climb or handbrake · B crouch or sink · X use, or reload · Y next weapon · RB nitro · Start for menu",
+      pedals: () => !!game.car && game.car.kind !== "heli",
+      buttons: {
+        0: "Space",
+        1: "KeyC",
+        2: () => (action.hidden ? "KeyR" : "KeyE"),
+        3: "KeyQ",
+        4: () => (game.car ? "KeyF" : "KeyQ"),
+        5: "KeyN",
+        6: (down: boolean) => {
+          handheld = true;
+          aiming = down && !game.car;
+        },
+        7: () => (game.car && game.car.kind !== "heli" ? undefined : "KeyF"),
+        10: "ShiftLeft",
+        11: "KeyR",
+      },
+    },
+    stick.movement,
+    look,
+  );
+  watch(signal, (next) => {
+    graphics = next;
+    low = next.low;
+    budget.reset(next.effects ? 60 : 30);
+    renderer.shadowMap.enabled = !low;
+    screen.retry();
+    resize();
+  });
+  function resize() {
+    renderer.setPixelRatio(
+      budget.ratio(graphics, touch, innerWidth, innerHeight, devicePixelRatio),
+    );
+    renderer.setSize(innerWidth, innerHeight);
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    dirty = true;
+  }
+  function store() {
+    try {
+      localStorage.setItem(saveKey, JSON.stringify(game.save()));
+    } catch {}
+  }
+  window.addEventListener("pagehide", () => began && store(), { signal });
+  function mark() {
+    go.disabled = !ready;
+    go.textContent = broken
+      ? "Reload"
+      : !ready
+        ? "Preparing city…"
+        : began
+          ? "Resume"
+          : saved
+            ? "Continue"
+            : "Enter Crosstown";
+    abandon.hidden = !game.job;
+    fresh.hidden = !saved && !began;
+    record.textContent =
+      "Jobs " +
+      game.progress +
+      " / " +
+      capers.length +
+      " · Hidden cases " +
+      game.found.size +
+      " / " +
+      cases.length +
+      " · " +
+      credits(game.player.cash) +
+      " credits";
+  }
+  const touchKeys = [pad, shoot, jump, duck, sights, get("#reload")];
+  function pause(value: boolean) {
+    if (!value && (!ready || broken)) return;
+    if (!value && sound && !audio && window.AudioContext) {
+      try {
+        audio = survivalAudio();
+      } catch {
+        toggle.textContent = "Audio unavailable";
+      }
+    }
+    audio?.pause(value || !sound);
+    paused = value;
+    if (!paused) began = true;
+    else if (began) store();
+    keys.clear();
+    nitro.show();
+    fire = aiming = lifting = sinking = false;
+    stick.reset();
+    menu.hidden = !paused;
+    get("aside").hidden =
+      meters.hidden =
+      stars.hidden =
+      message.hidden =
+      get("#aim").hidden =
+        paused;
+    for (const e of touchKeys) e.hidden = paused || !touch;
+    if (paused) {
+      action.hidden = shop.hidden = headline.hidden = goalLine.hidden = true;
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+    } else if (!touch) canvas.requestPointerLock?.()?.catch(() => {});
+    log.draw("city", game.player, yaw, false, () => []);
+    mark();
+    last = performance.now();
+    dirty = true;
+  }
+  go.addEventListener(
+    "click",
+    () => (broken ? location.reload() : pause(false)),
+    { signal },
+  );
+  get("#menu").addEventListener("click", () => pause(true), { signal });
+  abandon.addEventListener(
+    "click",
+    () => {
+      game.abandon();
+      pause(false);
+    },
+    { signal },
+  );
+  fresh.addEventListener(
+    "click",
+    () => {
+      if (!confirm("Discard your money, guns and jobs and start again?"))
+        return;
+      try {
+        localStorage.removeItem(saveKey);
+      } catch {}
+      saved = undefined;
+      began = false;
+      game = heat(Math.random, undefined, low);
+      Object.assign(was, { x: game.player.x, z: game.player.z });
+      yaw = 0;
+      pitch = -0.08;
+      ready = false;
+      mark();
+      dirty = true;
+    },
+    { signal },
+  );
+  toggle.removeAttribute("disabled");
+  toggle.addEventListener(
+    "click",
+    () => {
+      sound = !sound;
+      toggle.textContent = sound ? "Sound on" : "Sound off";
+      toggle.setAttribute("aria-pressed", String(sound));
+    },
+    { signal },
+  );
+  const use = () => game.action()?.run();
+  action.addEventListener("click", use, { signal });
+  get("#cycle").addEventListener("click", () => game.cycle(), { signal });
+  get("#reload").addEventListener("click", () => game.reload(), { signal });
+  sights.addEventListener("click", () => (aiming = !aiming), { signal });
+  // Up and down are held in the air. On foot, crouching switches.
+  for (const [button, down] of [
+    [jump, () => (lifting = true)],
+    [
+      duck,
+      () => {
+        if (game.car) sinking = true;
+        else crouched = !crouched;
+      },
+    ],
+    [shoot, () => (fire = true)],
+  ] as const)
+    button.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (paused) return;
+        down();
+        button.setPointerCapture(e.pointerId);
+      },
+      { signal },
+    );
+  for (const type of ["pointerup", "pointercancel"]) {
+    jump.addEventListener(type, () => (lifting = false), { signal });
+    duck.addEventListener(type, () => (sinking = false), { signal });
+    shoot.addEventListener(type, () => (fire = false), { signal });
+  }
+  const wares = stock.map((s, i) => {
+    const b = document.createElement("button"),
+      name = document.createElement("b"),
+      cost = document.createElement("span");
+    name.textContent = (touch ? "" : i + 1 + " · ") + s.name;
+    cost.textContent = credits(s.price);
+    b.append(name, cost);
+    b.addEventListener("click", () => game.buy(i), { signal });
+    shop.append(b);
+    return b;
+  });
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (paused) {
+        if (e.code === "Enter" && e.target === document.body) go.click();
+        return;
+      }
+      if (e.code === "Escape" || e.code === "KeyM") return pause(true);
+      if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault();
+      keys.add(e.code);
+      if (e.repeat) return;
+      if (e.code === "KeyE") use();
+      if (e.code === "KeyQ") game.cycle();
+      if (e.code === "KeyR") game.reload();
+      if (e.code === "KeyC" && !game.car) crouched = !crouched;
+      if (/^Digit[1-7]$/.test(e.code)) {
+        const n = Number(e.code[5]) - 1;
+        if (game.shopping()) game.buy(n);
+        else if (order[n] !== undefined) game.gun(order[n]);
+      }
+    },
+    { signal },
+  );
+  window.addEventListener("keyup", (e) => keys.delete(e.code), { signal });
+  window.addEventListener("blur", () => paused || pause(true), { signal });
+  document.addEventListener(
+    "pointerlockchange",
+    () => {
+      if (!document.pointerLockElement && !paused) pause(true);
+    },
+    { signal },
+  );
+  document.addEventListener(
+    "mousemove",
+    (e) => {
+      if (document.pointerLockElement === canvas || e.buttons === 2)
+        look(e.movementX, e.movementY);
+    },
+    { signal },
+  );
+  canvas.addEventListener(
+    "mousedown",
+    (e) => {
+      if (paused) return;
+      if (e.button === 0) fire = true;
+      if (e.button === 2) aiming = true;
+    },
+    { signal },
+  );
+  window.addEventListener(
+    "mouseup",
+    (e) => {
+      if (e.button === 0) fire = false;
+      if (e.button === 2) aiming = false;
+    },
+    { signal },
+  );
+  canvas.oncontextmenu = shoot.oncontextmenu = (e) => e.preventDefault();
+  window.addEventListener("resize", resize, { signal });
+
+  const axis = (a: string, b: string) =>
+      Number(keys.has(a)) - Number(keys.has(b)),
+    unit = (n: number) => max(-1, min(1, n));
+  const dir = new T.Vector3(),
+    spot = new T.Vector3(),
+    o = new T.Object3D();
+  // Fingers and thumbs get a little help with a raised gun.
+  function assist(dt: number) {
+    if (!handheld || game.car || !(aiming || fire || keys.has("KeyF"))) return;
+    let best = 0.13,
+      to: { yaw: number; pitch: number } | undefined;
+    for (const q of game.people) {
+      if (q.role === "civil" || q.state === "down") continue;
+      const dx = q.x - camera.position.x,
+        dy = q.y + 1.25 - camera.position.y,
+        dz = q.z - camera.position.z,
+        d = hypot(dx, dz);
+      if (d > 48 || d < 2) continue;
+      const a = wrap(Math.atan2(-dx, -dz) - yaw),
+        b = Math.atan2(dy, d) - pitch,
+        off = hypot(a, b);
+      if (off < best) {
+        best = off;
+        to = { yaw: a, pitch: b };
+      }
+    }
+    if (!to) return;
+    yaw += to.yaw * min(1, dt * 7);
+    pitch += to.pitch * min(1, dt * 7);
+  }
+  function update(dt: number) {
+    const { car } = game,
+      heli = car?.kind === "heli",
+      held = keys.has("Space") || lifting;
+    yaw += axis("ArrowLeft", "ArrowRight") * dt * (car ? 0 : 1.9);
+    if (!car) look(0, axis("ArrowDown", "ArrowUp") * dt * 380);
+    // The view comes round behind a moving car by itself.
+    still += dt;
+    if (car && !heli && still > 1.1 && abs(car.v.speed) > 2 && !fire) {
+      yaw += wrap(car.yaw - yaw) * min(1, dt * 3.2);
+      pitch += (-0.13 - pitch) * min(1, dt * 2);
+    }
+    const settle = recoil * min(1, dt * 7);
+    recoil -= settle;
+    pitch -= settle * 0.75;
+    assist(dt);
+    if (car) crouched = false;
+    camera.getWorldDirection(dir);
+    game.aimAt(camera.position, dir);
+    const { x, z } = game.player;
+    game.step(
+      dt,
+      {
+        forward: unit(
+          axis("KeyW", "KeyS") +
+            (car ? axis("ArrowUp", "ArrowDown") : 0) +
+            stick.movement.forward,
+        ),
+        right: unit(
+          axis("KeyD", "KeyA") +
+            (car ? axis("ArrowRight", "ArrowLeft") : 0) +
+            stick.movement.right,
+        ),
+        up: held,
+        down: car ? keys.has("KeyC") || sinking : crouched,
+        run:
+          keys.has("ShiftLeft") ||
+          keys.has("ShiftRight") ||
+          (touch && hypot(stick.movement.forward, stick.movement.right) > 0.92),
+        fire: fire || keys.has("KeyF"),
+        aim: aiming,
+        boost: nitro.held(),
+        yaw,
+        pitch,
+      },
+      { blocks: env.blocks, rain: env.weather.wet },
+    );
+    way.x = game.player.x - x;
+    way.z = game.player.z - z;
+    clock += dt;
+    const c = game.car;
+    smoke.step(
+      dt,
+      c && c.kind === "car" ? c : { x: 0, z: 0, yaw: 0 },
+      c?.kind === "car" ? c.model : undefined,
+      c?.v.skid ?? 0,
+    );
+  }
+  const place = (x: number, z: number, reach: number) => {
+    const dx = x - camera.position.x,
+      dz = z - camera.position.z,
+      d = hypot(dx, dz);
+    return [
+      1 - d / reach,
+      max(-1, min(1, (dx * cos(yaw) - dz * sin(yaw)) / max(0.5, d))),
+      dx * sin(yaw) + dz * cos(yaw) > d * 0.35,
+    ] as [number, number, boolean];
+  };
+  function effects() {
+    const p = game.player;
+    for (const e of game.events()) {
+      if (e.type === "sound") {
+        if (!sound || !audio) continue;
+        const d = hypot(e.x - p.x, e.z - p.z);
+        if (d < 4 || (e.name === "blast" && d < 45)) audio.play(e.name, e.gun);
+        else if (e.name === "shot")
+          audio.from("gunfire", e.gun, ...place(e.x, e.z, 110));
+        else if (e.name === "blast")
+          audio.from("boom", 0, ...place(e.x, e.z, 260));
+        else if (d < 40) audio.play(e.name, e.gun);
+      } else if (e.type === "trace") {
+        const from = new T.Vector3(e.from.x, e.from.y, e.from.z);
+        // Draw from the muzzle that the player sees.
+        if (e.mine) me.muzzle(p.gun, from);
+        else {
+          const q = game.people.find(
+            (q) => abs(q.x - e.from.x) < 0.01 && abs(q.z - e.from.z) < 0.01,
+          );
+          if (q) folk.muzzle(q, from);
+        }
+        if (tracers.length < 40)
+          tracers.push({
+            from,
+            to: new T.Vector3(e.to.x, e.to.y, e.to.z),
+            age: 0,
+          });
+        if (!reduced) {
+          flash.position.copy(from);
+          glow = max(glow, e.mine ? 1 : 0.5);
+        }
+      } else if (e.type === "spark") {
+        const { at, dir: d, block: b } = e;
+        if (e.soft)
+          litter.puff(spot.set(at.x, at.y, at.z), dir.set(0, 0, 0), 0.4, 0.6);
+        else if (b)
+          litter.hit(
+            {
+              x: at.x,
+              y: at.y,
+              z: at.z,
+              dx: d.x,
+              dy: d.y,
+              dz: d.z,
+              block: {
+                x: b.x,
+                z: b.z,
+                w: b.w,
+                d: b.d,
+                lo: b.base ?? 0,
+                h: (b.base ?? 0) + (b.h ?? 5.1),
+              },
+            },
+            false,
+            1,
+          );
+        else if (at.y < 0.1)
+          litter.hit({ x: at.x, y: at.y, z: at.z, dx: d.x, dy: d.y, dz: d.z });
+        else litter.spark(at.x, at.y, at.z, d.x, d.y, d.z);
+      } else if (e.type === "blast") {
+        const b = balls[nextBall++ % balls.length];
+        b.age = 0;
+        b.size = e.size;
+        b.mesh.position.set(e.at.x, e.at.y, e.at.z);
+        for (let i = 0; i < 14; i++)
+          litter.burn(e.at.x, e.at.y + 0.3, e.at.z, 1.4, 1);
+        const d = hypot(e.at.x - p.x, e.at.z - p.z);
+        shake = max(shake, 1 - d / 45);
+        if (d < 40) pads.rumble(0.9, 260);
+        if (!reduced) {
+          flash.position.set(e.at.x, e.at.y + 1.5, e.at.z);
+          glow = max(glow, 5);
+        }
+      } else if (e.type === "kick") {
+        const k = weapons[e.gun].kick * (reduced ? 0.3 : 0.75);
+        recoil += k;
+        pitch = min(1.1, pitch + k);
+        me.fired(0.7);
+      } else if (e.type === "hurt") {
+        hurt = 1;
+        pads.rumble(0.6);
+      }
+    }
+  }
+  const gradient = [
+    new T.Color(0xfff0b8),
+    new T.Color(0xff8a24),
+    new T.Color(0x3a2418),
+  ];
+  function drawEffects(dt: number) {
+    let n = 0;
+    for (let i = tracers.length - 1; i >= 0; i--) {
+      const s = tracers[i];
+      s.age += dt;
+      const long = s.from.distanceTo(s.to),
+        head = min(long, s.age * 420),
+        tail = max(0, head - 9);
+      if (tail >= long || s.age > 0.6) {
+        tracers.splice(i, 1);
+        continue;
+      }
+      if (long < 0.4) continue;
+      o.position.lerpVectors(s.from, s.to, (head + tail) / 2 / long);
+      o.lookAt(s.to);
+      o.scale.set(1, 1, max(0.05, head - tail));
+      o.updateMatrix();
+      beam.setMatrixAt(n++, o.matrix);
+    }
+    beam.count = n;
+    beam.instanceMatrix.needsUpdate = true;
+    for (const b of balls) {
+      b.age += dt;
+      const u = b.age / 0.6;
+      b.mesh.visible = u < 1;
+      if (u >= 1) continue;
+      b.mesh.scale.setScalar(b.size * 0.62 * (0.25 + 0.75 * Math.sqrt(u)));
+      const [a, m, c] = gradient;
+      b.mesh.material.color.lerpColors(
+        u < 0.35 ? a : m,
+        u < 0.35 ? m : c,
+        u < 0.35 ? u / 0.35 : (u - 0.35) / 0.65,
+      );
+      b.mesh.material.opacity = 0.75 * (1 - u) ** 1.5;
+    }
+    glow = max(0, glow - dt * 14 * max(1, glow * 0.4));
+    flash.intensity = glow * 220;
+    shells.forEach((g, i) => {
+      const s = game.shells[i];
+      g.visible = !!s;
+      if (!s) return;
+      g.position.set(s.x, s.y, s.z);
+      g.rotation.set(
+        Math.atan2(s.vy, hypot(s.vx, s.vz)),
+        Math.atan2(-s.vx, -s.vz),
+        0,
+        "YXZ",
+      );
+      if (s.kind === "rocket" && dt)
+        litter.puff(g.position, dir.set(0, 0, 0), 2.4, 1);
+    });
+    // Fire on cars that are about to go, and on fresh wrecks.
+    if (dt)
+      for (const c of game.cars) {
+        const hot = c.burning !== undefined && !c.dead,
+          worn = !c.dead && c.hp < 90;
+        if (!hot && !worn && !(c.dead && c.idle < 25)) continue;
+        if (hypot(c.x - camera.position.x, c.z - camera.position.z) > 90)
+          continue;
+        const rate = hot ? 34 : c.dead ? 16 : 7;
+        if (Math.random() > rate * dt) continue;
+        const s = sin(c.yaw),
+          k = cos(c.yaw);
+        if (worn && !hot)
+          litter.puff(
+            spot.set(c.x - s * 1.5, c.y + 1, c.z - k * 1.5),
+            dir.set(0, 1, 0),
+            4,
+            0.6,
+          );
+        else litter.burn(c.x - s, c.y + 0.9, c.z - k, hot ? 1 : 0.8, 0.8);
+      }
+    litter.tick(dt, (_x, _z, y) => (y > 254 ? 260 : 0), canvas.height * 0.75);
+  }
+  // Nearest wall between two points, as a share of the way.
+  function clear(from: Point, to: Point, near: Block[]) {
+    const d = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+    let best = 1;
+    for (const b of near) {
+      const t = slab(from, d, b, best, 0.18);
+      if (t !== undefined && t < best) best = t;
+    }
+    return best;
+  }
+  function film(dt: number, snap: boolean) {
+    const p = game.player,
+      { car } = game,
+      blend = (rate: number) => (snap || !dt ? 1 : min(1, dt * rate));
+    const zoom = aiming && !car,
+      long = p.gun === 3 && zoom,
+      want = car
+        ? { tank: 10, heli: 13, jeep: 6.8, car: car.model === 4 ? 13 : 6.4 }[
+            car.kind
+          ]
+        : p.canopy
+          ? 8.5
+          : zoom
+            ? 1.55
+            : 3.1,
+      high = car
+        ? { tank: 3, heli: 3.4, jeep: 2, car: car.model === 4 ? 3.6 : 1.75 }[
+            car.kind
+          ]
+        : p.canopy
+          ? 2.6
+          : p.crouch
+            ? 1.12
+            : 1.56;
+    const near = env.blocks.filter(
+      (b) => abs(b.x - p.x) < b.w / 2 + 16 && abs(b.z - p.z) < b.d / 2 + 16,
+    );
+    const from = { x: p.x, y: p.y + high, z: p.z },
+      s = sin(yaw),
+      c = cos(yaw),
+      over = car || p.canopy ? 0 : zoom ? 0.5 : 0.58,
+      flank = { x: from.x + c * over, y: from.y, z: from.z - s * over };
+    side += (over * max(0, clear(from, flank, near) - 0.1) - side) * blend(14);
+    const pivot = { x: from.x + c * side, y: from.y, z: from.z - s * side },
+      flat = cos(pitch),
+      eye = {
+        x: pivot.x + s * flat * want,
+        y: max(p.y + 0.25, pivot.y - sin(pitch) * want),
+        z: pivot.z + c * flat * want,
+      },
+      room = want * clear(pivot, eye, near);
+    // Come closer at once, move away slowly.
+    back =
+      room < back || snap ? room : back + (room - back) * blend(car ? 5 : 8);
+    const k = back / want;
+    camera.position.set(
+      pivot.x + (eye.x - pivot.x) * k,
+      pivot.y + (eye.y - pivot.y) * k,
+      pivot.z + (eye.z - pivot.z) * k,
+    );
+    shake = max(0, shake - dt * 1.8);
+    if (shake && !reduced) {
+      const j = shake * shake * 0.28;
+      camera.position.x += j * sin(clock * 61);
+      camera.position.y += j * sin(clock * 47 + 2);
+    }
+    camera.rotation.set(pitch, yaw, 0, "YXZ");
+    me.body.userData.close = !car && back < 0.62;
+    const speed = car ? abs(car.v.speed) : 0,
+      fov = long
+        ? 22
+        : zoom
+          ? 50
+          : 66 + (reduced || car?.kind === "heli" ? 0 : min(16, speed * 0.3));
+    if (abs(fov - camera.fov) > 0.05) {
+      camera.fov += (fov - camera.fov) * blend(9);
+      camera.updateProjectionMatrix();
+    }
+    camera.updateMatrixWorld();
+  }
+  let route: Spot[] = [],
+    planned = 0;
+  // The way to the goal along the streets, as dots on the map.
+  function plan(goal?: Spot) {
+    if (clock < planned && goal) return;
+    planned = clock + 1.2;
+    route = [];
+    const p = game.player;
+    if (!goal || hypot(goal.x - p.x, goal.z - p.z) < 45) return;
+    const kind = game.car?.kind,
+      path =
+        kind === "heli"
+          ? [{ x: p.x, z: p.z }, goal]
+          : wayTo(p, goal, kind && kind !== "car" ? "gate" : "gap");
+    for (let i = 1; i < path.length && route.length < 40; i++) {
+      const a = path[i - 1],
+        b = path[i],
+        n = Math.ceil(hypot(b.x - a.x, b.z - a.z) / 14);
+      for (let k = 1; k <= n && route.length < 40; k++)
+        route.push({
+          x: a.x + ((b.x - a.x) * k) / n,
+          z: a.z + ((b.z - a.z) * k) / n,
+        });
+    }
+  }
+  function draw(dt: number) {
+    const p = game.player,
+      { car } = game,
+      snap = hypot(p.x - was.x, p.z - was.z) > 40;
+    // Wake up with the back to the building.
+    if (fainted && !game.down) me.turn((yaw = p.z < 0 ? 0 : Math.PI));
+    fainted = !!game.down;
+    Object.assign(was, { x: p.x, z: p.z });
+    env.stream(p.x, p.z, low);
+    film(dt, snap);
+    env.headlights = game.cars
+      .filter(
+        (c) =>
+          !c.dead &&
+          c.kind !== "heli" &&
+          (c === car || c.driver) &&
+          hypot(c.x - p.x, c.z - p.z) < 90,
+      )
+      .slice(0, 8)
+      .map(({ x, z, yaw }) => ({ x, z, yaw, d: 13 }));
+    env.update(clock, p.x, p.z, low, undefined, undefined, 0, reduced, p.y);
+    const dark = scene.userData.glow ?? 0;
+    fort.update(p.x, p.z, game.gate, game.broken, dt, dark);
+    lights.update(p.x, p.z, game.time);
+    // Whoever offers the next job waits beside the marker.
+    const next = game.job ? undefined : capers[game.progress],
+      host = next && {
+        ...friend,
+        id: 900000 + ["Vega", "Moss", "Ruby"].indexOf(next.from) * 3,
+        x: next.at.x + 1.5,
+        z: next.at.z,
+        yaw: Math.atan2(next.at.x + 1.5 - p.x, next.at.z - p.z),
+      };
+    folk.draw(
+      host ? [...game.people, host] : game.people,
+      { x: p.x, y: p.y, z: p.z },
+      clock,
+      dt,
+      low,
+    );
+    me.draw(game, clock, dt, way, fire || keys.has("KeyF"));
+    // Do not look through the back of the own head.
+    if (me.body.userData.close) me.body.visible = false;
+    garage.draw(game, clock, dt, low, p.y > 25 ? 260 : low ? 120 : 190);
+    drawEffects(dt);
+    const goal = game.goal();
+    plan(goal);
+    marks.draw(
+      [
+        ...(goal ? [{ ...goal, color: "#ffcf4a" }] : []),
+        ...spots.map((q) => ({ ...q, r: 1.7 })),
+        ...tills.map((q) => ({ x: q.x, z: q.z, r: 1.4, color: "#f4e9c8" })),
+      ]
+        .filter((q) => hypot(q.x - p.x, q.z - p.z) < 130)
+        .slice(0, 12),
+      goal,
+      p,
+      clock,
+    );
+    const things: { x: number; y: number; z: number; color: number }[] = [];
+    for (const d of game.drops)
+      things.push({
+        x: d.x,
+        y: d.y + 0.45,
+        z: d.z,
+        color: d.kind === "cash" ? 0x54c46a : 0xd9a441,
+      });
+    cases.forEach((q, i) => {
+      if (!game.found.has(i) && hypot(q.x - p.x, q.z - p.z) < 60)
+        things.push({ x: q.x, y: 0.5, z: q.z, color: 0xffc93a });
+    });
+    const s = game.stage();
+    if (s?.grab)
+      s.grab.forEach((q, i) => {
+        if (!game.job!.got.has(i))
+          things.push({ x: q.x, y: 0.75, z: q.z, color: 0x4fd6ff });
+      });
+    loot.forEach((m, i) => {
+      const q = things[i];
+      m.visible = !!q;
+      if (!q) return;
+      m.position.set(q.x, q.y + 0.06 * sin(clock * 2.4 + i), q.z);
+      m.rotation.y = clock * 1.4 + i;
+      m.material.color.setHex(q.color);
+      m.material.emissive.setHex(q.color);
+    });
+    screen.render(scene, camera, low, budget.scale);
+    return goal;
+  }
+  const set = (e: HTMLElement, text: string) => {
+    if (e.textContent !== text) e.textContent = text;
+  };
+  const bars = new Map<string, HTMLLabelElement>();
+  function bar(name: string, value: number | undefined) {
+    let row = bars.get(name);
+    if (!row) {
+      if (value === undefined) return;
+      row = document.createElement("label");
+      row.append(name, document.createElement("progress"));
+      meters.append(row);
+      bars.set(name, row);
+    }
+    row.hidden = value === undefined;
+    if (value !== undefined)
+      (row.lastChild as HTMLProgressElement).value = max(0, min(1, value));
+  }
+  function panels(goal: Spot | undefined, dt: number) {
+    const p = game.player,
+      { car, law, down } = game;
+    const id = car && car.kind !== "tank" && p.gun !== 4 ? 0 : p.gun,
+      gun = weapons[id],
+      ammo =
+        car?.kind === "tank"
+          ? "Cannon"
+          : car?.kind === "heli"
+            ? "Machine gun"
+            : id === grenade || id === rocket
+              ? gun.name + " " + game.reserve[id]
+              : gun.name +
+                " " +
+                game.mag[id] +
+                " / " +
+                (id ? game.reserve[id] : "∞") +
+                (game.loading === undefined ? "" : " · Reloading");
+    set(status, ammo + " · " + credits(p.cash) + " credits");
+    get("#cycle").hidden = game.owned.size < 2;
+    bar("Health", p.hp / 100);
+    bar("Armour", p.armour ? p.armour / 100 : undefined);
+    bar(
+      "Vehicle",
+      car
+        ? car.hp / { tank: 900, heli: 320, jeep: 220, car: 220 }[car.kind]
+        : undefined,
+    );
+    bar("Bag", game.robbing ? 1 - game.robbing.left / 5 : undefined);
+    bar("Arrest", game.caught ? game.caught / (car ? 2.6 : 1.6) : undefined);
+    const lit = "★".repeat(law.stars) + "☆".repeat(5 - law.stars);
+    set(stars.querySelector("b")!, law.stars ? lit : "");
+    // Stars blink while nobody sees the player.
+    stars.classList.toggle("lost", !!law.stars && !game.seen);
+    stars.style.setProperty("--hidden", String(game.hiding));
+    stars.setAttribute(
+      "aria-label",
+      law.stars ? "Wanted level " + law.stars + " of 5" : "Not wanted",
+    );
+    // Fingers have buttons with names, not keys.
+    set(
+      message,
+      down
+        ? ""
+        : touch
+          ? game.message.replace(
+              "Space climbs, C sinks, W and S move.",
+              "Up and Down change height, the stick moves.",
+            )
+          : game.message,
+    );
+    const { banner } = game;
+    headline.hidden = !banner && !down;
+    if (down) {
+      set(
+        headline.querySelector("strong")!,
+        down.kind === "out" ? "Knocked out" : "Arrested",
+      );
+      set(
+        headline.querySelector("span")!,
+        down.kind === "out"
+          ? "The hospital patches you up."
+          : "The station keeps half of your rounds.",
+      );
+    } else if (banner) {
+      set(headline.querySelector("strong")!, banner.title);
+      set(headline.querySelector("span")!, banner.line);
+    }
+    headline.classList.toggle("bad", !!down || !!banner?.bad);
+    veil.style.opacity = String(
+      down ? min(1, max(0, 1.1 - down.left) * 1.2) : 0,
+    );
+    const step = game.stage(),
+      text =
+        step?.text ??
+        (goal ? "Next job: " + capers[game.progress].name : undefined);
+    goalLine.hidden = !text || !!down;
+    if (text) {
+      const left = game.job?.left,
+        held = step?.hold ? step.hold - game.job!.held : undefined,
+        d = goal ? hypot(goal.x - p.x, goal.z - p.z) : undefined;
+      set(
+        goalLine.querySelector("span")!,
+        text +
+          (d === undefined ? "" : " · " + Math.round(d) + " m") +
+          (left === undefined ? "" : " · " + Math.ceil(left) + " s left") +
+          (held === undefined ? "" : " · hold " + Math.ceil(held) + " s"),
+      );
+      const arrow = goalLine.querySelector("i")!;
+      arrow.hidden = !goal;
+      if (goal) {
+        const dx = goal.x - p.x,
+          dz = goal.z - p.z,
+          ahead = -dx * sin(yaw) - dz * cos(yaw),
+          right = dx * cos(yaw) - dz * sin(yaw);
+        arrow.style.transform = `rotate(${(Math.atan2(right, ahead) - Math.PI / 2).toFixed(2)}rad)`;
+      }
+    }
+    // Getting out goes without saying on the move. Fingers need the button.
+    const swift = !touch && car && abs(car.v.speed) > 3,
+      act = swift ? undefined : game.action();
+    action.hidden = !act;
+    if (act) set(action, (touch ? "" : "E · ") + act.label);
+    const open = game.shopping();
+    if (shop.hidden === open) shop.hidden = !open;
+    if (open)
+      wares.forEach((b, i) =>
+        b.classList.toggle("dear", stock[i].price > p.cash),
+      );
+    if (touch) {
+      const heli = car?.kind === "heli";
+      set(jump, heli ? "Up" : car ? "Slide" : "Jump");
+      set(duck, heli ? "Down" : "Crouch");
+      duck.hidden = !!car && !heli;
+      sights.hidden = !!car;
+      sights.classList.toggle("on", aiming);
+      jump.hidden = car?.kind === "tank";
+    }
+    nitro.show(
+      car && (car.kind === "car" || car.kind === "jeep") ? car.v : undefined,
+    );
+    get("#aim").classList.toggle("hit", game.struck);
+    get("#aim").style.opacity = car?.kind === "car" && !fire ? "0.35" : "";
+    hurt = max(0, hurt - dt * 1.8);
+    host.style.setProperty(
+      "--flash",
+      String(reduced ? hurt * 0.3 : max(hurt * 0.8, p.hp < 25 ? 0.45 : 0)),
+    );
+    log.draw(
+      "city",
+      p,
+      yaw,
+      true,
+      () => [
+        ...route.map((q) => ({ ...q, color: "#ffd873", dot: 2.4 })),
+        ...spots.map(({ x, z, color }) => ({ x, z, color })),
+        ...tills.map(({ x, z }) => ({ x, z, color: "#f4e9c8", dot: 3 })),
+        ...game.people
+          .filter((q) => q.role !== "civil" && q.state !== "down")
+          .map((q) => ({ x: q.x, z: q.z, color: "#ff6154", dot: 3 })),
+        ...game.cars
+          .filter((c) => c.driver === "police" || c.driver === "army")
+          .map((c) => ({ x: c.x, z: c.z, color: "#5b9dff", dot: 5 })),
+        ...(goal ? [{ x: goal.x, z: goal.z, color: "#ffcf4a", dot: 7 }] : []),
+      ],
+      undefined,
+      undefined,
+      hypot((base.x0 + base.x1) / 2 - p.x, (base.z0 + base.z1) / 2 - p.z) < 420
+        ? fence
+        : undefined,
+    );
+  }
+  function medals() {
+    const { law, car, down } = game;
+    peak = down ? 0 : max(peak, law.stars);
+    if (!law.stars) {
+      if (peak >= 3) log.unlock(37);
+      peak = 0;
+    }
+    if (game.progress > 0) log.unlock(36);
+    if (car?.kind === "tank" && !inBase(car.x, car.z)) log.unlock(38);
+    if (game.found.size === cases.length) log.unlock(39);
+    if (game.progress === capers.length) log.unlock(40);
+  }
+  function hear() {
+    if (!sound || !audio) return;
+    const { car } = game;
+    audio.rev(
+      car && car.kind !== "heli" && !car.dead
+        ? { model: car.kind === "tank" ? 4 : car.model, v: car.v }
+        : undefined,
+    );
+    // One rotor is enough: the own one, or the closest.
+    let near = 0;
+    for (const c of game.cars)
+      if (c.kind === "heli" && !c.dead && (c === car || c.driver))
+        near = max(
+          near,
+          c === car
+            ? 1
+            : 1 - hypot(c.x - camera.position.x, c.z - camera.position.z) / 150,
+        );
+    audio.hum(26 + 3 * sin(clock * 9), near * 0.5);
+    if (clock > wail) {
+      wail = clock + 0.62;
+      const unit = game.cars
+        .filter((c) => c.driver === "police" && c.kind === "car" && c.crew)
+        .map((c) => ({ c, heard: place(c.x, c.z, 130) }))
+        .sort((a, b) => b.heard[0] - a.heard[0])[0];
+      if (unit) audio.from("siren", Math.round(clock / 0.62), ...unit.heard);
+    }
+  }
+  let shown = 0;
+  function frame(now: number) {
+    const dt = min(0.12, (now - last) / 1000);
+    last = now;
+    if (!ready) {
+      env.stream(game.player.x, game.player.z, low, true);
+      ready = env.pending === 0;
+      if (ready) {
+        me.turn(yaw);
+        mark();
+        dirty = true;
+      } else if (now - shown > 700) dirty = true;
+    }
+    if (paused) {
+      // The body may arrive after the scenery.
+      if (me.ready && !me.body.visible && !game.car && ready) dirty = true;
+      if (!dirty) return;
+      dirty = false;
+      shown = now;
+      draw(0);
+      return;
+    }
+    rest = min(0.12, rest + dt);
+    while (rest >= 1 / 60) {
+      update(1 / 60);
+      rest -= 1 / 60;
+    }
+    effects();
+    const goal = draw(dt);
+    panels(goal, dt);
+    medals();
+    hear();
+    if (budget.sample(dt)) resize();
+    if (game.changed()) store();
+  }
+  resize();
+  mark();
+  function halt(text: string) {
+    broken = true;
+    trouble(host, text);
+    pause(true);
+  }
+  guard(canvas, signal, () =>
+    halt("The graphics card dropped the game. Your progress is saved."),
+  );
+  renderer.setAnimationLoop(
+    steady(frame, () => halt("Something went wrong. Your progress is saved.")),
+  );
+  // For tests and pictures.
+  Object.assign(window, {
+    heat: {
+      get game() {
+        return game;
+      },
+      view(y: number, p = pitch) {
+        yaw = y;
+        pitch = p;
+        still = 0;
+        me.turn(y);
+      },
+      set clock(t: number) {
+        clock = t;
+      },
+      info: () => ({
+        ready,
+        paused,
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        bodies: folk.ready,
+        yaw,
+        pitch,
+        camera: camera.position.toArray(),
+      }),
+    },
+  });
+  return () => {
+    renderer.setAnimationLoop(null);
+    if (began) store();
+    abort.abort();
+    audio?.close();
+    folk.dispose();
+    me.dispose();
+    smoke.dispose();
+    fort.dispose();
+    env.dispose();
+    screen.dispose();
+    renderer.dispose();
+    canvas.remove();
+    shop.replaceChildren();
+    meters.replaceChildren();
+  };
+}

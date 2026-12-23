@@ -1,0 +1,234 @@
+import { test, expect, type Page } from "@playwright/test";
+async function open(page: Page, save?: object) {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  if (save)
+    await page.addInitScript((s) => {
+      // Only before the first visit. A reload keeps what the game saved.
+      if (!sessionStorage.getItem("set")) localStorage.setItem("wb-heat", s);
+      sessionStorage.setItem("set", "1");
+    }, JSON.stringify(save));
+  await page.goto("/?quality=low&world=heat");
+  await expect(page.locator("#go")).toBeEnabled({ timeout: 60000 });
+  await page.locator("#go").click();
+  await expect(page.locator("#vitals")).toBeVisible();
+  return errors;
+}
+// Runs in the page with the game at hand.
+const play = <R>(page: Page, f: (g: any, view: any) => R) =>
+  page.evaluate(`(${f})(window.heat.game, window.heat.view)`) as Promise<
+    Awaited<R>
+  >;
+
+test("opens from the front page, walks and starts the first job", async ({
+  page,
+}) => {
+  await page.goto("/?quality=low");
+  await page.locator('#worlds [data-mode="heat"]').click();
+  await expect(page).toHaveURL(/world=heat/);
+  const errors = await open(page);
+  await expect(page.locator("#goal")).toContainText("Next job: Fresh Paint");
+  const z = await play(page, (g) => g.player.z);
+  await page.keyboard.down("w");
+  await expect
+    .poll(() => play(page, (g) => g.player.z), { timeout: 30000 })
+    .toBeLessThan(z - 2);
+  await page.keyboard.up("w");
+  await play(page, (g) => g.place(-111.5, 88.5));
+  await expect(page.locator("#ride")).toHaveText("E · Start “Fresh Paint”");
+  await page.keyboard.press("e");
+  await expect(page.locator("#headline")).toContainText("Fresh Paint");
+  await expect(page.locator("#goal")).toContainText(/Take the yellow Zephyr/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#abandon")).toBeVisible();
+  await page.locator("#abandon").click();
+  await expect(page.locator("#headline")).toContainText("Job failed");
+  expect(errors).toEqual([]);
+});
+test("takes a car, gets chased and loses the police in a paint shop", async ({
+  page,
+}) => {
+  const errors = await open(page, { cash: 500 });
+  await play(page, (g) => {
+    g.place(-133, 64.4);
+    g.make({ model: 0, x: -131, z: 64.4 });
+  });
+  await expect(page.locator("#ride")).toContainText("Take the Solstice GT");
+  await page.keyboard.press("e");
+  await expect
+    .poll(() => play(page, (g) => g.car?.model), { timeout: 20000 })
+    .toBe(0);
+  await play(page, (g) => g.law.raise(3, 0, 0));
+  await expect(page.locator("#stars")).toHaveAttribute(
+    "aria-label",
+    "Wanted level 3 of 5",
+  );
+  await expect
+    .poll(
+      () => play(page, (g) => g.cars.some((c: any) => c.driver === "police")),
+      { timeout: 40000 },
+    )
+    .toBe(true);
+  await play(page, (g) => {
+    for (const c of g.cars) if (c.driver === "police") c.x += 900;
+    g.people.length = 0;
+    g.place(-133, 64.4);
+  });
+  await expect(page.locator("#ride")).toContainText("Repair and respray");
+  await page.keyboard.press("e");
+  await expect(page.locator("#stars")).toHaveAttribute(
+    "aria-label",
+    "Not wanted",
+  );
+  expect(await play(page, (g) => g.player.cash)).toBe(350);
+  expect(errors).toEqual([]);
+});
+test("buys a gun, shoots and keeps both after a reload", async ({ page }) => {
+  const errors = await open(page, { cash: 1500, done: 2 });
+  await play(page, (g) => g.place(-233, 84));
+  await expect(page.locator("#shop")).toBeVisible();
+  await page.keyboard.press("3");
+  await expect(page.locator("#vitals")).toContainText("Carbine 30 / 150");
+  await play(page, (g, view) => {
+    g.place(100, -240);
+    view(0, 0);
+    g.person("crew", 100, -252, { hp: 9000, state: "post", post: undefined });
+  });
+  await expect(page.locator("#shop")).toBeHidden();
+  await page.keyboard.down("f");
+  await expect
+    .poll(() => play(page, (g) => g.mag[1]), { timeout: 30000 })
+    .toBeLessThan(28);
+  await page.keyboard.up("f");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#record")).toContainText("Jobs 2 / 8");
+  await page.reload();
+  await expect(page.locator("#go")).toHaveText("Continue", { timeout: 60000 });
+  expect(
+    await play(page, (g) => [g.owned.has(1), g.player.cash, g.progress]),
+  ).toEqual([true, 300, 2]);
+  await page.goto("/?quality=low");
+  await expect(page.locator('#worlds [data-mode="heat"] em')).toHaveText(
+    "Jobs 2 of 8",
+  );
+  expect(errors).toEqual([]);
+});
+test("guards of the base sound the alarm, and the arrest ends at the station", async ({
+  page,
+}) => {
+  const errors = await open(page);
+  await play(page, (g) => g.place(446, 326));
+  await expect(page.locator("#stars")).toHaveAttribute(
+    "aria-label",
+    /Wanted level [45]/,
+    { timeout: 40000 },
+  );
+  await play(page, (g) => {
+    g.player.hp = 1;
+  });
+  await expect(page.locator("#headline")).toContainText("Knocked out", {
+    timeout: 60000,
+  });
+  await expect
+    .poll(() => play(page, (g) => [g.player.x, g.law.stars]), {
+      timeout: 60000,
+    })
+    .toEqual([211.5, 0]);
+  expect(errors).toEqual([]);
+});
+test("steals the tank and flies the helicopter", async ({ page }) => {
+  const errors = await open(page);
+  await play(page, (g) => {
+    g.place(103.4, -240);
+    g.make({ kind: "tank", x: 100, z: -240 });
+  });
+  await expect(page.locator("#ride")).toContainText("Take the tank");
+  await page.keyboard.press("e");
+  await expect(page.locator("#vitals")).toContainText("Cannon");
+  await page.keyboard.down("w");
+  await expect
+    .poll(() => play(page, (g) => g.car.z), { timeout: 40000 })
+    .toBeLessThan(-243);
+  await page.keyboard.up("w");
+  await play(page, (g) => {
+    g.car.v.speed = 0;
+    g.action().run();
+    g.place(103, 178);
+    g.make({ kind: "heli", x: 100, z: 178 });
+  });
+  await expect(page.locator("#ride")).toContainText("Take the helicopter");
+  await page.keyboard.press("e");
+  await page.keyboard.down("Space");
+  await expect
+    .poll(() => play(page, (g) => g.car?.y ?? 0), { timeout: 40000 })
+    .toBeGreaterThan(4);
+  await page.keyboard.up("Space");
+  expect(errors).toEqual([]);
+});
+test("plays with fingers", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+      baseURL,
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 740, height: 360 },
+    }),
+    page = await context.newPage(),
+    errors = await open(page);
+  for (const id of ["walk", "shoot", "jump", "duck", "sights", "reload"])
+    await expect(page.locator("#" + id)).toBeVisible();
+  // Nothing covers anything else.
+  await play(page, (g) => g.law.raise(1, 0, 0));
+  for (const viewport of [
+    { width: 390, height: 780 },
+    { width: 740, height: 360 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await play(page, (g) => {
+      g.place(-111.5, 88.5);
+      g.people.length = 0;
+    });
+    await expect(page.locator("#ride")).toBeVisible();
+    await page.waitForTimeout(500);
+    const boxes = await page.evaluate(() =>
+      "walk shoot jump duck sights reload ride goal stars vitals meters"
+        .split(" ")
+        .map((id) => {
+          const { x, y, right, bottom } = document
+            .getElementById(id)!
+            .getBoundingClientRect();
+          return { id, x, y, right, bottom };
+        }),
+    );
+    for (const a of boxes)
+      for (const b of boxes)
+        if (a.id < b.id)
+          expect(
+            a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom,
+            a.id + " over " + b.id + " at " + viewport.width,
+          ).toBe(false);
+  }
+  await page.locator("#duck").tap();
+  await expect
+    .poll(() => play(page, (g) => g.player.crouch), { timeout: 20000 })
+    .toBe(true);
+  await play(page, (g) => {
+    g.place(100, 178);
+    g.make({ kind: "heli", x: 97, z: 178 });
+  });
+  await expect(page.locator("#ride")).toHaveText("Take the helicopter");
+  await page.locator("#ride").tap();
+  await expect(page.locator("#jump")).toHaveText("Up");
+  await expect(page.locator("#duck")).toHaveText("Down");
+  await expect(page.locator("#sights")).toBeHidden();
+  const box = (await page.locator("#jump").boundingBox())!,
+    finger = await context.newCDPSession(page);
+  await finger.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+  });
+  await expect
+    .poll(() => play(page, (g) => g.car.y), { timeout: 40000 })
+    .toBeGreaterThan(2);
+  expect(errors).toEqual([]);
+  await context.close();
+});

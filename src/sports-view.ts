@@ -224,7 +224,7 @@ export function pack() {
 }
 
 // A ram-air canopy of nine cells, its lines and the two brake handles.
-function parachute() {
+export function parachute() {
   const root = new T.Group(),
     cells = 18,
     rows = 7,

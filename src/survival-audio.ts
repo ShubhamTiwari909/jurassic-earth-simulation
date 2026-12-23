@@ -161,6 +161,15 @@ export function survivalAudio() {
       } else if (event === "radio") {
         const note = [392, 440, 523, 587, 659][kind % 5];
         sound(note, note * 0.99, 0.26, 0.2 * k, false, pan, back);
+      } else if (event === "siren") {
+        const [a, b] = kind % 2 ? [960, 620] : [620, 960];
+        sound(a, b, 0.6, 0.16 * k, false, pan, back);
+      } else if (event === "gunfire") {
+        sound(kind ? 3400 : 2600, 220, 0.12, 0.6 * k, true, pan, back);
+        sound(190, 46, 0.18, 0.34 * k, false, pan, back);
+      } else if (event === "boom") {
+        sound(900, 40, 1.4, 0.8 * k, true, pan, back);
+        sound(90, 24, 1.1, 0.6 * k, false, pan, back);
       }
     },
     play(event: string, gun: number) {

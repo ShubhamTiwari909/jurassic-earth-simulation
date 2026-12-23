@@ -1,7 +1,13 @@
 import { river } from "./geo";
 import type { Id } from "./types";
 type Point = { x: number; z: number };
-type Pin = Point & { color: string; car?: boolean; dino?: boolean };
+type Pin = Point & {
+  color: string;
+  car?: boolean;
+  dino?: boolean;
+  // Radius in pixels, for other than the usual five.
+  dot?: number;
+};
 
 function mapIcon(
   ctx: CanvasRenderingContext2D,
@@ -105,6 +111,11 @@ const achievements = [
   "Upside down",
   "On the spot",
   "Rocket commute",
+  "Open for business",
+  "Clean getaway",
+  "Heavy parking",
+  "Case closed",
+  "Crosstown legend",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,
@@ -158,6 +169,8 @@ export function journal(host: HTMLElement) {
       water?: [number, number],
       // Passages below ground, drawn in place of the streets.
       halls?: { x0: number; x1: number; z0: number; z1: number }[],
+      // A walled area on top of the streets.
+      zone?: { x0: number; x1: number; z0: number; z1: number },
     ) {
       const now = performance.now();
       radar.hidden = !playing;
@@ -205,6 +218,13 @@ export function journal(host: HTMLElement) {
           ctx.fillRect(a - 60, -7.5, b - a + 114, 15);
         }
       }
+      if (zone) {
+        ctx.fillStyle = "#4d4030";
+        ctx.strokeStyle = "#d98a4a";
+        ctx.lineWidth = 3;
+        for (const paint of ["fillRect", "strokeRect"] as const)
+          ctx[paint](zone.x0, zone.z0, zone.x1 - zone.x0, zone.z1 - zone.z0);
+      }
       const marks = pins();
       for (const q of marks) {
         if (q.car || q.dino) continue;
@@ -214,7 +234,7 @@ export function journal(host: HTMLElement) {
         ctx.arc(
           q.x,
           q.z,
-          (q.color === "#ff6154" ? 2 : 5) / scale,
+          (q.dot ?? (q.color === "#ff6154" ? 2 : 5)) / scale,
           0,
           Math.PI * 2,
         );

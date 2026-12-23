@@ -38,7 +38,7 @@ test("picks a mode from the cards and races with a controller", async ({
   await page.setViewportSize({ width: 1000, height: 620 });
   await plug(page);
   await page.goto("/?quality=low");
-  await expect(page.locator("#worlds button")).toHaveCount(6);
+  await expect(page.locator("#worlds button")).toHaveCount(7);
   await expect(page.locator("#go")).toBeEnabled({ timeout: 60000 });
   await expect(page.locator(".pads")).toContainText("Left stick to move");
   // The first push shows the choice. The next ones move it over the cards.

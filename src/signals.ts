@@ -6,7 +6,11 @@ import { signal } from "./fleet";
 export const signalled = (x: number, z: number) => x !== 0 || z !== 0;
 const hidden = new T.Matrix4().makeScale(0, 0, 0);
 
-export function signals(scene: T.Scene) {
+export function signals(
+  scene: T.Scene,
+  // Junctions that a mode has built over.
+  gone: (x: number, z: number) => boolean = () => false,
+) {
   const root = new T.Group();
   scene.add(root);
   // Every batch lists its parts junction by junction, in this order.
@@ -70,7 +74,10 @@ export function signals(scene: T.Scene) {
           const each = home.length / junctions.length;
           home.forEach((m, i) => {
             const [a, b] = junctions[Math.floor(i / each)];
-            mesh.setMatrixAt(i, signalled(X + a, Z + b) ? m : hidden);
+            mesh.setMatrixAt(
+              i,
+              signalled(X + a, Z + b) && !gone(X + a, Z + b) ? m : hidden,
+            );
           });
           mesh.instanceMatrix.needsUpdate = true;
         }

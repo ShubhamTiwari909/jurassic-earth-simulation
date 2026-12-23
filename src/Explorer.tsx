@@ -54,6 +54,7 @@ export default function Explorer() {
   useEffect(() => setMode(modeOf(location.search)), []);
   if (mode === "zombie" || mode === "hunt")
     return <Zombie hunt={mode === "hunt"} />;
+  if (mode === "heat") return <Heat />;
   return mode ? <Arcade mode={mode} /> : <Expedition />;
 }
 function Arcade({ mode }: { mode: ModeKey }) {
@@ -135,6 +136,142 @@ function Arcade({ mode }: { mode: ModeKey }) {
         {button}
       </button>
       <div id="flash" />
+    </div>
+  );
+}
+function Heat() {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let cancelled = false,
+      dispose: (() => void) | undefined;
+    import("./heat-view")
+      .then(({ mountHeat }) => {
+        if (!cancelled) dispose = mountHeat(host.current!);
+      })
+      .catch(() => {
+        if (!cancelled)
+          host.current!.querySelector("#go")!.textContent =
+            "WebGL 2 unavailable";
+      });
+    return () => {
+      cancelled = true;
+      dispose?.();
+    };
+  }, []);
+  return (
+    <div id="outbreak" className="heat" ref={host}>
+      <main>
+        <div className="awards" />
+        <header>
+          WORLDS BEYOND　 /　 ACTION
+          <Presets />{" "}
+          <button id="survivalSound" aria-pressed="true" disabled>
+            Sound on
+          </button>
+        </header>
+        <section>
+          <small>DOWNTOWN　 AFTER HOURS</small>
+          <h1>
+            Crosstown
+            <br />
+            <i>Heat</i>
+          </h1>
+          <p>
+            Vega, Moss and Ruby want a stolen prototype back from the company
+            that runs the military base. Follow the gold light to the next job,
+            or roam: take any car, rob a till, outrun the police.
+          </p>
+          <p id="record" />
+          <details className="how">
+            <summary>How to play</summary>
+            <p>
+              WASD to move or drive · Mouse to look · Click or F to shoot ·
+              Right click to aim · E to take a car, start a job or use a door ·
+              Shift to run or for nitro · Space to jump or for the handbrake · C
+              to crouch · R to reload · Q for the next gun · Esc for menu
+            </p>
+            <p>
+              On touch, push the stick all the way to run, swipe to look and
+              hold Fire. Buttons appear for what you can do.
+            </p>
+            <p>
+              Crimes earn stars. Get out of sight until they stop blinking, or
+              drive into Quick coat for new paint. Longshot arms sells guns and
+              armour, and the safe house heals you. The military base lies in
+              the south east: the gate opens for army jeeps, and a gap in the
+              east fence lets a walker in. Inside wait tanks and a helicopter.
+              In the air, Space climbs and C sinks. Jump again while you fall to
+              open a parachute. Ten golden cases are hidden around the city.
+            </p>
+            <p className="pads" hidden />
+          </details>
+          <button id="newRun" hidden>
+            Start over
+          </button>
+          <button id="abandon" hidden>
+            Give up this job
+          </button>
+          <button id="go" disabled>
+            Preparing city…
+          </button>
+          <button
+            className="leave"
+            onClick={() => (location.search = "?world=earth")}
+          >
+            Back to exploration
+          </button>
+        </section>
+      </main>
+      <div className="radar" hidden />
+      <div className="unlock" hidden />
+      <aside hidden>
+        <button id="menu" aria-label="Pause">
+          ☰
+        </button>
+        <span id="vitals" />
+        <button id="cycle" hidden>
+          Cycle
+        </button>
+      </aside>
+      <div id="meters" hidden />
+      <div id="stars" role="img" hidden>
+        <b />
+        <i />
+      </div>
+      <div id="goal" hidden>
+        <i aria-hidden="true">➤</i>
+        <span />
+      </div>
+      <div id="headline" role="status" hidden>
+        <strong />
+        <span />
+      </div>
+      <div id="shop" aria-label="Longshot arms" hidden />
+      <output hidden />
+      <div id="aim" hidden>
+        +
+      </div>
+      <div id="walk" hidden>
+        <div />
+      </div>
+      <button id="ride" hidden />
+      <button id="shoot" hidden>
+        Fire
+      </button>
+      <button id="jump" hidden>
+        Jump
+      </button>
+      <button id="duck" hidden>
+        Crouch
+      </button>
+      <button id="sights" hidden>
+        Aim
+      </button>
+      <button id="reload" hidden>
+        Reload
+      </button>
+      <div id="flash" />
+      <div id="blackout" />
     </div>
   );
 }

@@ -205,7 +205,7 @@ Written on December 23, 2026. The owner asked for better vehicles, more places i
 | V2 Places (built)      | Gym, club, supermarket, mall with clothes and haircuts, arcade, and a weapon shop with an indoor range   |
 | V3a On wheels (built)  | Tune bay with paint, underglow and hydraulics, car radio, taxi shifts and courier rounds                 |
 | V3b In the air (built) | BMX, jetpack and parachute jumps                                                                         |
-| V4 Action mode         | A separate open-city mode with a guarded military base, police, a wanted level and missions              |
+| V4 Action mode (built) | A separate open-city mode with a guarded military base, police, a wanted level and missions              |
 
 Exploration stays free of combat and progression. Everything with weapons aimed at people belongs to V4, which needs an amendment to `docs/MASTER_PLAN.md` like Dead Streets did.
 

@@ -104,7 +104,11 @@ function librarySign(title = "A R C   /   C I T Y   L I B R A R Y") {
   }
   return sign;
 }
-export function create(scene: T.Scene): World {
+// Cleared cells stay without roads and buildings, for a mode's own scenery.
+export function create(
+  scene: T.Scene,
+  cleared: (x: number, z: number) => boolean = () => false,
+): World {
   const asphalt = roadSurface();
   const solid = new T.MeshStandardMaterial({
     roughness: 0.57,
@@ -309,6 +313,7 @@ export function create(scene: T.Scene): World {
           Math.hypot(cx - towerX, cz - towerZ) > 1910
         )
           continue;
+        if (cleared(cx, cz)) continue;
         cell = [cx, cz].join();
         const { lots, park } = layout(cx, cz);
         if (park) {
@@ -320,6 +325,7 @@ export function create(scene: T.Scene): World {
       }
     for (let cx = -950; cx < 1000; cx += 100)
       for (let cz = -950; cz < 1000; cz += 100) {
+        if (cleared(cx, cz)) continue;
         cell = [cx, cz].join();
         add("box", 0x556574, cx - 50, 0.02, cz, 15, 0.06, 100);
         add("box", 0x556574, cx, 0.03, cz - 50, 100, 0.06, 15);
@@ -450,7 +456,8 @@ export function create(scene: T.Scene): World {
         ) {
           if (
             Math.max(abs(i - a), abs(j - b)) <= 3 ||
-            Math.hypot(i - a, j - b) > 7
+            Math.hypot(i - a, j - b) > 7 ||
+            cleared(i * 100 + 50, j * 100 + 50)
           )
             continue;
           const lookout = i === 1 && j === 1;
@@ -484,6 +491,7 @@ export function create(scene: T.Scene): World {
       const group = new T.Group(),
         blocks: Block[] = [],
         lamps: NonNullable<Tile["lamps"]> = [];
+      if (cleared(cx, cz)) return { group, blocks, lamps, dispose() {} };
       const batches = new Map<string, [T.Matrix4, T.Color][]>();
       const { lots, rand, park } = layout(cx, cz);
       function put(
