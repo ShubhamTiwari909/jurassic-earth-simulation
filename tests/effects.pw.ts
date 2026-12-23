@@ -2,7 +2,15 @@ import { test, expect } from "@playwright/test";
 
 // Shader mistakes only show as console errors, so every scene is drawn once
 // with bloom, contact shading, reflections and distant shadows switched on.
-for (const world of ["city", "earth", "zombie", "hunt", "race", "escape"])
+for (const world of [
+  "city",
+  "earth",
+  "zombie",
+  "hunt",
+  "race",
+  "escape",
+  "heat",
+])
   test(world + " draws with every effect on", async ({ page }, testInfo) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

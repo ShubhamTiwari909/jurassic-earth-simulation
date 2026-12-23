@@ -9,7 +9,7 @@ const store = (data: Record<string, string>) => ({
   getItem: (k: string) => data[k] ?? null,
 });
 it("has a door for both worlds and every mode", () => {
-  expect(doors).toHaveLength(6);
+  expect(doors).toHaveLength(7);
   for (const { key } of doors.slice(2))
     expect(modeOf("?world=" + key)).toBe(key);
 });
@@ -23,6 +23,7 @@ it("tells players where they left off", () => {
     "wb-best-wb-race-garden-0-drift": "1",
     "wb-best-escape-0": "93.4",
     "wb-best-escape-1": "88",
+    "wb-heat": '{"done":3}',
   });
   expect(doors.map(({ key }) => note(key, s))).toEqual([
     "",
@@ -31,6 +32,7 @@ it("tells players where they left off", () => {
     "Won 2 events",
     "Best 88.0 s",
     "",
+    "Jobs 3 of 8",
   ]);
   expect(doors.map(({ key }) => note(key, store({}))).join("")).toBe("");
 });

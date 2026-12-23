@@ -792,3 +792,13 @@ Checks: types, 505 unit tests, 88 Chromium tests and the production, offline and
 - Three new achievements bring the total to thirty-five.
 
 Checks: types, 512 unit tests, 92 Chromium tests and the production, offline and Cloudflare builds passed. The jet and wind sounds came after the full browser run; the 16 city tests were repeated with them and passed. On Medium, draw calls at the start went from 314 to 323. Riding, a backflip, the jetpack, the fall and the parachute were inspected in renders. No phone, controller or graphics card was used.
+
+### Crosstown Heat, an open-city action mode
+
+- **A separate mode** at `?world=heat` with its own save, `wb-heat`. `src/crosstown.ts` holds the map, `src/law.ts` the wanted level, `src/capers.ts` the eight jobs and `src/heat.ts` the simulation without any drawing. `src/heat-view.ts`, `src/heat-cast.ts`, `src/base-view.ts` and `src/army.ts` draw it. See the [chase](views/heat.jpg).
+- **The base** takes nine blocks out of the streamed city in this mode only. `create()` in `src/city.ts` leaves a hole where the mode asks for one; exploration passes nothing and is unchanged.
+- **People and machines** reuse the licensed character models with new uniforms, and tanks, jeeps and helicopters are built in code. All eight stories, names and places are original.
+- Five new achievements bring the total to forty.
+- **Played through by a bot** that walks, drives, shoots and flies without shortcuts. It finished all eight jobs. That run found and fixed: a crash when a shot ended a job, helicopters colliding with cars and people far below them, job vehicles lost to stray fire, crashes that took a third of a car at once, and routes that led through the fence of the base.
+
+Checks: types, 529 unit tests, 99 Chromium tests and the production, offline and Cloudflare builds passed. The armoury came after the full browser run; the seven tests that draw this mode were repeated with it and passed. Draw calls lie between 91 and 186 on Low and were measured up to 538 on Medium at the start. Renders were inspected for the streets, the base, a chase, the tank, the helicopter, the parachute, the shop, night, and a simulated phone in both directions. No phone, controller or graphics card was used and nobody has listened to the sirens and shots.

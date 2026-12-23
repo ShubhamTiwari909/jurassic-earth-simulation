@@ -1690,6 +1690,18 @@ footer .presets {
   border-color: var(--gold);
   box-shadow: 0 0 0 1px var(--gold);
 }
+/* Seven cards fit in two rows. */
+@media (min-width: 1100px) {
+  #worlds {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  #worlds b {
+    font-size: 18px;
+  }
+  #worlds span {
+    font-size: 12px;
+  }
+}
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   #worlds button:hover {
     transform: translateY(-3px);
@@ -1946,5 +1958,185 @@ main [data-chosen] {
   }
   #pastime:not(.wide, .side) canvas {
     max-height: 40dvh;
+  }
+}
+/* Crosstown Heat */
+.heat output {
+  top: auto;
+  bottom: 21%;
+  max-width: min(520px, 88vw);
+}
+@media not all and (any-pointer: coarse) {
+  .heat #ride {
+    bottom: 7%;
+  }
+}
+.heat #meters {
+  top: 104px;
+  left: 18px;
+}
+.heat #meters:not([hidden]) label[hidden] {
+  display: none;
+}
+.heat #meters progress {
+  width: 116px;
+}
+.heat #stars {
+  position: fixed;
+  z-index: 2;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 26px;
+  letter-spacing: 4px;
+  color: var(--gold);
+  text-shadow: 0 2px 6px #000;
+  pointer-events: none;
+}
+.heat #stars b {
+  font-weight: normal;
+}
+.heat #stars i {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    #9fe3ff calc(var(--hidden, 0) * 100%),
+    #fff3 0
+  );
+  visibility: hidden;
+}
+.heat #stars.lost i {
+  visibility: visible;
+}
+.heat #stars.lost b {
+  animation: seek 0.9s steps(2, jump-none) infinite;
+}
+@keyframes seek {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heat #stars.lost b {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+.heat #headline:not([hidden]) {
+  position: fixed;
+  z-index: 4;
+  top: 21%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, 88vw);
+  display: grid;
+  gap: 7px;
+  text-align: center;
+  text-shadow: 0 2px 9px #000;
+  pointer-events: none;
+}
+.heat #headline strong {
+  font-size: clamp(25px, 4.4vw, 42px);
+  letter-spacing: 1px;
+  color: var(--gold);
+}
+.heat #headline.bad strong {
+  color: #ff8f7d;
+}
+.heat #blackout {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  opacity: 0;
+  background: #05090b;
+  pointer-events: none;
+}
+.heat #aim.hit {
+  color: #ff7a5c;
+}
+.heat #shop:not([hidden]) {
+  position: fixed;
+  z-index: 3;
+  right: 18px;
+  top: calc(clamp(82px, 12vw, 144px) + 34px);
+  width: 218px;
+  display: grid;
+  gap: 5px;
+}
+.heat #shop button {
+  width: 100%;
+  height: auto;
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border: 1px solid #ffdf9c66;
+  border-radius: 10px;
+  background: #14110fdb;
+  color: #ffeccb;
+  font-size: 13px;
+}
+.heat #shop button.dear {
+  opacity: 0.5;
+}
+/* Upright phones: one thing below the other. */
+@media (max-width: 640px) {
+  .heat #stars {
+    top: 148px;
+    font-size: 22px;
+  }
+  .heat #headline:not([hidden]) {
+    top: 25%;
+  }
+  .heat output {
+    bottom: 272px;
+  }
+}
+@media (max-width: 640px) and (any-pointer: coarse) {
+  #outbreak.heat #ride:not([hidden]) {
+    top: auto;
+    bottom: 224px;
+  }
+}
+/* Phones on their side: the message goes above the crosshair. */
+@media (max-height: 480px) and (any-pointer: coarse) {
+  .heat output {
+    top: 100px;
+    bottom: auto;
+    max-width: min(430px, 52vw);
+  }
+}
+.heat #newRun,
+.heat #abandon {
+  margin-right: 10px;
+}
+@media (max-height: 580px) {
+  .heat #meters {
+    top: 98px;
+  }
+  .heat #meters progress {
+    width: 84px;
+  }
+  .heat #shop:not([hidden]) {
+    width: 176px;
+    gap: 3px;
+  }
+  .heat #shop button {
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+}
+@media (any-pointer: coarse) {
+  .heat #shop:not([hidden]) {
+    right: auto;
+    left: 50%;
+    top: 30%;
+    transform: translateX(-50%);
+    grid-template-columns: 1fr 1fr;
+    width: min(400px, 74vw);
   }
 }

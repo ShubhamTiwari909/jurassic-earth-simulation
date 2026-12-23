@@ -1,0 +1,587 @@
+// People and vehicles of Crosstown Heat. Pools follow the lists of the rules.
+import * as T from "three";
+import { helicopter, jeep, tank, type Machine } from "./army";
+import { model as gunModel, muzzles } from "./arsenal";
+import { model } from "./assets";
+import { rig, type Rig } from "./avatar";
+import { mesher, satin } from "./bodywork";
+import { wheelRadius } from "./driving";
+import type { RoadUser } from "./fleet";
+import type { Car, Game, Person, Role } from "./heat";
+import { heading } from "./maneuvers";
+import { parachute } from "./sports-view";
+import { build } from "./vehicles";
+
+const { PI, sin, cos, min, max } = Math;
+const ease = (t: number) => {
+  t = min(1, max(0, t));
+  return t * t * (3 - 2 * t);
+};
+const wrap = (a: number) => Math.atan2(sin(a), cos(a));
+// Clothes by material name. Uniforms are the same for everyone in them.
+const uniforms: Record<Exclude<Role, "civil">, Record<string, number>> = {
+  police: { Purple: 0x1b2a4c, White: 0x2f4a80, LightBlue: 0x121a2b },
+  army: {
+    Green: 0x4d5836,
+    LightGreen: 0x626d47,
+    Brown: 0x4b4c33,
+    Brown2: 0x35321f,
+    Gold: 0x2c2c22,
+  },
+  crew: { Purple: 0x5e1c25, White: 0x222226, LightBlue: 0x1a1a1d },
+};
+const plainly = { police: 0x24386a, army: 0x55603c, crew: 0x5e1c25 };
+const shirts = [
+  0x2f6f8f, 0xb8553a, 0x4f7a4a, 0xc9a24a, 0x6b4f86, 0xd8d3c6, 0x35404a,
+  0xa83f5c,
+];
+const skins = [0xb57550, 0xf5b68b, 0x89523c, 0xe5a17a];
+
+// Puts both hands on a gun and places it in front of the chest.
+function holder() {
+  const at = new T.Vector3(),
+    grip = new T.Vector3(),
+    fore = new T.Vector3(),
+    elbow = new T.Vector3();
+  return (
+    a: Rig,
+    gun: T.Object3D,
+    id: number,
+    o: { x: number; y: number; z: number; yaw: number },
+    // How far the gun is up, from 0 at rest to 1 along the sights.
+    raise: number,
+    pitch: number,
+    kick = 0,
+  ) => {
+    const s = sin(o.yaw),
+      c = cos(o.yaw),
+      small = id === 0 || id === 6,
+      tube = id === 7,
+      ahead = (small ? 0.24 + 0.24 * raise : 0.16 + 0.1 * raise) - kick * 0.05,
+      side = tube ? 0.17 : 0.13 - 0.05 * raise,
+      high = tube ? 1.42 : 1.02 + 0.36 * raise;
+    at.set(
+      o.x - s * ahead + c * side,
+      o.y + high + sin(pitch) * ahead * raise,
+      o.z - c * ahead - s * side,
+    );
+    gun.position.copy(at);
+    gun.rotation.set(
+      tube ? pitch : pitch * raise - (1 - raise) * 0.62 + kick * 0.1,
+      o.yaw + (1 - raise) * (small ? 0 : 0.5),
+      0,
+      "YXZ",
+    );
+    gun.updateMatrixWorld(true);
+    grip.set(0, -0.03, 0.02).applyMatrix4(gun.matrixWorld);
+    a.hold(1, grip, elbow.set(c * 0.6 + s * 0.2, -1, -s * 0.6 + c * 0.2));
+    if (id === 6) return;
+    fore
+      .set(small ? -0.03 : 0, small ? -0.05 : -0.01, small ? 0.02 : -0.3)
+      .applyMatrix4(gun.matrixWorld);
+    a.hold(0, fore, elbow.set(-c * 0.6 + s * 0.2, -1, s * 0.6 + c * 0.2));
+  };
+}
+function hats() {
+  const cap = mesher(),
+    helmet = mesher(),
+    beanie = mesher();
+  cap.add(new T.CylinderGeometry(0.128, 0.112, 0.075, 18), 0x15203a, [0, 0, 0]);
+  cap.add(
+    new T.CylinderGeometry(0.114, 0.114, 0.03, 18),
+    0x0b0f18,
+    [0, -0.045, 0],
+  );
+  cap.box(0, -0.052, 0.125, 0.17, 0.014, 0.095, 0x0b0f18, 0.2);
+  cap.box(0, 0.0, 0.119, 0.045, 0.045, 0.012, 0xd9c46a);
+  helmet.add(
+    new T.SphereGeometry(0.142, 20, 12, 0, PI * 2, 0, PI * 0.56),
+    0x4b5536,
+    [0, -0.055, 0],
+    [0, 0, 0],
+    [1, 1.02, 1.13],
+  );
+  helmet.add(
+    new T.CylinderGeometry(0.15, 0.156, 0.02, 20),
+    0x3a4229,
+    [0, -0.075, 0.004],
+  );
+  beanie.add(
+    new T.SphereGeometry(0.121, 18, 10, 0, PI * 2, 0, PI * 0.55),
+    0x18181b,
+    [0, -0.05, 0],
+  );
+  const skin = satin();
+  return [cap, helmet, beanie].map((m) => m.finish(skin));
+}
+export function cast(scene: T.Scene, plain: T.Material) {
+  type Actor = {
+    root: T.Object3D;
+    animate: Rig;
+    name: string;
+    fabric: T.MeshStandardMaterial[];
+    nextPose: number;
+    who?: number;
+    hats: T.Object3D[];
+    guns: T.Object3D[];
+    lie: number;
+  };
+  const pool: Actor[] = [],
+    molds = hats(),
+    aim = holder(),
+    most = 12,
+    asked: Record<string, number> = { commuter: 0, local: 0, explorer: 0 };
+  let closed = false,
+    loading = 0;
+  function request(name: string) {
+    // One at a time. Most crowds are of one kind.
+    if (loading > 2 || asked[name] >= (name === "local" ? 5 : 9)) return;
+    asked[name]++;
+    loading++;
+    model(name)
+      .then(({ root }) => {
+        loading--;
+        if (closed) return;
+        const fabric: T.MeshStandardMaterial[] = [];
+        root.traverse((m) => {
+          if (!(m instanceof T.Mesh)) return;
+          if (/^(Eye|Hair|Eyebrows)/.test(m.material.name)) return;
+          m.material = m.material.clone();
+          m.material.userData.own = m.material.color.getHex();
+          m.material.userData.leg = /Legs/.test(m.parent!.name + m.name);
+          fabric.push(m.material);
+        });
+        const a: Actor = {
+          root,
+          animate: rig(root),
+          name,
+          fabric,
+          nextPose: 0,
+          hats: molds.map((m) => m.clone()),
+          guns: [0, 1].map((i) => gunModel(i, plain)),
+          lie: 0,
+        };
+        // Hats stay with the head bone from here on.
+        const head = root.getObjectByName("Head");
+        root.updateMatrixWorld(true);
+        if (head) {
+          const top = new T.Vector3().setFromMatrixPosition(head.matrixWorld);
+          for (const h of a.hats) {
+            h.position.set(top.x, top.y + 0.2, top.z + 0.01);
+            h.updateMatrixWorld(true);
+            head.attach(h);
+          }
+        }
+        for (const o of [...a.hats, ...a.guns]) o.visible = false;
+        scene.add(root, ...a.guns);
+        root.visible = false;
+        pool.push(a);
+      })
+      .catch(() => loading--);
+  }
+  const look = (q: Person) =>
+    q.role === "army"
+      ? "explorer"
+      : q.role === "civil" && q.id % 2
+        ? "local"
+        : "commuter";
+  // Everyone else shares one simple figure.
+  const figure = mesher();
+  figure.add(new T.CapsuleGeometry(0.19, 0.42, 4, 10), 0xffffff, [0, 1.17, 0]);
+  for (const s of [-1, 1]) {
+    figure.add(new T.CapsuleGeometry(0.085, 0.66, 3, 8), 0x555a63, [
+      s * 0.1,
+      0.44,
+      0,
+    ]);
+    figure.add(new T.CapsuleGeometry(0.055, 0.5, 3, 8), 0xe8e8e8, [
+      s * 0.26,
+      1.12,
+      0,
+    ]);
+  }
+  figure.add(new T.SphereGeometry(0.115, 12, 10), 0xd59b76, [0, 1.64, 0]);
+  const shape = figure.finish(satin()),
+    crowd = new T.InstancedMesh(shape.geometry, shape.material, 64),
+    o = new T.Object3D(),
+    ink = new T.Color();
+  crowd.frustumCulled = false;
+  crowd.castShadow = true;
+  crowd.count = 0;
+  scene.add(crowd);
+  function simple(q: Person) {
+    if (crowd.count >= 64) return;
+    const lie = q.state === "down" ? ease(q.age / 0.5) : 0;
+    o.position.set(q.x, q.y + lie * 0.16, q.z);
+    o.rotation.set((-lie * PI) / 2, q.yaw + PI, 0, "YXZ");
+    o.updateMatrix();
+    crowd.setMatrixAt(crowd.count, o.matrix);
+    crowd.setColorAt(
+      crowd.count++,
+      ink.setHex(
+        q.role === "civil" ? shirts[q.id % shirts.length] : plainly[q.role],
+      ),
+    );
+  }
+  return {
+    get ready() {
+      return pool.length;
+    },
+    muzzle(q: Person, out: T.Vector3) {
+      const a = pool.find((a) => a.who === q.id),
+        gun = a?.guns[q.role === "army" ? 1 : 0];
+      if (!gun?.visible) return false;
+      const [z, y] = muzzles[q.role === "army" ? 1 : 0];
+      out.set(0, y, -z).applyMatrix4(gun.matrixWorld);
+      return true;
+    },
+    draw(
+      list: Person[],
+      p: { x: number; y: number; z: number },
+      t: number,
+      dt: number,
+      low: boolean,
+    ) {
+      const limit = low ? 6 : most;
+      const near = list
+        .map((q) => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) }))
+        .filter(({ d }) => d < (low ? 80 : 130))
+        .sort((a, b) => a.d - b.d);
+      const rich = new Set(
+          near
+            .filter(({ d }) => d < 55)
+            .slice(0, limit)
+            .map(({ q }) => q.id),
+        ),
+        free: Actor[] = [];
+      for (const a of pool)
+        if (a.who === undefined || !rich.has(a.who)) {
+          a.who = undefined;
+          a.root.visible = false;
+          for (const g of a.guns) g.visible = false;
+          free.push(a);
+        }
+      crowd.count = 0;
+      for (const { q, d } of near) {
+        const uniform = q.role === "civil" ? undefined : uniforms[q.role],
+          name = look(q);
+        let a = rich.has(q.id) ? pool.find((a) => a.who === q.id) : undefined;
+        if (!a && rich.has(q.id)) {
+          const i = free.findIndex((a) => a.name === name);
+          if (i < 0) request(name);
+          else [a] = free.splice(i, 1);
+          if (!a) {
+            simple(q);
+            continue;
+          }
+          a.who = q.id;
+          a.lie = q.state === "down" ? 1 : 0;
+          a.fabric.forEach((m, i) => {
+            const tone = uniform
+              ? uniform[m.name]
+              : ["Purple", "LightBlue", "Orange", "Grey"].includes(m.name)
+                ? shirts[(q.id + i * 3) % shirts.length]
+                : undefined;
+            m.color.setHex(
+              m.name === "Skin"
+                ? // Long trousers for people on duty.
+                  uniform && m.userData.leg
+                  ? (uniform.LightBlue ?? skins[0])
+                  : skins[(q.id >> 1) % 4]
+                : (tone ?? m.userData.own),
+            );
+          });
+          const hat = { civil: -1, police: 0, army: 1, crew: 2 }[q.role];
+          a.hats.forEach((h, i) => (h.visible = i === hat));
+          a.root.scale.setScalar(0.95 + (q.id % 7) * 0.012);
+        }
+        if (!a) {
+          simple(q);
+          continue;
+        }
+        const { root, animate, guns } = a;
+        root.visible = true;
+        // Falls take half a second. Getting up takes a little longer.
+        const down = q.state === "down";
+        a.lie = down ? min(1, a.lie + dt * 2.2) : max(0, a.lie - dt * 1.3);
+        const lie = ease(a.lie),
+          onBack = q.id % 3 > 0;
+        root.position.set(q.x, q.y + lie * 0.13, q.z);
+        root.rotation.set(
+          (((onBack ? -1 : 1) * lie * PI) / 2) * 0.98,
+          q.yaw + PI,
+          0,
+          "YXZ",
+        );
+        const armed = uniform && !down && a.lie < 0.1,
+          id = q.role === "army" ? 1 : 0,
+          shown = armed && (id === 1 || q.aim > 0.05);
+        guns.forEach((g, i) => (g.visible = !!shown && i === id));
+        // Joints of distant people move at a lower rate.
+        if (d > 14 && !shown && t < a.nextPose && a.nextPose - t < 0.1)
+          continue;
+        a.nextPose = t + (d > 14 ? 1 / 20 : 0);
+        animate(q.phase, q.speed, 0, lie > 0.05, t + q.id, down ? 0.2 : 0);
+        if (down) {
+          for (const s of [-1, 1]) {
+            const side = s > 0 ? "L" : "R";
+            animate.set(
+              "UpperArm" + side,
+              -0.2,
+              0,
+              -s * (0.55 + (q.id % 5) * 0.1),
+            );
+            animate.set(
+              "UpperLeg" + side,
+              -0.12 - (s > 0 ? 0.35 : 0),
+              0,
+              s * 0.12,
+            );
+            animate.set("LowerLeg" + side, s > 0 ? 0.7 : 0.15, 0, 0);
+          }
+        }
+        if (shown) {
+          root.updateMatrixWorld(true);
+          const high = q.y + 1.35;
+          aim(
+            animate,
+            guns[id],
+            id,
+            { x: q.x, y: q.y, z: q.z, yaw: q.yaw },
+            ease(q.aim),
+            Math.atan2(p.y + 1.2 - high, max(2, d)) * q.aim,
+          );
+        }
+      }
+      crowd.instanceMatrix.needsUpdate = true;
+      if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
+    },
+    dispose() {
+      closed = true;
+      for (const a of pool)
+        a.root.traverse((m) => {
+          if (m instanceof T.SkinnedMesh) m.skeleton.dispose();
+        });
+      crowd.dispose();
+    },
+  };
+}
+// The player's own body.
+export function hero(scene: T.Scene, plain: T.Material) {
+  const body = new T.Group(),
+    aim = holder(),
+    guns = new Map<number, T.Object3D>();
+  scene.add(body);
+  let a: Rig | undefined,
+    closed = false,
+    wing: ReturnType<typeof parachute> | undefined,
+    face = 0,
+    up = 0,
+    open = 0,
+    lie = 0,
+    kick = 0,
+    hot = 0;
+  void model("explorer")
+    .then(({ root }) => {
+      if (closed) return;
+      a = rig(root);
+      body.add(root);
+    })
+    .catch(() => {});
+  return {
+    body,
+    get ready() {
+      return !!a;
+    },
+    // Snaps to a direction after a jump to another place.
+    turn(yaw: number) {
+      face = yaw;
+    },
+    fired(k: number) {
+      kick = min(1, kick + k);
+      hot = 1.6;
+    },
+    muzzle(id: number, out: T.Vector3) {
+      const g = guns.get(id);
+      if (!g?.visible || !body.visible) return false;
+      const [z, y] = muzzles[id];
+      out.set(0, y, -z).applyMatrix4(g.matrixWorld);
+      return true;
+    },
+    draw(
+      game: Game,
+      t: number,
+      dt: number,
+      way: { x: number; z: number },
+      firing: boolean,
+    ) {
+      const p = game.player;
+      body.visible = !!a && !game.car;
+      for (const g of guns.values()) g.visible = false;
+      kick = max(0, kick - dt * 7);
+      hot = firing ? 1.6 : max(0, hot - dt);
+      const armed = !p.canopy && !game.down && (p.aiming || hot > 0);
+      // Walk where the feet go. Turn to the view with a raised gun.
+      const to = armed || p.canopy ? p.yaw : Math.atan2(-way.x, -way.z);
+      if (armed || p.canopy || p.speed > 0.4)
+        face += wrap(to - face) * min(1, dt * (armed ? 16 : 9));
+      up += ((armed ? 1 : 0) - up) * min(1, dt * 13);
+      lie = game.down?.kind === "out" ? min(1, lie + dt * 2) : 0;
+      if (wing) wing.root.visible = false;
+      if (!a || !body.visible) return;
+      const crouch = p.crouch ? 1 : 0,
+        air = Math.abs(p.vy) > 1.5;
+      body.position.set(p.x, p.y - crouch * 0.24 + ease(lie) * 0.13, p.z);
+      body.rotation.set((-ease(lie) * PI) / 2, face + PI, 0, "YXZ");
+      a(
+        p.phase,
+        p.speed,
+        crouch,
+        air,
+        t,
+        p.canopy ? 2.5 : game.down?.kind === "caught" ? 2.3 : 0,
+      );
+      body.updateMatrixWorld(true);
+      if (p.canopy) {
+        open = min(1, open + dt * 1.4);
+        wing ??= parachute();
+        if (!wing.root.parent) scene.add(wing.root);
+        wing.root.visible = true;
+        wing.root.position.set(p.x, p.y + 1.45, p.z);
+        wing.root.rotation.set(0, face, 0);
+        wing.shape(ease(open), 0.1, t);
+        return;
+      }
+      open = 0;
+      if (game.down || air) return;
+      const id = p.gun;
+      // A small gun stays in its holster until it is needed.
+      if ((id === 0 || id === 6) && up < 0.06) return;
+      let gun = guns.get(id);
+      if (!gun) {
+        gun = gunModel(id, plain);
+        scene.add(gun);
+        guns.set(id, gun);
+      }
+      gun.visible = true;
+      aim(
+        a,
+        gun,
+        id,
+        { x: p.x, y: p.y - crouch * 0.42, z: p.z, yaw: face },
+        ease(up),
+        p.pitch,
+        kick,
+      );
+    },
+    dispose() {
+      closed = true;
+      body.traverse((m) => {
+        if (m instanceof T.SkinnedMesh) m.skeleton.dispose();
+      });
+    },
+  };
+}
+export function motors(scene: T.Scene) {
+  type Built = ReturnType<typeof build>;
+  const cars = new Map<string, { rig: Built; used: boolean }[]>(),
+    army = new Map<string, { rig: Machine; used: boolean }[]>();
+  function borrow<R extends { root: T.Object3D }>(
+    pools: Map<string, { rig: R; used: boolean }[]>,
+    key: string,
+    make: () => R,
+  ) {
+    let pool = pools.get(key);
+    if (!pool) pools.set(key, (pool = []));
+    let slot = pool.find((s) => !s.used);
+    if (!slot) {
+      slot = { rig: make(), used: false };
+      scene.add(slot.rig.root);
+      pool.push(slot);
+    }
+    slot.used = slot.rig.root.visible = true;
+    return slot.rig;
+  }
+  function wheeled(c: Car | RoadUser, d: number, mine: boolean, t: number) {
+    const own = "kind" in c,
+      wreck = own && c.dead,
+      paint = wreck ? 0x151311 : own ? c.paint : undefined,
+      rig = borrow(cars, c.model + ":" + (paint ?? ""), () =>
+        build(c.model, paint),
+      ),
+      { root, body, wheels } = rig;
+    root.position.set(c.x, own ? c.y : 0, c.z);
+    root.rotation.y = own ? c.yaw : (c.yaw ?? heading(c));
+    const v = own ? c.v : undefined;
+    rig.detail(
+      d,
+      own ? v!.speed * v!.acceleration < -2 : !!(c as RoadUser).braking,
+    );
+    rig.jet.visible = mine && !!v?.boosting;
+    if (rig.rider) rig.rider.visible = own ? mine || c.crew > 0 : true;
+    const lit = own && c.driver === "police" && c.crew > 0;
+    rig.beacons.forEach(
+      (m, i) => (m.visible = lit && (t * 2.6 + i * 0.5) % 1 < 0.5),
+    );
+    body.rotation.set(v?.pitch ?? 0, 0, v?.lean ?? 0);
+    body.position.y = wreck ? -0.09 : 0;
+    const roll = v
+      ? v.spin
+      : -(((c as RoadUser).vertical ? c.z : c.x) / wheelRadius(c.model));
+    for (const w of wheels) w.rotation.x = roll;
+  }
+  function machine(c: Car, mine: boolean, t: number, dt: number) {
+    const police = c.driver === "police",
+      rig = borrow(army, c.kind + (police ? "p" : ""), () =>
+        c.kind === "tank"
+          ? tank()
+          : c.kind === "jeep"
+            ? jeep()
+            : helicopter(police),
+      ),
+      { root, body, top } = rig;
+    root.position.set(c.x, c.y, c.z);
+    root.rotation.y = c.yaw;
+    body.rotation.set(c.v.pitch, 0, c.v.lean);
+    if (c.kind === "tank") top.rotation.y = c.turret - c.yaw;
+    if (c.kind === "jeep") for (const w of rig.wheels) w.rotation.x = c.v.spin;
+    if (c.kind === "heli") {
+      const turning = !c.dead && (mine || !!c.driver || c.y > 0.6);
+      // The dark patch belongs to the ground, not to the sky.
+      root.children[0].visible = c.y < 0.3;
+      top.getObjectByName("blur")!.visible = turning;
+      if (turning) {
+        top.rotation.y = (t * 23) % (PI * 2);
+        rig.tail!.rotation.x += dt * 38;
+      }
+    }
+  }
+  return {
+    draw(
+      game: Game,
+      t: number,
+      dt: number,
+      low: boolean,
+      // How far away vehicles still show.
+      reach: number,
+    ) {
+      for (const pools of [cars, army])
+        for (const pool of pools.values())
+          for (const s of pool as { used: boolean }[]) s.used = false;
+      const p = game.player,
+        list = [...game.cars, ...game.traffic]
+          .map((c) => ({ c, d: Math.hypot(c.x - p.x, c.z - p.z) }))
+          .filter(({ c, d }) => c === game.car || d < reach)
+          .sort((a, b) => a.d - b.d)
+          .slice(0, low ? 16 : 34);
+      for (const { c, d } of list) {
+        const mine = c === game.car;
+        if ("kind" in c && c.kind !== "car") machine(c, mine, t, dt);
+        else wheeled(c, d, mine, t);
+      }
+      for (const pools of [cars, army])
+        for (const pool of pools.values())
+          for (const s of pool) if (!s.used) s.rig.root.visible = false;
+    },
+  };
+}

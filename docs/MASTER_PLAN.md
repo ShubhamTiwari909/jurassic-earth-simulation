@@ -111,3 +111,7 @@ The requested twentyfold increase supersedes the original 2 × 2 km city limit. 
 The requested survival work extends the Dead Streets map east from 336 m to 900 m, for a river, a long bridge and a far shore. All of it stays inside that separate mode. Exploration keeps its two worlds, their full dimensions and the arch routes, and stays free of combat and progression.
 
 The requested city places add six walk-in buildings to Future Civilization. The shooting range has paper targets only, its guns stay inside, and what visitors buy or train is cosmetic. Exploration stays free of combat and progression.
+
+## Crosstown Heat amendment
+
+The requested open-city action game is a third separate mode, Crosstown Heat. It borrows the streets of downtown and cuts a military base into nine of its blocks. The base, guns aimed at people, police, wanted level, theft and jobs exist only there, with their own save. Future Civilization keeps those nine blocks as city, its full dimensions and its peace: nothing earned in Crosstown Heat changes exploration, and exploration stays free of combat and progression. Names, map, characters and jobs are original. There are no payments.

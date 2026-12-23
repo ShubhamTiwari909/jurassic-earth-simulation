@@ -20,7 +20,16 @@ import { cell, worlds, safe, type Pose } from "./navigation";
 import type { Block, Tile, Id } from "./types";
 
 // Quiet worlds keep the scenery and drop traffic, crowds and wildlife.
-export function runtime(id: Id, quiet = false) {
+export function runtime(
+  id: Id,
+  quiet = false,
+  // City cells that a mode fills with its own scenery.
+  own?: {
+    cleared: (x: number, z: number) => boolean;
+    blocks: Block[];
+    lamps: Lamp[];
+  },
+) {
   const scene = new T.Scene(),
     land = ground(id),
     air = sky(scene, id);
@@ -31,14 +40,14 @@ export function runtime(id: Id, quiet = false) {
   const motors = id === "city" && !quiet ? motorPool(scene) : undefined;
   const physics = id === "city" && !quiet ? new CityPhysics(scene) : undefined;
   const night = id === "city" ? nightLights(scene) : undefined;
-  let lamps: Lamp[] = [],
+  let lamps: Lamp[] = own?.lamps ?? [],
     headlights: Beam[] | undefined;
   const layers = [
     land,
     ...(id === "earth"
       ? [forest(scene), ...(quiet ? [] : [herd(scene)])]
       : [
-          city(scene),
+          city(scene, own?.cleared),
           ...(quiet ? [] : [transit(scene, physics)]),
           regional(scene),
         ]),
@@ -60,7 +69,7 @@ export function runtime(id: Id, quiet = false) {
       metalness: id === "earth" ? 0 : 0.55,
     });
   const rim = new T.MeshBasicMaterial({ color: 0xffebaa });
-  const fixed: Block[] = [];
+  const fixed: Block[] = [...(own?.blocks ?? [])];
   const arch = new T.InstancedMesh(
     id === "earth"
       ? new T.DodecahedronGeometry(0.92)
@@ -183,6 +192,7 @@ export function runtime(id: Id, quiet = false) {
       lamps = [...loaded.values()].flatMap((chunk) =>
         chunk.near ? chunk.tiles.flatMap((tile) => tile.lamps ?? []) : [],
       );
+      if (own) lamps = lamps.concat(own.lamps);
     }
   }
   let parked: Block[] | undefined,

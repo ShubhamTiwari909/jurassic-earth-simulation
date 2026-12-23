@@ -83,7 +83,7 @@ Open the map with **M** or **☰** after entering the world. Tap the on-screen a
 - Roofs are not safe. Zombies queue up ladders and stairs, and Pouncers and bosses scale the walls. Press **E** at the top of a yellow ladder with zombies on it to kick it away, or **B** to block a doorway or stairwell. Zombies that fall a long way end up crawling or dead.
 - The north-up minimap marks enemies red, weapons green, supplies gold, cars with blue icons and defenses white. Gray car icons need fuel or repairs. In exploration, look for gold landmarks, the green companion and blue traffic.
 - **Controllers** with the standard layout work in every world and mode. Connect one and press a button, and the menu lists what each button does. The [first page](docs/views/front-door.jpg) has a picture card for each world and mode.
-- The pause menu tracks thirty-five achievements across all modes. Dead Streets saves a living run to local browser storage every three seconds and on pause or page exit. Death ends the run. Achievements survive death and new runs. In-flight projectiles, short effects and vehicle velocity reset on resume.
+- The pause menu tracks forty achievements across all modes. Dead Streets saves a living run to local browser storage every three seconds and on pause or page exit. Death ends the run. Achievements survive death and new runs. In-flight projectiles, short effects and vehicle velocity reset on resume.
 
 The infected are people now: they shamble, limp, drag a leg and run on recorded human movement. Learn their shapes. A **Warden** is broad and wears riot armour, a **Hazmat** wears a torn yellow suit, a **Siren** has long black hair and a raw glowing throat, a **Pouncer** is thin with long arms, and a **Blister** has a swollen belly with glowing sores.
 
@@ -112,6 +112,16 @@ Open the menu in either world and pick a mode. Each has its own records in this 
 | [Eruption Escape](docs/views/mode-escape.jpg) `?world=escape` | Ride a raptor, a runner or a Stegosaurus from the rim of Ember Peak to safety ahead of the lava. | **W** sprints, **A/D** steer, **S** slows, **Space** or **Jump** jumps, **R** looks back. |
 | [Dino Survival](docs/views/mode-hunt.jpg) `?world=hunt` | Raptor waves in a jungle clearing, using the Dead Streets weapons, walls and traps. There are no vehicles. | Same as Dead Streets. |
 | Dead Streets `?world=zombie` | Zombie waves in a ruined district. | See the survival guide above. |
+| [Crosstown Heat](docs/views/heat.jpg) `?world=heat` | Eight jobs, a police force with five wanted stars and a guarded military base downtown. | See the guide below. |
+
+### Crosstown Heat guide
+
+- **Jobs** start at the gold light. The line at the top left says what to do, its arrow points at the goal, and the radar draws the way there along the streets. A failed job starts again at its marker.
+- **Get around:** press **E** beside any car, motorcycle, tank or helicopter to take it, and again to get out. Drive with **WASD**, hold **Space** to slide and **N** for nitro. In the helicopter **Space** climbs, **C** sinks and the nose follows your view. Jumping from high up opens a parachute with **Space**.
+- **Guns:** left mouse or **F** fires, right mouse aims, **Q** or **1** to **7** changes the gun, **R** reloads and **C** crouches. Longshot arms sells more of them. Touch buttons and controllers work as well.
+- **Wanted stars** rise with every offence. Stay out of sight until the bar under the stars runs out, or get a respray at Quick coat for 150 credits. At three stars officers shoot from their cars, at four a helicopter joins, at five the army.
+- **The base** fills nine blocks in the south east. On foot, slip through the gap in the east fence. An army jeep passes the gate in the north while nobody is looking for you, and a tank needs no gate at all. Two tanks stand in the hangars, a helicopter on the pad, and a carbine, rockets and a vest in the armoury.
+- **Around town:** four tills to rob, ten hidden cases, a hospital and a station where a bad day ends. The safe house heals. The game saves by itself in this browser.
 
 ## Stunts, photos and the field guide
 

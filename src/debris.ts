@@ -189,6 +189,58 @@ float a=vLook.a*(1.-smoothstep(.35,1.,d));if(a<.01)discard;gl_FragColor=vec4(vLo
         });
       return kind;
     },
+    // Sparks off a car or a post, without a hole that would hang in the air.
+    spark(x: number, y: number, z: number, dx = 0, dy = 0, dz = 0) {
+      for (let k = 0; k < 7; k++)
+        speck(
+          x,
+          y,
+          z,
+          [jitter(3.6) - dx * 2, 1.2 + jitter(2.6) - dy, jitter(3.6) - dz * 2],
+          {
+            color: 0xffc45c,
+            bright: 2.4,
+            life: 0.18 + Math.random() * 0.25,
+            size: 0.026,
+            grow: 0,
+            fall: 9,
+            alpha: 1,
+          },
+        );
+    },
+    // One lick of fire and the smoke above it.
+    burn(x: number, y: number, z: number, big: number, light: number) {
+      speck(
+        x + jitter(big),
+        y,
+        z + jitter(big),
+        [jitter(0.5), 1.8 * big, jitter(0.5)],
+        {
+          color: Math.random() < 0.5 ? 0xff7a1c : 0xffb53a,
+          bright: 2.1,
+          life: 0.35 + Math.random() * 0.3,
+          size: 0.45 * big,
+          grow: 0.5 * big,
+          fall: -1.5,
+          alpha: 0.7,
+        },
+      );
+      speck(
+        x + jitter(big),
+        y + big * 0.6,
+        z + jitter(big),
+        [jitter(0.6), 2.4 * big, jitter(0.6)],
+        {
+          color: 0x24211f,
+          bright: 0.5 + light * 0.5,
+          life: 1.4 + Math.random(),
+          size: 0.5 * big,
+          grow: 1.9 * big,
+          fall: -0.8,
+          alpha: 0.4,
+        },
+      );
+    },
     puff(p: T.Vector3, v: T.Vector3, big: number, light: number) {
       speck(p.x, p.y, p.z, [v.x + jitter(0.3), v.y + 0.35, v.z + jitter(0.3)], {
         color: 0xb9b6b0,
