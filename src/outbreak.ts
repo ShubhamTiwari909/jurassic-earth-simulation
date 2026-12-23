@@ -3722,6 +3722,16 @@ export function outbreak(
     }
   }
   return {
+    // Whether the visitor stands at the end of the map.
+    get border() {
+      const room = car ? 7 : 3.5;
+      return (
+        player.y > -3 &&
+        (player.x < room - edge ||
+          player.x > limit - room ||
+          Math.abs(player.z) > edge - room)
+      );
+    },
     snapshot,
     resume,
     defenses,

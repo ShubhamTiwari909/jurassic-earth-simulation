@@ -1,5 +1,6 @@
 import * as T from "three";
 import { destinations } from "./downtown";
+import { jobsKey, separate } from "./saves";
 export const routes = [
   {
     name: "Grocery delivery",
@@ -177,10 +178,11 @@ export function checkpoint(a: Account, p: Player) {
   return { reward };
 }
 export function jobs(host: HTMLElement, touch = false) {
-  const key = "wb-career";
+  const key = jobsKey;
   let a: Account = blank(),
     warning = "";
   try {
+    separate();
     a = restore(localStorage.getItem(key));
   } catch {
     warning = " • session only";

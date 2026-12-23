@@ -1,3 +1,4 @@
+import { guard, steady, trouble } from "./steady";
 import { tyreSmoke } from "./tyre-smoke";
 import { chooser, type Blow } from "./blow";
 import { falls, lifetime, standing, type Solid } from "./falls";
@@ -678,7 +679,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   }
   start.addEventListener(
     "click",
-    () => (p.hp ? pause(false) : location.reload()),
+    () => (p.hp && !broken ? pause(false) : location.reload()),
     { signal },
   );
   get("#menu").addEventListener("click", () => pause(true), { signal });
@@ -1536,6 +1537,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         (game.hidden ? " · HIDDEN" : "") +
         (wits ? " · " + hunting + " hunting" : "") +
         (game.body.swim ? " · Swimming, pistol only" : "") +
+        (game.border ? " · End of the map, turn around" : "") +
         bridge() +
         (horde ? " · HORDE " + horde : "");
     if (game.pal && game.pal.dog.alert > 0)
@@ -1776,7 +1778,18 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     },
     { signal },
   );
-  renderer.setAnimationLoop((now) => {
+  // Pause with the run saved, and say why. The button then loads the page anew.
+  let broken = false;
+  function halt(text: string) {
+    broken = true;
+    trouble(host, text);
+    pause(true);
+    start.textContent = "Reload";
+  }
+  guard(canvas, signal, () =>
+    halt("The graphics card dropped the game. Your run is saved."),
+  );
+  const beat = (now: number) => {
     if (paused) return;
     let dt = Math.min(0.12, (now - last) / 1000);
     const elapsed = dt;
@@ -1794,7 +1807,10 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     }
     if (!p.hp) pause(true);
     else if (!escaped && home?.state.stage === "away") escape();
-  });
+  };
+  renderer.setAnimationLoop(
+    steady(beat, () => halt("Something went wrong. Your run is saved.")),
+  );
   return () => {
     smoke.dispose();
     flesh?.dispose();

@@ -116,8 +116,8 @@ test("the menu and the button name the key for city jobs", async ({ page }) => {
   await expect(card).toContainText(/\d+ m · pays 120 cr/);
   // The next step is kept across a reload.
   await page.evaluate(() => {
-    const save = JSON.parse(localStorage.getItem("wb-career")!);
-    localStorage.setItem("wb-career", JSON.stringify({ ...save, step: 1 }));
+    const save = JSON.parse(localStorage.getItem("wb-jobs")!);
+    localStorage.setItem("wb-jobs", JSON.stringify({ ...save, step: 1 }));
   });
   // A reload during a visit goes straight back to it.
   await page.reload();

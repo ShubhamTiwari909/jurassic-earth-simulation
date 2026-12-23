@@ -69,6 +69,7 @@ const views: Record<string, [number, number]> = {
 };
 
 import { jobs } from "./jobs";
+import { steady } from "./steady";
 export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   const log = journal(host);
   const touch =
@@ -1624,7 +1625,15 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     }),
   });
   if (change(id, read(id)) || change(id, initial()))
-    renderer.setAnimationLoop(frame);
+    renderer.setAnimationLoop(
+      steady(frame, () => {
+        busy = false;
+        pause();
+        ui.setState({
+          error: "Something went wrong. Your place is saved. Resume or reload.",
+        });
+      }),
+    );
   else
     ui.setState({ error: "This scene could not load. Reload to try again." });
   canvas.addEventListener(

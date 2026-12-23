@@ -748,3 +748,14 @@ Checks: types and the production, offline and Cloudflare builds passed. Unit tes
 - The first version stopped a race at the countdown, because the new cars had no engine note. A unit test now covers every model's sound, and a browser test races the Zephyr wedge.
 
 Checks: types, 475 unit tests, 73 Chromium tests and the production, offline and Cloudflare builds passed. About 2,000 simulated races with the new cars ran without an error. Renders were inspected for every model, the driver's view, Street Racing, Dead Streets, night and Low quality, all on a software renderer. No phone or graphics card was used and nobody has listened to the new engine notes.
+
+### The end of the map in Dead Streets
+
+A player reported that the game froze at the end of the map. No crash was found: 133 simulated minutes at every border, on foot and by car, raised no error, and neither did browser play at 11 border places on Low and four on High. The far eastern border was only checked by eye. Two things that look like a freeze were found and fixed:
+
+- **The border wall was one flat colour.** Close up it filled the whole picture and did not change while walking. It is now a [concrete wall](views/map-end.jpg) with panels, cracks, a striped band, wire and signs, and the status line says "End of the map, turn around". Dino Survival has a rock face instead. Measured contrast of the close view rose from 0.4 to between 12 and 21.
+- **A lost graphics card or an error in one frame left the last picture standing** in Dead Streets, Dino Survival and the other modes. The game now pauses, saves the run, says what happened and offers to reload. It reloads on its own when the graphics return. A single bad frame no longer ends the game.
+
+Also fixed: **Dead Streets and the city jobs saved under the same name** and overwrote each other, which could lose tags or job money. Jobs now have their own save. What survived under the old name goes to the right place. Anything already overwritten cannot be restored.
+
+Checks: types and the production, offline and Cloudflare builds passed. All 478 unit tests passed, though the test runner itself reported one message timeout. The full Chromium run passed 75 of 76 tests. The remaining one is new and measured the wall in an unreliable way. It passed eight times in a row once corrected. The lost graphics card was simulated. Whether either cause is the freeze that the player saw is not confirmed. No phone or graphics card was used.
