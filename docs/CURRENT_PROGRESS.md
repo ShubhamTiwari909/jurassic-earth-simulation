@@ -685,3 +685,16 @@ The rules are in `src/rift.ts`, the T. rex model in `src/rex.ts` and the display
 - The T. rex is modelled in code, with no downloaded files. Two achievements and two contracts belong to it.
 
 Checks: types, 431 unit tests, 69 Chromium tests and the production, offline and Cloudflare builds passed. One of three unit runs reported an error outside any test while all tests passed. It did not return in the next two runs and its text was not kept. Low quality took 217 ms a frame on a fresh run and 183 ms with the T. rex close by, on a software renderer that varies between runs. The T. rex, rift, raptor and rider view were inspected at High quality. Sounds, real phones and graphics cards were not checked.
+
+### Racing nights
+
+Rules are in `src/race.ts`, the display is in `src/race-view.ts` and the tests are in `src/race-events.test.ts`.
+
+- **Event** chooses Race, Knockout or Drift. Race is unchanged, and so are the saved best laps.
+- **Knockout** lasts three laps with three rivals. The last car over the line leaves after each lap. Solo becomes Medium, because an empty street has nobody to beat.
+- **Drift** lasts 90 seconds without rivals. A chain counts up to five times over, one step for every 120 points. Bronze is 1200, silver 3000 and gold 6000. A simulated driver that weaves with the handbrake on open ground scored 7536, and one that never slides scored 15.
+- **Paint** has nine colours, shown as swatches and kept with the other choices. Rivals keep their own colours.
+- Two achievements: "Last car standing" and "Sideways" for a gold.
+- Start now stands above the choices on every screen. With six rows it had dropped below the edge of a phone.
+
+Checks: types, 436 unit tests and the production, offline and Cloudflare builds passed. The full Chromium run passed 69 of 70 tests. The other failed because its search for the "Night" button also matched the new "Midnight" paint. The search is now exact and that file passed on a second run. Menus were inspected at desktop, phone and landscape sizes. Real phones and graphics cards were not checked.

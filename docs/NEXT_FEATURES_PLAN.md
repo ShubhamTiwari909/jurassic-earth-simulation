@@ -190,7 +190,7 @@ Written on December 23, 2026, after Z1 to Z10 landed. The city now has plenty to
 | H2 Contracts and a locker (built)     | Three contracts a day, tags for playing well, and lasting unlocks such as a starting gun. A report at the end of each run | A short session still earns something                    |
 | H3 Live events (built)                | Supply drops, fog, a beacon to hold, a golden zombie and an air strike, at random moments                                 | No two runs play out alike                               |
 | H4 Dinosaurs in the dead city (built) | A rift opens. A T. rex hunts zombies and players alike, and a raptor can be ridden                                        | Joins the two halves of the game, which nothing else has |
-| H5 Racing nights                      | Knockout races, a drift event and paint for the cars                                                                      | Gives Street Racing more than lap times                  |
+| H5 Racing nights (built)              | Knockout races, a drift event and paint for the cars                                                                      | Gives Street Racing more than lap times                  |
 | H6 Front door                         | Picture cards for every mode and game controller support                                                                  | New players see what is there                            |
 
 Rules for all phases: no payments, no penalty for missing a day, nothing leaves the device, and exploration stays free of combat and progression.

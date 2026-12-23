@@ -1104,7 +1104,18 @@ output.bout::after {
   padding: 7px 12px;
   background: #06181566;
 }
-#choices button[aria-pressed="true"] {
+#choices .swatch {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 2px solid #fff6;
+  border-radius: 50%;
+}
+#choices .swatch[aria-pressed="true"] {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+#choices button[aria-pressed="true"]:not(.swatch) {
   border-color: var(--gold);
   background: #ffffff2b;
 }

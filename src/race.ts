@@ -104,6 +104,20 @@ export function readBest(raw: string | null): Best | undefined {
       return { lap: a.lap, trace: a.trace };
   } catch {}
 }
+// What decides the event: laps, who is last at each line, or drift points.
+export const events = ["Race", "Knockout", "Drift"] as const;
+// Seconds of a drift event, and the points for each medal.
+export const drifting = 90;
+export const medals: [number, string][] = [
+  [6000, "Gold"],
+  [3000, "Silver"],
+  [1200, "Bronze"],
+];
+export const medalOf = (points: number) =>
+  medals.find(([n]) => points >= n)?.[1];
+// Longer chains count for more in a drift event.
+export const flair = (chain: number) =>
+  Math.min(5, 1 + Math.floor(chain / 120));
 export type Cue = (event: string) => void;
 export function race(
   i: number,
@@ -112,13 +126,17 @@ export function race(
   cue: Cue = () => {},
   // Index into the rival levels. Without one the race is a solo time trial.
   level?: number,
+  kind = 0,
 ) {
+  const knockout = kind === 1,
+    timed = kind === 2;
+  // Nobody can be knocked out of an empty street, and drifting needs room.
+  if (knockout) level ??= 1;
+  if (timed) level = undefined;
+  const laps = knockout ? 3 : timed ? Infinity : circuits[i].laps;
   const track = course(i),
     v = motion(),
-    rivals =
-      level === undefined
-        ? undefined
-        : field(track, model, level, circuits[i].laps);
+    rivals = level === undefined ? undefined : field(track, model, level, laps);
   // Road distance from the start line to every gate.
   let road = 0,
     from: Point = track.start;
@@ -164,6 +182,28 @@ export function race(
     }
     return hit;
   }
+  // The last car to finish each lap leaves the race.
+  function eliminate() {
+    const cars = rivals!.cars,
+      lap = s.outs.length + 1,
+      home = cars.filter((r) => r.lap >= lap).length + Number(s.lap >= lap);
+    if (home < cars.length) return;
+    const last = order().at(-1);
+    s.outAge = 0;
+    if (!last) {
+      s.knocked = true;
+      s.done = true;
+      cue("lost");
+      return;
+    }
+    s.outs.push(last.name);
+    cars.splice(
+      cars.findIndex((r) => r === last),
+      1,
+    );
+    cue(cars.length ? "horde" : "victory");
+    if (!cars.length) s.done = true;
+  }
   // Running order now, first car first. The player is undefined.
   function order(): (Rival | undefined)[] {
     const score = (r?: Rival) =>
@@ -182,7 +222,7 @@ export function race(
   // Seconds behind the player at the flag. Cars still racing are estimated.
   function margin(r: Rival) {
     if (r.done) return r.total - s.total;
-    const left = circuits[i].laps * track.length - driven(r);
+    const left = laps * track.length - driven(r);
     return Math.max(
       0.1,
       r.total - s.total + left / Math.max(12, driven(r) / r.total),
@@ -208,7 +248,18 @@ export function race(
     drift: 0,
     longest: 0,
     done: false,
+    // Names of the cars that were knocked out, and the player's own fate.
+    outs: [] as string[],
+    outAge: 9,
+    knocked: false,
   };
+  function bank() {
+    const points = Math.round(s.chain * (timed ? flair(s.chain) : 1));
+    s.drift += points;
+    s.longest = Math.max(s.longest, points);
+    if (points > 30) cue("pickup");
+    s.chain = 0;
+  }
   function step(
     dt: number,
     throttle: number,
@@ -255,7 +306,13 @@ export function race(
     );
     s.time += dt;
     s.total += dt;
+    s.outAge += dt;
     const knock = traffic(dt, blocks, rain);
+    if (knockout) eliminate();
+    if (timed && s.total >= drifting) {
+      bank();
+      s.done = true;
+    }
     if (v.impact > 3 || knock > 4) {
       if (s.chain) cue("lost");
       s.chain = s.hold = 0;
@@ -264,12 +321,9 @@ export function race(
       s.chain += v.speed * Math.abs(v.slip) * dt * 14;
       s.hold = 0.9;
     } else if (s.chain && (s.hold -= dt) <= 0) {
-      const points = Math.round(s.chain);
-      s.drift += points;
-      s.longest = Math.max(s.longest, points);
-      if (points > 30) cue("pickup");
-      s.chain = 0;
+      bank();
     }
+    if (s.done) return;
     if (!passed(s)) return;
     if (s.gate) return cue("gate");
     s.laps.push(s.time);
@@ -280,7 +334,8 @@ export function race(
     } else cue("gate");
     s.trace = [];
     s.time = 0;
-    if (s.lap >= circuits[i].laps) {
+    if (knockout) eliminate();
+    if (s.lap >= laps && !knockout) {
       s.drift += Math.round(s.chain);
       s.chain = 0;
       s.done = true;
@@ -310,5 +365,15 @@ export function race(
         );
       })
       .join(" · ");
-  return { state: s, track, rivals, step, recover, order, margin, standings };
+  return {
+    state: s,
+    track,
+    laps,
+    rivals,
+    step,
+    recover,
+    order,
+    margin,
+    standings,
+  };
 }

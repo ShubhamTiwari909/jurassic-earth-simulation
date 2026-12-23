@@ -100,7 +100,6 @@ function Arcade({ mode }: { mode: ModeKey }) {
           <p className="keys">{keys}</p>
           <p className="swipes">{touch}</p>
           <div className="side">
-            <div id="choices" />
             <button id="go" disabled>
               Preparing…
             </button>
@@ -113,6 +112,7 @@ function Arcade({ mode }: { mode: ModeKey }) {
             >
               Back to exploration
             </button>
+            <div id="choices" />
           </div>
         </section>
       </main>

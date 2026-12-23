@@ -23,7 +23,8 @@ export type Setup = {
 export type Stage = {
   scene: T.Scene;
   // Named choices shown in the menu, each with its values.
-  options: { name: string; values: string[] }[];
+  // Colours turn the buttons into swatches.
+  options: { name: string; values: string[]; colors?: string[] }[];
   // Load the scenery around the start. Called until it returns true.
   prepare(choice: number[]): boolean;
   start(choice: number[]): void;
@@ -160,7 +161,11 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     row.append(name);
     const buttons = o.values.map((v, k) => {
       const b = document.createElement("button");
-      b.textContent = v;
+      if (o.colors) {
+        b.className = "swatch";
+        b.title = b.ariaLabel = v;
+        b.style.background = o.colors[k];
+      } else b.textContent = v;
       b.onclick = () => {
         if (choice[i] === k) return;
         choice[i] = k;

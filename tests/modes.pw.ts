@@ -14,7 +14,7 @@ test("races from the menu with a chosen car, pauses and restarts", async ({
   await page.locator('#modes [data-mode="race"]').click();
   await expect(page).toHaveURL(/world=race/);
   const errors = await open(page, "race");
-  await page.getByRole("button", { name: "Night" }).click();
+  await page.getByRole("button", { name: "Night", exact: true }).click();
   await page.getByRole("button", { name: "Volt sport bike" }).click();
   await expect(page.locator("#go")).toHaveText("Start", { timeout: 60000 });
   await page.locator("#go").click();
@@ -47,10 +47,9 @@ test("races from the menu with a chosen car, pauses and restarts", async ({
     .toBe(0);
   await expect(page.locator("#vitals")).not.toContainText("of 4");
   await page.reload();
-  await expect(page.getByRole("button", { name: "Night" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(
+    page.getByRole("button", { name: "Night", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
 });
 test("lava ends an escape when the rider stops", async ({ page }) => {
@@ -100,4 +99,28 @@ test.describe("touch", () => {
     await expect(page.locator('#modes [data-mode="surf"]')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+});
+test("starts a drift event in a painted car and a knockout", async ({
+  page,
+}) => {
+  const errors = await open(page, "race");
+  await page.getByRole("button", { name: "Drift", exact: true }).click();
+  await page.getByRole("button", { name: "Hot pink" }).click();
+  await page.locator("#go").click({ timeout: 60000 });
+  await expect(page.locator("#vitals")).toContainText("Bronze at 1200");
+  await expect(page.locator("#vitals")).toContainText("90 s");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Knockout" }).click();
+  await page.locator("#go").click({ timeout: 60000 });
+  await expect(page.locator("#vitals")).toContainText("of 4");
+  await expect(page.locator("#vitals")).toContainText("/ 3");
+  await page.keyboard.press("Escape");
+  // Both choices are kept for the next visit.
+  await page.reload();
+  for (const name of ["Knockout", "Hot pink"])
+    await expect(page.getByRole("button", { name })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  expect(errors).toEqual([]);
 });
