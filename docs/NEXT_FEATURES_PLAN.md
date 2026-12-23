@@ -73,6 +73,8 @@ Built. See CURRENT_PROGRESS.md. Low uses the same falling bodies as the other le
 
 ### Z4. Height, jumping and climbing (L)
 
+Built. See CURRENT_PROGRESS.md. The climb is animated in code instead of using recording 13_33, which only covers a short ladder.
+
 This is the foundation for Z5 to Z7. It must come first.
 
 - Give the player and zombies a height. Store walkable layers (street, roof, tunnel, bridge) joined by links such as ladders, stairs and holes. Zombies find routes across layers.

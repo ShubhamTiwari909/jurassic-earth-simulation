@@ -184,14 +184,18 @@ function Zombie({ hunt }: { hunt: boolean }) {
             shots.
           </p>
           <p>
-            WASD to move · Mouse or arrows to aim · Click or Space to shoot · E
-            to pick up · Q or tap Cycle to switch · Esc for menu
+            WASD to move · Mouse or arrows to aim · Click or F to shoot · Space
+            to jump and climb over things · C to crouch · E to pick up, climb
+            and ride · Q or tap Cycle to switch · Esc for menu
           </p>
-          <p>On touch, use the stick, swipe to aim and hold Fire.</p>
+          <p>
+            On touch, use the stick, swipe to aim and hold Fire. Jump and Crouch
+            have buttons.
+          </p>
           <p>
             {hunt
               ? "Raptor packs hunt in the open and call for help. Fight from the trees. Gold crates supply scrap. B builds a wall, T sets a trap. Every seventh night is an Ember Night."
-              : "Gold depots supply scrap. B builds a wall, T sets a trap. Follow car icons on the minimap. Every seventh night brings a Blood Moon."}
+              : "Yellow ladders lead to roofs, gangways and zip lines, and some buildings are open. Zombies climb too. Gold depots supply scrap. B builds a wall, T sets a trap. Follow car icons on the minimap. Every seventh night brings a Blood Moon."}
           </p>
           <button id="newRun" hidden>
             New run
@@ -234,6 +238,12 @@ function Zombie({ hunt }: { hunt: boolean }) {
       <button id="ride" hidden />
       <button id="shoot" hidden>
         Fire
+      </button>
+      <button id="jump" hidden>
+        Jump
+      </button>
+      <button id="duck" hidden>
+        Crouch
       </button>
     </div>
   );

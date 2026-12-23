@@ -242,6 +242,8 @@ test("seven-car saves gain new bays without losing the active vehicle or coverin
   old.cars.length = 7;
   old.active = 2;
   Object.assign(old.cars[2], { x: -10, z: -2, fuel: 28, hull: 62 });
+  // Older saves have no crates above the street.
+  old.crates = old.crates.filter((c: { y: number }) => !c.y);
   Object.assign(old.player, { x: -10, z: -2 });
   old.defenses.push({ x: -4, z: -10, w: 4, d: 0.6, h: 1, trap: false, hp: 65 });
   expect(g.resume(JSON.stringify(old))).toBeDefined();

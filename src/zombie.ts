@@ -11,6 +11,7 @@ import { FrameBudget } from "./performance";
 import { forecast } from "./weather";
 import { journal } from "./journal";
 import { build } from "./vehicles";
+import { kerb } from "./climbs";
 import { models } from "./driving";
 import { survivalAudio } from "./survival-audio";
 import * as T from "three";
@@ -30,6 +31,7 @@ import {
 import { clearing, jungle, outline, raptor } from "./jungle";
 import { ruins, infected as undead, weapon } from "./ruins";
 import { parts } from "./parts";
+import { upstairs } from "./upstairs";
 import { undead as risen } from "./undead";
 
 export function mountZombie(host: HTMLDivElement, hunt = false) {
@@ -52,15 +54,15 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         (budget.scale > 0.75 ? 1 : 0.5),
     );
   // Whatever a falling body can land on or hit.
-  function around(x: number, z: number) {
-    const list: Solid[] = [],
+  function around(x: number, y: number, z: number) {
+    const list: Solid[] = game.world
+        .around(x, z, 6)
+        .filter((b) => (b.lo ?? 0) < y + 3),
       near = (b: Solid) =>
         Math.abs(b.x - x) < b.w / 2 + 9 && Math.abs(b.z - z) < b.d / 2 + 9;
-    for (const b of game.walls)
-      if (near(b)) {
-        list.push(b);
-        if (b.w === 38) list.push({ ...b, w: 41, d: 41, h: kerb });
-      }
+    for (const b of game.towers)
+      if (near({ ...b, w: 41, d: 41 }))
+        list.push({ x: b.x, z: b.z, w: 41, d: 41, h: kerb });
     for (const b of game.defenses) if (!b.trap && near(b)) list.push(b);
     for (const a of game.cars) {
       if (a === game.car || Math.hypot(a.x - x, a.z - z) > 11) continue;
@@ -72,23 +74,12 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     }
     return list;
   }
-  const kerb = 0.13,
-    blocks = new Set<string>();
-  const block = (v: number) => Math.round((v - 28) / 56) * 56 + 28;
-  // Pavements around the towers stand a little above the road.
-  function floor(x: number, z: number) {
-    const bx = block(x),
-      bz = block(z);
-    if (!blocks.has(bx + "," + bz)) return 0;
-    const inside = 20.5 - Math.max(Math.abs(x - bx), Math.abs(z - bz));
-    return kerb * T.MathUtils.clamp(inside / 0.25 + 0.5, 0, 1);
-  }
   function strike(e: Infected, blow: Blow, killed = false) {
     if (hunt) return;
     struck.set(e, blow);
     if (sound && blow.zone === "head") audio?.play("head", p.gun);
     if (!reduced.matches && blow.cause !== "blast")
-      blood?.strike(blow, floor(e.x, e.z), killed);
+      blood?.strike(blow, e.y ?? 0, killed);
   }
   function topple(e: Infected, blow: Blow) {
     strike(e, blow, true);
@@ -109,7 +100,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
             (v) =>
               new T.Vector3(
                 e.x + (v.x * c + v.z * s) * scale,
-                v.y * scale * (e.crawl ? 0.35 : 1),
+                (e.y ?? 0) + v.y * scale * (e.crawl ? 0.35 : 1),
                 e.z + (v.z * c - v.x * s) * scale,
               ),
           ),
@@ -123,7 +114,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         coat,
         boss,
         member: id >= game.hordeStart,
-        solids: around(e.x, e.z),
+        solids: around(e.x, e.y ?? 0, e.z),
       },
       blow,
       fate(blow, e.crawl),
@@ -141,7 +132,6 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       topple,
     ),
     p = game.player;
-  for (const b of game.walls) if (b.w === 38) blocks.add(b.x + "," + b.z);
   const log = journal(host);
   let restored: ReturnType<typeof game.resume> | undefined;
   try {
@@ -169,6 +159,9 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   scene.add(camera);
   (hunt ? clearing : ruins)(scene, game.walls);
+  const above = hunt
+    ? undefined
+    : upstairs(scene, game.blocks, game.ladders, game.zips);
   // The same sky, sunlight and weather as exploration, on a two-minute day.
   const air = sky(
     scene,
@@ -237,7 +230,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   const caches = game.crates.map((c) => {
     const root = new T.Group();
     scene.add(root);
-    root.position.set(c.x, 0, c.z);
+    root.position.set(c.x, c.y, c.z);
     const b = parts(root),
       light = parts(root, true);
     b.box(0, 0.25, 0, 1, 0.48, 0.58, 0x263731);
@@ -264,6 +257,9 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     fire = false,
     paused = true,
     clock = 0,
+    // The view follows the feet and the stance with a little delay.
+    feet = p.y,
+    stance = 1.55,
     last = 0;
   const pad = get("#walk"),
     shoot = get("#shoot"),
@@ -366,6 +362,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     menu.hidden = !paused;
     get("aside").hidden = get("#aim").hidden = paused;
     pad.hidden = shoot.hidden = paused || !touch;
+    get("#jump").hidden = get("#duck").hidden = paused || !touch;
     action.hidden = true;
     if (paused) {
       if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -400,6 +397,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         construct(e.code === "KeyT");
       if (e.code === "KeyQ" && !e.repeat) game.cycle();
       if (e.code === "KeyE" && !e.repeat) game.use();
+      if (e.code === "KeyC" && !e.repeat) game.crouch();
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (!e.repeat) leap();
+      }
     },
     { signal },
   );
@@ -454,28 +456,38 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     );
   const axis = (pos: string, neg: string) =>
     Number(keys.has(pos)) - Number(keys.has(neg));
+  // World speed asked for by the keys or the stick.
+  function wanted() {
+    const f = axis("KeyW", "KeyS") + stick.movement.forward,
+      r = axis("KeyD", "KeyA") + stick.movement.right,
+      v = (keys.has("ShiftLeft") ? 6 : 3.65) / Math.max(1, Math.hypot(f, r)),
+      s = Math.sin(yaw),
+      c = Math.cos(yaw);
+    return { f, r, dx: v * (r * c - f * s), dz: v * (-r * s - f * c) };
+  }
+  function leap() {
+    const { dx, dz } = wanted();
+    game.hop(dx, dz, yaw);
+  }
+  get("#jump").addEventListener("click", leap, { signal });
+  get("#duck").addEventListener("click", () => game.crouch(), { signal });
   function update(dt: number) {
     yaw += axis("ArrowLeft", "ArrowRight") * dt * 1.8;
     look(0, axis("ArrowDown", "ArrowUp") * dt * 380);
-    const f = axis("KeyW", "KeyS") + stick.movement.forward,
-      r = axis("KeyD", "KeyA") + stick.movement.right;
-    const v =
-        (keys.has("ShiftLeft") ? 6 : 3.65) / Math.max(1, Math.hypot(f, r)),
-      s = Math.sin(yaw),
-      c = Math.cos(yaw);
+    const { f, r, dx, dz } = wanted(),
+      firing = fire || keys.has("KeyF");
     if (game.car) {
-      game.steer(dt, f, r, fire || keys.has("Space"), nitro.held());
+      game.steer(dt, f, r, firing || keys.has("Space"), nitro.held());
       yaw = game.car.yaw;
       pitch = -0.08;
     }
-    game.step(
-      dt,
-      v * (r * c - f * s),
-      v * (-r * s - f * c),
-      fire || keys.has("Space"),
-      yaw,
-      pitch,
-    );
+    game.step(dt, dx, dz, firing, yaw, pitch);
+    const off = p.y - feet;
+    feet =
+      Math.abs(off) > 1.2 || !game.body.grounded
+        ? p.y
+        : feet + off * Math.min(1, dt * 16);
+    stance += (game.eye - p.y - stance) * Math.min(1, dt * 11);
     smoke.step(
       dt,
       game.car ?? { x: 0, z: 0, yaw: 0 },
@@ -503,8 +515,17 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       clock: p.elapsed,
       blood: now.blood ? 1 - now.light : 0,
     });
-    const dark = 1 - air.day;
-    torch.intensity = game.car ? 0 : 110 * dark;
+    const dark = 1 - air.day,
+      // Rooms are dim even by day.
+      indoors = game.towers.some(
+        (b) =>
+          b.open &&
+          p.y < b.h &&
+          Math.abs(p.x - b.x) < 19 &&
+          Math.abs(p.z - b.z) < 19,
+      );
+    torch.intensity = game.car ? 0 : Math.max(110 * dark, indoors ? 34 : 0);
+    above?.(p.x, p.z, game.body.zip ? camera.position : undefined);
     muzzle.intensity = reduced.matches ? 0 : Math.max(0, flash) * 900;
     renderer.toneMappingExposure = 1.02 + 0.22 * dark;
     moon.visible = dark > 0.3;
@@ -539,10 +560,10 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       for (let n = usedCars[i]; n < pool.length; n++)
         pool[n].root.visible = false;
     });
-    gun.visible = !game.car;
+    gun.visible = !game.car && !game.body.ladder && !game.body.vault;
     nitro.show(!paused && game.car ? game.engine : undefined);
     shoot.textContent = game.car ? "Brake" : "Fire";
-    camera.position.set(p.x, game.car ? 2.2 : 1.55, p.z);
+    camera.position.set(p.x, game.car ? 2.2 : feet + stance, p.z);
     camera.rotation.set(pitch, yaw, 0, "YXZ");
     gun.position.set(
       Math.min(0.18, camera.aspect * 0.2),
@@ -599,7 +620,9 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     // Bodies outside the view are skipped, except those casting shadows nearby.
     const wide =
         Math.atan(Math.tan(T.MathUtils.degToRad(34)) * camera.aspect) + 0.12,
-      edge = Math.cos(Math.min(Math.PI, wide + Math.abs(pitch) * 0.6));
+      edge = Math.cos(
+        Math.min(Math.PI, wide + Math.abs(pitch) * (p.y > 3 ? 1.3 : 0.6)),
+      );
     const seen = (x: number, z: number, d: number) =>
       d < 16 ||
       (p.x - x) * Math.sin(yaw) + (p.z - z) * Math.cos(yaw) > d * edge;
@@ -613,8 +636,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (member) horde++;
       const dx = e.x - p.x,
         dz = e.z - p.z,
-        d = Math.hypot(dx, dz),
-        angle = Math.atan2(-dx, -dz),
+        d = Math.hypot(dx, dz, (e.y ?? 0) - p.y),
+        rung = e.rung === undefined ? undefined : game.ladders[e.rung],
+        hold = e.grip ?? rung,
+        // Climbers face the wall. Everyone else faces the player.
+        angle = hold ? Math.atan2(hold.nx, hold.nz) : Math.atan2(-dx, -dz),
         // Sample distant poses at 12 Hz, keeping one absolute phase across levels.
         time =
           d > 28 && boss?.enemy !== e ? Math.floor(clock * 12) / 12 : clock,
@@ -631,7 +657,8 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
           to = side < 0 ? -1 : 1;
         real.add(e, {
           id: i,
-          y: floor(e.x, e.z),
+          y: e.y ?? 0,
+          climbing: !!hold,
           yaw: angle,
           distance: d,
           hit: recoil,
@@ -665,7 +692,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
           boss.warning ? 0.19 : 0.048,
         );
         actor.root.visible = true;
-        actor.root.position.set(e.x, 0, e.z);
+        actor.root.position.set(e.x, e.y ?? 0, e.z);
         actor.root.rotation.y = angle;
         actor.animate(
           t * (boss.speed > 4 ? 1.65 : 0.85),
@@ -682,7 +709,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         }
         const actor = actors[id];
         actor.root.visible = true;
-        actor.root.position.set(e.x, 0, e.z);
+        actor.root.position.set(e.x, e.y ?? 0, e.z);
         actor.root.rotation.y = angle;
         if (!hunt)
           actor.material.emissive.setHex(
@@ -707,7 +734,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       ) {
         part.position.set(
           e.x + (x * c + z * s) * scale,
-          y * scale * (e.crawl ? 0.35 : 1),
+          (e.y ?? 0) + y * scale * (e.crawl ? 0.35 : 1),
           e.z + (z * c - x * s) * scale,
         );
         part.rotation.set(tilt, angle, 0, "YXZ");
@@ -804,7 +831,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         const off = post ? (i === 3 ? -1.55 : 1.55) : 0;
         part.position.set(
           b.x + (along ? off : 0),
-          b.trap ? 0.1 : post ? 0.63 : 0.25 + i * 0.4,
+          (b.lo ?? 0) + (b.trap ? 0.1 : post ? 0.63 : 0.25 + i * 0.4),
           b.z + (along ? 0 : off),
         );
         part.scale.set(
@@ -848,6 +875,10 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
               weapons[near.gun].name +
               (near.gun >= grenade ? " +5" : ""));
     const motor = game.motorAction();
+    get("#duck").textContent = game.body.crouch ? "Stand" : "Crouch";
+    get("#jump").style.visibility = get("#duck").style.visibility = game.car
+      ? "hidden"
+      : "";
     if (motor && !paused) {
       action.hidden = false;
       action.textContent = (touch ? "" : "E · ") + motor;
@@ -880,6 +911,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         " kills · " +
         alive +
         " left" +
+        (p.y > 2 ? " · " + Math.round(p.y) + " m up" : "") +
         (horde ? " · HORDE " + horde : "");
     if (game.rally > 0)
       status.textContent += hunt ? " · PACK CALL" : " · SIREN";

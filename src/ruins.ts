@@ -91,8 +91,11 @@ export function ruins(scene: T.Scene, walls: Ruin[]) {
         [0x72564a, 0x656565, 0x95836c, 0x6b716a][(h / 4) % 4],
       );
       box(x, 0.065, z, w + 3, 0.13, d + 3, 0x81756b);
-      box(x, h + 0.14, z, w + 0.8, 0.3, d + 0.8, 0x433d35);
-      box(x + 6, h + 1, z, 8, 2, 4, 0x645548);
+      // Climbable roofs are drawn with the rest of what can be climbed.
+      if (h > 24) {
+        box(x, h + 0.14, z, w + 0.8, 0.3, d + 0.8, 0x433d35);
+        box(x + 6, h + 1, z, 8, 2, 4, 0x645548);
+      }
       for (const sign of [-1, 1]) {
         for (let j = -16; j <= 16; j += 4) {
           for (let y = 2; y < h; y += 4) {

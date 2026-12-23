@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import type { Blow, Style } from "./blow";
+import { topAt, type Block } from "./heights";
 
 // Thirteen points carry a falling body: both hips and shoulders, the head, and
 // the elbows, hands, knees and feet, left side first. +X is left, +Z forward.
@@ -97,6 +98,9 @@ export type Solid = {
   d: number;
   h: number;
   yaw?: number;
+  // Underside, for floors and planks, and the direction of a ramp.
+  lo?: number;
+  ramp?: Block["ramp"];
 };
 export type Start = {
   points: Vector3[];
@@ -273,11 +277,19 @@ export class Fall {
         lz = x * s + z * c,
         ox = b.w / 2 + r - Math.abs(lx),
         oz = b.d / 2 + r - Math.abs(lz),
-        oy = b.h + r - p.y;
-      if (ox <= 0 || oz <= 0 || oy <= 0) continue;
+        high = b.ramp ? topAt(b, p.x, p.z) : b.h,
+        low = b.ramp ? high - 0.3 : (b.lo ?? 0),
+        oy = high + r - p.y,
+        // Room left before the underside of a raised block.
+        deep = low > 0 ? p.y - low + r : Infinity;
+      if (ox <= 0 || oz <= 0 || oy <= 0 || deep <= 0) continue;
+      if (deep < oy && deep < ox && deep < oz) {
+        p.y -= deep;
+        continue;
+      }
       if (oy <= ox && oy <= oz) {
         p.y += oy;
-        this.ground = b.h;
+        this.ground = high;
         touched = true;
       } else {
         const px = ox < oz ? ox * (Math.sign(lx) || 1) : 0,
