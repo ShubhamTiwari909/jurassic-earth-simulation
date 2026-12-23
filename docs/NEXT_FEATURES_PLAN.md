@@ -1,0 +1,169 @@
+# Next features plan
+
+Written December 23, 2026 against `main` at `79bd3c9` (pull request 48). Nothing here is built yet. Sizes compare the pieces with each other: S is a small change, M is one normal pull request, L is a large one.
+
+## 1. State of main
+
+| Check                           | Result                                            |
+| ------------------------------- | ------------------------------------------------- |
+| Type check and production build | Pass                                              |
+| Unit tests                      | 303 of 303 pass                                   |
+| Browser tests                   | 55 of 55 pass                                     |
+| Real phones and graphics cards  | Never measured. All checks use software rendering |
+
+What the review of Dead Streets found:
+
+| Finding                                                                                        | Where                                  | Effect                                                         |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------- |
+| The map is flat. Players, zombies and shots start at ground level                              | `src/outbreak.ts`                      | No climbing, tunnels, bridges or jumping until height is added |
+| Zombies wear solid pink, lime, cyan and yellow, and swing arms and legs on one simple wave     | `src/ruins.ts`                         | They look like toys                                            |
+| Only the nearest few zombies of each kind have a full body. The rest are built from six blocks | `src/crowd-detail.ts`, `src/zombie.ts` | Hordes look blocky                                             |
+| Falling bodies are limited to six, within 18 m, for two seconds, and are off on Low            | `src/falls.ts`                         | Phones start on Low, so zombies there vanish when killed       |
+| Every hit does the same damage. There are no headshots                                         | `src/outbreak.ts`                      | Aiming well gains nothing                                      |
+| Guns are plain boxes sharing one shape. No reload, no sights, no moving parts, no arms         | `src/ruins.ts`                         | Guns look and feel alike                                       |
+| The horde simulation takes 0.3 to 0.4 ms a step with 240 to 600 zombies on the test machine    | measured                               | There is room for smarter zombies                              |
+
+## 2. What to remove
+
+| Item                                                 | Recommendation                                                                                                                                                                                                                                                                                                                          |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Train Surfer**                                     | Remove it: two source files (515 lines), its menu button, tests, README row and screenshot. Keep the swipe input, which other modes share. Keep running on the railway in the city, which is separate code. Keep its achievement number reserved, because saved achievements are stored by position. Old links open exploration instead |
+| 11 screenshots in `docs/views` that no page links to | Remove                                                                                                                                                                                                                                                                                                                                  |
+| Second Vercel project                                | Both Vercel projects hit the rate limit on December 22. Disconnect one if it is not needed. Owner's decision                                                                                                                                                                                                                            |
+| Dino Survival, Eruption Escape, Street Racing        | Keep. Dino Survival shares the Dead Streets rules, so better weapons, headshots and objectives can reach it too                                                                                                                                                                                                                         |
+
+Every source file is in use, so there is no dead code to clear out.
+
+## 3. Dead Streets rebuild
+
+### Z1. Real zombies (L)
+
+- Replace the toy bodies with skinned human models. The two pedestrian models already in the game are CC0 and have full skeletons, so no download is needed. Add grey, wounded skin, torn and dirty clothing, and different builds, hair and heights.
+- Use recorded movement. The CMU archive already used for the explorer contains zombie walks (104_41 to 104_43 and 20_08), a dragged leg (91_25) and a hurt leg (91_24). It is free for commercial use with the credit already in the project. These recordings were downloaded and opened successfully.
+- Give each zombie its own walk, speed and lean. Tie steps to distance travelled so feet do not slide. Add idle swaying, noticing the player, a lunge and a run for Blood Moon nights.
+- Draw the crowd from the same models with animation stored in a texture, so distant zombies are people instead of blocks.
+- Tell special types apart by shape and small details, not bright coats: a swollen Blister, a long-limbed Pouncer, a Siren with a torn jaw.
+
+**Done when** 60 visible zombies show no blocks beyond 12 m, feet stay planted in a side view, and each special type is recognisable at night.
+
+### Z2. Hits and deaths (M)
+
+- Separate head, body, arm and leg hits. Headshots do much more damage. A leg hit can turn a zombie into a crawler.
+- Match the death to the cause: a crumple, a spin from a side hit, thrown back by the scattergun, flung by a blast, a slow drop to the knees.
+- Drive the real body with the existing falling physics, so it lands on kerbs, cars and stairs. Leave bodies for about 20 seconds, with a limit for each quality level.
+- Give Low a cheap recorded fall so phones see deaths as well.
+- Add a blood setting with Off, Mild and Full. Default to Mild.
+
+**Done when** a kill is visible on every quality level and no death repeats the same motion three times in a row.
+
+### Z3. Weapons (L)
+
+- Model eight distinct weapons with real proportions, rounded metal, wood and polymer, scratches and worn edges.
+- Show arms and hands holding each one, using the explorer's model.
+- Move the parts: slide, bolt, pump, drum. Eject shells, and add muzzle flash, smoke and a kick that settles.
+- Aim down sights with the right mouse button or a touch button. Give the Marksman a working scope.
+- Add magazines and reloading. Keep spare ammunition unlimited for basic guns, as now.
+- Add melee: machete, bat and fire axe. Add bullet marks, sparks and dust that match the surface.
+
+**Done when** each weapon is recognisable from its outline alone and has its own reload, kick and sound.
+
+### Z4. Height, jumping and climbing (L)
+
+This is the foundation for Z5 to Z7. It must come first.
+
+- Give the player and zombies a height. Store walkable layers (street, roof, tunnel, bridge) joined by links such as ladders, stairs and holes. Zombies find routes across layers.
+- Add jump, crouch and vaulting over cars and low walls.
+- Climb ladders and fire escapes. The archive has ladder recordings (13_33). Open some buildings up to several floors, with planks and zip lines between roofs. Tower heights run from 12 to 56 m, so there is a natural range from easy to risky.
+- Keep roofs from being a safe spot. Zombies climb fire escapes slowly and Pouncers climb walls. The player can kick a ladder away or barricade a hatch.
+- Upgrade old saves instead of discarding them.
+
+**Done when** a player can go street, ladder, roof, plank, roof, street with zombies following, and an old saved run still opens.
+
+### Z5. River and the long bridge (L)
+
+- Open the east wall onto a 240 m wide river and a ruined suspension bridge, wide enough for cars. Wrecks force the player to weave, one section has collapsed, and the wind sways the cables.
+- Make the crossing an event: lower the lifting section, hold out while it moves, then drive across. The player can blow up a span to cut off the horde.
+- Make the river usable: swim with a current, take a boat, or cross by rope. Only the pistol works while swimming. The water rises in storms.
+- Add drowned zombies that climb out near the banks.
+- Keep one continuous map with no loading screen. The larger map needs about 12 MB for its route grid.
+
+**Done when** the river can be crossed on foot, by car and by boat, and zombies follow over the bridge.
+
+### Z6. Jungle on the far shore (M)
+
+- Build an overgrown region with giant trees, vines to climb, tall grass, waterfalls, a rope bridge and an abandoned research camp. Reuse the plants from Dino Survival.
+- Tall grass hides crawling zombies and also hides the player when crouched.
+- Give the region its own infected, with fungus growing on them, and better supplies than the city.
+
+**Done when** the jungle plays differently from the streets, with short sight lines and more than one way through.
+
+### Z7. Metro tunnels and the mine (L)
+
+- Run a flooded metro line under the city with station entrances, dead trains and side rooms. Use it as a risky shortcut away from the street horde.
+- Add a mine in the jungle hills: timber supports, a shaft lift, a mine cart ride, gas pockets that burn when shot and tunnels that collapse behind the player.
+- Rely on a headlamp and flares. Restart generators to turn lights on. Zombies react to light and noise.
+- Draw underground areas only while inside, which keeps them cheap.
+
+**Done when** the metro connects at least three parts of the city and the mine has two separate exits.
+
+### Z8. A reason to survive (M, suggestion)
+
+- Give each run a goal and an ending: restore power, find radio parts across the four regions, call a helicopter and hold the landing site.
+- Add a safe house that can be fortified, with storage and weapon upgrades paid for in scrap.
+- Rescue survivors who then trade, repair cars or guard a wall.
+
+### Z9. Smarter horde (M, suggestion)
+
+- Make noise matter. Gunfire and car alarms draw zombies. Bottles, flares and radios distract them. Crouching avoids attention.
+- Add a Brute that breaks walls, a Crawler, an armoured riot officer and a miner with a helmet that stops headshots.
+- Offer two run types. Survivor starts with about 60 zombies that hit harder. Horde keeps the current 240.
+- Place growls and footsteps in space so danger can be heard.
+
+### Z10. Extras (S each, suggestions)
+
+- A dog that warns of danger and fetches supplies.
+- Flamethrower, crossbow, turret and nail-board traps.
+- Armoured car upgrades: ram, spikes and roof gun.
+- Daily run with the same map for everyone and a local best score.
+
+## 4. The rest of the game
+
+Ordered by value for effort.
+
+| #   | Idea                                                                   | Size | Why                                                                                                            |
+| --- | ---------------------------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------- |
+| 1   | Speed test on real phones and laptops, with a small frame rate display | S    | All graphics work since pull request 29 is unmeasured on real devices                                          |
+| 2   | Picture cards for each mode on the main menu                           | S    | Modes are plain text buttons today                                                                             |
+| 3   | Game controller support                                                | S    | None exists, and driving, gliding and shooting all suit it                                                     |
+| 4   | Raise a dinosaur from an egg                                           | M    | Nests, chicks, trust and riding already exist                                                                  |
+| 5   | Raft ride from River bend to Mist gorge                                | M    | Swimming is limited to Blue Reach today                                                                        |
+| 6   | Glowing plants and night animals in Jurassic Earth                     | M    | Small glowing insects are there already. Nights could have much more                                           |
+| 7   | Drift event and knockout races                                         | M    | Builds on the new drift and nitro handling                                                                     |
+| 8   | City parkour: vault, slide and wall run                                | M    | Joins up the grapple, glider and roofs. Can share the climbing from Z4                                         |
+| 9   | Paint and keep your own car                                            | M    | Gives city job money a use                                                                                     |
+| 10  | Save a short video clip from photo mode                                | S    | Easy sharing                                                                                                   |
+| 11  | Two-player co-op in Dead Streets                                       | L    | The biggest possible change to how the mode feels, but it needs a server with running costs. Decide separately |
+
+## 5. Order of work
+
+One pull request each, tested and merged before the next begins.
+
+1. Remove Train Surfer and unused screenshots
+2. Z1 Real zombies
+3. Z2 Hits and deaths
+4. Z3 Weapons
+5. Z4 Height and climbing
+6. Z5 River and bridge
+7. Z6 Jungle
+8. Z7 Metro and mine
+9. Z8 Goal and safe house, then Z9 Smarter horde
+
+Items 2 to 4 change what players see most and do not depend on the map. The real-device speed test should happen before item 5, because the later work adds the most to draw.
+
+## 6. Rules and risks
+
+- **Project rules.** The larger map stays inside Dead Streets, the separate survival mode. Exploration keeps its two worlds and stays free of combat. `docs/MASTER_PLAN.md` needs a short amendment before Z5.
+- **Speed.** Skinned crowds are the main risk. Test Z1 on a phone before merging and keep the current crowd as a fallback.
+- **Realism.** Models generated in code will look clearly better, not photographic. Reaching that level needs artist-made models. Quaternius offers a free zombie kit, but its site could not be opened from the build environment, so its licence is unconfirmed.
+- **Saves.** Z4 changes the save format. Convert existing runs and test with an old one.
+- **Phones.** Aim, reload, jump, crouch and climb add buttons. Use one context button for climb, vault and pick up.
