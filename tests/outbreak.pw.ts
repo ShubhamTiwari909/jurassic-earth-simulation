@@ -62,3 +62,19 @@ test("WASD moves the survivor after leaving an angled wreck", async ({
   );
   expect(Math.hypot(pos.x - x, pos.z - z)).toBeGreaterThan(3.5);
 });
+test("simple bodies stand in when the models cannot load", async ({ page }) => {
+  await page.route("**/*.glb", (r) => r.abort());
+  await page.goto("/?world=zombie&quality=low");
+  await page.locator("#go").click({ timeout: 60000 });
+  await expect(page.locator("#vitals")).toHaveAttribute(
+    "data-bodies",
+    "simple",
+  );
+  await page.unroute("**/*.glb");
+  await page.reload();
+  await page.locator("#go").click({ timeout: 60000 });
+  await expect(page.locator("#vitals")).toHaveAttribute(
+    "data-bodies",
+    "recorded",
+  );
+});

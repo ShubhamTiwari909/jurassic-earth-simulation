@@ -54,6 +54,8 @@ Open the map with **M** or **☰** after entering the world. Tap the on-screen a
 - The north-up minimap marks enemies red, weapons green, supplies gold, cars with blue icons and defenses white. Gray car icons need fuel or repairs. In exploration, look for gold landmarks, the green companion and blue traffic.
 - The pause menu tracks nineteen achievements across all modes. Dead Streets saves a living run to local browser storage every three seconds and on pause or page exit. Death ends the run. Achievements survive death and new runs. In-flight projectiles, short effects and vehicle velocity reset on resume.
 
+The infected are people now: they shamble, limp, drag a leg and run on recorded human movement. Learn their shapes. A **Warden** is broad and wears riot armour, a **Hazmat** wears a torn yellow suit, a **Siren** has long black hair and a raw glowing throat, a **Pouncer** is thin with long arms, and a **Blister** has a swollen belly with glowing sores.
+
 Dead Streets starts with 240 zombies and adds 60 each wave up to 600, plus the tougher pack. The remaining count is shown beside kills. Toggle **Sound** on the start or pause menu. Headphones help locate nearby growls.
 
 ## New places and controls

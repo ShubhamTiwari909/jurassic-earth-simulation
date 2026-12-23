@@ -38,6 +38,8 @@ Every source file is in use, so there is no dead code to clear out.
 
 ### Z1. Real zombies (L)
 
+Built. See CURRENT_PROGRESS.md. A reaction when a zombie first notices the player moved to Z9, because every zombie already hunts from the start. The blood setting comes with Z2. The phone speed test is still open.
+
 - Replace the toy bodies with skinned human models. The two pedestrian models already in the game are CC0 and have full skeletons, so no download is needed. Add grey, wounded skin, torn and dirty clothing, and different builds, hair and heights.
 - Use recorded movement. The CMU archive already used for the explorer contains zombie walks (104_41 to 104_43 and 20_08), a dragged leg (91_25) and a hurt leg (91_24). It is free for commercial use with the credit already in the project. These recordings were downloaded and opened successfully.
 - Give each zombie its own walk, speed and lean. Tie steps to distance travelled so feet do not slide. Add idle swaying, noticing the player, a lunge and a run for Blood Moon nights.
