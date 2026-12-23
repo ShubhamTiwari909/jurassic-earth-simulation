@@ -48,6 +48,7 @@ import { perksView } from "./perks-view";
 import { career, wages, type Fact } from "./career";
 import { careerView } from "./career-view";
 import { liveView } from "./live-view";
+import { riftView } from "./rift-view";
 import { best, score, today } from "./daily";
 import { name as dogName } from "./hound";
 import { radioCost, throwables } from "./senses";
@@ -495,12 +496,14 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       "boss",
       "built",
       "event",
+      "rex",
     ] as const) {
       if (now[k] > told[k]) past.note(k, now[k] - told[k]);
       told[k] = now[k];
     }
     const best: [Fact, number][] = [
       ["chain", rise.state.chain],
+      ["ride", Number(!!game.fauna?.riding)],
       ["wave", p.wave],
       ["night", daylight(p.elapsed).day],
       ["roof", game.body.grounded ? p.y : 0],
@@ -648,7 +651,9 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   get("#menu").addEventListener("click", () => pause(true), { signal });
   get("#cycle").addEventListener("click", game.cycle, { signal });
   const growing = perksView(host, scene, game.rise, touch, signal);
-  const happening = game.show && liveView(host, scene, game.show);
+  const happening =
+    game.show && liveView(host, scene, game.show, () => game.fauna?.state.rex);
+  const beasts = game.fauna && riftView(scene, game.fauna);
   let denied = 0;
   const where: Record<string, string> = {
     behind: "behind you",
@@ -990,6 +995,9 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
           ? (0.002 + 0.012 * weather.storm) * Math.sin(clock * 1.3)
           : 0;
     sway += (roll - sway) * Math.min(1, dt * 4);
+    // Heavy steps close by.
+    if (beasts && beasts.shake > 0.01 && !reduced.matches)
+      camera.position.y += Math.sin(clock * 42) * beasts.shake * 0.11;
     camera.rotation.set(pitch, yaw, sway, "YXZ");
     streets.visible = layer.high;
     forest?.update(
@@ -1380,6 +1388,13 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     );
     growing.update(dt, paused, game.arcs);
     happening?.update(dt, p, yaw, paused);
+    beasts?.update(
+      paused ? 0 : dt,
+      p,
+      game.show!.state.now === "rift" ? game.show!.state : undefined,
+      low,
+      (near) => sound && !paused && audio?.play("stomp", near),
+    );
     if (planner) {
       const { name, cost } = builds[p.build];
       get("#trap").textContent = (touch ? "" : "T · ") + name + " " + cost;
@@ -1507,6 +1522,8 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (game.pal?.dog.tame) log.unlock(22);
       if (p.wave > 1) log.unlock(hunt ? 19 : 2);
       if (p.moons) log.unlock(3);
+      if (game.feats.rex) log.unlock(23);
+      if (game.fauna?.riding) log.unlock(24);
       tellContracts();
     }
     // Only what shares the player's level shows on the radar.
@@ -1749,6 +1766,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     smoke.dispose();
     flesh?.dispose();
     held.dispose();
+    beasts?.dispose();
     blood?.dispose();
     audio?.close();
     abort.abort();

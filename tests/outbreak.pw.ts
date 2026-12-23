@@ -548,3 +548,54 @@ test("a supply drop lands and can be collected", async ({ page }) => {
   await expect(banner).toBeHidden({ timeout: 20000 });
   expect(errors).toEqual([]);
 });
+
+test("a T. rex comes through a rift and a raptor can be ridden", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const game = outbreak(() => 0.5);
+  game.player.elapsed = 125;
+  game.enemies.splice(
+    0,
+    game.enemies.length,
+    ...Array.from({ length: 16 }, (_, i) => ({
+      x: 85,
+      z: i,
+      y: 0,
+      kind: 0,
+      hp: 80,
+      calm: true,
+    })),
+  );
+  Object.assign(game.show!.state, {
+    now: "rift",
+    left: 88,
+    age: 2,
+    x: 0,
+    y: 0,
+    z: -40,
+  });
+  game.fauna!.befriend({ x: 0.5, y: 0, z: -1 });
+  await page.addInitScript(
+    (run) => {
+      if (!localStorage.getItem("wb-run")) localStorage.setItem("wb-run", run);
+    },
+    game.snapshot(0, 0),
+  );
+  await page.goto("/?world=zombie&quality=low");
+  await page.locator("#go").click({ timeout: 60000 });
+  await expect(page.locator("#live")).toContainText("A rift opens");
+  await expect(page.getByText("Ride raptor")).toBeVisible();
+  await page.keyboard.press("e");
+  await expect(page.getByText("Leave raptor")).toBeVisible();
+  await expect(page.locator(".unlock")).toContainText("Raptor rider");
+  await page.waitForTimeout(3500);
+  await page.keyboard.press("Escape");
+  const run = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("wb-run")!),
+  );
+  expect(run.wild.raptor.riding).toBe(true);
+  expect(run.wild.rex.hp).toBeGreaterThan(1000);
+  expect(errors).toEqual([]);
+});

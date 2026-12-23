@@ -31,6 +31,7 @@ import { dice, rules, seedOf, valid as dated } from "./daily";
 import { hound } from "./hound";
 import { growth } from "./perks";
 import { crater, live, type Kind } from "./live";
+import { rift } from "./rift";
 import { loudness, senses, throwables } from "./senses";
 import {
   garage as spot,
@@ -442,6 +443,7 @@ export function outbreak(
     boss: 0,
     built: 0,
     event: 0,
+    rex: 0,
     paid: 0,
   };
   // Sparks that jump between zombies.
@@ -1420,6 +1422,8 @@ export function outbreak(
       burning.set(e, 3);
       singe(e, weapons[flamer].damage);
     }
+    if (fauna && fauna.near({ x: player.x + fx * 4, z: player.z + fz * 4 }) < 3)
+      sting(weapons[flamer].damage);
     // Spores burn off and gas goes up.
     for (const c of clouds)
       if (
@@ -1688,7 +1692,7 @@ export function outbreak(
     body.grounded = false;
   }
   const stature = () => (body.crouch ? 1.05 : 1.7),
-    eyes = () => player.y + (body.crouch ? 0.95 : 1.55);
+    eyes = () => player.y + (fauna?.riding ? 2.15 : body.crouch ? 0.95 : 1.55);
   function hop(dx: number, dz: number, yaw: number) {
     if (body.ladder) {
       body.ladder = undefined;
@@ -1728,7 +1732,7 @@ export function outbreak(
       return;
     }
     if (body.swim) return;
-    body.vy = 5.6;
+    body.vy = fauna?.riding ? 8.4 : 5.6;
     body.grounded = false;
     body.from = player.y;
     cue("jump", 0);
@@ -1810,7 +1814,7 @@ export function outbreak(
     const height = stature(),
       // Knee-deep water in the metro drags at the legs.
       slow =
-        (body.crouch ? 0.5 : 1) *
+        (fauna?.riding ? 2.1 : body.crouch ? 0.5 : 1) *
         (player.y < flood - 0.1 && player.x < quay ? 0.68 : 1);
     const mx = dx * dt * slow,
       mz = dz * dt * slow;
@@ -1848,7 +1852,10 @@ export function outbreak(
   function ascent(): { label: string; run: () => void } | undefined {
     if (body.ladder) return { label: "Let go", run: () => hop(0, 0, 0) };
     if (body.zip || body.vault || car) return;
-    const job = deep?.action() ?? home?.action() ?? pal?.action();
+    const job =
+      deep?.action() ??
+      home?.action() ??
+      (fauna?.riding ? undefined : (fauna?.action() ?? pal?.action()));
     if (job) return job;
     if (boat) return { label: "Leave boat", run: ashore };
     const near = boats.find(
@@ -1939,6 +1946,8 @@ export function outbreak(
           cue("zip", 0);
         },
       };
+    // Getting off comes last, so that everything else stays in reach.
+    return fauna?.riding ? fauna.action() : undefined;
   }
   function exitPoint(a: (typeof cars)[number]) {
     const c = Math.cos(a.yaw),
@@ -2235,6 +2244,11 @@ export function outbreak(
           push("blast", e, a, 1 - d / radius),
         );
     }
+    if (fauna && fauna.near(a) < radius)
+      sting(
+        weapons[a.gun].damage *
+          (1 - (0.75 * Math.max(0, fauna.near(a))) / radius),
+      );
   }
   function projectiles(dt: number) {
     for (let i = blasts.length - 1; i >= 0; i--)
@@ -2268,13 +2282,14 @@ export function outbreak(
         } else Object.assign(a, { x, y, z });
         if (
           !lob &&
-          enemies.some(
-            (e) =>
-              e.hp > 0 &&
-              distance(e, a) < (boss?.enemy === e ? 1.15 : 0.62) &&
-              a.y > (e.y ?? 0) - 0.2 &&
-              a.y < (e.y ?? 0) + targetHeight(e),
-          )
+          ((fauna && a.y < 5 && fauna.near(a) < 0.7) ||
+            enemies.some(
+              (e) =>
+                e.hp > 0 &&
+                distance(e, a) < (boss?.enemy === e ? 1.15 : 0.62) &&
+                a.y > (e.y ?? 0) - 0.2 &&
+                a.y < (e.y ?? 0) + targetHeight(e),
+            ))
         )
           a.life = 0;
         if (a.life <= 0) {
@@ -2360,6 +2375,14 @@ export function outbreak(
       })
       .sort((a, b) => distance(a, player) - distance(b, player))
       .slice(0, blade.targets);
+    if (
+      fauna &&
+      fauna.near({
+        x: player.x - Math.sin(yaw) * 1.5,
+        z: player.z - Math.cos(yaw) * 1.5,
+      }) < 1
+    )
+      sting(blade.damage);
     for (const e of near) {
       const d = Math.max(0.3, distance(e, player)),
         dx = (e.x - player.x) / d,
@@ -2522,6 +2545,14 @@ export function outbreak(
         met.block = undefined;
       }
       deep?.streak({ x: player.x, y: eye, z: player.z }, dx, dz, nearest);
+      const beast = fauna?.hit(
+        { x: player.x, y: eye, z: player.z },
+        dx,
+        dz,
+        slope,
+        nearest,
+      );
+      if (beast) nearest = beast.t;
       let victim,
         side = 0,
         depth = 0;
@@ -2550,6 +2581,15 @@ export function outbreak(
           depth = t - middle + crawler.front;
           side = x * dz - z * dx;
         }
+      }
+      if (!victim && beast) {
+        sting(
+          gun.damage *
+            harm[beast.zone] *
+            (beast.zone === "head" ? 0.7 + 0.3 * rise.has("hunter") : 1),
+          beast.zone === "head",
+        );
+        continue;
       }
       if (!victim && i === 0) trip(dx, dz, slope, eye, nearest);
       if (!victim) {
@@ -2650,12 +2690,73 @@ export function outbreak(
             if (e.hp > 0 && d < reach)
               damage(e, 420, push("blast", e, at, 1 - d / reach));
           }
+          if (fauna && fauna.near(at) < reach) sting(260);
           if (Math.hypot(distance(player, at), player.y + 1 - at.y) < reach)
             wound(22);
         },
         won: reward,
+        beast: {
+          // The first day belongs to the zombies.
+          ready: () => player.elapsed > 110,
+          arrive: (at) => fauna!.arrive(at),
+          leave(at) {
+            fauna!.leave();
+            fauna!.befriend(at);
+          },
+          alive: () => !!fauna!.state.rex,
+        },
       })
     : undefined;
+  // What comes through a rift.
+  const fauna = over
+    ? rift(player, {
+        enemies,
+        random: () => random(),
+        cue,
+        clear,
+        open: (x, z) =>
+          clear(x, z) && free(x, z, 0, 30, 0.9) && reachable(x, z),
+        shielded,
+        toward(at) {
+          // A few steps ahead, on the street only.
+          let n = routes.nearest(at.x, at.z, 0);
+          for (let i = 0; i < 5 && n >= 0; i++)
+            if (next[n] >= 0 && next[n] < layer) n = next[n];
+          return n >= 0 && n < layer
+            ? { x: (n % width) - edge, z: Math.floor(n / width) - edge }
+            : undefined;
+        },
+        noise: (at, reach) => wits?.noise(at, reach),
+        maul(e, from, amount) {
+          if (e === boss?.enemy) amount = Math.min(amount, 160);
+          damage(
+            e,
+            amount,
+            { ...push("blast", e, from, 0.7), cause: "blunt" },
+            true,
+            false,
+          );
+        },
+        wound,
+        afoot: () =>
+          !(
+            car ||
+            boat ||
+            body.swim ||
+            body.ladder ||
+            body.zip ||
+            body.vault
+          ) && player.y > -2,
+      })
+    : undefined;
+  // Damage to the T. rex from one source, at some place on its body.
+  function sting(amount: number, head = false) {
+    if (!fauna?.state.rex) return;
+    fauna.injure(amount);
+    if (hit <= 0) cue("hit", player.gun);
+    hit = 0.14;
+    marked = head;
+  }
   function reward(kind: Kind) {
     feats.event++;
     cue("win", 0);
@@ -2665,6 +2766,11 @@ export function outbreak(
       player.scrap += 4;
       player.flares++;
       player.hp = Math.min(100, player.hp + 40);
+    } else if (kind === "rift") {
+      feats.rex++;
+      player.scrap += 10;
+      rise.kill(500);
+      rise.gift();
     } else if (kind === "gold") {
       player.scrap += 6;
       rise.kill(250);
@@ -3103,6 +3209,13 @@ export function outbreak(
     notice(dt);
     wits?.update(dt);
     show?.update(dt);
+    fauna?.update(dt, yaw);
+    if (car && fauna && fauna.near(car) < 1.4 && Math.abs(engine.speed) > 6) {
+      sting(Math.abs(engine.speed) * 22);
+      engine.speed *= -0.25;
+      car.hull = Math.max(0, car.hull - 22);
+      cue("thud", 0);
+    }
     rise.double = !!show?.fog;
     for (const [a, left] of alarms)
       if (left <= dt || a === car) alarms.delete(a);
@@ -3352,6 +3465,7 @@ export function outbreak(
   }
   // Perks that soften blows look at what the whole step cost.
   function endure(had: number) {
+    if (had > player.hp) player.hp += fauna?.shelter(had - player.hp) ?? 0;
     const lost = had - player.hp;
     if (lost > 0 && rise.has("skin"))
       player.hp = Math.min(
@@ -3390,6 +3504,7 @@ export function outbreak(
       rise: rise.save(),
       feats,
       show: show?.save(),
+      wild: fauna?.save(),
       boss,
       waveAge,
       hordeStart,
@@ -3578,6 +3693,8 @@ export function outbreak(
       boss = a.boss ? { ...a.boss, enemy: enemies[0] } : undefined;
       waveAge = a.waveAge;
       show?.load(a.show);
+      fauna?.load(a.wild);
+      if (show?.state.now !== "rift") fauna?.leave();
       hordeStart = a.hordeStart ?? Infinity;
       rally = a.rally;
       return { yaw: Number(a.yaw), pitch: Number(a.pitch) };
@@ -3637,6 +3754,7 @@ export function outbreak(
     pal,
     burning,
     show,
+    fauna,
     outfit,
     feats,
     rise,
