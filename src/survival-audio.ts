@@ -117,7 +117,23 @@ export function survivalAudio() {
         sound(225, 30, 2, 0.8);
         sound(640, 68, 2.4, 0.85, true);
       } else if (event === "victory") sound(280, 880, 1.1, 0.35);
-      else if (event === "shot") {
+      else if (event === "shot" && gun === 8) {
+        // A roar made of short overlapping gusts.
+        sound(1100, 260, 0.2, 0.3, true);
+        sound(130, 84, 0.18, 0.16);
+      } else if (event === "shot" && gun === 9) {
+        sound(1500, 300, 0.07, 0.42, true);
+        sound(330, 92, 0.14, 0.34);
+      } else if (event === "turret") {
+        sound(3900, 300, 0.07, 0.34, true);
+        sound(190, 60, 0.1, 0.2);
+      } else if (event === "bark") {
+        for (const wait of [0, 0.26])
+          setTimeout(() => {
+            sound(470, 230, 0.13, 0.42);
+            sound(1300, 420, 0.12, 0.34, true);
+          }, wait * 1000);
+      } else if (event === "shot") {
         // Crack, body and tail, so each gun can be told apart by ear.
         const [crack, body, tail, low] = [
           [4800, 0.09, 0.22, 175],
@@ -134,11 +150,23 @@ export function survivalAudio() {
         sound(low, 32, body * 2.2, 0.52);
       } else if (event === "reload") {
         // Each gun has its own release and its own way of closing.
-        sound([2600, 2100, 1500, 1700, 2900, 1100][gun], 500, 0.07, 0.3, true);
+        sound(
+          [2600, 2100, 1500, 1700, 2900, 1100][gun] ?? 1300,
+          500,
+          0.07,
+          0.3,
+          true,
+        );
       } else if (event === "shell") sound(1900, 600, 0.06, 0.32, true);
       else if (event === "loaded") {
-        sound([3400, 2600, 1300, 2300, 3700, 1200][gun], 420, 0.06, 0.42, true);
-        sound([620, 480, 260, 540, 760, 210][gun], 160, 0.09, 0.2);
+        sound(
+          [3400, 2600, 1300, 2300, 3700, 1200][gun] ?? 1700,
+          420,
+          0.06,
+          0.42,
+          true,
+        );
+        sound([620, 480, 260, 540, 760, 210][gun] ?? 330, 160, 0.09, 0.2);
       } else if (event === "swing")
         sound([900, 1700, 700][gun], 240, 0.2, 0.22, true);
       else if (event === "thud") {

@@ -139,6 +139,8 @@ Built. See CURRENT_PROGRESS.md.
 
 ### Z10. Extras (S each, suggestions)
 
+Built. See CURRENT_PROGRESS.md.
+
 - A dog that warns of danger and fetches supplies.
 - Flamethrower, crossbow, turret and nail-board traps.
 - Armoured car upgrades: ram, spikes and roof gun.

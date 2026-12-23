@@ -8,7 +8,7 @@ import {
   studio,
   type Rig,
 } from "./arsenal";
-import { grenade, rocket, shotgun, weapons } from "./outbreak";
+import { crossbow, grenade, rocket, shotgun, weapons } from "./outbreak";
 
 const ease = (u: number) => {
   const x = Math.min(1, Math.max(0, u));
@@ -73,6 +73,18 @@ const holds: {
     sight: [0.02, -0.175, -0.25],
     left: [0, -0.005, -0.206, 0, 0.1, 0],
     drop: [-0.12, -0.3, -0.35],
+  },
+  {
+    hip: [0.13, -0.18, -0.34],
+    sight: [0.02, -0.17, -0.26],
+    left: [0, 0.03, -0.33, -1.571, 0, 1.25],
+    drop: [-0.05, -0.34, 0],
+  },
+  {
+    hip: [0.115, -0.165, -0.33],
+    sight: [0, -0.1, -0.2],
+    left: [0, 0.02, -0.26, -1.571, 0, 1.25],
+    drop: [-0.08, -0.26, 0.1],
   },
 ];
 export type View = {
@@ -237,7 +249,7 @@ export function arms(
         hold = holds[i],
         gun = weapons[i],
         rig: Rig = guns[i],
-        { body, slide, mag } = rig.parts;
+        { body, slide, mag, extra } = rig.parts;
       age += dt;
       const slow = v.loading !== undefined || v.swing !== undefined;
       const want = v.aiming && !slow && swap > 0.9 ? 1 : 0;
@@ -321,7 +333,7 @@ export function arms(
             (1 - Math.cos(slide.rotation.z)) * 0.066,
             Math.max(0, bolt * 1.7 - 0.7) * 0.085,
           );
-        } else if (i !== grenade) {
+        } else if (i !== grenade && i !== crossbow) {
           const long = [0.034, 0.05, 0, 0, 0.05, 0.08][i] ?? 0,
             back = pulse(age, -0.01, 0.018, 0.022, 0.06);
           travel = Math.max(
@@ -348,6 +360,12 @@ export function arms(
           if (u !== undefined && u > 0.62) mag.position.z = -(u - 0.62) * 0.12;
           if (u !== undefined && u > 0.92) mag.visible = false;
         } else if (u !== undefined) carry = pulse(u, 0.16, 0.36, 0.42, 0.62);
+        if (i === crossbow) {
+          // Draw the string first, then lay on a new bolt.
+          mag.visible = !v.empty || (u !== undefined && u > 0.4);
+          slide!.visible = !v.empty || (u !== undefined && u > 0.18);
+          extra!.visible = !slide!.visible;
+        }
         mag.position.x += hold.drop[0] * carry;
         mag.position.y += hold.drop[1] * carry;
         mag.position.z += hold.drop[2] * carry;
@@ -386,6 +404,10 @@ export function arms(
           [0, -0.02, -0.1],
           [0, -0.13, 0.04],
           [0, -0.08, -0.13],
+          [0, 0, 0],
+          [0, 0, 0],
+          [0, -0.12, -0.13],
+          [0, 0.06, -0.12],
         ][i] as [number, number, number];
         const reach = shell
           ? pulse(u, -0.3, 0, 0.9, 1.4)
@@ -400,7 +422,7 @@ export function arms(
           reach,
         );
         left.quaternion.slerp(spin, reach);
-        if (!shell && i !== 3) {
+        if (!shell && i !== 3 && i !== crossbow) {
           const pull = pulse(u, 0.66, 0.73, 0.84, 0.92);
           left.position.lerp(
             place.set(
@@ -431,11 +453,11 @@ export function arms(
 
       dot.visible = i === 1 && a > 0.4;
       const f = Math.max(0, 1 - age / 0.05);
-      flare.visible = f > 0 && i !== grenade;
+      flare.visible = f > 0 && i !== grenade && i !== crossbow;
       const [z, y] = muzzles[i];
       flare.position.set(0, y, -z - 0.02);
       flare.scale.setScalar(
-        [0.2, 0.2, 0.42, 0.36, 0.17, 0.3, 0, 0.6][i] * (0.75 + f * 0.4),
+        [0.2, 0.2, 0.42, 0.36, 0.17, 0.3, 0, 0.6, 0, 0][i] * (0.75 + f * 0.4),
       );
       fire.opacity = f;
       skin.envMapIntensity = 0.95 - 0.8 * v.night;

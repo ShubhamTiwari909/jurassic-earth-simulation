@@ -18,7 +18,7 @@ export type Thrown = Spot & {
 export const throwables = ["Flare", "Bottle", "Radio"] as const;
 export const radioCost = 2;
 // How far each gun can be heard, in the order of `weapons`.
-export const loudness = [30, 48, 62, 72, 34, 60, 12, 40];
+export const loudness = [30, 48, 62, 72, 34, 60, 12, 40, 16, 5];
 export function senses(
   player: Spot & { scrap: number; bottles: number },
   world: Solids,
