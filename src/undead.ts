@@ -261,6 +261,7 @@ export function undead(scene: T.Scene, capacity: number) {
         low,
         visible,
         member,
+        spore,
         boss,
         climbing = false,
       }: {
@@ -276,6 +277,7 @@ export function undead(scene: T.Scene, capacity: number) {
         low: boolean;
         visible: boolean;
         member: boolean;
+        spore?: boolean;
         boss?: number;
         climbing?: boolean;
       },
@@ -347,7 +349,8 @@ export function undead(scene: T.Scene, capacity: number) {
         out[o + 11] = seed;
         out[o + 12] = lean;
         out[o + 13] = roll;
-        out[o + 14] = (body < 2 ? 0 : body - 1) + (member ? 10 : 0);
+        out[o + 14] =
+          (body < 2 ? 0 : body - 1) + (member ? 10 : 0) + (spore ? 20 : 0);
         out[o + 15] = hit;
       });
     },
@@ -414,7 +417,8 @@ export function undead(scene: T.Scene, capacity: number) {
         out[o + 9] = a.scale;
         out[o + 10] = 1;
         out[o + 11] = seed;
-        out[o + 14] = (body < 2 ? 0 : body - 1) + (a.member ? 10 : 0);
+        out[o + 14] =
+          (body < 2 ? 0 : body - 1) + (a.member ? 10 : 0) + (a.spore ? 20 : 0);
         out[o + 15] = -1;
       });
     },

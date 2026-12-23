@@ -574,3 +574,13 @@ The east wall is gone. A 246 m wide river lies beyond a quay with bollards, lamp
 The larger route grid first made a rule step slower, 0.8 ms against 0.5 ms. Clearing only the cells that were used brought it back to 0.5 ms.
 
 358 unit tests, the production build and all 60 Chromium tests passed. In software rendering at 640 × 360 on Low, a crowd took 167 ms per frame, a fresh start 150 ms, the bridge 50 ms and the quay 67 ms. The quay on High took 217 ms. Inspected the quay, ramp, raised and lowered span, collapsed part, tower top, swimming, a boat, the far bank and the bridge at night. Real phones, graphics cards and sound remain unchecked.
+
+### Jungle on the far shore of Dead Streets
+
+The far bank is a 300 × 670 m jungle with 632 giant trees, five flat-topped hills, boulders, fallen logs, a waterfall with a pool, and a research camp with two cabins, tents, a mast and a lookout. Fourteen tree platforms have vines up and ropes down. A rope bridge crosses the ravine between the two northern hills. The rules are in `src/wilds.ts`, the drawing in `src/wilds-view.ts`, and plants are shared with Dino Survival through `src/plants.ts`.
+
+- **Hiding.** Tall grass hides a crouched, quiet player. The horde searches the last place it saw them. A shot, a swing or a zombie within a few metres ends it.
+- **Fungal infected** have 40% more health, their own look and a spore cloud that lasts five seconds.
+- **Short sight lines.** A line of sight between trunks averages under 55 m before grass and haze, which is thicker and greener here.
+
+364 unit tests, the production build and all 61 Chromium tests passed. Hiding distant trees and simpler crowns on Low came after that run. The ten Dead Streets tests passed again with them. In software rendering at 640 × 360 the camp took 100 ms per frame on Low and 467 ms on High. Inspected the track, waterfall, rope bridge, camp, a tree platform, a rope, tall grass, the fungal infected and the jungle at night. Real phones and graphics cards remain unchecked.

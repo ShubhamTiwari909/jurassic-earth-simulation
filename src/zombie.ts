@@ -35,6 +35,7 @@ import { debris } from "./debris";
 import { clearing, jungle, outline, raptor } from "./jungle";
 import { ruins, infected as undead } from "./ruins";
 import { parts } from "./parts";
+import { wildsView } from "./wilds-view";
 import { riverView } from "./river-view";
 import { bed, onBridge, panels, quay, river, shore } from "./shore";
 import { upstairs } from "./upstairs";
@@ -129,6 +130,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         coat,
         boss,
         member: id >= game.hordeStart,
+        spore: e.spore,
         solids: around(e.x, e.y ?? 0, e.z),
         bed: (x) => bed(x),
       },
@@ -179,16 +181,21 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   (hunt ? clearing : ruins)(scene, game.walls);
   const above = hunt
     ? undefined
-    : upstairs(scene, game.blocks, game.ladders, game.zips);
+    : upstairs(
+        scene,
+        game.blocks,
+        game.ladders.filter((l) => !l.vine),
+        game.zips,
+      );
   const stream = hunt ? undefined : riverView(scene, !low);
+  const forest = game.wild ? wildsView(scene, game.wild, !low) : undefined;
+  // The air gets thicker and greener under the trees.
+  const haze = { haze: 0xe6c3a4, fog: 0.011 },
+    leafy = new T.Color();
   let sway = 0,
     ripples = 0;
   // The same sky, sunlight and weather as exploration, on a two-minute day.
-  const air = sky(
-    scene,
-    "city",
-    hunt ? { haze: 0xa9ccb0, fog: 0.019 } : { haze: 0xe6c3a4, fog: 0.011 },
-  );
+  const air = sky(scene, "city", hunt ? { haze: 0xa9ccb0, fog: 0.019 } : haze);
   const torch = new T.SpotLight(0xfff1d8, 0, 46, 0.46, 0.75, 1.2),
     muzzle = new T.PointLight(0xffb658, 0, 22, 1.6);
   torch.position.set(0, 0.05, -1.3);
@@ -621,11 +628,18 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       weather = forecast("zombie", p.elapsed, p.x, p.z);
     if (!paused && sound) audio?.storm(p.elapsed, weather.thunder, weather.pan);
     status.dataset.weather = weather.label;
+    const deep = hunt ? 0 : T.MathUtils.smoothstep(p.x, shore - 10, shore + 60);
+    haze.fog = 0.011 + 0.009 * deep * (p.y > 6 ? 0.4 : 1);
     air.update(sunClock(now.phase), p.x, p.z, low, reduced.matches, {
       weather,
       clock: p.elapsed,
       blood: now.blood ? 1 - now.light : 0,
     });
+    if (deep && scene.fog)
+      scene.fog.color.lerp(
+        leafy.setRGB(0.27, 0.4, 0.24).multiplyScalar(0.08 + 0.92 * air.day),
+        deep * (now.blood ? 0.25 : 0.72),
+      );
     const dark = 1 - air.day,
       // Rooms are dim even by day.
       indoors = game.towers.some(
@@ -695,6 +709,19 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
           : 0;
     sway += (roll - sway) * Math.min(1, dt * 4);
     camera.rotation.set(pitch, yaw, sway, "YXZ");
+    forest?.update(
+      p.x,
+      p.z,
+      {
+        clock,
+        dark: 1 - air.day,
+        storm: weather.storm,
+        still: reduced.matches,
+        far: p.x < shore ? 190 : p.y > 6 ? 165 : 112,
+        low,
+      },
+      game.clouds,
+    );
     stream?.update(dt, p.x, {
       clock,
       level: game.water,
@@ -815,8 +842,14 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         d = Math.hypot(dx, dz, (e.y ?? 0) - p.y),
         rung = e.rung === undefined ? undefined : game.ladders[e.rung],
         hold = e.grip ?? rung,
-        // Climbers face the wall. Everyone else faces the player.
-        angle = hold ? Math.atan2(hold.nx, hold.nz) : Math.atan2(-dx, -dz),
+        // Climbers face the wall. Everyone else faces the player, or the
+        // place where they lost the player.
+        angle = hold
+          ? Math.atan2(hold.nx, hold.nz)
+          : game.hidden
+            ? Math.atan2(game.trace.x - e.x, game.trace.z - e.z) +
+              0.6 * Math.sin(clock * 0.7 + i)
+            : Math.atan2(-dx, -dz),
         // Sample distant poses at 12 Hz, keeping one absolute phase across levels.
         time =
           d > 28 && boss?.enemy !== e ? Math.floor(clock * 12) / 12 : clock,
@@ -851,6 +884,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
           low,
           visible: seen(e.x, e.z, d),
           member,
+          spore: e.spore,
           boss: big ? boss.variant : undefined,
         });
         return;
@@ -1096,6 +1130,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         alive +
         " left" +
         (p.y > 2 ? " · " + Math.round(p.y) + " m up" : "") +
+        (game.hidden ? " · HIDDEN" : "") +
         (game.body.swim ? " · Swimming, pistol only" : "") +
         bridge() +
         (horde ? " · HORDE " + horde : "");

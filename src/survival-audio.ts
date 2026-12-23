@@ -132,6 +132,9 @@ export function survivalAudio() {
       else if (event === "splash") {
         sound(1900, 220, 0.5, 0.5, true);
         sound(620, 90, 0.8, 0.34, true);
+      } else if (event === "cough") {
+        sound(700, 180, 0.16, 0.34, true);
+        sound(240, 120, 0.14, 0.22);
       } else if (event === "winch") {
         sound(150, 120, 1.6, 0.26);
         sound(2300, 700, 0.5, 0.2, true);

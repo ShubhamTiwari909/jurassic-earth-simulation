@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { outbreak, winding } from "./outbreak";
 import {
   bed,
+  crossing,
   deck,
   panels,
+  pylonTop,
   quay,
   river,
   roadway,
@@ -240,7 +242,7 @@ it("reaches every crate and ladder on the bridge and shore", () => {
   const g = alone();
   g.lift.down = true;
   lowerAll(g);
-  for (const c of g.crates.filter((c) => c.x > 345)) {
+  for (const c of crossing().caches) {
     Object.assign(g.player, {
       x: Math.max(360, c.x - 12),
       z: 0,
@@ -249,7 +251,7 @@ it("reaches every crate and ladder on the bridge and shore", () => {
     expect([c.x, g.reachable(c.x, c.z, c.y)]).toEqual([c.x, true]);
     expect(g.world.fits(c.x, c.z, c.y, 1, 0.3)).toBe(true);
   }
-  const [l] = g.ladders.slice(-1);
+  const l = g.ladders.find((l) => l.hi === pylonTop)!;
   Object.assign(g.player, { ...l.head });
   expect(g.reachable(l.foot.x, l.foot.z, l.foot.y)).toBe(true);
 });

@@ -115,6 +115,7 @@ export type Start = {
   coat: number;
   boss?: number;
   member?: boolean;
+  spore?: boolean;
   solids?: Solid[];
   // Ground height, where it is not level.
   bed?: (x: number, z: number) => number;
@@ -134,6 +135,7 @@ export class Fall {
   id = 0;
   boss?: number;
   member = false;
+  spore = false;
   style: Style = "crumple";
   // Asleep bodies cost nothing until they fade.
   asleep = true;
@@ -164,6 +166,7 @@ export class Fall {
       coat: from.coat,
       boss: from.boss,
       member: !!from.member,
+      spore: !!from.spore,
       solids: from.solids ?? [],
       bed: from.bed,
       asleep: false,

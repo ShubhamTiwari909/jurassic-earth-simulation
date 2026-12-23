@@ -25,11 +25,14 @@ import {
   span,
   tide,
 } from "./shore";
+import { grass, wilds } from "./wilds";
 import { climbs, isOpen, kerb, towerHeight, towers } from "./climbs";
 import { forecast } from "./weather";
 import { drive, motion, bounds, models } from "./driving";
 // Seconds the span takes to come down.
 export const winding = 40;
+// Seconds a cloud of spores lasts.
+export const sporeLife = 5;
 // The quarantine district uses a one-metre flow field shared by every pursuer.
 export const edge = 336;
 const width = edge + east + 1,
@@ -228,6 +231,8 @@ export type Infected = Point & {
   crawl?: boolean;
   // Drowned, and still in the river.
   wet?: boolean;
+  // Overgrown with fungus. Bursts into a cloud of spores.
+  spore?: boolean;
   // Height of the feet, and the speed of a fall.
   y?: number;
   vy?: number;
@@ -310,6 +315,7 @@ export function outbreak(
   const tall = arena ? [] : towers(),
     { blocks, ladders, zips, caches } = climbs(tall),
     over = arena ? undefined : crossing(),
+    wild = arena ? undefined : wilds(),
     paved = new Set(tall.map((b) => b.x + "," + b.z));
   const limit = arena ? edge : east;
   const within = (x: number, z: number) =>
@@ -329,6 +335,12 @@ export function outbreak(
     blocks.push(...over.blocks, ...over.leaf);
     ladders.push(...over.ladders);
     zips.push(...over.zips);
+    for (const [list, more] of [
+      [blocks, wild!.blocks],
+      [ladders, wild!.ladders],
+      [zips, wild!.zips],
+    ] as [unknown[], unknown[]][])
+      list.push(...more);
     // The ramp takes the place of whatever stood in that street.
     for (let i = walls.length - 1; i >= 0; i--)
       if (walls[i].x > 280 && Math.abs(walls[i].z) < 9) walls.splice(i, 1);
@@ -542,23 +554,23 @@ export function outbreak(
   // Search outwards from the player. Each node learns its next step, and the
   // link it must use when that step is a ladder or a drop.
   function paths() {
-    let target = routes.nearest(player.x, player.z, player.y);
+    let target = routes.nearest(trace.x, trace.z, trace.y);
     // Zombies wait on the bank for a swimmer.
-    if (over && player.y < 0 && river(player.x))
+    if (over && trace.y < 0 && river(trace.x))
       target = routes.nearest(
-        player.x < (quay + shore) / 2 ? quay - 3 : shore - 3,
-        player.z,
+        trace.x < (quay + shore) / 2 ? quay - 3 : shore - 3,
+        trace.z,
         0,
       );
-    if (target < 0) target = index(player.x, player.z);
+    if (target < 0) target = index(trace.x, trace.z);
     if (goal === target) return;
     goal = target;
     // Clear only what the last search reached.
     for (let i = 0; i < reached; i++) next[queue[i]] = -1;
     via.length = 0;
     queue[0] = next[goal] = goal;
-    const gx = Math.round(player.x),
-      gz = Math.round(player.z);
+    const gx = Math.round(trace.x),
+      gz = Math.round(trace.z);
     let end = 1;
     const reach = (n: number, k: number) => {
       next[n] = k;
@@ -667,7 +679,7 @@ export function outbreak(
       });
       break;
     }
-  for (const c of over?.caches ?? [])
+  for (const c of [...(over?.caches ?? []), ...(wild?.caches ?? [])])
     crates.push({ ...c, used: false, refill: 0 });
   const ammo = weapons.map(() => 0),
     // Rounds left in each gun.
@@ -701,7 +713,18 @@ export function outbreak(
         r = tries < 100 ? 13 + random() * 48 : 12;
       const x = player.x + Math.sin(a) * r,
         z = player.z + Math.cos(a) * r;
-      if (clear(x, z)) return { x, z, kind, hp: strains[kind].hp };
+      if (clear(x, z)) {
+        // Most of those across the river carry the fungus.
+        if (over && x > shore && random() < 0.7)
+          return {
+            x,
+            z,
+            kind,
+            spore: true,
+            hp: Math.round(strains[kind].hp * 1.4),
+          };
+        return { x, z, kind, hp: strains[kind].hp };
+      }
       if (over && onBridge(x, z) && Math.abs(z) < 6) {
         const y = roadway(x),
           n = routes.nodeAt(x, z, y);
@@ -1494,8 +1517,11 @@ export function outbreak(
     if (e.hp <= 0) player.kills++;
     if (told) tell(e, blow);
   }
-  const tell = (e: Infected, blow: Blow) =>
-    e.hp <= 0 ? onDefeat?.(e, blow) : onStrike?.(e, blow);
+  const tell = (e: Infected, blow: Blow) => {
+    if (e.hp <= 0 && e.spore) release(e);
+    if (e.hp <= 0) onDefeat?.(e, blow);
+    else onStrike?.(e, blow);
+  };
   // A push away from a point, for blasts and the front of a car.
   function push(
     cause: "blast" | "car",
@@ -1835,6 +1861,58 @@ export function outbreak(
             Math.abs(player.z - b.z) < 20,
         )
       : undefined;
+  // Where the horde believes the player is. It is wrong only while the player
+  // crouches in tall grass, keeps quiet and stays clear of everyone.
+  const trace = { x: player.x, y: player.y, z: player.z };
+  let hidden = false,
+    exposed = 0;
+  function notice(dt: number) {
+    exposed -= dt;
+    const cover =
+      !!over &&
+      body.crouch &&
+      !car &&
+      player.y < 0.6 &&
+      player.y > -0.6 &&
+      grass(player.x, player.z) > 0;
+    if (!cover) exposed = Math.max(exposed, 0.6);
+    if (flash > 0 || swing > 0 || hurt > 0.6) exposed = Math.max(exposed, 3);
+    if (cover && exposed <= 0)
+      for (const e of enemies)
+        if (
+          e.hp > 0 &&
+          distance(e, player) <
+            (boss?.enemy === e ? 9 : e.kind === 4 ? 5.5 : hidden ? 3 : 6)
+        ) {
+          exposed = 4;
+          break;
+        }
+    hidden = cover && exposed <= 0;
+    if (!hidden)
+      Object.assign(trace, { x: player.x, y: player.y, z: player.z });
+  }
+  // Spores hang in the air for a while and hurt whoever breathes them.
+  const clouds: { x: number; y: number; z: number; life: number }[] = [];
+  let cough = 0;
+  function release(e: Infected) {
+    clouds.push({ x: e.x, y: e.y ?? 0, z: e.z, life: sporeLife });
+    if (clouds.length > 12) clouds.shift();
+  }
+  function spores(dt: number) {
+    cough -= dt;
+    for (const c of clouds) c.life -= dt;
+    while (clouds.length && clouds[0].life <= 0) clouds.shift();
+    if (
+      cough > 0 ||
+      !clouds.some(
+        (c) => distance(c, player) < 2.6 && Math.abs(c.y - player.y) < 2,
+      )
+    )
+      return;
+    cough = 0.6;
+    player.hp = Math.max(0, player.hp - 4);
+    cue("cough", 0);
+  }
   // The drowned drift low in the water, then rise and climb out.
   let stir = 0;
   function dredge(dt: number) {
@@ -1995,6 +2073,16 @@ export function outbreak(
       move(e, dx * Math.min(1, s), dz * Math.min(1, s));
       settle(e);
     };
+    if (hidden && d > 4) {
+      // Nobody there. Search around the last place.
+      const near = Math.hypot(trace.x - e.x, trace.z - e.z);
+      if (near < 7) {
+        const a = player.elapsed * 0.35 + e.kind * 2.1 + ((e.x * 7) % 3);
+        move(e, Math.sin(a) * rate * 0.45, Math.cos(a) * rate * 0.45);
+        settle(e);
+        return;
+      }
+    }
     // Pouncers and bosses go straight up the wall below a player on a roof.
     const roof =
       gap > 2.5 && (e.kind === 4 || boss?.enemy === e) && !e.crawl
@@ -2054,7 +2142,7 @@ export function outbreak(
       return;
     }
     const step = n >= 0 ? next[n] : -1;
-    if (step < 0 || step === n) return toward(player.x, player.z);
+    if (step < 0 || step === n) return toward(trace.x, trace.z);
     if (step < layer)
       toward((step % width) - edge, Math.floor(step / width) - edge);
     else toward(routes.x(step), routes.z(step));
@@ -2117,6 +2205,8 @@ export function outbreak(
     for (const c of crates)
       if (c.used && c.refill > 0 && (c.refill -= dt) <= 0) c.used = false;
     projectiles(dt);
+    notice(dt);
+    spores(dt);
     winch(dt);
     sail(dt);
     dredge(dt);
@@ -2252,6 +2342,7 @@ export function outbreak(
           z: replacement.z,
           y: replacement.y ?? 0,
           wet: replacement.wet,
+          spore: replacement.spore,
         });
         continue;
       }
@@ -2345,6 +2436,7 @@ export function outbreak(
             (e.legs === undefined || Number.isFinite(e.legs)) &&
             (e.crawl === undefined || typeof e.crawl === "boolean") &&
             (e.wet === undefined || typeof e.wet === "boolean") &&
+            (e.spore === undefined || typeof e.spore === "boolean") &&
             (e.y === undefined || Number.isFinite(e.y)),
         ) ||
         !Array.isArray(a.cars) ||
@@ -2391,6 +2483,7 @@ export function outbreak(
         return;
       Object.assign(player, { y: 0, blade: 0 }, a.player);
       Object.assign(body, { from: player.y, grounded: true, vy: 0 });
+      Object.assign(trace, { x: player.x, y: player.y, z: player.z });
       // Climbers left halfway start again from the ground or drop.
       for (const e of a.enemies)
         for (const key of ["rung", "up", "grip", "vy"]) delete e[key];
@@ -2480,6 +2573,13 @@ export function outbreak(
     hop,
     crouch,
     body,
+    wild,
+    clouds,
+    trace,
+    // The horde has lost the player.
+    get hidden() {
+      return hidden;
+    },
     boats,
     lift,
     leaf: over?.leaf ?? [],
@@ -2504,6 +2604,7 @@ export function outbreak(
     world,
     // Whether zombies can walk between a spot and the player.
     reachable(x: number, z: number, y: number) {
+      Object.assign(trace, { x: player.x, y: player.y, z: player.z });
       paths();
       const n = routes.nearest(x, z, y);
       return n >= 0 && next[n] >= 0;
