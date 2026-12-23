@@ -381,6 +381,14 @@ export function sunClock(phase: number) {
 }
 const defaultStrains = strains,
   defaultSize = waveSize;
+// What can be brought into a new run.
+export type Gear = {
+  scrap?: boolean;
+  gun?: number;
+  dog?: boolean;
+  car?: boolean;
+  perk?: boolean;
+};
 export function outbreak(
   chance = Math.random,
   cue: (event: string, gun: number) => void = () => {},
@@ -422,6 +430,18 @@ export function outbreak(
       build: 0,
     };
   const rise = growth(!arena, () => random(), cue);
+  // How this run went, for contracts and the report at the end. `paid` is
+  // how many tags it has earned so far.
+  const feats = {
+    head: 0,
+    blade: 0,
+    car: 0,
+    blast: 0,
+    quiet: 0,
+    boss: 0,
+    built: 0,
+    paid: 0,
+  };
   // Sparks that jump between zombies.
   const arcs: {
     from: Point & { y: number };
@@ -708,6 +728,7 @@ export function outbreak(
     )
       return false;
     player.scrap -= cost;
+    feats.built++;
     defenses.push(b);
     cue("pickup", 0);
     return true;
@@ -1025,7 +1046,7 @@ export function outbreak(
   // Only a run that has not begun can change its type.
   function choose(harder: boolean, date = "") {
     if (arena || player.elapsed > 8) return;
-    if (harder === tough && date === daily) return;
+    if (harder === tough && date === daily) return equip();
     tough = harder;
     daily = date;
     seeded = date ? dice(seedOf(date)) : undefined;
@@ -1045,6 +1066,32 @@ export function outbreak(
       enemies.length,
       ...Array.from({ length: waveSize(1) }, (_, i) => spawn(i, 1, true)),
     );
+    equip();
+  }
+  // What the player brought from the locker. Daily runs are the same for all.
+  let gear: Gear = {};
+  const kennel = { x: 0, y: 0, z: 0, set: false };
+  function outfit(next: Gear) {
+    if (arena || player.elapsed > 8) return;
+    gear = next;
+    equip();
+  }
+  function equip() {
+    const own = daily ? {} : gear;
+    if (!daily) {
+      player.scrap = 6 + (own.scrap ? 6 : 0);
+      primary = player.gun = own.gun ?? 0;
+    }
+    cars[0].fit = own.car ? 3 : undefined;
+    rise.grant(!!own.perk);
+    if (!pal) return;
+    const { dog } = pal;
+    if (!kennel.set) Object.assign(kennel, dog, { set: true });
+    dog.tame = !!own.dog;
+    dog.mode = own.dog ? "follow" : "stay";
+    dog.x = own.dog ? player.x + 1.4 : kennel.x;
+    dog.z = own.dog ? player.z + 1.2 : kennel.z;
+    dog.y = own.dog ? player.y : kennel.y;
   }
   function finale(yaw: number) {
     const variant = (player.wave - 1) % 3;
@@ -1330,6 +1377,8 @@ export function outbreak(
   }
   // Seconds each burning zombie has left.
   const burning = new Map<Infected, number>();
+  // Who had not noticed the player when the last shot was fired.
+  const dozing = new Set<Infected>();
   let blaze = 0;
   function burn(dt: number) {
     if (!burning.size || (blaze -= dt) > 0) return;
@@ -2093,6 +2142,7 @@ export function outbreak(
       cue(e.dent < guard.hp ? "ping" : "thud", 2);
       amount = Math.round(amount * 0.15);
     }
+    const unaware = (e.calm || dozing.has(e)) && mine;
     if (mine) wits?.rouse(e, 0.2);
     e.hp -= amount;
     if (mine) {
@@ -2103,6 +2153,12 @@ export function outbreak(
     if (e.hp <= 0) {
       player.kills++;
       const head = mine && blow.zone === "head";
+      if (head) feats.head++;
+      if (unaware) feats.quiet++;
+      if (e === boss?.enemy) feats.boss++;
+      if (blow.cause === "blade") feats.blade++;
+      if (blow.cause === "car") feats.car++;
+      if (blow.cause === "blast") feats.blast++;
       rise.kill(
         e === boss?.enemy
           ? 250
@@ -2410,6 +2466,8 @@ export function outbreak(
       mags[player.gun]--;
     }
     cue("shot", player.gun);
+    // The noise wakes them before the bullet counts.
+    for (const e of enemies) if (e.calm) dozing.add(e);
     wits?.noise({ ...player }, loudness[player.gun] * hush());
     cooldown = gun.interval * (rise.worth > 2 ? 0.83 ** rise.has("rush") : 1);
     if (player.gun === flamer) return scorch(yaw, pitch);
@@ -2959,6 +3017,7 @@ export function outbreak(
       cue("victory", player.gun);
     }
     const had = player.hp;
+    dozing.clear();
     rise.update(dt);
     for (let i = arcs.length - 1; i >= 0; i--)
       if ((arcs[i].life -= dt) <= 0) arcs.splice(i, 1);
@@ -3258,6 +3317,7 @@ export function outbreak(
       seed: seeded?.state(),
       dog: pal?.save(),
       rise: rise.save(),
+      feats,
       boss,
       waveAge,
       hordeStart,
@@ -3381,6 +3441,8 @@ export function outbreak(
       seeded = daily ? dice(Number(a.seed) || 0) : undefined;
       pal?.load(a.dog);
       rise.load(a.rise);
+      for (const k of Object.keys(feats) as (keyof typeof feats)[])
+        if (Number.isFinite(a.feats?.[k])) feats[k] = a.feats[k];
       cooled.clear();
       burning.clear();
       wits?.clear();
@@ -3501,6 +3563,8 @@ export function outbreak(
     choose,
     pal,
     burning,
+    outfit,
+    feats,
     rise,
     arcs,
     fitted,

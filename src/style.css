@@ -1413,3 +1413,132 @@ footer .presets {
     width: 50vw;
   }
 }
+#career {
+  margin-top: 26px;
+  font: 14px/1.4 Arial;
+}
+#career > div {
+  position: relative;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  border: 1px solid #ffd09544;
+  border-radius: 14px;
+  background: #150e0bd9;
+}
+#career strong {
+  font-size: 15px;
+}
+#career small {
+  display: block;
+  font: 12px/1.4 Arial;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.8;
+}
+#career small::before {
+  content: none;
+}
+#career em {
+  font-style: normal;
+  color: var(--gold);
+}
+#career .track {
+  height: 4px;
+  margin: 6px 0;
+  border-radius: 2px;
+  background: #fff2;
+  overflow: hidden;
+}
+#career .track i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}
+#career .rank span {
+  float: right;
+  color: var(--gold);
+}
+#career .job {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 12px;
+  margin-top: 9px;
+}
+#career .job .track {
+  grid-column: 1 / -1;
+}
+#career .done {
+  opacity: 0.6;
+}
+#career .report {
+  border-color: var(--gold);
+}
+#career dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 14px;
+  margin: 8px 0 12px;
+}
+#career dd {
+  margin: 0;
+  color: var(--gold);
+}
+#outbreak #career button {
+  width: 100%;
+  min-height: 42px;
+  height: auto;
+  padding: 8px 14px;
+  font: 14px/1.35 Arial;
+}
+#career .shelf {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+#outbreak #career .shelf button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  text-align: left;
+  border-radius: 12px;
+}
+#outbreak #career button {
+  border: 1px solid #ffd09555;
+  background: #ffffff0d;
+  color: inherit;
+}
+#career .shelf button span {
+  grid-column: 1;
+  font-size: 12px;
+  opacity: 0.8;
+}
+#career .shelf button em {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
+}
+#career .shelf button:disabled {
+  opacity: 0.5;
+}
+#outbreak #career .shelf button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #ffd0951f;
+}
+#career .chip::before {
+  content: "";
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--chip);
+}
+@media (min-width: 1000px) {
+  #career {
+    position: absolute;
+    right: 6vw;
+    top: 110px;
+    width: 340px;
+    margin: 0;
+    padding-bottom: 30px;
+  }
+}
