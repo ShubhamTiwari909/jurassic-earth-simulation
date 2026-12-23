@@ -333,7 +333,7 @@ Checked by src/stunts.test.ts, src/adventure.test.ts and tests/stunts.pw.ts. Gli
 
 ## Game modes
 
-[Street Racing](views/mode-race.jpg), [Train Surfer](views/mode-surf.jpg), [Eruption Escape](views/mode-escape.jpg) and [Dino Survival](views/mode-hunt.jpg) start from the menu. Exploration still has no combat or progression. The first three share one shell for menus, controls, pause, results and records (`src/arcade.ts`). Their rules are plain modules without rendering (`race.ts`, `surf.ts`, `escape.ts`), so tests can drive them. They reuse the streamed worlds with wildlife, traffic and transit switched off. Dino Survival passes its own map, pack and save key to the Dead Streets rules.
+[Street Racing](views/mode-race.jpg), Train Surfer (since removed), [Eruption Escape](views/mode-escape.jpg) and [Dino Survival](views/mode-hunt.jpg) start from the menu. Exploration still has no combat or progression. The first three share one shell for menus, controls, pause, results and records (`src/arcade.ts`). Their rules are plain modules without rendering (`race.ts`, `surf.ts`, `escape.ts`), so tests can drive them. They reuse the streamed worlds with wildlife, traffic and transit switched off. Dino Survival passes its own map, pack and save key to the Dead Streets rules.
 
 Scripted drivers finish all three circuits, the train line can be completed from many random starts, and each mount can outrun the lava. Tests also check that the viaduct and the circuits are clear of buildings, that a raptor pack reaches the player through the trees and that every supply crate stands on open ground. Cooled crust now breaks up the lava on Ember Peak in exploration too.
 
@@ -509,3 +509,7 @@ Tests 296 passed (296). TypeScript, Next production build and standalone bundle 
 The city, Street Racing and Dead Streets now share rear-wheel slip, countersteering and world-space smoke for the player. Bikes allow less slip. One 128-instance batch fades over one second, with reduced opacity in rain. Original Web Audio synthesis covers firing harmonics, intake, shifting, tyre squeal and boost onset, whistle and release. No external recordings or art. These are approximations of engine behaviour.
 
 303 unit tests and five production Chromium checks passed, including keyboard and emulated touch nitro, powered drift and recovery, race restart and wreck exit. TypeScript, Next production and standalone builds passed. Inspected the 700 × 410 drift capture at 64 km/h. Six-second 44.1 kHz offline Chromium renders for GT and Volt peaked at 0.291 and 0.271 respectively and returned to silence. Physical speakers and mobile hardware remain unverified.
+
+### Remove Train Surfer
+
+Removed the mode, its menu button, swipe input, tests and screenshot, plus eleven screenshots that no page linked to. Its achievement keeps an empty slot because medals are saved by position. Old links open exploration. Running on the city railway is unchanged. On short phone screens the Street Racing options pushed Start out of view, so Start now comes first there. 299 unit tests, the production build and all 54 Chromium tests passed. The next steps are in NEXT_FEATURES_PLAN.md.

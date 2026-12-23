@@ -4,7 +4,6 @@ import { circuits, course, ghostAt, race, readBest } from "./race";
 import { motion, obstructed } from "./driving";
 import { bump } from "./rivals";
 import { create as city } from "./city";
-import { finish, front, line, paceAt, surf } from "./surf";
 import { begin, end, escape, hazards, rides } from "./escape";
 import { activity, hold, molten } from "./eruption";
 import { jungle, thicket } from "./jungle";
@@ -199,78 +198,6 @@ describe("street racing", () => {
     g.state.v.speed = 20;
     g.step(dt, 0, 0, false, [{ x: g.state.x, z: g.state.z, w: 3, d: 3 }]);
     expect(g.state.chain).toBe(0);
-  });
-});
-
-describe("train surfer", () => {
-  it("keeps the viaduct clear of buildings", () => {
-    const town = city(new T.Scene());
-    for (let x = -4650; x <= 4650; x += 100)
-      for (const z of [1150, 1250]) {
-        const tile = town.tile(x, z, false);
-        for (const b of tile.blocks)
-          if ((b.h ?? 5) + (b.base ?? 0) > 5)
-            expect(Math.abs(b.z - 1200) - b.d / 2).toBeGreaterThan(7.5);
-        tile.dispose();
-      }
-  }, 60000);
-  it("always leaves an open lane", () => {
-    for (let seed = 1; seed < 13; seed++) {
-      const g = surf(seeded(seed)),
-        s = g.state;
-      for (let t = 0; t < 600 && !s.done; t += dt) {
-        const goal = g.rail.open(s.d + 1);
-        if (goal !== s.lane) g.press(goal < s.lane ? "left" : "right");
-        for (const a of g.rail.items) {
-          if (a.lane !== s.lane || a.at < s.d || a.at > s.d + s.speed * 0.26)
-            continue;
-          if (a.kind === "low") g.press("up");
-          if (a.kind === "high") g.press("down");
-        }
-        g.step(dt);
-      }
-      expect([seed, s.lives, s.won]).toEqual([seed, 3, true]);
-      expect(s.coins).toBeGreaterThan(100);
-    }
-  });
-  it("never draws two trains through each other", () => {
-    const l = line(seeded(4));
-    l.extend(3000);
-    const trains = l.items.filter((a) => a.kind === "train");
-    for (let d = 2700; d < 3000; d += 7)
-      for (const [i, a] of trains.entries())
-        for (const b of trains.slice(i + 1)) {
-          if (a.lane !== b.lane || Math.max(a.at, b.at) > d + 170) continue;
-          if (Math.min(front(a, d), front(b, d)) < d - 20) continue;
-          expect(Math.abs(front(a, d) - front(b, d))).toBeGreaterThan(
-            front(a, d) < front(b, d) ? a.len - 0.1 : b.len - 0.1,
-          );
-        }
-  });
-  it("costs a life to run into a train and none to run along its roof", () => {
-    const g = surf(seeded(2)),
-      s = g.state;
-    g.rail.items.splice(
-      0,
-      Infinity,
-      { kind: "ramp", lane: 0, at: 5, len: 7, k: 0, y: 0 },
-      { kind: "train", lane: 0, at: 12, len: 60, k: 0, y: 0 },
-    );
-    while (s.d < 40) g.step(dt);
-    expect(s.y).toBeCloseTo(3.3, 1);
-    expect(s.lives).toBe(3);
-    const h = surf(seeded(2));
-    h.rail.items.splice(0, Infinity, {
-      kind: "train",
-      lane: 0,
-      at: 12,
-      len: 60,
-      k: 0,
-      y: 0,
-    });
-    while (h.state.d < 20) h.step(dt);
-    expect(h.state.lives).toBe(2);
-    expect(paceAt(finish)).toBeLessThan(30);
   });
 });
 

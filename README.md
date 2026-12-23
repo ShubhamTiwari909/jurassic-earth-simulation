@@ -52,7 +52,7 @@ Open the map with **M** or **☰** after entering the world. Tap the on-screen a
 - Enter gold-striped warehouses from the north or south. Gold crates give eight scrap, restore up to 25 health and service the closest vehicle. They refill after 90 seconds. Side aisles have explosives.
 - Aim toward clear ground. **B** spends two scrap on a barricade. **T** spends three on a single-use proximity trap. Infected can break barricades. Build up to 24 defenses at a time.
 - The north-up minimap marks enemies red, weapons green, supplies gold, cars with blue icons and defenses white. Gray car icons need fuel or repairs. In exploration, look for gold landmarks, the green companion and blue traffic.
-- The pause menu tracks twenty achievements across all modes. Dead Streets saves a living run to local browser storage every three seconds and on pause or page exit. Death ends the run. Achievements survive death and new runs. In-flight projectiles, short effects and vehicle velocity reset on resume.
+- The pause menu tracks nineteen achievements across all modes. Dead Streets saves a living run to local browser storage every three seconds and on pause or page exit. Death ends the run. Achievements survive death and new runs. In-flight projectiles, short effects and vehicle velocity reset on resume.
 
 Dead Streets starts with 240 zombies and adds 60 each wave up to 600, plus the tougher pack. The remaining count is shown beside kills. Toggle **Sound** on the start or pause menu. Headphones help locate nearby growls.
 
@@ -74,7 +74,6 @@ Open the menu in either world and pick a mode. Each has its own records in this 
 | Mode | Goal | Controls |
 | --- | --- | --- |
 | [Street Racing](docs/views/mode-race.jpg) `?world=race` | Three city circuits, four vehicles, day, sunset or night. Race three computer drivers on Easy, Medium or Hard, or choose Solo to chase the ghost of your best lap. Hold a slide to build a drift chain and straighten up to bank it. | Drive with WASD or the stick. **Space** or **Drift** is the handbrake. **R** returns to the last gate. |
-| [Train Surfer](docs/views/mode-surf.jpg) `?world=surf` | Run 9.3 km over three tracks with three lives. Ramps lead onto carriage roofs. | **A/D** change track, **W** jumps, **S** slides. Swipe on touch. |
 | [Eruption Escape](docs/views/mode-escape.jpg) `?world=escape` | Ride a raptor, a runner or a Stegosaurus from the rim of Ember Peak to safety ahead of the lava. | **W** sprints, **A/D** steer, **S** slows, **Space** or **Jump** jumps, **R** looks back. |
 | [Dino Survival](docs/views/mode-hunt.jpg) `?world=hunt` | Raptor waves in a jungle clearing, using the Dead Streets weapons, walls and traps. There are no vehicles. | Same as Dead Streets. |
 | Dead Streets `?world=zombie` | Zombie waves in a ruined district. | See the survival guide above. |

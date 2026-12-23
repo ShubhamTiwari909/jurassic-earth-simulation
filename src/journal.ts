@@ -67,6 +67,7 @@ function mapIcon(
   for (const x of [-11, 6]) ctx.fillRect(x, 0, 5, 4);
   ctx.restore();
 }
+// Saved by position. Leave a gap where an achievement was retired.
 const achievements = [
   "Ten down",
   "Fortified",
@@ -85,7 +86,7 @@ const achievements = [
   "Gorge ace",
   "Stampede witness",
   "Street racer",
-  "Train surfer",
+  "",
   "Eruption survivor",
   "Apex predator",
 ];
@@ -99,8 +100,8 @@ export function journal(host: HTMLElement) {
   const earned = new Set<number>();
   try {
     const raw = JSON.parse(localStorage.getItem("wb-medals") || "[]");
-    achievements.forEach((_, i) => {
-      if (raw.includes(i)) earned.add(i);
+    achievements.forEach((name, i) => {
+      if (name && raw.includes(i)) earned.add(i);
     });
   } catch {}
   function list() {
@@ -108,7 +109,7 @@ export function journal(host: HTMLElement) {
       "Achievements " +
       earned.size +
       " / " +
-      achievements.length +
+      achievements.filter(Boolean).length +
       "　" +
       Array.from(earned, (i) => achievements[i]).join(" · ");
   }

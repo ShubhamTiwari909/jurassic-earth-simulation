@@ -1052,7 +1052,7 @@ output.bout::after {
 }
 
 @media (max-height: 520px) and (orientation: landscape) {
-  /* Choices sit beside the title so Start stays on screen. */
+  /* Choices sit beside the title. */
   #arcade section {
     position: relative;
     max-width: 46%;
@@ -1071,9 +1071,17 @@ output.bout::after {
     top: 0;
     left: 108%;
     width: 104%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  /* Start comes first. Racing has more choices than fit below it. */
+  #arcade .side #choices {
+    order: 1;
+    width: 100%;
   }
   #arcade .side #go {
-    margin-top: 10px;
+    margin-top: 0;
   }
 }
 

@@ -65,7 +65,6 @@ export function record(key: string, value: number, lower = false) {
 }
 const stages: Record<ModeKey, () => Promise<(s: Setup) => Stage>> = {
   race: () => import("./race-view").then((m) => m.raceStage),
-  surf: () => import("./surf-view").then((m) => m.surfStage),
   escape: () => import("./escape-view").then((m) => m.escapeStage),
 };
 export async function mountArcade(host: HTMLElement, key: ModeKey) {
@@ -136,34 +135,7 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     last = performance.now(),
     pressing = false,
     dirty = true;
-  // One swipe is one move, whatever its length.
-  let swipeX = 0,
-    swipeY = 0,
-    swiped = false;
-  const stick = touchControls(pad, canvas, signal, (dx, dy) => {
-    if (paused || swiped) return;
-    swipeX += dx;
-    swipeY += dy;
-    if (Math.max(Math.abs(swipeX), Math.abs(swipeY)) < 24) return;
-    swiped = true;
-    stage.press(
-      Math.abs(swipeX) > Math.abs(swipeY)
-        ? swipeX > 0
-          ? "right"
-          : "left"
-        : swipeY > 0
-          ? "down"
-          : "up",
-    );
-  });
-  canvas.addEventListener(
-    "pointerdown",
-    () => {
-      swipeX = swipeY = 0;
-      swiped = false;
-    },
-    { signal },
-  );
+  const stick = touchControls(pad, canvas, signal, () => {});
   watch(signal, (next) => {
     graphics = next;
     low = next.low;
@@ -256,7 +228,7 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     stick.reset();
     menu.hidden = !value;
     get("aside").hidden = value;
-    pad.hidden = value || !touch || key === "surf";
+    pad.hidden = value || !touch;
     held.hidden = value || !touch || !held.textContent;
     message.hidden = meters.hidden = value;
     log.draw("city", { x: 0, z: 0 }, 0, false, () => []);
@@ -300,18 +272,6 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     },
     { signal },
   );
-  const moves: Record<string, string> = {
-    KeyA: "left",
-    ArrowLeft: "left",
-    KeyD: "right",
-    ArrowRight: "right",
-    KeyW: "up",
-    ArrowUp: "up",
-    Space: "up",
-    KeyS: "down",
-    ArrowDown: "down",
-    KeyR: "reset",
-  };
   window.addEventListener(
     "keydown",
     (e) => {
@@ -320,9 +280,10 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
         return;
       }
       if (e.code === "Escape" || e.code === "KeyM") return pause(true);
-      if (moves[e.code]) e.preventDefault();
+      // Keep driving keys from scrolling the page or pressing a button.
+      if (/^(Arrow|Space|Key[WASDR]$)/.test(e.code)) e.preventDefault();
       keys.add(e.code);
-      if (!e.repeat && moves[e.code]) stage.press(moves[e.code]);
+      if (!e.repeat && e.code === "KeyR") stage.press("reset");
     },
     { signal },
   );
