@@ -366,3 +366,50 @@ test("choose a harder run, stay unseen and throw a bottle", async ({
   await expect(page.locator("#runs")).toBeHidden();
   expect(errors).toEqual([]);
 });
+test("play the daily run with a dog, a turret and a roof gun", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const game = outbreak(() => 0.5);
+  game.choose(false, "2026-12-23");
+  game.enemies.splice(0, game.enemies.length, {
+    x: -200,
+    z: 0,
+    y: 0,
+    kind: 0,
+    hp: 80,
+    calm: true,
+  });
+  const { dog } = game.pal!;
+  Object.assign(game.player, { x: dog.x - 1.5, y: 0, z: dog.z, scrap: 20 });
+  game.cars[0].fit = 7;
+  await page.goto("/?world=zombie&quality=low");
+  const daily = page.locator("#runDaily");
+  await expect(daily).toBeVisible({ timeout: 60000 });
+  await daily.click();
+  await expect(daily).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#daily")).toContainText("Your best 0");
+  await page.evaluate(
+    (run) => localStorage.setItem("wb-run", run),
+    game.snapshot(0, 0),
+  );
+  await page.reload();
+  await page.locator("#go").click({ timeout: 60000 });
+  const ride = page.locator("#ride");
+  await expect(ride).toContainText("Befriend Biscuit");
+  await page.keyboard.press("e");
+  await expect(page.locator(".unlock")).toContainText("Good dog");
+  const build = page.locator("#trap");
+  await expect(build).toContainText("Trap 3");
+  await page.keyboard.press("y");
+  await expect(build).toContainText("Nails 2");
+  await page.locator("#plan").evaluate((b: HTMLElement) => b.click());
+  await expect(build).toContainText("Turret 9");
+  await page.keyboard.press("t");
+  await expect(page.locator("#workbench span")).toHaveText("11 scrap");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#daily")).toContainText("Daily run 2026-12-23");
+  await expect(page.locator("#daily")).toContainText("Score 0");
+  expect(errors).toEqual([]);
+});

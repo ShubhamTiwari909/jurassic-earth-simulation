@@ -25,7 +25,11 @@ import {
   weapons,
   strains,
   waveSize,
+  builds,
+  crossbow,
+  flamer,
   grenade,
+  stocked,
   itemName,
   type Impact,
 } from "./outbreak";
@@ -39,6 +43,9 @@ import { wildsView } from "./wilds-view";
 import { depthsView } from "./depths-view";
 import { havenView } from "./haven-view";
 import { luresView } from "./lures-view";
+import { extrasView, fitting } from "./extras-view";
+import { best, score, today } from "./daily";
+import { name as dogName } from "./hound";
 import { radioCost, throwables } from "./senses";
 import { inYard, yard } from "./haven";
 import { dig, pits } from "./depths";
@@ -242,6 +249,9 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   fort.castShadow = fort.receiveShadow = true;
   scene.add(fort);
   const rigs: ReturnType<typeof build>[][] = [[], []];
+  // Rams, spikes and roof guns, made when a car first gets one.
+  const steel = new Map<T.Object3D, ReturnType<typeof fitting>>();
+  const extras = game.pal ? extrasView(scene, low) : undefined;
   // Guns and hands. Crates share one plain copy of the same surface.
   const held = arms(camera, renderer, !low),
     litter = debris(scene),
@@ -258,6 +268,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       return;
     }
     const kind = litter.hit(hit, p.gun === 3 || p.gun === 5, glare);
+    if (p.gun === crossbow) extras?.stick(hit);
     if (sound && kind === "metal") audio?.play("ping", p.gun);
   }
   function fired(id: number) {
@@ -268,6 +279,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     yaw += (Math.random() - 0.5) * kick * 0.5;
     if (id === grenade) return;
     camera.updateMatrixWorld();
+    if (id === flamer) {
+      extras?.spray(camera.localToWorld(held.muzzle(spot)), yaw, pitch);
+      return;
+    }
+    if (id === crossbow) return;
     const c = Math.cos(yaw),
       s = Math.sin(yaw);
     camera.localToWorld(held.muzzle(spot));
@@ -416,14 +432,38 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     saved = 0;
   // The type of run is chosen before it begins.
   const runs = host.querySelector<HTMLElement>("#runs"),
-    choices = ["#runHorde", "#runSurvivor"].map((s) =>
+    choices = ["#runHorde", "#runSurvivor", "#runDaily"].map((s) =>
       host.querySelector<HTMLElement>(s),
     );
-  function choose(harder: boolean) {
-    game.choose(harder);
+  // How the daily run stands, on the menu.
+  const tally = host.querySelector<HTMLElement>("#daily");
+  function rank() {
+    if (!tally) return;
+    tally.hidden = !game.daily;
+    if (!game.daily) return;
+    const now = score({
+      kills: p.kills,
+      wave: p.wave,
+      parts: home?.pieces.filter((f) => f.found).length ?? 0,
+      saved: home?.folk.filter((f) => f.safe).length ?? 0,
+      out: home?.state.stage === "away",
+    });
+    tally.textContent =
+      "Daily run " +
+      game.daily +
+      (game.tough ? " · 60 harder zombies" : " · 240 zombies") +
+      (began ? " · Score " + now : " · " + weapons[p.gun].name) +
+      " · Your best " +
+      best(game.daily, began ? now : 0);
+  }
+  function choose(pick: number) {
+    const harder = pick === 1;
+    game.choose(harder, pick === 2 ? today() : "");
     choices.forEach((b, i) =>
-      b?.setAttribute("aria-pressed", String(!!i === game.tough)),
+      b?.setAttribute("aria-pressed", String(i === pick)),
     );
+    rank();
+    if (pick === 2) return;
     try {
       localStorage.setItem("wb-run-type", harder ? "survivor" : "horde");
     } catch {}
@@ -434,9 +474,9 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     try {
       last = localStorage.getItem("wb-run-type");
     } catch {}
-    choose(last === "survivor");
+    choose(last === "survivor" ? 1 : 0);
     choices.forEach((b, i) =>
-      b?.addEventListener("click", () => choose(!!i), { signal }),
+      b?.addEventListener("click", () => choose(i), { signal }),
     );
   }
   function saveRun() {
@@ -475,6 +515,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (runs) runs.hidden = true;
     }
     if (paused) saveRun();
+    if (paused) rank();
     get("#newRun").hidden = !p.hp;
     log.draw("zombie", p, yaw, !paused, () => []);
     get("#workbench").hidden = value;
@@ -504,6 +545,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   get("#menu").addEventListener("click", () => pause(true), { signal });
   get("#cycle").addEventListener("click", game.cycle, { signal });
   let denied = 0;
+  const where: Record<string, string> = {
+    behind: "behind you",
+    left: "on your left",
+    right: "on your right",
+  };
   function construct(trap: boolean) {
     if (!paused && !game.place(yaw, trap)) denied = clock + 1.3;
   }
@@ -512,6 +558,8 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     get("#wall").textContent = "Wall 2";
     get("#trap").textContent = "Trap 3";
   }
+  const planner = host.querySelector<HTMLElement>("#plan");
+  planner?.addEventListener("click", () => game.plan(), { signal });
   get("#wall").addEventListener("click", () => construct(false), { signal });
   get("#trap").addEventListener("click", () => construct(true), { signal });
   action.addEventListener("click", game.use, { signal });
@@ -539,6 +587,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (deep && e.code === "KeyL" && !e.repeat) game.lamp();
       if (e.code === "KeyG" && !e.repeat) game.flare(yaw, pitch);
       if (deep && e.code === "KeyH" && !e.repeat) game.swap();
+      if (planner && e.code === "KeyY" && !e.repeat) game.plan();
       if (e.code === "Space") {
         e.preventDefault();
         if (!e.repeat) leap();
@@ -784,6 +833,12 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         scene.add(pool[slot].root);
       }
       const rig = pool[slot];
+      let kit = steel.get(rig.root);
+      if (a.fit && !kit) {
+        steel.set(rig.root, (kit = fitting(a.model)));
+        rig.body.add(kit.root);
+      }
+      kit?.show(a.fit ?? 0, game.roof - a.yaw);
       rig.jet.visible = a === game.car && game.engine.boosting;
       rig.root.visible = true;
       rig.root.position.set(a.x, a.y, a.z);
@@ -878,7 +933,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     turned = yaw;
     // Zoom in while aiming. The Marksman looks through its scope.
     const scoped = p.gun === 3 && held.aim > 0.9 && !game.car,
-      zoom = [56, 48, 58, 15, 54, 54, 62, 48][p.gun],
+      zoom = [56, 48, 58, 15, 54, 54, 62, 48, 62, 38][p.gun],
       fov = game.car
         ? 68
         : scoped
@@ -1203,13 +1258,26 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         " " +
         [p.flares, p.bottles, radioCost][p.hand];
     if (wits) decoys?.(wits.thrown, wits.lures, game.alarms, clock);
+    extras?.update(
+      paused ? 0 : dt,
+      clock,
+      canvas.height,
+      p,
+      game.pal!.dog,
+      game.defenses,
+      game.burning,
+    );
+    if (planner) {
+      const { name, cost } = builds[p.build];
+      get("#trap").textContent = (touch ? "" : "T · ") + name + " " + cost;
+    }
     if (lampKey) {
       lampKey.textContent = (touch ? "" : "L · ") + "Lamp";
       lampKey.style.opacity = game.headlamp ? "" : "0.5";
     }
     let count = 0;
     for (const b of game.defenses) {
-      if (b.gate) continue;
+      if (b.gate || b.kind) continue;
       for (let i = 0; i < 5; i++) {
         const post = i > 2;
         const along = b.w > b.d;
@@ -1260,7 +1328,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
               ? "Heal"
               : "Take " +
                 itemName(near.gun) +
-                (weapons[near.gun] && near.gun >= grenade ? " +5" : ""));
+                (stocked(near.gun) ? " +5" : ""));
     const motor = game.motorAction();
     get("#duck").textContent = game.body.crouch ? "Stand" : "Crouch";
     for (const id of touchKeys)
@@ -1290,7 +1358,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         p.hp +
         "　 " +
         weapons[p.gun].name +
-        (p.gun >= grenade
+        (stocked(p.gun)
           ? " × " + game.ammo[p.gun]
           : game.loading !== undefined && p.gun !== 2
             ? " reloading"
@@ -1309,6 +1377,9 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
         (game.body.swim ? " · Swimming, pistol only" : "") +
         bridge() +
         (horde ? " · HORDE " + horde : "");
+    if (game.pal && game.pal.dog.alert > 0)
+      status.textContent +=
+        " · " + dogName + " barks: danger " + where[game.pal.dog.side];
     if (game.rally > 0)
       status.textContent += hunt ? " · PACK CALL" : " · SIREN";
     get("#aim").textContent = hit > 0 ? "✕" : "+";
@@ -1320,6 +1391,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       if (game.defenses.some((b) => !b.gate)) log.unlock(1);
       if (home?.state.stage === "away") log.unlock(20);
       if (home?.folk.every((f) => f.safe)) log.unlock(21);
+      if (game.pal?.dog.tame) log.unlock(22);
       if (p.wave > 1) log.unlock(hunt ? 19 : 2);
       if (p.moons) log.unlock(3);
     }
@@ -1374,6 +1446,9 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
                 .filter((f) => !f.found && level(f.y))
                 .map((f) => ({ x: f.x, z: f.z, color: "#ffcf3f" })),
               { x: yard.x, z: yard.z, color: "#ffcf3f" },
+              ...(game.pal && level(game.pal.dog.y)
+                ? [{ x: game.pal.dog.x, z: game.pal.dog.z, color: "#c79bff" }]
+                : []),
             ]
           : []),
         ...game.boats

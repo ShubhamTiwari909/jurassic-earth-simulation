@@ -10,6 +10,8 @@ export const bench = { x: 41.6, y: 0, z: -38.6 },
   chest = { x: 36.6, y: 0, z: -40.6 },
   radio = { x: 42.8, y: 0, z: -32 },
   perch = { x: 14.8, y: 2.6, z: -39.2 };
+// Tools for fitting out a car, just inside the gate.
+export const garage = { x: 15.2, y: 0, z: -19.4 };
 // Where the helicopter comes down.
 export const pad = { x: 252, y: 0, z: 28, r: 15 };
 export const flight = 90,
@@ -154,6 +156,7 @@ export function compound() {
     foot: { x: perch.x + 3.5, y: 0, z: perch.z },
     head: { x: perch.x + 1.5, y: perch.y, z: perch.z },
   });
+  box(12.4 + 0.6, garage.z, 0.8, 2.2, 0, 0.95, 0x8c2f22);
   for (const [sx, sz, sw, sd] of [
     [9.6, -31.5, 1.2, 4],
     [9.6, -14.5, 1.2, 4],
@@ -185,6 +188,11 @@ export function refuge(
     take: (gun: number) => void;
     supply: (offer: number) => void;
     service: (dt: number) => void;
+    // The next part for the car parked closest, or nothing without a car.
+    garage: () =>
+      { name?: string; cost?: number; fit?: () => void } | undefined;
+    // Whether a gun can be stored and improved.
+    holds: (gun: number) => boolean;
     snipe: (from: Place) => boolean;
     swarm: (at: Place) => void;
   },
@@ -202,7 +210,7 @@ export function refuge(
   };
   const pieces = parts.map((p) => ({ ...settle(p), found: false })),
     folk = people.map((p) => ({ ...settle(p), safe: false, home: p.home })),
-    tune = [0, 0, 0, 0, 0, 0],
+    tune = Array<number>(10).fill(0),
     store: number[] = [];
   const state = {
     // Seconds until the helicopter lands, and seconds held so far.
@@ -292,8 +300,20 @@ export function refuge(
         },
       };
     }
+    if (near(garage, 1.8)) {
+      const part = hooks.garage();
+      if (!part) return { label: "Park a car by the gate first", run() {} };
+      const { name, cost = 0, fit } = part;
+      if (!fit) return { label: "This car has everything", run() {} };
+      return {
+        label: `Fit ${name} to the car · ${cost} scrap`,
+        run() {
+          if (pay(cost)) fit();
+        },
+      };
+    }
     if (near(chest, 1.9)) {
-      if (player.gun > 0 && player.gun < tune.length && store.length < 5)
+      if (player.gun > 0 && hooks.holds(player.gun) && store.length < 5)
         return {
           label: "Store " + hooks.gunName(player.gun),
           run() {
@@ -312,7 +332,7 @@ export function refuge(
       return { label: "Storage is empty", run() {} };
     }
     if (near(bench, 2)) {
-      if (player.gun >= tune.length) return;
+      if (!hooks.holds(player.gun)) return;
       const level = tune[player.gun],
         name = hooks.gunName(player.gun);
       if (level >= grades) {
@@ -459,7 +479,8 @@ export function refuge(
       !flags(a.pieces, pieces.length) ||
       !flags(a.folk, folk.length) ||
       !Array.isArray(a.tune) ||
-      a.tune.length !== tune.length ||
+      // Two guns came later.
+      ![6, tune.length].includes(a.tune.length) ||
       !a.tune.every((v) => level(v, grades)) ||
       !Array.isArray(a.store) ||
       a.store.length > 5 ||

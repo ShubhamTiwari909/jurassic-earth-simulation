@@ -622,3 +622,16 @@ Zombies now have to notice the player. Hearing, sight and lures are in `src/sens
 - Body poses moved to a layered texture, because three more bodies would have passed the height some phones allow.
 
 All 389 unit tests, the production build and all 64 Chromium tests passed. A small trim to the riot officer's shin guards came after the browser run. The body tests, the build and the thirteen Dead Streets browser tests passed with it. In software rendering at 640 × 360 on Low a street crowd took 183 ms per frame and a fresh start 167 ms. A rule step takes 0.4 to 0.5 ms. Inspected the three new kinds by day and night, a calm street, a thrown radio, the run choice on a phone and both phone layouts. Real phones, graphics cards and sound remain unchecked.
+
+### Dog, new weapons, armoured cars and a daily run in Dead Streets
+
+The dog is in `src/hound.ts`, the daily run in `src/daily.ts` and the drawing in `src/extras-view.ts`. All models are made in code.
+
+- **Dog.** Follows in a straight line or in the player's steps, warns of hunting zombies out of view within 20 m, and fetches from depots and health crates within 45 m that it can walk to.
+- **Weapons.** The flamethrower hits a cone of 9 m, ignores armour, sets zombies alight for three seconds, clears spores and lights mine gas. The crossbow deals 210 damage and is heard from 5 m. Both can be stored and upgraded.
+- **Builds.** Nail boards cut walking speed by 70% and turn walkers into crawlers. A turret reaches 22 m and is used up after 160 rounds.
+- **Cars.** A ram takes a third of the damage from zombies, half from walls, and hits bosses twice as hard. Spikes hurt whoever claws at the car. The roof gun reaches 30 m.
+- **Daily run.** The date seeds the run type, gun, scrap, street supplies and first wave. Best scores of the last seven days stay in local storage.
+- **Saves** keep all of it. Runs from before the two new guns still open.
+
+All 401 unit tests, all 65 Chromium tests and the production, offline and Cloudflare builds passed. In software rendering at 640 × 360 on Low a street crowd and a fresh start took 167 ms per frame each, and a street with the dog, a turret and nail boards 117 ms. A rule step takes about 0.4 ms. Inspected both guns, fire on three zombies, the dog, a turret, nail boards, fittings on both car models, the daily run menu and both phone layouts. Real phones, graphics cards and sound remain unchecked.

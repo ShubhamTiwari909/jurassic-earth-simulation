@@ -27,8 +27,18 @@ import {
 } from "./shore";
 import { grass, wilds } from "./wilds";
 import { below, solidBlocks } from "./below";
+import { dice, rules, seedOf, valid as dated } from "./daily";
+import { hound } from "./hound";
 import { loudness, senses, throwables } from "./senses";
-import { compound, door, inYard, refuge, tuned } from "./haven";
+import {
+  garage as spot,
+  compound,
+  door,
+  inYard,
+  yard,
+  refuge,
+  tuned,
+} from "./haven";
 import { depths, dig, flood, overPit, pits } from "./depths";
 import { climbs, isOpen, kerb, towerHeight, towers } from "./climbs";
 import { forecast } from "./weather";
@@ -134,6 +144,29 @@ export const weapons = [
     spread: 0,
     kick: 0.05,
   },
+  {
+    // A cone of fire. `mag` counts bursts of fuel.
+    name: "Flamethrower",
+    damage: 9,
+    interval: 0.07,
+    pellets: 0,
+    color: 0xff7a2c,
+    mag: 110,
+    load: 3.4,
+    spread: 0,
+    kick: 0.001,
+  },
+  {
+    name: "Crossbow",
+    damage: 210,
+    interval: 0.4,
+    pellets: 1,
+    color: 0xd9c08a,
+    mag: 1,
+    load: 1.35,
+    spread: 0.004,
+    kick: 0.006,
+  },
 ];
 // Quiet weapons for close quarters. Crates number them after the guns.
 export const blades = [
@@ -176,7 +209,23 @@ export type Impact = {
 };
 export const grenade = 6,
   rocket = 7,
-  shotgun = 2;
+  shotgun = 2,
+  flamer = 8,
+  crossbow = 9;
+// Thrown and fired from a stock that runs out, unlike everything else.
+export const stocked = (gun: number) => gun === grenade || gun === rocket;
+// What can be built, with its price. A wall has a key of its own.
+export const builds = [
+  { name: "Trap", cost: 3 },
+  { name: "Nails", cost: 2 },
+  { name: "Turret", cost: 9 },
+] as const;
+// Parts for a car, bought at the safe house one after another.
+export const fittings = [
+  { name: "a ram", cost: 6 },
+  { name: "spikes", cost: 6 },
+  { name: "a roof gun", cost: 12 },
+] as const;
 export type Strain = {
   name: string;
   speed: number;
@@ -332,7 +381,7 @@ export function sunClock(phase: number) {
 const defaultStrains = strains,
   defaultSize = waveSize;
 export function outbreak(
-  random = Math.random,
+  chance = Math.random,
   cue: (event: string, gun: number) => void = () => {},
   arena?: Arena,
   // Every hit that lands, and every kill with the blow that caused it.
@@ -345,6 +394,10 @@ export function outbreak(
     specials = arena?.specials ?? 6;
   // The Survivor run has fewer zombies that are harder to face.
   let tough = false;
+  // The daily run rolls its own dice, so it starts the same for everyone.
+  let daily = "",
+    seeded: ReturnType<typeof dice> | undefined;
+  const random = () => (seeded ?? chance)();
   const waveSize = (wave: number) =>
     tough ? Math.min(200, 60 + (wave - 1) * 15) : crowdSize(wave);
   const walls = arena?.walls ?? district(),
@@ -364,6 +417,8 @@ export function outbreak(
       bottles: 3,
       // Which of `throwables` is ready.
       hand: 0,
+      // Which of `builds` is ready.
+      build: 0,
     };
   // Buildings, ladders and roofs. Other arenas stay on the ground.
   const tall = arena ? [] : towers(),
@@ -585,9 +640,18 @@ export function outbreak(
     hp: number;
     // The gate of the safe house, not something the player built.
     gate?: boolean;
+    kind?: "nails" | "turret";
+    // Rounds left in a turret, and where it points.
+    rounds?: number;
+    aim?: number;
   })[] = [];
-  function place(yaw: number, trap: boolean) {
-    const cost = trap ? 3 : 2;
+  function place(yaw: number, special: boolean) {
+    const { name, cost } = special
+        ? builds[arena ? 0 : player.build]
+        : { name: "Wall", cost: 2 },
+      nails = name === "Nails",
+      turret = name === "Turret",
+      trap = special && !turret;
     const x = Math.round(player.x - 3 * Math.sin(yaw)),
       z = Math.round(player.z - 3 * Math.cos(yaw));
     const horizontal = Math.abs(Math.cos(yaw)) > 0.707;
@@ -596,11 +660,17 @@ export function outbreak(
       x,
       z,
       lo,
-      w: trap ? 2 : horizontal ? 4 : 0.6,
-      d: trap ? 2 : horizontal ? 0.6 : 4,
+      w: turret ? 0.9 : nails || !trap ? (horizontal ? 4 : 0.6) : 2,
+      d: turret ? 0.9 : nails || !trap ? (horizontal ? 0.6 : 4) : 2,
       h: lo + (trap ? 0.2 : 1.25),
       trap,
-      hp: 100,
+      hp: turret ? 140 : 100,
+      ...(nails && {
+        kind: "nails" as const,
+        w: horizontal ? 3.2 : 1.6,
+        d: horizontal ? 1.6 : 3.2,
+      }),
+      ...(turret && { kind: "turret" as const, rounds: 160, aim: yaw }),
     };
     if (
       car ||
@@ -732,8 +802,9 @@ export function outbreak(
     }
     reached = end;
   }
-  const offset = Math.floor(random() * 3);
-  const crates = Array.from({ length: 124 }, (_, i) => {
+  // Supplies on the streets, one spot for each block and three at the start.
+  const first = Math.floor(random() * 3);
+  const scatter = (i: number, offset: number) => {
     const n = i - 3;
     const x = i < 3 ? (i - 1) * 4 : ((n % 11) - 5) * 56;
     const z = i === 1 ? -6 : i < 3 ? -4 : (Math.floor(n / 11) - 5) * 56 + 20;
@@ -745,12 +816,14 @@ export function outbreak(
           ? 1 + ((i + offset) % 3)
           : i % 4 === 0
             ? -1
-            : 1 + Math.floor(random() * (weapons.length - 1)),
+            : 1 + Math.floor(random() * rocket),
       refill: 0,
       used: false,
       y: 0,
     };
-  });
+  };
+  const strewn = 124,
+    crates = Array.from({ length: strewn }, (_, i) => scatter(i, first));
   for (const [gun, x, z] of [
     [4, -4, 4],
     [5, 4, 4],
@@ -810,6 +883,15 @@ export function outbreak(
     ...(over?.caches ?? []),
     ...(wild?.caches ?? []),
     ...(site?.caches ?? []),
+    // One of each near the start and one far away.
+    ...(fort
+      ? [
+          { gun: crossbow, x: yard.x - 9, y: 0, z: yard.z - 3 },
+          { gun: flamer, x: 84, y: 0, z: -84 },
+          { gun: crossbow, x: 640, y: 0, z: 36 },
+          { gun: flamer, x: 262, y: 0, z: 22 },
+        ]
+      : []),
   ])
     crates.push({ ...c, used: false, refill: 0 });
   const ammo = weapons.map(() => 0),
@@ -830,7 +912,7 @@ export function outbreak(
   function cycle() {
     if (body.swim) return;
     const available = [primary, grenade, rocket].filter(
-      (i) => i < grenade || ammo[i] > 0,
+      (i) => !stocked(i) || ammo[i] > 0,
     );
     player.gun =
       available[(available.indexOf(player.gun) + 1) % available.length];
@@ -929,9 +1011,23 @@ export function outbreak(
     spawn(i, 1, true),
   );
   // Only a run that has not begun can change its type.
-  function choose(harder: boolean) {
-    if (arena || harder === tough || player.elapsed > 8) return;
+  function choose(harder: boolean, date = "") {
+    if (arena || player.elapsed > 8) return;
+    if (harder === tough && date === daily) return;
     tough = harder;
+    daily = date;
+    seeded = date ? dice(seedOf(date)) : undefined;
+    Object.assign(player, { gun: 0, scrap: 6 });
+    primary = 0;
+    if (date) {
+      const day = rules(date);
+      tough = day.tough;
+      player.scrap = day.scrap;
+      primary = player.gun = day.gun;
+      // The same supplies wait in the same places.
+      for (let i = 0; i < strewn; i++)
+        Object.assign(crates[i], arrange(scatter(i, day.gun % 3)));
+    }
     enemies.splice(
       0,
       enemies.length,
@@ -1095,10 +1191,19 @@ export function outbreak(
         Math.abs(c.y - player.y) < 1.8 &&
         (c.gun < 0
           ? c.gun < -1 || player.hp < 100
-          : c.gun >= grenade || c.gun !== player.gun),
+          : c.gun >= weapons.length || stocked(c.gun) || c.gun !== player.gun),
     );
+  type Car = Point & {
+    y: number;
+    yaw: number;
+    model: number;
+    fuel: number;
+    hull: number;
+    // Which of `fittings` it has, one bit each.
+    fit?: number;
+  };
   const garage = arena?.vehicles ?? true;
-  const cars = (garage ? [0, 56, -56, 112, -112, 168, -168] : []).map(
+  const cars: Car[] = (garage ? [0, 56, -56, 112, -112, 168, -168] : []).map(
     (x, i) => ({
       x: x - 5,
       z: 9,
@@ -1138,13 +1243,134 @@ export function outbreak(
   let boat: (typeof boats)[number] | undefined;
   const helm = { gas: 0, turn: 0 };
   // Keep randomized supply drops away from the original southern bays.
-  for (const c of crates)
-    if (
-      c.z >= 5.5 &&
-      c.z < 14 &&
-      cars.slice(0, legacyCount).some((a) => Math.abs(a.x - c.x) < 3)
-    )
+  const bays = cars.slice(0, legacyCount).map((a) => a.x);
+  function arrange<A extends Point>(c: A) {
+    if (c.z >= 5.5 && c.z < 14 && bays.some((x) => Math.abs(x - c.x) < 3))
       c.z = 16;
+    if (over && c.x > 283 && Math.abs(c.z) < 9) c.x = 281;
+    return c;
+  }
+  crates.forEach(arrange);
+  // Shoots the closest zombie in reach of a turret, a guard or a car.
+  function snipe(from: Point & { y: number }, reach: number, amount: number) {
+    let target: Infected | undefined,
+      best = reach;
+    for (const e of enemies) {
+      const d = distance(e, from);
+      if (
+        e.hp > 0 &&
+        d < best &&
+        Math.abs((e.y ?? 0) - from.y) < 9 &&
+        !shielded(from, e)
+      ) {
+        best = d;
+        target = e;
+      }
+    }
+    if (!target) return;
+    damage(
+      target,
+      amount,
+      { ...push("blast", target, from, 0.2), cause: "bullet" },
+      true,
+      false,
+    );
+    return target;
+  }
+  const fitted = (a: Car, i: number) => !!((a.fit ?? 0) & (1 << i));
+  const parkedBy = (at: Point) =>
+    cars
+      .filter((a) => a !== car && a.hull > 0 && distance(a, at) < 17)
+      .sort((a, b) => distance(a, at) - distance(b, at))[0] as Car | undefined;
+  let dents = 0,
+    roof = 0,
+    roofYaw = 0;
+  // Seconds until each turret may fire again.
+  const cooled = new Map<object, number>();
+  function guns(dt: number) {
+    for (const b of defenses) {
+      if (b.kind !== "turret") continue;
+      const wait = (cooled.get(b) ?? 0) - dt;
+      cooled.set(b, wait);
+      if (wait > 0) continue;
+      const lo = b.lo ?? 0,
+        hit = snipe({ x: b.x, y: lo + 1.3, z: b.z }, 22, 27);
+      cooled.set(b, hit ? 0.3 : 0.25);
+      if (!hit) continue;
+      b.aim = Math.atan2(b.x - hit.x, b.z - hit.z);
+      cue("turret", 0);
+      if ((b.rounds = (b.rounds ?? 0) - 1) <= 0) {
+        b.hp = 0;
+        cue("lost", 0);
+      }
+    }
+    roof -= dt;
+    if (car && fitted(car, 2) && car.hull && roof <= 0) {
+      const hit = snipe({ x: car.x, y: car.y + 2.1, z: car.z }, 30, 34);
+      if (hit) roofYaw = Math.atan2(car.x - hit.x, car.z - hit.z);
+      roof = hit ? 0.16 : 0.3;
+      if (hit) cue("turret", 0);
+    }
+  }
+  // Seconds each burning zombie has left.
+  const burning = new Map<Infected, number>();
+  let blaze = 0;
+  function burn(dt: number) {
+    if (!burning.size || (blaze -= dt) > 0) return;
+    blaze = 0.25;
+    for (const [e, left] of burning) {
+      if (left <= 0 || e.hp <= 0 || e.wet) {
+        burning.delete(e);
+        continue;
+      }
+      burning.set(e, left - 0.25);
+      singe(e, 7);
+    }
+  }
+  // Fire goes round armour and does not stagger.
+  function singe(e: Infected, amount: number) {
+    const blow = push("blast", e, player, 0.12);
+    damage(e, amount, blow, false, false);
+    if (e.hp <= 0) tell(e, blow);
+  }
+  function scorch(yaw: number, pitch: number) {
+    flash = 0.06;
+    const long = 9,
+      fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw),
+      eye = { x: player.x, y: eyes(), z: player.z };
+    for (const e of enemies) {
+      const d = distance(e, player);
+      if (
+        e.hp <= 0 ||
+        d > long ||
+        Math.abs((e.y ?? 0) + 1 - eye.y - Math.tan(pitch) * d) > 1.6 ||
+        (d > 0.8 &&
+          ((e.x - player.x) * fx + (e.z - player.z) * fz) / d < 0.93) ||
+        shielded(eye, e)
+      )
+        continue;
+      burning.set(e, 3);
+      singe(e, weapons[flamer].damage);
+    }
+    // Spores burn off and gas goes up.
+    for (const c of clouds)
+      if (
+        distance(c, player) < long &&
+        (c.x - player.x) * fx + (c.z - player.z) * fz > 0
+      )
+        c.life = 0;
+    if (player.y < -3)
+      for (const t of [3, 6])
+        deep?.spark(
+          {
+            x: player.x + fx * t,
+            y: eye.y + Math.tan(pitch) * t,
+            z: player.z + fz * t,
+          },
+          1.5,
+        );
+  }
   const gateway = () => defenses.find((b) => b.gate);
   const home = fort
     ? refuge(player, world, {
@@ -1190,6 +1416,21 @@ export function outbreak(
           else if (offer === 1) player.hp = Math.min(100, player.hp + 60);
           else ammo[offer === 2 ? grenade : rocket] += offer === 2 ? 3 : 2;
         },
+        garage() {
+          const near = parkedBy(spot);
+          if (!near) return;
+          const next = fittings.findIndex((_, i) => !fitted(near, i));
+          return next < 0
+            ? {}
+            : {
+                ...fittings[next],
+                fit() {
+                  near.fit = (near.fit ?? 0) | (1 << next);
+                  near.hull = 100;
+                },
+              };
+        },
+        holds: (gun) => !stocked(gun),
         service(dt) {
           for (const a of cars)
             if (inYard(a.x, a.z, 12)) {
@@ -1197,26 +1438,7 @@ export function outbreak(
               a.hull = Math.min(100, a.hull + 4 * dt);
             }
         },
-        snipe(from) {
-          let target: Infected | undefined,
-            best = 34;
-          for (const e of enemies) {
-            const d = distance(e, from);
-            if (e.hp > 0 && d < best && !shielded(from, e)) {
-              best = d;
-              target = e;
-            }
-          }
-          if (!target) return false;
-          target.hp -= 38;
-          if (target.hp <= 0) player.kills++;
-          tell(target, {
-            ...push("blast", target, from, 0.2),
-            cause: "bullet",
-          });
-          cue("ping", 0);
-          return true;
-        },
+        snipe: (from) => !!snipe(from, 34, 38),
         swarm(at) {
           // Walkers further off are drawn to the noise of the engine.
           let n = 0;
@@ -1559,7 +1781,7 @@ export function outbreak(
   function ascent(): { label: string; run: () => void } | undefined {
     if (body.ladder) return { label: "Let go", run: () => hop(0, 0, 0) };
     if (body.zip || body.vault || car) return;
-    const job = deep?.action() ?? home?.action();
+    const job = deep?.action() ?? home?.action() ?? pal?.action();
     if (job) return job;
     if (boat) return { label: "Leave boat", run: ashore };
     const near = boats.find(
@@ -1742,7 +1964,8 @@ export function outbreak(
     if (engine.impact > 4) {
       car.hull = Math.max(
         0,
-        car.hull - Math.min(25, Math.round(engine.impact * 2)),
+        car.hull -
+          Math.min(25, Math.round(engine.impact * (fitted(car, 0) ? 1 : 2))),
       );
       cue("hurt", 0);
     }
@@ -1811,7 +2034,7 @@ export function outbreak(
         c.gun - weapons.length,
         player.blade + weapons.length,
       ];
-    else if (c.gun >= grenade) {
+    else if (stocked(c.gun)) {
       player.gun = c.gun;
       ammo[c.gun] += 5;
       c.used = true;
@@ -1832,7 +2055,14 @@ export function outbreak(
   };
   const shots: Projectile[] = [];
   const blasts: (Point & { y: number; radius: number; life: number })[] = [];
-  function damage(e: Infected, amount: number, blow: Blow, told = true) {
+  function damage(
+    e: Infected,
+    amount: number,
+    blow: Blow,
+    told = true,
+    // Whether the player's own shot landed, for the mark on the sight.
+    mine = true,
+  ) {
     const { guard } = strains[e.kind];
     if (
       guard &&
@@ -1847,11 +2077,13 @@ export function outbreak(
       cue(e.dent < guard.hp ? "ping" : "thud", 2);
       amount = Math.round(amount * 0.15);
     }
-    wits?.rouse(e, 0.2);
+    if (mine) wits?.rouse(e, 0.2);
     e.hp -= amount;
-    if (hit <= 0) cue("hit", player.gun);
-    hit = 0.14;
-    marked = blow.zone === "head";
+    if (mine) {
+      if (hit <= 0) cue("hit", player.gun);
+      hit = 0.14;
+      marked = blow.zone === "head";
+    }
     if (e.hp <= 0) {
       player.kills++;
       // The fallen carry a little that is of use.
@@ -2105,7 +2337,8 @@ export function outbreak(
     cue("shot", player.gun);
     wits?.noise({ ...player }, loudness[player.gun]);
     cooldown = gun.interval;
-    if (player.gun >= grenade) {
+    if (player.gun === flamer) return scorch(yaw, pitch);
+    if (stocked(player.gun)) {
       const lob = player.gun === grenade,
         speed = lob ? 15 : 48;
       const horizontal = Math.cos(pitch) * speed;
@@ -2248,6 +2481,14 @@ export function outbreak(
     width,
     width + 1,
   ];
+  const pal = fort
+    ? hound(player, world, {
+        cue,
+        enemies,
+        crates,
+        away: () => !!(car || boat || body.swim || body.ladder || body.zip),
+      })
+    : undefined;
   // Parked cars with a running alarm.
   const alarms = new Map<(typeof cars)[number], number>();
   const wits = over
@@ -2657,6 +2898,9 @@ export function outbreak(
     lurk(dt);
     deep?.update(dt);
     home?.update(dt);
+    guns(dt);
+    burn(dt);
+    pal?.update(dt, yaw);
     if (fire && !car && !body.ladder && !body.vault) shoot(yaw, pitch);
     waveAge += dt;
     if (
@@ -2704,6 +2948,7 @@ export function outbreak(
         wade(e, d, dt);
         if (d <= 98) continue;
       }
+      let snagged = false;
       for (const b of defenses) {
         if (
           b.hp <= 0 ||
@@ -2712,6 +2957,26 @@ export function outbreak(
           Math.abs(e.z - b.z) > b.d / 2 + 0.75
         )
           continue;
+        if (b.kind === "nails") {
+          // Boards hold feet and tear legs, and wear out under them.
+          if (
+            Math.abs(e.x - b.x) < b.w / 2 + 0.2 &&
+            Math.abs(e.z - b.z) < b.d / 2 + 0.2
+          ) {
+            snagged = true;
+            b.hp -= 5 * dt;
+            e.legs = (e.legs ?? 0) + 14 * dt;
+            if (
+              boss?.enemy !== e &&
+              !e.crawl &&
+              e.legs > strains[e.kind].hp * 0.45
+            ) {
+              e.crawl = true;
+              cue("thud", 0);
+            }
+          }
+          continue;
+        }
         if (b.trap) {
           b.hp = 0;
           detonate({
@@ -2752,15 +3017,20 @@ export function outbreak(
             boss.rammed = true;
             damage(
               e,
-              Math.min(150, Math.round(Math.abs(engine.speed) * 6)),
+              Math.min(150, Math.round(Math.abs(engine.speed) * 6)) *
+                (fitted(car, 0) ? 2 : 1),
               push("car", e, car, Math.abs(engine.speed)),
             );
             engine.speed *= 0.55;
           } else damage(e, 240, push("car", e, car, Math.abs(engine.speed)));
-          car.hull = Math.max(0, car.hull - 1);
-          engine.speed *= 0.97;
+          // A ram takes two of three blows.
+          const ram = fitted(car, 0);
+          if (!ram || ++dents % 3 === 0) car.hull = Math.max(0, car.hull - 1);
+          engine.speed *= ram ? 0.988 : 0.97;
         } else if (hurt <= 0) {
-          if (car.hull) car.hull = Math.max(0, car.hull - 6);
+          if (fitted(car, 1)) damage(e, 70, push("car", e, car, 1));
+          if (car.hull)
+            car.hull = Math.max(0, car.hull - (fitted(car, 1) ? 2 : 6));
           else player.hp = Math.max(0, player.hp - 12);
           hurt = 0.95;
           cue("hurt", 0);
@@ -2811,7 +3081,9 @@ export function outbreak(
             (e.kind === 4 && d < 7 ? 2.4 : rally > 0 && d < 16 ? 1.55 : 1) *
             (sky.blood ? 1.8 : sky.night ? 1.32 : 1) *
             (tough ? 1.12 : 1) *
-            (e.crawl ? 0.45 : 1)) * dt;
+            (e.crawl ? 0.45 : 1)) *
+        (snagged ? 0.3 : 1) *
+        dt;
       if (wits && !big) {
         if (wits.startled.has(e)) continue;
         const lure = wits.heed.get(e);
@@ -2876,6 +3148,9 @@ export function outbreak(
       headlamp,
       home: home?.save(),
       tough,
+      daily,
+      seed: seeded?.state(),
+      dog: pal?.save(),
       boss,
       waveAge,
       hordeStart,
@@ -2888,6 +3163,13 @@ export function outbreak(
     if (!raw) return;
     try {
       const a = JSON.parse(raw);
+      // Two guns came later. Blades are numbered after the guns.
+      if (Array.isArray(a.ammo) && a.ammo.length === 8) {
+        a.ammo.push(0, 0);
+        if (Array.isArray(a.mags))
+          a.mags.push(weapons[flamer].mag, weapons[crossbow].mag);
+        for (const c of a.crates) if (c.gun >= 8) c.gun += 2;
+      }
       const valid = (q: Point) =>
         Number.isFinite(q.x) &&
         Number.isFinite(q.z) &&
@@ -2902,6 +3184,7 @@ export function outbreak(
         !finite(a.player) ||
         a.player.hp <= 0 ||
         (a.player.hand !== undefined && !throwables[a.player.hand]) ||
+        (a.player.build !== undefined && !builds[a.player.build]) ||
         !weapons[a.player.gun] ||
         !blades[a.player.blade ?? 0] ||
         (a.mags !== undefined &&
@@ -2910,7 +3193,8 @@ export function outbreak(
             !a.mags.every(Number.isFinite))) ||
         !Number.isInteger(a.primary) ||
         a.primary < 0 ||
-        a.primary >= grenade ||
+        !weapons[a.primary] ||
+        stocked(a.primary) ||
         !Number.isFinite(a.yaw) ||
         !Number.isFinite(a.pitch) ||
         !Number.isFinite(a.waveAge) ||
@@ -2942,6 +3226,7 @@ export function outbreak(
           (c: (typeof cars)[number], i: number) =>
             valid(c) &&
             finite(c) &&
+            [undefined, 0, 1, 2, 3, 4, 5, 6, 7].includes(c.fit) &&
             (i < legacyCount
               ? c.model === cars[i].model
               : c.model === 0 || c.model === 1),
@@ -2965,7 +3250,13 @@ export function outbreak(
         ) ||
         !Array.isArray(a.defenses) ||
         a.defenses.length > 25 ||
-        !a.defenses.every(valid) ||
+        !a.defenses.every(
+          (b: (typeof defenses)[number]) =>
+            valid(b) &&
+            [undefined, "nails", "turret"].includes(b.kind) &&
+            (b.kind !== "turret" ||
+              (Number.isFinite(b.rounds) && Number.isFinite(b.aim))),
+        ) ||
         !Array.isArray(a.ammo) ||
         a.ammo.length !== weapons.length ||
         !a.ammo.every(Number.isFinite) ||
@@ -2975,10 +3266,15 @@ export function outbreak(
         return;
       Object.assign(
         player,
-        { y: 0, blade: 0, flares: 2, bottles: 3, hand: 0 },
+        { y: 0, blade: 0, flares: 2, bottles: 3, hand: 0, build: 0 },
         a.player,
       );
       tough = a.tough === true;
+      daily = dated(a.daily) ? a.daily : "";
+      seeded = daily ? dice(Number(a.seed) || 0) : undefined;
+      pal?.load(a.dog);
+      cooled.clear();
+      burning.clear();
       wits?.clear();
       deep?.load(a.deep);
       headlamp = a.headlamp !== false;
@@ -3095,6 +3391,17 @@ export function outbreak(
     wits,
     alarms,
     choose,
+    pal,
+    burning,
+    fitted,
+    // Where the gun on the roof points.
+    get roof() {
+      return roofYaw;
+    },
+    plan: () => (player.build = (player.build + 1) % builds.length),
+    get daily() {
+      return daily;
+    },
     get tough() {
       return tough;
     },

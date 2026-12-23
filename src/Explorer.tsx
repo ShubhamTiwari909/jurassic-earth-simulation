@@ -197,7 +197,7 @@ function Zombie({ hunt }: { hunt: boolean }) {
           <p>
             {hunt
               ? "Raptor packs hunt in the open and call for help. Fight from the trees. Gold crates supply scrap. B builds a wall, T sets a trap. Every seventh night is an Ember Night."
-              : "Find four radio parts, call a helicopter from the safe house and hold the landing site to escape. Yellow ladders lead to roofs, gangways and zip lines, and some buildings are open. Zombies climb too. Most have not noticed you yet: crouch, stay out of sight and keep quiet, or lead them away with a bottle, a radio or a car alarm. Gold depots supply scrap. B builds a wall, T sets a trap, G throws and H changes what you throw. Follow car icons on the minimap. Every seventh night brings a Blood Moon."}
+              : "Find four radio parts, call a helicopter from the safe house and hold the landing site to escape. Yellow ladders lead to roofs, gangways and zip lines, and some buildings are open. Zombies climb too. Most have not noticed you yet: crouch, stay out of sight and keep quiet, or lead them away with a bottle, a radio or a car alarm. Gold depots supply scrap. B builds a wall, T builds a trap, nail boards or a turret, and Y changes which. G throws and H changes what you throw. A dog waits south of the start, and the safe house can fit a car with a ram, spikes and a roof gun. Follow car icons on the minimap. Every seventh night brings a Blood Moon."}
           </p>
           <button id="newRun" hidden>
             New run
@@ -206,8 +206,10 @@ function Zombie({ hunt }: { hunt: boolean }) {
             <div id="runs" hidden>
               <button id="runHorde">Horde · 240 zombies</button>
               <button id="runSurvivor">Survivor · 60 harder zombies</button>
+              <button id="runDaily">Daily · same start for everyone</button>
             </div>
           )}
+          {!hunt && <p id="daily" hidden />}
           <button id="go" disabled>
             {hunt ? "Preparing clearing…" : "Preparing district…"}
           </button>
@@ -238,6 +240,11 @@ function Zombie({ hunt }: { hunt: boolean }) {
         <span />
         <button id="wall">B · Wall 2</button>
         <button id="trap">T · Trap 3</button>
+        {!hunt && (
+          <button id="plan" aria-label="Change what to build">
+            ⇄
+          </button>
+        )}
         {!hunt && <button id="lamp">L · Lamp</button>}
         {!hunt && <button id="flare">G · Flare 2</button>}
         {!hunt && (

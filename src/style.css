@@ -699,7 +699,8 @@ canvas,
   border-color: var(--gold);
   color: var(--gold);
 }
-#ending {
+#ending,
+#daily {
   color: var(--gold);
   font-size: 18px;
 }
@@ -782,6 +783,14 @@ canvas,
     bottom: 6px;
     right: 6px;
     padding: 3px 8px;
+  }
+}
+@media (max-width: 480px) {
+  #workbench:not([hidden]) {
+    gap: 2px;
+  }
+  #workbench button {
+    padding: 7px 6px;
   }
 }
 #perspective,
