@@ -7,6 +7,8 @@ export const destinations = {
 } as const;
 export const downtown = (x: number, z: number) =>
   Math.max(Math.abs(x), Math.abs(z)) <= 250;
+// Middle of the tune bay, measured from the centre of Canal Parking.
+export const tuneBay = { x: -133, z: 67, v: -2.6 };
 const sand = 0xe7d9bc,
   iron = 0x253238,
   oak = 0xaa653d,
@@ -172,7 +174,29 @@ export function frontage(
         solid(0xe5a22d, s * 9.8, v - 1.6, 0.25, 0.16, 2);
       }
     }
-    if (garage) continue;
+    if (garage) {
+      // The tune bay: a lit frame on the floor, ramps and a tool wall.
+      part(0x57f0d8, s * 1.75, 0.03, tuneBay.v, 0.09, 0.02, 6.4, "light");
+      part(0x57f0d8, 0, 0.03, tuneBay.v + s * 3.2, 3.5, 0.02, 0.09, "light");
+      part(0x3c434a, s * 0.95, 0.04, tuneBay.v, 0.55, 0.05, 5.6);
+      solid(0xc9372c, s * 6.6, -9.5, 2.6, 1.15, 0.9);
+      for (let i = 0; i < 4; i++)
+        part(0xe9edef, s * 6.6, 0.25 + i * 0.27, -9.03, 2.3, 0.04, 0.03);
+      part(iron, s * 6.6, 2.4, -10.08, 4.4, 1.5, 0.06);
+      for (let i = -4; i <= 4; i++)
+        part(
+          [0xd9dee1, 0xf0b52e, 0xc9372c][(i + 4) % 3],
+          s * 6.6 + i * 0.44,
+          2.4 + 0.12 * (i % 2),
+          -10,
+          0.09,
+          0.7 + 0.12 * (Math.abs(i) % 3),
+          0.05,
+        );
+      for (const v of [-7.2, -6.5])
+        solid(0x1b1d20, s * 9.6, v, 0.8, 0.9, 0.62, "round");
+      continue;
+    }
     if (home) {
       solid(oak, s * 6, -4, 6, 1.05, 1.36);
       part(sand, s * 6, 1.08, -4, 6.1, 0.1, 1.45);

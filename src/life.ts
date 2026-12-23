@@ -94,7 +94,8 @@ export type Score =
   | "dash"
   | "press"
   | "run"
-  | "bag";
+  | "bag"
+  | "bounce";
 export type Life = {
   // Chosen number in each rack.
   wear: Record<Rack, number>;
@@ -154,6 +155,7 @@ export function restoreLife(raw: string | null): Life {
       "press",
       "run",
       "bag",
+      "bounce",
     ] as const) {
       const n = a.best?.[k];
       if (Number.isSafeInteger(n) && n > 0) life.best[k] = n;

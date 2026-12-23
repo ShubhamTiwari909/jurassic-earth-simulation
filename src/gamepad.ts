@@ -29,10 +29,12 @@ export const layouts = {
       8: "KeyP",
       10: "ShiftLeft",
       11: "KeyV",
+      14: "KeyB",
+      15: "KeyH",
     },
     pedals: () => true,
     look: 520,
-    help: "Left stick to move, right stick to look · A jump or brake · B crouch · X interact · Y ride · LB stunt · RB grapple · Triggers to drive · Press the left stick to hurry · Start for menu",
+    help: "Left stick to move, right stick to look · A jump or brake · B crouch · X interact · Y ride · LB stunt · RB grapple · Triggers to drive · D-pad left for the radio, right to hop · Press the left stick to hurry · Start for menu",
   },
   drive: {
     buttons: {

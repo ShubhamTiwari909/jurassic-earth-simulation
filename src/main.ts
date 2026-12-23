@@ -71,6 +71,7 @@ const views: Record<string, [number, number]> = {
 import { jobs } from "./jobs";
 import { steady } from "./steady";
 import { outing } from "./outing";
+import { wheels } from "./wheels";
 export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
   const log = journal(host);
   const touch =
@@ -198,6 +199,29 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       if (playing) lock();
     },
   });
+  // Radio, hydraulics and the tune bay.
+  const rides = wheels({
+    signal,
+    touch,
+    desk: city.desk,
+    sound: () => sound,
+    cash: () => board.cash,
+    pay: board.pay,
+    say,
+    unlock: (i) => log.unlock(i),
+    tray: host.querySelector<HTMLElement>("#stunts")!,
+    dress: (kits, springs) => env?.motors?.dress(kits, springs),
+    exit: () =>
+      p.vehicle === undefined
+        ? undefined
+        : () => {
+            env.motors?.action(p, env.blocks)?.run();
+            save();
+            refreshRide();
+          },
+  });
+  board.hooks.noise = city.desk.noise;
+  board.hooks.unlock = (i) => log.unlock(i);
   // The directional pad rides the lift one floor at a time.
   const floor = (by: number) => (down: boolean) => {
     if (!down) return;
@@ -453,6 +477,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       p,
       env.motors?.parking,
       env.scene,
+      env.motors && {
+        speed: env.motors.v.speed,
+        impact: env.motors.jolt,
+        find: env.motors.find,
+      },
     );
     log.draw(id, p, p.air?.heading ?? p.yaw, playing, () => [
       ...Object.values(worlds[id].places).map(([x, z]) => ({
@@ -523,6 +552,19 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       id === "earth" ? (x, z) => height("earth", x, z) : undefined,
     );
     city.film(camera);
+    // Beside the car while its card is open.
+    if (city.open && p.vehicle !== undefined) {
+      const a = p.yaw + 2.15,
+        far = camera.aspect < 0.8 ? 9 : 6.6;
+      camera.position.set(
+        p.x + Math.sin(a) * far,
+        1.75,
+        p.z + Math.cos(a) * far,
+      );
+      camera.lookAt(p.x, camera.aspect < 0.8 ? -0.6 : 0.6, p.z);
+      // Make room for the card on the right.
+      if (camera.aspect >= 0.8) camera.rotateY(-0.3);
+    }
     city.draw((p.time - drawn) % 1, p.time);
     drawn = p.time;
     // Lean a little with the wing.
@@ -563,6 +605,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       p = target;
       spar = new Spar();
       wing = line = course = undefined;
+      env.motors?.dress(rides.kits, rides.springs);
       env.land(p, low);
       y =
         p.deck === undefined
@@ -597,6 +640,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     playing = false;
     city.shut();
     city.hush();
+    rides.hush();
     ride.hidden = true;
     locked = false;
     release();
@@ -679,6 +723,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       (p.vehicle === undefined && p.deck === undefined && y < 1
         ? city.action(p)
         : undefined) ??
+      rides.action(p, env.motors?.v.speed ?? 0) ??
       env.motors?.action(p, env.blocks) ??
       transitAction(p)
     );
@@ -983,9 +1028,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       !!line ||
       (!p.cab && onboard(p));
     const driving = p.vehicle !== undefined || !!p.cab;
-    gauge.hidden = !playing || !driving;
+    gauge.hidden = !playing || !driving || city.open;
     nitro.show(
-      playing && p.vehicle !== undefined && p.vehicle !== 4
+      playing && !city.open && p.vehicle !== undefined && p.vehicle !== 4
         ? env.motors!.v
         : undefined,
     );
@@ -1155,6 +1200,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         save();
         audio?.suspend();
         city.hush();
+        rides.hush();
       } else {
         city.wake();
         last = performance.now();
@@ -1205,9 +1251,9 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       env.motors.step(
         p,
         dt,
-        key("KeyW") - key("KeyS") + controls.movement.forward,
-        key("KeyD") - key("KeyA") + controls.movement.right,
-        handBrake || keys.has("Space"),
+        city.open ? 0 : key("KeyW") - key("KeyS") + controls.movement.forward,
+        city.open ? 0 : key("KeyD") - key("KeyA") + controls.movement.right,
+        city.open || handBrake || keys.has("Space"),
         env.weather.wet,
         env.blocks,
         nitro.held(),
@@ -1476,6 +1522,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         p.time,
         speed,
       );
+      rides.update(dt, p, id === "city");
       elapsed += Math.min(0.18, dt);
       while (elapsed >= 1 / 60 && !busy) {
         step(1 / 60);
@@ -1526,7 +1573,11 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           p.time - p.meal.start < 3.6
             ? "Offering fern shoots…"
             : "The dinosaur ate your offering";
-      if (p.vehicle !== undefined && Math.abs(env.motors!.v.speed) < 0.35)
+      if (
+        p.vehicle !== undefined &&
+        !city.open &&
+        Math.abs(env.motors!.v.speed) < 0.35
+      )
         msg.textContent = touch
           ? "Brake to stop · Steer and accelerate with Brake to drift"
           : "W / S · Accelerate / reverse    A / D · Steer    Space · Brake / drift";
@@ -1693,6 +1744,10 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       stampede: env.wild?.stampede,
       tumbling: env.physics?.tumbling ?? 0,
       city: city.state,
+      radio: rides.playing ? rides.station : undefined,
+      hop: rides.springs.lift,
+      kits: rides.kits,
+      shift: board.shift,
       pedestrians: env.physics?.snapshot(),
       guests: env.physics?.guests,
       ...renderer.info.memory,
@@ -1833,6 +1888,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       save();
       board.dispose();
       city.dispose();
+      rides.dispose();
       events.abort();
       renderer.setAnimationLoop(null);
       cancelStage();
