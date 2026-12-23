@@ -14,6 +14,8 @@ import { facade } from "./facade";
 import * as T from "three";
 import { mirrored, mirrorCode } from "./mirror";
 import type { Block, Tile, World } from "./types";
+import { ramps } from "./sports";
+import { furniture } from "./sports-view";
 
 const ceramic = 0xfff4da,
   trim = 0x536976,
@@ -789,6 +791,10 @@ export function create(scene: T.Scene): World {
             }
         }
       }
+      // Ramps and counters are solid for walkers and cars.
+      if (cz === 50 && abs(cx) === 50)
+        for (const b of [...ramps, ...furniture])
+          if (Math.sign(b.x) === Math.sign(cx)) block(b.x, b.z, b.w, b.d, b.h);
       if (conservatory) {
         const a = Math.sign(cx),
           b = Math.sign(cz);
