@@ -27,6 +27,11 @@ export const script = {
     text: "Lure them into the circle, then get out",
     time: 20,
   },
+  rift: {
+    title: "A rift opens",
+    text: "Bring down the T. rex or stay alive",
+    time: 90,
+  },
 } as const;
 export type Kind = keyof typeof script;
 const kinds = Object.keys(script) as Kind[];
@@ -50,6 +55,13 @@ export function live(
     noise: (at: Spot, reach: number) => void;
     boom: (at: Spot, reach: number) => void;
     won: (kind: Kind) => void;
+    // The T. rex of a rift: let it out, take it back, or ask if it lives.
+    beast?: {
+      ready: () => boolean;
+      arrive: (at: Spot) => void;
+      leave: (at: Spot) => void;
+      alive: () => boolean;
+    };
   },
 ) {
   const { random } = hooks;
@@ -85,6 +97,8 @@ export function live(
     if (kind === "drop" && !spot(35, 70)) return false;
     if (kind === "hold" && !spot(20, 45)) return false;
     if (kind === "strike" && !spot(16, 28)) return false;
+    if (kind === "rift" && !(hooks.beast?.ready() && spot(30, 48)))
+      return false;
     if (kind === "gold") {
       const e = hooks.enemies
         .filter(
@@ -111,7 +125,7 @@ export function live(
       age: 0,
       held: 0,
     });
-    hooks.cue("radio", kinds.indexOf(kind));
+    hooks.cue("call", kinds.indexOf(kind));
     return true;
   }
   function finish(won: boolean, note: string) {
@@ -204,6 +218,18 @@ export function live(
         if (e.hp <= 0) return finish(true, "Golden zombie down");
         // It was moved elsewhere because it got too far away.
         if (away(e) > 96) return finish(false, "The golden zombie got away");
+      } else if (state.now === "rift") {
+        const out = 3;
+        if (state.age >= out && state.age - dt < out)
+          hooks.beast!.arrive(state);
+        if (state.age > out && !hooks.beast!.alive()) {
+          hooks.beast!.leave(state);
+          return finish(true, "The T. rex falls · A raptor stays behind");
+        }
+        if (state.left <= 0) {
+          hooks.beast!.leave(state);
+          return finish(false, "The rift closes · A raptor stays behind");
+        }
       } else if (state.now === "strike") {
         if (state.left < 6 && Math.ceil(before) !== Math.ceil(state.left))
           hooks.cue("tick", 0);

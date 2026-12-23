@@ -17,8 +17,14 @@ const tint: Record<Kind, number> = {
   hold: 0x59f0a4,
   gold: 0xffc23d,
   strike: 0xff4a32,
+  rift: 0x7dff9a,
 };
-export function liveView(host: HTMLElement, scene: T.Scene, show: Show) {
+export function liveView(
+  host: HTMLElement,
+  scene: T.Scene,
+  show: Show,
+  beast: () => { x: number; z: number; hp: number; max: number } | undefined,
+) {
   const banner = document.createElement("div");
   banner.id = "live";
   banner.hidden = true;
@@ -173,7 +179,7 @@ export function liveView(host: HTMLElement, scene: T.Scene, show: Show) {
     pins: () => {
       const s = show.state;
       if (!s.now || s.now === "fog") return [];
-      const p = s.prey ?? s;
+      const p = s.prey ?? (s.now === "rift" ? beast() : undefined) ?? s;
       return [{ x: p.x, z: p.z, color: "#" + tint[s.now].toString(16) }];
     },
     update(
@@ -187,7 +193,8 @@ export function liveView(host: HTMLElement, scene: T.Scene, show: Show) {
       clock += dt;
       banner.hidden = paused || (!kind && s.noted > 3);
       if (kind) {
-        const spot = s.prey ?? s,
+        const rex = kind === "rift" ? beast() : undefined,
+          spot = s.prey ?? rex ?? s,
           far = Math.round(Math.hypot(spot.x - p.x, spot.z - p.z)),
           { title: name, text: line, time } = script[kind],
           inside = kind === "hold" && s.held > 0 && far < ring;
@@ -197,7 +204,11 @@ export function liveView(host: HTMLElement, scene: T.Scene, show: Show) {
           (inside ? "Hold on: " + Math.ceil(holding - s.held) + " s" : line) +
           (kind === "fog" ? "" : " · " + far + " m");
         fuse.style.transform = `scaleX(${
-          kind === "hold" ? s.held / holding : Math.max(0, s.left / time)
+          kind === "hold"
+            ? s.held / holding
+            : rex
+              ? rex.hp / rex.max
+              : Math.max(0, s.left / time)
         })`;
         banner.style.setProperty(
           "--live",
@@ -208,7 +219,7 @@ export function liveView(host: HTMLElement, scene: T.Scene, show: Show) {
         text.textContent = "";
         fuse.style.transform = "scaleX(0)";
       }
-      root.visible = !!kind && kind !== "fog";
+      root.visible = !!kind && kind !== "fog" && kind !== "rift";
       if (!kind || !root.visible) {
         shown = "";
         return;

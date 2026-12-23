@@ -137,10 +137,22 @@ export function survivalAudio() {
       } else if (event === "wind") {
         sound(80, 340, 0.9, 0.5);
         sound(420, 1500, 0.8, 0.24, true);
-      } else if (event === "radio") {
+      } else if (event === "call") {
         sound(2600, 2400, 0.12, 0.12, true);
         for (const i of [0, 1])
           setTimeout(() => sound(880, 880, 0.14, 0.2), 140 + i * 210);
+      } else if (event === "roar") {
+        const deep = gun > 2 ? 2.4 : 1,
+          long = gun > 2 ? 0.7 : 1.7;
+        sound(210 * deep, 48 * deep, long, 0.55, true);
+        sound(120 * deep, 34 * deep, long, 0.5);
+        setTimeout(() => sound(460 * deep, 90, long * 0.7, 0.3, true), 130);
+      } else if (event === "chomp") {
+        sound(420, 60, 0.16, gun ? 0.25 : 0.45, true);
+        sound(130, 50, 0.13, gun ? 0.2 : 0.4);
+      } else if (event === "stomp") {
+        sound(70, 26, 0.32, 0.5 * gun);
+        sound(160, 40, 0.18, 0.3 * gun, true);
       } else if (event === "win") {
         for (const [i, note] of [392, 523, 659, 784].entries())
           setTimeout(() => sound(note, note, 0.3, 0.2), i * 110);

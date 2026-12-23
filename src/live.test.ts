@@ -52,7 +52,7 @@ it("starts one event at a time and never the same twice in a row", () => {
         enemies: [{ x: 0, z: -30, kind: 0, hp: 50 } as Infected],
         random: () => (seed = (seed * 16807) % 2147483647) / 2147483647,
         cue: (event) => {
-          if (event === "radio") seen.push(s.state.now!);
+          if (event === "call") seen.push(s.state.now!);
         },
         boss: () => undefined,
         open: () => true,
@@ -60,6 +60,12 @@ it("starts one event at a time and never the same twice in a row", () => {
         noise: () => {},
         boom: () => {},
         won: () => {},
+        beast: {
+          ready: () => true,
+          arrive: () => {},
+          leave: () => {},
+          alive: () => true,
+        },
       },
     );
   for (let t = 0; t < 6000; t++) s.update(0.5);

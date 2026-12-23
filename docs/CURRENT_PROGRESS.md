@@ -672,3 +672,16 @@ The rules are in `src/live.ts` and the display in `src/live-view.ts`. Only Dead 
 - Two contracts ask for won events.
 
 Checked on December 23, 2026: all 424 unit tests and 68 Chromium tests pass, and the production, offline and Cloudflare builds succeed. A fresh start at Low quality took 167 ms per frame in software rendering at 640 × 360. All five events were inspected at desktop size, and the banner at two phone sizes. Sounds and real devices were not checked.
+
+### Dinosaurs in the dead city
+
+The rules are in `src/rift.ts`, the T. rex model in `src/rex.ts` and the display in `src/rift-view.ts`.
+
+- A sixth live event, from 110 seconds into a run. The rift stays open for 90 seconds.
+- The T. rex has 1300 health and 250 more for each wave. It goes for the closest zombie in sight or the player, walks round buildings on the zombies' own routes, and turns on whoever hurts it. It roars at half health.
+- Bullets meet eight spheres along its body. The head takes 1.4 times as much. Blasts, fire, blades and cars hurt it as well.
+- A kill pays 500 points before the chain, 10 scrap and a perk. Zombies it eats count for the wave.
+- The raptor walks 2.1 times as fast as the player and has 150 health of its own. It follows on foot and catches up out of sight. It cannot climb, swim or go below ground, and gets left where the rider leaves it.
+- The T. rex is modelled in code, with no downloaded files. Two achievements and two contracts belong to it.
+
+Checks: types, 431 unit tests, 69 Chromium tests and the production, offline and Cloudflare builds passed. One of three unit runs reported an error outside any test while all tests passed. It did not return in the next two runs and its text was not kept. Low quality took 217 ms a frame on a fresh run and 183 ms with the T. rex close by, on a software renderer that varies between runs. The T. rex, rift, raptor and rider view were inspected at High quality. Sounds, real phones and graphics cards were not checked.
