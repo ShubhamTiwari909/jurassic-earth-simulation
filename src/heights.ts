@@ -201,7 +201,9 @@ export function layers(
   const xs: number[] = [],
     ys: number[] = [],
     zs: number[] = [];
-  const stacks = new Map<number, number[]>();
+  // Nodes above one another form a chain from `heads` through `next`.
+  const heads = new Int32Array(grid.cells).fill(-1),
+    next: number[] = [];
   // Ladders, drops and joins to the street that lead to a node, so a search
   // from the player runs backwards. Level neighbours sit in `beside`.
   const into = new Map<number, Link[]>();
@@ -230,10 +232,12 @@ export function layers(
         if (!world.fits(x, z, y, 1.6, 0.25)) continue;
         // Another surface a little higher covers this one.
         if (world.floor(x, z, y, 0) > y + 0.02) continue;
-        const stack = stacks.get(k) ?? [];
-        if (stack.some((n) => Math.abs(ys[n - grid.cells] - y) < 0.3)) continue;
-        stack.push(grid.cells + xs.length);
-        stacks.set(k, stack);
+        let taken = false;
+        for (let i = heads[k]; i >= 0 && !taken; i = next[i])
+          taken = Math.abs(ys[i] - y) < 0.3;
+        if (taken) continue;
+        next.push(heads[k]);
+        heads[k] = xs.length;
         xs.push(x);
         ys.push(y);
         zs.push(z);
@@ -244,11 +248,11 @@ export function layers(
     const k = grid.index(x, z);
     let best = -1,
       gap = 0.9;
-    for (const n of stacks.get(k) ?? []) {
-      const off = Math.abs(ys[n - grid.cells] - y);
+    for (let i = heads[k] ?? -1; i >= 0; i = next[i]) {
+      const off = Math.abs(ys[i] - y);
       if (off < gap) {
         gap = off;
-        best = n;
+        best = grid.cells + i;
       }
     }
     return best >= 0 ? best : Math.abs(y) < 0.9 ? k : -1;
@@ -259,21 +263,20 @@ export function layers(
       gap = Infinity;
     for (let i = -2; i <= 2; i++)
       for (let j = -2; j <= 2; j++) {
-        const k = grid.index(x + i, z + j);
-        for (const n of [
-          ...(stacks.get(k) ?? []),
-          ...(grid.open(k) ? [k] : []),
-        ]) {
-          const off = y - height(n);
+        const k = grid.index(x + i, z + j),
+          flat = Math.hypot(i, j);
+        const weigh = (n: number, h: number) => {
+          const off = y - h;
           // Someone in the air comes down, not up.
-          const cost =
-            Math.hypot(i, j) +
-            (off < -0.6 ? 6 - off * 2 : Math.abs(off) * 0.35);
+          const cost = flat + (off < -0.6 ? 6 - off * 2 : Math.abs(off) * 0.35);
           if (cost < gap) {
             gap = cost;
             best = n;
           }
-        }
+        };
+        for (let n = heads[k] ?? -1; n >= 0; n = next[n])
+          weigh(grid.cells + n, ys[n]);
+        if (grid.open(k)) weigh(k, 0);
       }
     return best;
   }
@@ -286,13 +289,12 @@ export function layers(
       [0, 1],
       [0, -1],
     ].entries()) {
-      const k = grid.index(xs[i] + dx, zs[i] + dz),
-        stack = stacks.get(k) ?? [];
+      const k = grid.index(xs[i] + dx, zs[i] + dz);
       let level = false;
-      for (const n of stack)
-        if (Math.abs(ys[n - grid.cells] - ys[i]) <= 0.65) {
+      for (let n = heads[k] ?? -1; n >= 0; n = next[n])
+        if (Math.abs(ys[n] - ys[i]) <= 0.65) {
           level = true;
-          beside[i * 4 + side] = n;
+          beside[i * 4 + side] = grid.cells + n;
         }
       if (grid.open(k) && Math.abs(ys[i]) <= 0.65) {
         level = true;

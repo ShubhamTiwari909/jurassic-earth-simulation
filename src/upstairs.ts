@@ -4,7 +4,7 @@ import { parts } from "./parts";
 
 // Draw the climbable parts of the district in 56 m batches.
 export function upstairs(
-  scene: T.Scene,
+  scene: T.Object3D,
   blocks: Block[],
   ladders: Ladder[],
   zips: Zip[],

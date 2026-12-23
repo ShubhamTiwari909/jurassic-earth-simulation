@@ -135,6 +135,15 @@ export function survivalAudio() {
       } else if (event === "cough") {
         sound(700, 180, 0.16, 0.34, true);
         sound(240, 120, 0.14, 0.22);
+      } else if (event === "motor") {
+        sound(48, 92, 1.8, 0.6);
+        sound(900, 300, 1.4, 0.35, true);
+      } else if (event === "flare") sound(5200, 2600, 1.3, 0.3, true);
+      else if (event === "cart") sound(260, 520, 2.4, 0.3, true);
+      else if (event === "drip") sound(1500, 820, 0.09, 0.09);
+      else if (event === "rumble") {
+        sound(90, 40, 2.6, 0.9, true);
+        sound(52, 30, 2.4, 0.5);
       } else if (event === "winch") {
         sound(150, 120, 1.6, 0.26);
         sound(2300, 700, 0.5, 0.2, true);

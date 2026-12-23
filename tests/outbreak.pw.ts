@@ -248,3 +248,49 @@ test("hide in the jungle on the far shore and climb a vine", async ({
   await page.keyboard.up("w");
   expect(errors).toEqual([]);
 });
+test("take the metro stairs, hide in the dark and start a generator", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error" && m.text().includes("hader"))
+      errors.push(m.text());
+  });
+  const g = outbreak(() => 0.5),
+    motor = g.deep!.motors[1];
+  g.enemies.splice(0, g.enemies.length, { x: -200, z: 100, kind: 1, hp: 80 });
+  // At the top of the stairs, facing down them.
+  Object.assign(g.player, { x: 7, z: -107, y: 0 });
+  const above = g.snapshot(-Math.PI / 2, -0.2);
+  Object.assign(g.player, { x: motor.x + 1.2, z: motor.z, y: motor.y });
+  const inside = g.snapshot(0, 0);
+  const load = async (raw: string) => {
+    await page.goto("/?world=zombie&quality=low");
+    await page.evaluate((raw) => {
+      window.addEventListener("pagehide", () =>
+        localStorage.setItem("wb-run", raw),
+      );
+    }, raw);
+    await page.reload();
+    await page.locator("#go").click({ timeout: 60000 });
+  };
+  const hud = page.locator("#vitals"),
+    flares = page.locator("#flare");
+  await load(above);
+  await expect(flares).toContainText("Flare 2");
+  await page.keyboard.down("w");
+  await expect(hud).toContainText("8 m below", { timeout: 40000 });
+  await page.keyboard.up("w");
+  await page.keyboard.press("l");
+  await page.keyboard.press("c");
+  await expect(hud).toContainText("HIDDEN", { timeout: 30000 });
+  await page.keyboard.press("g");
+  await expect(flares).toContainText("Flare 1");
+  await load(inside);
+  await expect(page.locator("#ride")).toContainText("Start generator");
+  await page.keyboard.press("e");
+  await expect(hud).toContainText("SIREN", { timeout: 20000 });
+  await expect(page.locator("#ride")).toBeHidden();
+  expect(errors).toEqual([]);
+});

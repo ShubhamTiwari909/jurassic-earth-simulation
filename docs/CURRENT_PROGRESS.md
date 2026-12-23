@@ -584,3 +584,15 @@ The far bank is a 300 × 670 m jungle with 632 giant trees, five flat-topped hil
 - **Short sight lines.** A line of sight between trunks averages under 55 m before grass and haze, which is thicker and greener here.
 
 364 unit tests, the production build and all 61 Chromium tests passed. Hiding distant trees and simpler crowns on Low came after that run. The ten Dead Streets tests passed again with them. In software rendering at 640 × 360 the camp took 100 ms per frame on Low and 467 ms on High. Inspected the track, waterfall, rope bridge, camp, a tree platform, a rope, tall grass, the fungal infected and the jungle at night. Real phones and graphics cards remain unchecked.
+
+### Metro and mine under Dead Streets
+
+A real level about 9 m below the map, cut from a list of rooms in `src/depths.ts`. Walls, ceilings, stairs and walking routes follow from that list. What changes during a run is in `src/below.ts` and the drawing is in `src/depths-view.ts`.
+
+- **Metro.** Four stations (Westgate, Mercy Cross, Harbour Row and Southfield) on a flooded line with dead trains, platforms and generator rooms.
+- **Mine.** An incline and a shaft with a ladder and a lift, a large chamber, a cart ride, four gas pockets and two galleries that fall in. With both closed, every crate and both exits can still be reached.
+- **Light and noise.** Headlamp, flares and five generators. A player who crouches in the dark with the lamp off is hidden, and the horde walks to a burning flare. Starting a generator calls the horde.
+- **Drawing.** The street is hidden deep underground, and the tunnels are hidden from the street away from the stairs.
+- Building the walking routes was made faster to pay for the larger map.
+
+373 unit tests, the production build and all 62 Chromium tests passed. In software rendering at 640 × 360 a lit platform took 67 ms per frame on Low and 233 ms on High, against 183 ms on Low for a street crowd. Inspected a station on both quality levels, stairs, a train, the line, a generator room, a flare, the mine entrance, gallery, chamber, shaft and rubble, and the phone layout in both orientations. Real phones, graphics cards and sound remain unchecked.

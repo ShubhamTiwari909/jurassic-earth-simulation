@@ -375,6 +375,15 @@ export function sky(
   }
   return {
     update,
+    // Closes out daylight underground. 1 is fully dark.
+    dim(k: number) {
+      sun.intensity *= 1 - k;
+      hemi.intensity += (0.13 - hemi.intensity) * k;
+      scene.environmentIntensity *= 1 - 0.92 * k;
+      fog.color.multiplyScalar(1 - 0.97 * k);
+      fog.density += (0.02 - fog.density) * k;
+      if (k > 0.5) shower.visible = particles.visible = false;
+    },
     // Direction towards the sun, below the horizon at night.
     sun: u.sunDir.value,
     get day() {
