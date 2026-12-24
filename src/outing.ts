@@ -1,3 +1,4 @@
+import { Held } from "./held";
 import * as T from "three";
 import { arms } from "./arms";
 import type { Stunt } from "./avatar";
@@ -156,13 +157,13 @@ export function outing(host: HTMLElement, h: Hooks) {
     lastGun = 0,
     gallery: Gallery | undefined,
     held3d: ReturnType<typeof arms> | undefined,
-    pulled = false,
     aiming = false,
     wait = 0,
     rounds = 0,
     loading: number | undefined,
     was = 0;
-  const spare = new T.Vector3(),
+  const trigger = new Held(),
+    spare = new T.Vector3(),
     ray = new T.Vector3(),
     marks = { zoom: 67 };
 
@@ -537,7 +538,8 @@ export function outing(host: HTMLElement, h: Hooks) {
   // ---- Range
   function arm(n: number | undefined) {
     gun = n;
-    pulled = aiming = false;
+    trigger.clear();
+    aiming = false;
     loading = undefined;
     if (n === undefined) {
       gallery = undefined;
@@ -560,7 +562,7 @@ export function outing(host: HTMLElement, h: Hooks) {
       u = p.x - where.x;
     const off = Math.abs(Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)));
     if (v < 0.9 || v > 4.6 || off > 1.1) {
-      pulled = false;
+      trigger.clear();
       h.say("Shoot only from a lane, towards the targets");
       return;
     }
@@ -595,7 +597,7 @@ export function outing(host: HTMLElement, h: Hooks) {
       if (n) noise("ping");
     }
     if (rounds <= 0) reload();
-    if (!w.mag || w.interval > 0.2) pulled = false;
+    if (!w.mag || w.interval > 0.2) trigger.clear();
   }
   function reload() {
     if (gun === undefined || loading !== undefined) return;
@@ -827,7 +829,7 @@ export function outing(host: HTMLElement, h: Hooks) {
       if (gun === undefined || e.repeat) return;
       if (e.code === "KeyF") {
         e.stopImmediatePropagation();
-        pulled = true;
+        trigger.add("F");
       }
       if (e.code === "KeyR") {
         e.stopImmediatePropagation();
@@ -841,7 +843,7 @@ export function outing(host: HTMLElement, h: Hooks) {
     (e) => {
       const key = typed[e.code];
       if (key) held.delete(key);
-      if (e.code === "KeyF") pulled = false;
+      if (e.code === "KeyF") trigger.delete("F");
     },
     { capture: true, signal: h.signal },
   );
@@ -849,7 +851,7 @@ export function outing(host: HTMLElement, h: Hooks) {
     "mousedown",
     (e) => {
       if (gun === undefined || open || !document.pointerLockElement) return;
-      if (e.button === 0) pulled = true;
+      if (e.button === 0) trigger.add("F");
       if (e.button === 2) aiming = true;
     },
     { signal: h.signal },
@@ -857,7 +859,7 @@ export function outing(host: HTMLElement, h: Hooks) {
   window.addEventListener(
     "mouseup",
     (e) => {
-      if (e.button === 0) pulled = false;
+      if (e.button === 0) trigger.delete("F");
       if (e.button === 2) aiming = false;
     },
     { signal: h.signal },
@@ -873,7 +875,8 @@ export function outing(host: HTMLElement, h: Hooks) {
     "blur",
     () => {
       held.clear();
-      pulled = aiming = false;
+      trigger.clear();
+      aiming = false;
     },
     { signal: h.signal },
   );
@@ -881,9 +884,9 @@ export function outing(host: HTMLElement, h: Hooks) {
     try {
       fire.setPointerCapture(e.pointerId);
     } catch {}
-    pulled = true;
+    trigger.add("F");
   };
-  fire.onpointerup = fire.onpointercancel = () => (pulled = false);
+  fire.onpointerup = fire.onpointercancel = () => trigger.delete("F");
   // The stick of a controller or phone also steers the small games.
   function sticks() {
     const { forward, right } = h.stick;
@@ -1124,7 +1127,10 @@ export function outing(host: HTMLElement, h: Hooks) {
             rounds = w.mag;
             noise("loaded", gun);
           }
-        } else if (pulled && wait <= 0 && !open && active) shoot(p);
+        } else if (trigger.size && wait <= 0 && !open && active) {
+          shoot(p);
+          trigger.seen();
+        }
         if (gallery) {
           const before = gallery.over;
           gallery.step(dt);

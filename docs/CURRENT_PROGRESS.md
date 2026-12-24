@@ -814,3 +814,16 @@ Checks: types, 529 unit tests, 99 Chromium tests and the production, offline and
 - One new achievement brings the total to forty-one.
 
 Checks: types, 543 unit tests, 100 Chromium tests and the production, offline and Cloudflare builds passed. Draw calls in the districts lie between 87 and 201 on Low and up to 390 on Medium, about the same as at the start. Renders were inspected for all four districts by day and night, the gangs, swimming and a simulated phone in both directions. The bot played jobs one to eight on the new map, not in one unbroken run. No phone, controller or graphics card was used.
+
+### Crosstown Heat G2: turf wars
+
+- **Wars** (`src/turf.ts`): four members knocked out within 75 seconds start one. Three waves of four, five and six follow, two when defending. Leaving for 14 seconds or falling ends it. The police and their stars stay out.
+- **Owning a district** raises a flag, recolours the map and fills the corners and parking bays with the player's own people and cars. A ring gathers one credit a second, 600 at most, only while playing. See [Rust Street under a new flag](views/turf.jpg).
+- **Attacks** come every four to seven minutes of play on one of the player's districts, never during a job. Nobody there after 150 seconds means it is lost.
+- **Ways on foot** (`src/field.ts`): attackers used to stop at fences, stairs, piers and parked cars. A map of the ground around the player now spreads a few hundred cells at a time, knows steps, terraces and parked cars, and leads everybody round corners. Tests put the player at all 20 corners and expect every attacker to reach them.
+- **Measured with a bot** that stands in the open and shoots. It took Rust Street, Palmera Beach and Nine Docks in every try, and Belmira Heights in three of five without armour and in every try with it. Attacks lasted 48 to 105 seconds.
+- **Black flashes fixed** in Dead Streets, the race modes and this one. When the frame rate is low, the game lowers its resolution, which erases the canvas. These modes did so after drawing, so one empty frame reached the screen each time. They now do it before. A new browser test counts empty frames; it failed in all three modes on the old code.
+- **Quick taps count** (`src/held.ts`). A key or button pressed and released between two slow frames was never seen, so a single shot could get lost. It now counts for one frame, in every mode.
+- Two new achievements bring the total to forty-three. Owners and money are saved; older saves load.
+
+Checks: types, 553 unit tests, 105 Chromium tests and the production, offline and Cloudflare builds passed. Draw calls were measured at the start and in three districts on Medium, between 283 and 306, and once on High with 402. Renders were inspected for wars, owned districts by day and night, a call for help and a simulated phone in both directions. No phone, controller or graphics card was used, and nobody has listened to the new calls.

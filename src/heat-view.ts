@@ -1,4 +1,5 @@
 // Crosstown Heat on screen: camera, controls, effects and panels.
+import { Held } from "./held";
 import * as T from "three";
 import { material } from "./arsenal";
 import { baseView, lamps } from "./base-view";
@@ -19,7 +20,7 @@ import {
 import { debris } from "./debris";
 import { display } from "./display";
 import { gamepad, layouts } from "./gamepad";
-import { gangs } from "./gangs";
+import { factions, gangs } from "./gangs";
 import * as hoods from "./hoods";
 import { hoodView } from "./hood-view";
 import {
@@ -84,14 +85,16 @@ const water = { fill: "#1d5563", line: "#1d5563" },
     { x0: -3000, x1: hoods.quay, z0: -4000, z1: 0, ...water },
     { x0: -3000, x1: hoods.sand - 47, z0: 0, z1: 300, ...water },
     { x0: -3000, x1: hoods.quay, z0: 300, z1: 4000, ...water },
-    ...hoods.districts.map((d, i) => ({
+    { ...fence, fill: "#4d4030", line: "#d98a4a" },
+  ],
+  // Every district in the colour of its owner.
+  realms = (owner: number[]): Zone[] =>
+    hoods.districts.map((d, i) => ({
       ...d,
       x0: Math.max(d.x0, i === 2 ? hoods.dock : hoods.sand - 47),
-      fill: gangs[i].color + "30",
-      line: gangs[i].color + "a0",
-    })),
-    { ...fence, fill: "#4d4030", line: "#d98a4a" },
-  ];
+      fill: factions[owner[i]].color + "30",
+      line: factions[owner[i]].color + "a0",
+    }));
 function markers(scene: T.Scene) {
   const flat = new T.RingGeometry(0.82, 1, 44).rotateX(-Math.PI / 2),
     rings = Array.from({ length: 12 }, () => {
@@ -137,16 +140,68 @@ void main(){float a=.2*power*pow(1.-up,1.7)*(.82+.18*sin(up*40.-t*5.));gl_FragCo
       s: label(q.name, q.color),
     })),
     ...tills.map((q) => ({ x: q.x, z: q.z, s: label(q.name, "#f4e9c8") })),
-    ...hoods.contacts.map((q, i) => ({
-      ...q,
-      s: label(gangs[i].name, gangs[i].color),
-    })),
   ];
   for (const { x, z, s } of signs) {
     s.position.set(x, 3.7, z);
     scene.add(s);
   }
+  // A flag at the ring of every district shows who owns it.
+  const pole = new T.CylinderGeometry(0.05, 0.07, 6.4, 10).translate(0, 3.2, 0),
+    cloth = new T.PlaneGeometry(1.9, 1.15, 12, 1).translate(0.97, 5.7, 0),
+    metal = new T.MeshStandardMaterial({
+      color: 0xb9c0c2,
+      roughness: 0.4,
+      metalness: 0.7,
+    }),
+    flags = hoods.contacts.map((q) => {
+      const tint = new T.MeshStandardMaterial({
+          side: T.DoubleSide,
+          roughness: 0.9,
+        }),
+        sheet = new T.Mesh(cloth.clone(), tint),
+        group = new T.Group();
+      group.add(new T.Mesh(pole, metal), sheet);
+      group.position.set(q.x + 2.1, 0, q.z);
+      group.traverse((m) => (m.castShadow = true));
+      scene.add(group);
+      return {
+        q,
+        group,
+        sheet,
+        tint,
+        owner: -1,
+        sign: undefined as T.Sprite | undefined,
+      };
+    });
+  function hoist(owner: number[], p: Spot, t: number) {
+    flags.forEach((f, i) => {
+      const d = hypot(f.q.x - p.x, f.q.z - p.z);
+      f.group.visible = d < 260;
+      if (f.owner !== owner[i]) {
+        f.owner = owner[i];
+        const { name, color } = factions[owner[i]];
+        f.tint.color.set(color);
+        if (f.sign) {
+          f.sign.material.map?.dispose();
+          f.sign.material.dispose();
+          scene.remove(f.sign);
+        }
+        f.sign = label(name, color);
+        f.sign.position.set(f.q.x, 3.3, f.q.z);
+        scene.add(f.sign);
+      }
+      f.sign!.visible = d < 70 && d > 5;
+      if (d > 90) return;
+      const at = f.sheet.geometry.attributes.position;
+      for (let k = 0; k < at.count; k++) {
+        const x = at.getX(k);
+        at.setZ(k, sin(x * 3.4 - t * 5 + i) * 0.13 * x);
+      }
+      at.needsUpdate = true;
+    });
+  }
   return {
+    hoist,
     draw(
       list: (Spot & { r: number; color: string })[],
       goal: (Spot & { r: number }) | undefined,
@@ -304,8 +359,9 @@ export function mountHeat(host: HTMLElement) {
     sights = get("#sights"),
     action = get("#ride"),
     toggle = get("#survivalSound");
-  const keys = new Set<string>(),
-    nitro = nitroControl(host, signal, touch, keys);
+  const keys = new Held(),
+    nitro = nitroControl(host, signal, touch, keys),
+    firing = () => keys.has("Fire") || keys.has("KeyF");
   let audio: ReturnType<typeof survivalAudio> | undefined,
     sound = true,
     paused = true,
@@ -316,7 +372,6 @@ export function mountHeat(host: HTMLElement) {
     last = performance.now(),
     yaw = 0,
     pitch = -0.08,
-    fire = false,
     aiming = false,
     crouched = false,
     lifting = false,
@@ -454,7 +509,7 @@ export function mountHeat(host: HTMLElement) {
     else if (began) store();
     keys.clear();
     nitro.show();
-    fire = aiming = lifting = sinking = false;
+    aiming = lifting = sinking = false;
     stick.reset();
     menu.hidden = !paused;
     get("aside").hidden =
@@ -533,7 +588,7 @@ export function mountHeat(host: HTMLElement) {
         else crouched = !crouched;
       },
     ],
-    [shoot, () => (fire = true)],
+    [shoot, () => keys.add("Fire")],
   ] as const)
     button.addEventListener(
       "pointerdown",
@@ -547,7 +602,7 @@ export function mountHeat(host: HTMLElement) {
   for (const type of ["pointerup", "pointercancel"]) {
     jump.addEventListener(type, () => (lifting = false), { signal });
     duck.addEventListener(type, () => (sinking = false), { signal });
-    shoot.addEventListener(type, () => (fire = false), { signal });
+    shoot.addEventListener(type, () => keys.delete("Fire"), { signal });
   }
   const wares = stock.map((s, i) => {
     const b = document.createElement("button"),
@@ -604,7 +659,7 @@ export function mountHeat(host: HTMLElement) {
     "mousedown",
     (e) => {
       if (paused) return;
-      if (e.button === 0) fire = true;
+      if (e.button === 0) keys.add("Fire");
       if (e.button === 2) aiming = true;
     },
     { signal },
@@ -612,7 +667,7 @@ export function mountHeat(host: HTMLElement) {
   window.addEventListener(
     "mouseup",
     (e) => {
-      if (e.button === 0) fire = false;
+      if (e.button === 0) keys.delete("Fire");
       if (e.button === 2) aiming = false;
     },
     { signal },
@@ -628,7 +683,7 @@ export function mountHeat(host: HTMLElement) {
     o = new T.Object3D();
   // Fingers and thumbs get a little help with a raised gun.
   function assist(dt: number) {
-    if (!handheld || game.car || !(aiming || fire || keys.has("KeyF"))) return;
+    if (!handheld || game.car || !(aiming || firing())) return;
     let best = 0.13,
       to: { yaw: number; pitch: number } | undefined;
     for (const q of game.people) {
@@ -660,7 +715,13 @@ export function mountHeat(host: HTMLElement) {
     if (!car) look(0, axis("ArrowDown", "ArrowUp") * dt * 380);
     // The view comes round behind a moving car by itself.
     still += dt;
-    if (car && !heli && still > 1.1 && abs(car.v.speed) > 2 && !fire) {
+    if (
+      car &&
+      !heli &&
+      still > 1.1 &&
+      abs(car.v.speed) > 2 &&
+      !keys.has("Fire")
+    ) {
       yaw += wrap(car.yaw - yaw) * min(1, dt * 3.2);
       pitch += (-0.13 - pitch) * min(1, dt * 2);
     }
@@ -691,7 +752,7 @@ export function mountHeat(host: HTMLElement) {
           keys.has("ShiftLeft") ||
           keys.has("ShiftRight") ||
           (touch && hypot(stick.movement.forward, stick.movement.right) > 0.92),
-        fire: fire || keys.has("KeyF"),
+        fire: firing(),
         aim: aiming,
         boost: nitro.held(),
         yaw,
@@ -1032,22 +1093,23 @@ export function mountHeat(host: HTMLElement) {
       dt,
       low,
     );
-    me.draw(game, clock, dt, way, fire || keys.has("KeyF"));
+    me.draw(game, clock, dt, way, firing());
     // Do not look through the back of the own head.
     if (me.body.userData.close) me.body.visible = false;
     garage.draw(game, clock, dt, low, p.y > 25 ? 260 : low ? 120 : 190);
     drawEffects(dt);
     const goal = game.goal();
     plan(goal);
+    marks.hoist(game.turf.owner, p, clock);
     marks.draw(
       [
-        ...(goal ? [{ ...goal, color: "#ffcf4a" }] : []),
+        ...(goal && !goal.plain ? [{ ...goal, color: "#ffcf4a" }] : []),
         ...spots.map((q) => ({ ...q, r: 1.7 })),
         ...tills.map((q) => ({ x: q.x, z: q.z, r: 1.4, color: "#f4e9c8" })),
         ...hoods.contacts.map((q, i) => ({
           ...q,
           r: 1.6,
-          color: gangs[i].color,
+          color: factions[game.turf.owner[i]].color,
         })),
       ]
         .filter((q) => hypot(q.x - p.x, q.z - p.z) < 130)
@@ -1156,6 +1218,7 @@ export function mountHeat(host: HTMLElement) {
     );
     const { banner } = game;
     headline.hidden = !banner && !down;
+    log.hold(!headline.hidden);
     if (down) {
       set(
         headline.querySelector("strong")!,
@@ -1176,12 +1239,14 @@ export function mountHeat(host: HTMLElement) {
       down ? min(1, max(0, 1.1 - down.left) * 1.2) : 0,
     );
     const step = game.stage(),
+      order = step ? undefined : game.turf.order,
       text =
         step?.text ??
+        order?.text ??
         (goal ? "Next job: " + capers[game.progress].name : undefined);
     goalLine.hidden = !text || !!down;
     if (text) {
-      const left = game.job?.left,
+      const left = step ? game.job?.left : order?.left,
         held = step?.hold ? step.hold - game.job!.held : undefined,
         d = goal ? hypot(goal.x - p.x, goal.z - p.z) : undefined;
       set(
@@ -1213,9 +1278,12 @@ export function mountHeat(host: HTMLElement) {
       set(quarter.querySelector("b")!, hoods.districts[hood.i].name);
       set(
         quarter.querySelector("span")!,
-        gangs[hood.i].name + " · " + hood.mood,
+        factions[hood.lord].name +
+          (hood.mood === "yours" && game.turf.war?.i !== hood.i
+            ? " · " + Math.floor(game.turf.till[hood.i]) + " to collect"
+            : " · " + (game.turf.war?.i === hood.i ? "at war" : hood.mood)),
       );
-      quarter.style.setProperty("--gang", gangs[hood.i].color);
+      quarter.style.setProperty("--gang", factions[hood.lord].color);
       quarter.dataset.mood = hood.mood;
     }
     const open = game.shopping();
@@ -1237,7 +1305,7 @@ export function mountHeat(host: HTMLElement) {
       car && (car.kind === "car" || car.kind === "jeep") ? car.v : undefined,
     );
     get("#aim").classList.toggle("hit", game.struck);
-    get("#aim").style.opacity = car?.kind === "car" && !fire ? "0.35" : "";
+    get("#aim").style.opacity = car?.kind === "car" && !firing() ? "0.35" : "";
     hurt = max(0, hurt - dt * 1.8);
     host.style.setProperty(
       "--flash",
@@ -1258,10 +1326,15 @@ export function mountHeat(host: HTMLElement) {
             x: q.x,
             z: q.z,
             color:
-              q.gang === undefined || q.mad ? "#ff6154" : gangs[q.gang].color,
+              q.gang === undefined || q.mad
+                ? "#ff6154"
+                : factions[q.gang].color,
             dot: 3,
           })),
-        ...hoods.contacts.map((q, i) => ({ ...q, color: gangs[i].color })),
+        ...hoods.contacts.map((q, i) => ({
+          ...q,
+          color: factions[game.turf.owner[i]].color,
+        })),
         ...game.cars
           .filter((c) => c.driver === "police" || c.driver === "army")
           .map((c) => ({ x: c.x, z: c.z, color: "#5b9dff", dot: 5 })),
@@ -1269,7 +1342,7 @@ export function mountHeat(host: HTMLElement) {
       ],
       undefined,
       undefined,
-      zones.filter(
+      [...zones, ...realms(game.turf.owner)].filter(
         (z) =>
           p.x > z.x0 - 150 &&
           p.x < z.x1 + 150 &&
@@ -1291,6 +1364,8 @@ export function mountHeat(host: HTMLElement) {
     if (game.progress === capers.length) log.unlock(40);
     if (gangs.some((_, i) => game.life.standing.mood(i) === "friendly"))
       log.unlock(41);
+    if (game.turf.mine) log.unlock(42);
+    if (game.turf.mine === gangs.length) log.unlock(43);
   }
   function hear() {
     if (!sound || !audio) return;
@@ -1345,14 +1420,16 @@ export function mountHeat(host: HTMLElement) {
     rest = min(0.12, rest + dt);
     while (rest >= 1 / 60) {
       update(1 / 60);
+      keys.seen();
       rest -= 1 / 60;
     }
     effects();
+    // Before drawing: a new size erases the picture.
+    if (budget.sample(dt)) resize();
     const goal = draw(dt);
     panels(goal, dt);
     medals();
     hear();
-    if (budget.sample(dt)) resize();
     if (game.changed()) store();
   }
   resize();

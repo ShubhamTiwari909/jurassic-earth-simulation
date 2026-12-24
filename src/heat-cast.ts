@@ -7,7 +7,7 @@ import { rig, type Rig } from "./avatar";
 import { mesher, satin } from "./bodywork";
 import { wheelRadius } from "./driving";
 import type { RoadUser } from "./fleet";
-import { gangs } from "./gangs";
+import { factions } from "./gangs";
 import type { Car, Game, Person, Role } from "./heat";
 import { heading } from "./maneuvers";
 import { parachute } from "./sports-view";
@@ -36,7 +36,7 @@ const uniforms: Record<
 };
 const plainly = { police: 0x24386a, army: 0x55603c, crew: 0x5e1c25 };
 // Gangs wear their colours over two different figures.
-const colours = gangs.map(({ clothes: [top, extra, legs] }) => ({
+const colours = factions.map(({ clothes: [top, extra, legs] }) => ({
   commuter: { Purple: top, White: extra, LightBlue: legs },
   local: { White: top, Orange: extra, Grey: legs, Brown: 0x26211d },
 }));
@@ -103,9 +103,10 @@ function hats() {
     scarf = mesher(),
     visor = mesher(),
     knit = mesher(),
-    felt = mesher();
+    felt = mesher(),
+    own = mesher();
   // One hat for every gang: a headscarf, a sun visor, a docker's cap, felt.
-  const tone = gangs.map((g) => g.hat);
+  const tone = factions.map((g) => g.hat);
   scarf.add(
     new T.SphereGeometry(0.123, 18, 10, 0, PI * 2, 0, PI * 0.5),
     tone[0],
@@ -166,7 +167,14 @@ function hats() {
     [0, -0.05, 0],
   );
   const skin = satin();
-  return [cap, helmet, beanie, scarf, visor, knit, felt].map((m) =>
+  // The player's own people wear a flat cap.
+  own.add(
+    new T.SphereGeometry(0.128, 18, 10, 0, PI * 2, 0, PI * 0.42),
+    tone[4],
+    [0, -0.04, 0.012],
+  );
+  own.box(0, -0.03, 0.13, 0.17, 0.016, 0.09, tone[4], 0.24);
+  return [cap, helmet, beanie, scarf, visor, knit, felt, own].map((m) =>
     m.finish(skin),
   );
 }
@@ -278,7 +286,7 @@ export function cast(scene: T.Scene, plain: T.Material) {
         q.role === "civil"
           ? shirts[q.id % shirts.length]
           : q.role === "gang"
-            ? gangs[q.gang ?? 0].clothes[0]
+            ? factions[q.gang ?? 0].clothes[0]
             : plainly[q.role],
       ),
     );

@@ -1,6 +1,6 @@
 // What the four gangs do on the street: they stand around in their district,
 // judge the player, fall out with rivals and hunt whoever they hate.
-import { gangs, Standing } from "./gangs";
+import { factions, gangs, ours, Standing } from "./gangs";
 import type { Spot } from "./crosstown";
 import { bays, corners, districtAt, districts } from "./hoods";
 import type { Car, Person, Point, Role } from "./heat";
@@ -27,6 +27,11 @@ export type Town = {
   ground: (x: number, z: number, y: number) => number;
   // A shot at the player.
   fireAt: (from: Point, d: number, n: number, gun: number) => void;
+  // The way of somebody on foot to the player, round corners.
+  hunt: (q: Person) => Spot;
+  // Who owns a district, and where there is war right now.
+  owner: (i: number) => number;
+  warring: () => number;
   // How much longer everybody waits when many aim at the player.
   turns: () => number;
   // A shot at somebody else.
@@ -54,6 +59,7 @@ export function gangLife(t: Town, saved?: unknown) {
     facing = (q: Spot, to: Spot) => Math.atan2(-(to.x - q.x), -(to.z - q.z));
   // Changes what a gang thinks and tells the player when that matters.
   function feel(gang: number, n: number) {
+    if (gang === ours) return;
     const was = gangs.map((_, i) => standing.mood(i));
     standing.add(gang, n);
     changed = true;
@@ -74,6 +80,7 @@ export function gangLife(t: Town, saved?: unknown) {
   }
   // Everybody of the gang nearby turns on the player.
   function anger(gang: number, at: Spot, r = 34) {
+    if (gang === ours) return;
     for (const q of people)
       if (q.gang === gang && alive(q) && far(q, at) < r) {
         q.mad = 28;
@@ -83,11 +90,13 @@ export function gangLife(t: Town, saved?: unknown) {
   // The player hurt a member. `share` is the part of the health that went.
   function hurt(q: Person, share: number) {
     const gang = q.gang!;
+    if (gang === ours) return t.say("“Easy! We are on your side.”", 3);
     anger(gang, q);
     feel(gang, -(share * 7 + (alive(q) ? 0 : 5)));
     // Whoever is under attack at home notices the help.
     const home = districtAt(q.x, q.z);
-    if (!alive(q) && q.raid && home >= 0 && home !== gang) feel(home, 9);
+    if (!alive(q) && q.raid && home >= 0 && t.owner(home) !== gang)
+      feel(t.owner(home), 9);
   }
   function hire(i: number) {
     const c = corners[i],
@@ -97,7 +106,7 @@ export function gangLife(t: Town, saved?: unknown) {
         x = c.x + Math.cos(a) * 1.7,
         z = c.z + Math.sin(a) * 1.7;
       t.person("gang", x, z, {
-        gang: c.gang,
+        gang: t.owner(c.gang),
         state: "post",
         post: [{ x, z }],
         corner: i,
@@ -113,6 +122,17 @@ export function gangLife(t: Town, saved?: unknown) {
     corners.forEach((c, i) => {
       const d = far(c, p),
         own = people.filter((q) => q.corner === i && alive(q));
+      // The people of an old owner are gone once nobody looks.
+      for (const q of own.slice())
+        if (
+          q.gang !== t.owner(c.gang) &&
+          t.warring() !== c.gang &&
+          !t.sight(head(q), t.chest())
+        ) {
+          people.splice(people.indexOf(q), 1);
+          own.splice(own.indexOf(q), 1);
+        }
+      if (t.warring() === c.gang) return;
       if (d > 170) {
         for (const q of own) people.splice(people.indexOf(q), 1);
         return;
@@ -131,15 +151,21 @@ export function gangLife(t: Town, saved?: unknown) {
       hire(i);
     });
     for (const b of bays)
-      if (far(b, p) < 150 && far(b, p) > 30 && !cars.some((c) => far(c, b) < 6))
-        t.make({ ...gangs[b.gang].car, ...b });
+      if (
+        far(b, p) < 150 &&
+        far(b, p) > 30 &&
+        !cars.some((c) => far(c, b) < 6)
+      ) {
+        const gang = t.owner(b.gang);
+        t.make({ ...factions[gang].car, ...b, gang });
+      }
   }
   // A car full of members on its way to a spot, or to the player.
   function send(gang: number, goal: Spot, prey: boolean) {
     const from = t.roadside(80, 150);
     if (!from) return false;
     const c = t.make({
-      ...gangs[gang].car,
+      ...factions[gang].car,
       ...from,
       gang,
       driver: "gang",
@@ -152,9 +178,10 @@ export function gangLife(t: Town, saved?: unknown) {
   }
   function plan() {
     const here = districtAt(p.x, p.z);
-    if (here < 0 || t.busy()) return;
+    if (here < 0 || t.busy() || t.warring() >= 0) return;
+    const lord = t.owner(here);
     if (raid <= 0) {
-      const rival = gangs[here].rival,
+      const rival = lord === here ? gangs[here].rival : here,
         spot = corners
           .map((c, i) => ({ c, i }))
           .filter(
@@ -180,11 +207,11 @@ export function gangLife(t: Town, saved?: unknown) {
     if (chase <= 0) {
       chase = 45;
       if (
-        standing.mood(here) === "hostile" &&
+        standing.mood(lord) === "hostile" &&
         !cars.some((c) => c.driver === "gang") &&
-        send(here, p, true)
+        send(lord, p, true)
       )
-        t.say(gangs[here].name + " know that you are here.", 4);
+        t.say(factions[lord].name + " know that you are here.", 4);
     }
   }
   // They get out and look for a fight.
@@ -250,7 +277,7 @@ export function gangLife(t: Town, saved?: unknown) {
         const now = t.time();
         if (now - spoke > 22 && d < 6) {
           spoke = now;
-          const g = gangs[gang];
+          const g = factions[gang];
           t.say(
             "“" +
               (mood === "wary"
@@ -307,7 +334,7 @@ export function gangLife(t: Town, saved?: unknown) {
     if (!clear || away > 34) {
       q.aim = Math.max(0, q.aim - dt * 2);
       if (hunted && d > 75) q.mad = Math.min(q.mad, 4);
-      return { go: to, want: 4.4 };
+      return { go: hunted ? t.hunt(q) : to, want: 4.4 };
     }
     q.yaw += turn(q.yaw, face) * Math.min(1, dt * 8);
     q.aim = Math.min(1, q.aim + dt * 2.4);
@@ -345,7 +372,9 @@ export function gangLife(t: Town, saved?: unknown) {
     // Where the player is, and what its gang thinks.
     get here() {
       const i = districtAt(p.x, p.z);
-      return i < 0 ? undefined : { i, mood: standing.mood(i) };
+      if (i < 0) return;
+      const lord = t.owner(i);
+      return { i, lord, mood: lord === ours ? "yours" : standing.mood(lord) };
     },
     // After a faint nobody is angry any more.
     forgive() {

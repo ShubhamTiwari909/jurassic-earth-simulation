@@ -210,6 +210,14 @@ function Heat() {
               better. Pay respect at their ring to become a friend. The sea in
               the west is for swimming, not for cars.
             </p>
+            <p>
+              Any district can be yours. Knock out four members there within a
+              short time and it is war: survive three waves without leaving and
+              your flag goes up. Your own people move in, and money gathers at
+              the ring for you to collect. Now and then somebody wants a
+              district back. You get a call and two and a half minutes to be
+              there. The police stay out of these wars.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="newRun" hidden>
