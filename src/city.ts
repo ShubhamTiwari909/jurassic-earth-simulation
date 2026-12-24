@@ -67,7 +67,7 @@ function layout(cx: number, cz: number) {
     }
   return { lots, rand, park };
 }
-function bladeGeometry(compact = false) {
+export function bladeGeometry(compact = false) {
   const g = new T.PlaneGeometry(1, 1, compact ? 1 : 2, compact ? 3 : 8);
   const p = g.attributes.position!;
   for (let i = 0; i < p.count; i++) {
@@ -108,6 +108,8 @@ function librarySign(title = "A R C   /   C I T Y   L I B R A R Y") {
 export function create(
   scene: T.Scene,
   cleared: (x: number, z: number) => boolean = () => false,
+  // Cells that keep their roads and nothing else.
+  bare: (x: number, z: number) => boolean = () => false,
 ): World {
   const asphalt = roadSurface();
   const solid = new T.MeshStandardMaterial({
@@ -313,7 +315,7 @@ export function create(
           Math.hypot(cx - towerX, cz - towerZ) > 1910
         )
           continue;
-        if (cleared(cx, cz)) continue;
+        if (cleared(cx, cz) || bare(cx, cz)) continue;
         cell = [cx, cz].join();
         const { lots, park } = layout(cx, cz);
         if (park) {
@@ -329,6 +331,7 @@ export function create(
         cell = [cx, cz].join();
         add("box", 0x556574, cx - 50, 0.02, cz, 15, 0.06, 100);
         add("box", 0x556574, cx, 0.03, cz - 50, 100, 0.06, 15);
+        if (bare(cx, cz)) continue;
         for (const { x, z, h, w, d, circular, hue } of layout(cx, cz).lots) {
           const venue = venues.find((v) => v.x === x && v.z === z);
           if (abs(x) < 100 && abs(z) < 40 && !venue && !(x === 33 && z === -33))
@@ -457,7 +460,8 @@ export function create(
           if (
             Math.max(abs(i - a), abs(j - b)) <= 3 ||
             Math.hypot(i - a, j - b) > 7 ||
-            cleared(i * 100 + 50, j * 100 + 50)
+            cleared(i * 100 + 50, j * 100 + 50) ||
+            bare(i * 100 + 50, j * 100 + 50)
           )
             continue;
           const lookout = i === 1 && j === 1;
@@ -644,8 +648,9 @@ export function create(
         for (let j = -4; j <= 4; j++)
           stripe(0, j * 8, 0.14, 3.5, 0xf5c86f, 0.027);
       }
-      const conservatory = abs(cx) === 50 && abs(cz) === 50;
-      if (park) {
+      const conservatory = abs(cx) === 50 && abs(cz) === 50,
+        empty = bare(cx, cz);
+      if (park && !empty) {
         for (const { x, z } of lots) {
           put("box", 0x739756, x, 0.014, z, 29, 0.028, 29);
           for (let k = 0; k < 5; k++) {
@@ -657,7 +662,7 @@ export function create(
             put("plant", k % 2 ? 0x53804a : 0x859e41, px, h, pz, 6, 5, 6);
           }
         }
-      } else
+      } else if (!empty)
         for (const lot of lots) {
           const { x, z } = lot;
           if (x === towerX && z === towerZ) {
@@ -743,7 +748,7 @@ export function create(
             continue;
           towerLot(lot, near, put, block);
         }
-      if (near) {
+      if (near && !empty) {
         for (const s of [-1, 1]) {
           for (const k of [-29, -11, 11, 29]) {
             for (const [x, z] of [

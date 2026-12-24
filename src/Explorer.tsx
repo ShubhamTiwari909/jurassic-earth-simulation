@@ -203,6 +203,13 @@ function Heat() {
               In the air, Space climbs and C sinks. Jump again while you fall to
               open a parachute. Ten golden cases are hidden around the city.
             </p>
+            <p>
+              Four gangs run a district each, marked in their colours on the
+              map. Leave them alone and they leave you alone. Hurt one or take
+              their car and they all remember it, while their rivals like you
+              better. Pay respect at their ring to become a friend. The sea in
+              the west is for swimming, not for cars.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="newRun" hidden>
@@ -244,6 +251,10 @@ function Heat() {
       </div>
       <div id="headline" role="status" hidden>
         <strong />
+        <span />
+      </div>
+      <div id="hood" hidden>
+        <b />
         <span />
       </div>
       <div id="shop" aria-label="Longshot arms" hidden />

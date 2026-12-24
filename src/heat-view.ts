@@ -6,8 +6,8 @@ import { capers } from "./capers";
 import { touchControls } from "./controls";
 import {
   armoury,
-  base,
   cases,
+  cleared,
   fence,
   inBase,
   places,
@@ -19,6 +19,9 @@ import {
 import { debris } from "./debris";
 import { display } from "./display";
 import { gamepad, layouts } from "./gamepad";
+import { gangs } from "./gangs";
+import * as hoods from "./hoods";
+import { hoodView } from "./hood-view";
 import {
   heat,
   order,
@@ -29,7 +32,7 @@ import {
   type Save,
 } from "./heat";
 import { cast, hero, motors } from "./heat-cast";
-import { journal } from "./journal";
+import { journal, type Zone } from "./journal";
 import { nitroControl } from "./nitro";
 import { grenade, rocket, weapons } from "./outbreak";
 import { parts } from "./parts";
@@ -75,6 +78,20 @@ const spots = [
   ...Object.values(places),
   { ...armoury, name: "Armoury", color: "#c9d27a" },
 ];
+// The radar shows the sea, the base and whose streets are whose.
+const water = { fill: "#1d5563", line: "#1d5563" },
+  zones: Zone[] = [
+    { x0: -3000, x1: hoods.quay, z0: -4000, z1: 0, ...water },
+    { x0: -3000, x1: hoods.sand - 47, z0: 0, z1: 300, ...water },
+    { x0: -3000, x1: hoods.quay, z0: 300, z1: 4000, ...water },
+    ...hoods.districts.map((d, i) => ({
+      ...d,
+      x0: Math.max(d.x0, i === 2 ? hoods.dock : hoods.sand - 47),
+      fill: gangs[i].color + "30",
+      line: gangs[i].color + "a0",
+    })),
+    { ...fence, fill: "#4d4030", line: "#d98a4a" },
+  ];
 function markers(scene: T.Scene) {
   const flat = new T.RingGeometry(0.82, 1, 44).rotateX(-Math.PI / 2),
     rings = Array.from({ length: 12 }, () => {
@@ -120,6 +137,10 @@ void main(){float a=.2*power*pow(1.-up,1.7)*(.82+.18*sin(up*40.-t*5.));gl_FragCo
       s: label(q.name, q.color),
     })),
     ...tills.map((q) => ({ x: q.x, z: q.z, s: label(q.name, "#f4e9c8") })),
+    ...hoods.contacts.map((q, i) => ({
+      ...q,
+      s: label(gangs[i].name, gangs[i].color),
+    })),
   ];
   for (const { x, z, s } of signs) {
     s.position.set(x, 3.7, z);
@@ -154,7 +175,11 @@ void main(){float a=.2*power*pow(1.-up,1.7)*(.82+.18*sin(up*40.-t*5.));gl_FragCo
         // Close by, the ring on the ground is enough.
         column.material.uniforms.power.value = min(1, max(0.12, (d - 4) / 40));
       }
-      for (const { x, z, s } of signs) s.visible = hypot(x - p.x, z - p.z) < 70;
+      // A sign right overhead would only fill the view.
+      for (const { x, z, s } of signs) {
+        const d = hypot(x - p.x, z - p.z);
+        s.visible = d < 70 && d > 5;
+      }
     },
   };
 }
@@ -190,13 +215,16 @@ export function mountHeat(host: HTMLElement) {
   } catch {}
   let game = heat(Math.random, saved, low);
   const env = runtime("city", true, {
-      cleared: (x, z) => inBase(x, z),
-      blocks: props,
-      lamps,
+      cleared,
+      bare: hoods.bare,
+      blocks: [...props, ...hoods.props],
+      lamps: [...lamps, ...hoods.lamps],
+      pit: hoods.pit,
     }),
     { scene } = env;
   const fort = baseView(scene),
-    lights = signals(scene, (x, z) => inBase(x, z, 1)),
+    quarters = hoodView(scene, low),
+    lights = signals(scene, (x, z) => x < hoods.coast || inBase(x, z, 1)),
     plain = material(false),
     folk = cast(scene, plain),
     me = hero(scene, plain),
@@ -267,6 +295,7 @@ export function mountHeat(host: HTMLElement) {
     headline = get("#headline"),
     shop = get("#shop"),
     goalLine = get("#goal"),
+    quarter = get("#hood"),
     veil = get("#blackout"),
     pad = get("#walk"),
     shoot = get("#shoot"),
@@ -436,7 +465,8 @@ export function mountHeat(host: HTMLElement) {
         paused;
     for (const e of touchKeys) e.hidden = paused || !touch;
     if (paused) {
-      action.hidden = shop.hidden = headline.hidden = goalLine.hidden = true;
+      for (const e of [action, shop, headline, goalLine, quarter])
+        e.hidden = true;
       if (document.pointerLockElement === canvas) document.exitPointerLock();
     } else if (!touch) canvas.requestPointerLock?.()?.catch(() => {});
     log.draw("city", game.player, yaw, false, () => []);
@@ -603,6 +633,8 @@ export function mountHeat(host: HTMLElement) {
       to: { yaw: number; pitch: number } | undefined;
     for (const q of game.people) {
       if (q.role === "civil" || q.state === "down") continue;
+      // Not at a gang that means no harm.
+      if (q.gang !== undefined && !q.mad) continue;
       const dx = q.x - camera.position.x,
         dy = q.y + 1.25 - camera.position.y,
         dz = q.z - camera.position.z,
@@ -883,9 +915,11 @@ export function mountHeat(host: HTMLElement) {
           ]
         : p.canopy
           ? 2.6
-          : p.crouch
-            ? 1.12
-            : 1.56;
+          : p.swim
+            ? 2.15
+            : p.crouch
+              ? 1.12
+              : 1.56;
     const near = env.blocks.filter(
       (b) => abs(b.x - p.x) < b.w / 2 + 16 && abs(b.z - p.z) < b.d / 2 + 16,
     );
@@ -980,6 +1014,7 @@ export function mountHeat(host: HTMLElement) {
     env.update(clock, p.x, p.z, low, undefined, undefined, 0, reduced, p.y);
     const dark = scene.userData.glow ?? 0;
     fort.update(p.x, p.z, game.gate, game.broken, dt, dark);
+    quarters.update(p.x, p.z, p.y, clock, scene.userData.dark ?? 0);
     lights.update(p.x, p.z, game.time);
     // Whoever offers the next job waits beside the marker.
     const next = game.job ? undefined : capers[game.progress],
@@ -1009,6 +1044,11 @@ export function mountHeat(host: HTMLElement) {
         ...(goal ? [{ ...goal, color: "#ffcf4a" }] : []),
         ...spots.map((q) => ({ ...q, r: 1.7 })),
         ...tills.map((q) => ({ x: q.x, z: q.z, r: 1.4, color: "#f4e9c8" })),
+        ...hoods.contacts.map((q, i) => ({
+          ...q,
+          r: 1.6,
+          color: gangs[i].color,
+        })),
       ]
         .filter((q) => hypot(q.x - p.x, q.z - p.z) < 130)
         .slice(0, 12),
@@ -1166,6 +1206,18 @@ export function mountHeat(host: HTMLElement) {
       act = swift ? undefined : game.action();
     action.hidden = !act;
     if (act) set(action, (touch ? "" : "E · ") + act.label);
+    // Whose streets these are, and what they think.
+    const { hood } = game;
+    quarter.hidden = !hood || !!down;
+    if (hood) {
+      set(quarter.querySelector("b")!, hoods.districts[hood.i].name);
+      set(
+        quarter.querySelector("span")!,
+        gangs[hood.i].name + " · " + hood.mood,
+      );
+      quarter.style.setProperty("--gang", gangs[hood.i].color);
+      quarter.dataset.mood = hood.mood;
+    }
     const open = game.shopping();
     if (shop.hidden === open) shop.hidden = !open;
     if (open)
@@ -1202,7 +1254,14 @@ export function mountHeat(host: HTMLElement) {
         ...tills.map(({ x, z }) => ({ x, z, color: "#f4e9c8", dot: 3 })),
         ...game.people
           .filter((q) => q.role !== "civil" && q.state !== "down")
-          .map((q) => ({ x: q.x, z: q.z, color: "#ff6154", dot: 3 })),
+          .map((q) => ({
+            x: q.x,
+            z: q.z,
+            color:
+              q.gang === undefined || q.mad ? "#ff6154" : gangs[q.gang].color,
+            dot: 3,
+          })),
+        ...hoods.contacts.map((q, i) => ({ ...q, color: gangs[i].color })),
         ...game.cars
           .filter((c) => c.driver === "police" || c.driver === "army")
           .map((c) => ({ x: c.x, z: c.z, color: "#5b9dff", dot: 5 })),
@@ -1210,9 +1269,13 @@ export function mountHeat(host: HTMLElement) {
       ],
       undefined,
       undefined,
-      hypot((base.x0 + base.x1) / 2 - p.x, (base.z0 + base.z1) / 2 - p.z) < 420
-        ? fence
-        : undefined,
+      zones.filter(
+        (z) =>
+          p.x > z.x0 - 150 &&
+          p.x < z.x1 + 150 &&
+          p.z > z.z0 - 150 &&
+          p.z < z.z1 + 150,
+      ),
     );
   }
   function medals() {
@@ -1226,6 +1289,8 @@ export function mountHeat(host: HTMLElement) {
     if (car?.kind === "tank" && !inBase(car.x, car.z)) log.unlock(38);
     if (game.found.size === cases.length) log.unlock(39);
     if (game.progress === capers.length) log.unlock(40);
+    if (gangs.some((_, i) => game.life.standing.mood(i) === "friendly"))
+      log.unlock(41);
   }
   function hear() {
     if (!sound || !audio) return;
@@ -1339,6 +1404,7 @@ export function mountHeat(host: HTMLElement) {
     me.dispose();
     smoke.dispose();
     fort.dispose();
+    quarters.dispose();
     env.dispose();
     screen.dispose();
     renderer.dispose();

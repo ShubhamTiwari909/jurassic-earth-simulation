@@ -115,3 +115,5 @@ The requested city places add six walk-in buildings to Future Civilization. The 
 ## Crosstown Heat amendment
 
 The requested open-city action game is a third separate mode, Crosstown Heat. It borrows the streets of downtown and cuts a military base into nine of its blocks. The base, guns aimed at people, police, wanted level, theft and jobs exist only there, with their own save. Future Civilization keeps those nine blocks as city, its full dimensions and its peace: nothing earned in Crosstown Heat changes exploration, and exploration stays free of combat and progression. Names, map, characters and jobs are original. There are no payments.
+
+The gang round (phases G1 to G9 in `docs/NEXT_FEATURES_PLAN.md`) extends this mode only. It gives four districts of the same streamed streets their own buildings and ends the land in the west with a shore and a sea. Future Civilization keeps the original blocks there as well.

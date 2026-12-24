@@ -8,6 +8,14 @@ type Pin = Point & {
   // Radius in pixels, for other than the usual five.
   dot?: number;
 };
+export type Zone = {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+  fill: string;
+  line: string;
+};
 
 function mapIcon(
   ctx: CanvasRenderingContext2D,
@@ -116,6 +124,7 @@ const achievements = [
   "Heavy parking",
   "Case closed",
   "Crosstown legend",
+  "Friend of the family",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,
@@ -141,6 +150,8 @@ export function journal(host: HTMLElement) {
       Array.from(earned, (i) => achievements[i]).join(" · ");
   }
   list();
+  // Messages that wait for their turn.
+  const line: string[] = [];
   let until = 0,
     next = 0;
   return {
@@ -148,16 +159,14 @@ export function journal(host: HTMLElement) {
       if (earned.has(i)) return;
       earned.add(i);
       list();
-      notice.textContent = "★ " + achievements[i];
-      until = performance.now() + 3500;
+      line.push("★ " + achievements[i]);
       try {
         localStorage.setItem("wb-medals", JSON.stringify([...earned]));
       } catch {}
     },
     // A short line in the same place as a new achievement.
     say(text: string) {
-      notice.textContent = "★ " + text;
-      until = performance.now() + 3500;
+      line.push("★ " + text);
     },
     draw(
       id: Id | "zombie",
@@ -169,11 +178,16 @@ export function journal(host: HTMLElement) {
       water?: [number, number],
       // Passages below ground, drawn in place of the streets.
       halls?: { x0: number; x1: number; z0: number; z1: number }[],
-      // A walled area on top of the streets.
-      zone?: { x0: number; x1: number; z0: number; z1: number },
+      // Areas on top of the streets, in their colours.
+      zones?: Zone[],
     ) {
       const now = performance.now();
       radar.hidden = !playing;
+      // One after the other, so that none replaces another unread.
+      if (playing && now > until && line.length) {
+        notice.textContent = line.shift()!;
+        until = now + (line.length ? 2200 : 3500);
+      }
       notice.hidden = !playing || now > until;
       if (!playing || now < next) return;
       next = now + 160;
@@ -218,9 +232,9 @@ export function journal(host: HTMLElement) {
           ctx.fillRect(a - 60, -7.5, b - a + 114, 15);
         }
       }
-      if (zone) {
-        ctx.fillStyle = "#4d4030";
-        ctx.strokeStyle = "#d98a4a";
+      for (const zone of zones ?? []) {
+        ctx.fillStyle = zone.fill;
+        ctx.strokeStyle = zone.line;
         ctx.lineWidth = 3;
         for (const paint of ["fillRect", "strokeRect"] as const)
           ctx[paint](zone.x0, zone.z0, zone.x1 - zone.x0, zone.z1 - zone.z0);

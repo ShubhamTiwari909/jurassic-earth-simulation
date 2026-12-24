@@ -1,5 +1,6 @@
 // The map of Crosstown Heat: the downtown streets with a military base cut
 // into them. North is towards negative z. One unit is a metre.
+import * as hoods from "./hoods";
 import type { Block } from "./types";
 
 export type Spot = { x: number; z: number };
@@ -188,12 +189,12 @@ export const cases: Spot[] = [
   { x: 11.5, z: 411.5 },
 ];
 const step = 100;
-// No road leads across the conservatory or through the base.
+// No road leads across the conservatory, through the base or into the sea.
 export function open(ax: number, az: number, bx: number, bz: number) {
   const x = (ax + bx) / 2,
     z = (az + bz) / 2;
   if (Math.hypot(x, z) < 60) return false;
-  return !inBase(x, z, 1);
+  return x >= hoods.coast && !inBase(x, z, 1);
 }
 // Junctions on the way between two spots, without the first one passed.
 export function roadPath(from: Spot, to: Spot, reach = 12): Spot[] {
@@ -206,7 +207,12 @@ export function roadPath(from: Spot, to: Spot, reach = 12): Spot[] {
           const x = cell(p.x) + i,
             z = cell(p.z) + j,
             d = Math.hypot(x * step - p.x, z * step - p.z);
-          if ((x || z) && !inBase(x * step, z * step, 1) && d < near) {
+          if (
+            (x || z) &&
+            x * step >= hoods.coast &&
+            !inBase(x * step, z * step, 1) &&
+            d < near
+          ) {
             near = d;
             best = { x, z };
           }
@@ -253,6 +259,10 @@ export function roadPath(from: Spot, to: Spot, reach = 12): Spot[] {
   }
   return [];
 }
+// What this mode takes out of the city: the base and everything west of the
+// coast road.
+export const cleared = (x: number, z: number) =>
+  inBase(x, z) || hoods.cleared(x);
 // The two ways through the fence, from the road to the yard.
 const doors = {
   gate: [

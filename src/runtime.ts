@@ -26,14 +26,19 @@ export function runtime(
   // City cells that a mode fills with its own scenery.
   own?: {
     cleared: (x: number, z: number) => boolean;
+    // Cells that keep only their roads.
+    bare?: (x: number, z: number) => boolean;
     blocks: Block[];
     lamps: Lamp[];
+    // Where the flat ground is cut away, in shader terms of `at`.
+    pit?: string;
   },
 ) {
   const scene = new T.Scene(),
     land = ground(id),
     air = sky(scene, id);
   scene.add(land.group);
+  if (own?.pit) land.cut?.(own.pit);
   const ao = id === "city" ? contacts(scene) : undefined;
   const pool = id === "earth" ? lagoon(scene) : undefined;
   const wild = id === "earth" && !quiet ? ecology(scene) : undefined;
@@ -47,7 +52,7 @@ export function runtime(
     ...(id === "earth"
       ? [forest(scene), ...(quiet ? [] : [herd(scene)])]
       : [
-          city(scene, own?.cleared),
+          city(scene, own?.cleared, own?.bare),
           ...(quiet ? [] : [transit(scene, physics)]),
           regional(scene),
         ]),
@@ -192,7 +197,11 @@ export function runtime(
       lamps = [...loaded.values()].flatMap((chunk) =>
         chunk.near ? chunk.tiles.flatMap((tile) => tile.lamps ?? []) : [],
       );
-      if (own) lamps = lamps.concat(own.lamps);
+      // Only so many pools of light are painted, so far lamps stay out.
+      if (own)
+        lamps = lamps.concat(
+          own.lamps.filter((l) => Math.hypot(l.x - x, l.z - z) < 210),
+        );
     }
   }
   let parked: Block[] | undefined,
@@ -320,6 +329,7 @@ export function runtime(
         low,
       );
       // Lamps outshine the picture only where bloom can carry it.
+      scene.userData.dark = dark;
       scene.userData.glow = low ? 0 : 1.6 * dark;
       scene.userData.wet = air.weather.wet;
       land.wet(air.weather.wet);

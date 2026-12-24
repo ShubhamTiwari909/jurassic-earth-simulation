@@ -20,11 +20,22 @@ export class Law {
     this.unseen = 0;
     this.last = { x, z };
   }
+  // Gunfire draws the police, but noise alone earns a single star. At
+  // that point officers come to talk, not to shoot.
+  noise(x: number, z: number) {
+    if (this.heat < steps[2] - 2) this.heat += 2;
+    this.unseen = 0;
+    this.last = { x, z };
+  }
   // At least this many stars, for alarms.
   raise(stars: number, x: number, z: number) {
     this.heat = Math.max(this.heat, steps[stars]);
     this.unseen = 0;
     this.last = { x, z };
+  }
+  // At most this many stars.
+  ease(stars: number) {
+    this.heat = Math.min(this.heat, steps[stars + 1] - 1);
   }
   // Tells when a search ends.
   update(dt: number, seen: boolean, x: number, z: number) {

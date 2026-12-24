@@ -96,9 +96,12 @@ const mud = new T.Color(0x83634c),
   rock = new T.Color(0x948373),
   path = new T.Color(0xb4996e);
 
-export function ground(
-  id: Id,
-): World & { group: T.Group; wet: (amount: number) => void } {
+export function ground(id: Id): World & {
+  group: T.Group;
+  wet: (amount: number) => void;
+  // Leaves out part of the city's flat ground, by a condition on `at`.
+  cut?: (where: string) => void;
+} {
   const city = id === "city";
   const map = surface(id),
     detail = relief(city);
@@ -235,6 +238,16 @@ export function ground(
   const spare = new Map<string, ReturnType<typeof patch>>();
   return {
     group,
+    cut(where) {
+      material.onBeforeCompile = (s) => {
+        s.fragmentShader = s.fragmentShader.replace(
+          "#include <map_fragment>",
+          `vec2 at=vMapUv*8.;if(${where})discard;
+#include <map_fragment>`,
+        );
+      };
+      material.needsUpdate = true;
+    },
     wet(amount) {
       if (!city) {
         material.roughness = 0.98 - 0.32 * amount;
