@@ -548,6 +548,50 @@ const dark = 0x25282b,
   wood = 0x7a5a3c,
   warm = 0xffdf9e;
 
+// Palms, as in the rest of the city. They share one trunk and one leaf.
+export function palms() {
+  const leaf = frond(),
+    [stem, bark] = palmStem(),
+    blade = bladeGeometry(true),
+    o = new T.Object3D();
+  return (
+    list: { x: number; z: number; h?: number; y?: number }[],
+    into: T.Object3D,
+  ) => {
+    if (!list.length) return;
+    const n = 19,
+      stems = new T.InstancedMesh(stem, bark, list.length),
+      leaves = new T.InstancedMesh(blade, leaf, list.length * n),
+      tint = new T.Color();
+    list.forEach((q, k) => {
+      const h = q.h ?? 7,
+        y = q.y ?? 0;
+      o.position.set(q.x, y + h / 2, q.z);
+      o.rotation.set(0, k * 1.3, 0);
+      o.scale.set(h * 0.052, h, h * 0.052);
+      o.updateMatrix();
+      stems.setMatrixAt(k, o.matrix);
+      stems.setColorAt(k, tint.set(0x987352));
+      for (let j = 0; j < n; j++) {
+        const l = h * (0.38 + ((j * 7) % 10) * 0.03);
+        o.position.set(q.x, y + h, q.z);
+        o.rotation.set(0, j * 2.4 + k, ((j * 3) % 11) * 0.11 - 0.72, "YXZ");
+        o.scale.set(l, l, l * 0.18);
+        o.updateMatrix();
+        leaves.setMatrixAt(k * n + j, o.matrix);
+        leaves.setColorAt(
+          k * n + j,
+          tint.set([0x5e993c, 0x276545, 0x90bc46, 0x3c8040][j % 4]),
+        );
+      }
+    });
+    for (const q of [stems, leaves]) {
+      q.castShadow = true;
+      into.add(q);
+    }
+  };
+}
+
 export function hoodView(scene: T.Scene, low: boolean) {
   const root = new T.Group();
   scene.add(root);
@@ -1620,52 +1664,21 @@ export function hoodView(scene: T.Scene, low: boolean) {
     neon.push(paint);
     groups[i].add(new T.Mesh(plates(names, rows), paint));
   });
-  // Palms, as in the rest of the city.
-  const leaf = frond(),
-    [stem, bark] = palmStem(),
-    blade = bladeGeometry(true),
-    o = new T.Object3D();
-  districts.forEach((d, i) => {
-    const list = trims.filter(
-      (q) =>
-        q.look === "palm" &&
-        q.x > d.x0 &&
-        q.x < d.x1 &&
-        q.z > d.z0 &&
-        q.z < d.z1,
-    );
-    if (!list.length) return;
-    const n = 19,
-      stems = new T.InstancedMesh(stem, bark, list.length),
-      leaves = new T.InstancedMesh(blade, leaf, list.length * n),
-      tint = new T.Color();
-    list.forEach((q, k) => {
-      const h = q.h ?? 7,
-        y = q.y ?? 0;
-      o.position.set(q.x, y + h / 2, q.z);
-      o.rotation.set(0, k * 1.3, 0);
-      o.scale.set(h * 0.052, h, h * 0.052);
-      o.updateMatrix();
-      stems.setMatrixAt(k, o.matrix);
-      stems.setColorAt(k, tint.set(0x987352));
-      for (let j = 0; j < n; j++) {
-        const l = h * (0.38 + ((j * 7) % 10) * 0.03);
-        o.position.set(q.x, y + h, q.z);
-        o.rotation.set(0, j * 2.4 + k, ((j * 3) % 11) * 0.11 - 0.72, "YXZ");
-        o.scale.set(l, l, l * 0.18);
-        o.updateMatrix();
-        leaves.setMatrixAt(k * n + j, o.matrix);
-        leaves.setColorAt(
-          k * n + j,
-          tint.set([0x5e993c, 0x276545, 0x90bc46, 0x3c8040][j % 4]),
-        );
-      }
-    });
-    for (const q of [stems, leaves]) {
-      q.castShadow = true;
-      groups[i].add(q);
-    }
-  });
+  const grow = palms(),
+    spin = new T.Object3D();
+  districts.forEach((d, i) =>
+    grow(
+      trims.filter(
+        (q) =>
+          q.look === "palm" &&
+          q.x > d.x0 &&
+          q.x < d.x1 &&
+          q.z > d.z0 &&
+          q.z < d.z1,
+      ),
+      groups[i],
+    ),
+  );
 
   // The shore: sea, sloping sand, quay walls and the strip beside the road.
   const shore = new T.Group();
@@ -1835,7 +1848,8 @@ export function hoodView(scene: T.Scene, low: boolean) {
       for (const m of neon) m.color.setScalar(0.8 + 0.3 * dim + bloom * 0.8);
       skins.floor.roughness = 0.95 - 0.5 * (scene.userData.wet ?? 0);
       if (!groups[1].visible) return;
-      const a = t * 0.09;
+      const o = spin,
+        a = t * 0.09;
       ring.rotation.z = a;
       for (let k = 0; k < 12; k++) {
         const e = a + (k / 12) * PI * 2;

@@ -553,3 +553,43 @@ test("plans a heist, watches the talk and slips into the bank", async ({
   await expect(page.locator("#stars")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("buys the cab firm, takes its money and drives a passenger", async ({
+  page,
+}) => {
+  const errors = await open(page, { cash: 3100 });
+  const label = page.locator("#ride"),
+    rows = page.locator("#shop button:visible");
+  await play(page, (g) => g.place(273.2, 122));
+  await expect(label).toHaveText("E · Buy Magpie Cabs · 3,000");
+  await expect(rows).toHaveCount(0);
+  await page.keyboard.press("e");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(1)).toContainText("Late for Life");
+  // It earns while the game runs.
+  await expect(label).toHaveText(/Collect \d+ credits/, { timeout: 20000 });
+  await page.keyboard.press("1");
+  await expect
+    .poll(() => play(page, (g) => g.player.cash))
+    .toBeGreaterThan(100);
+  await page.keyboard.press("3");
+  await expect(page.locator("#goal")).toContainText("Take one of the cabs");
+  await play(page, (g) => g.place(257.4, 117));
+  await expect(label).toHaveText("E · Take the City cab");
+  await page.keyboard.press("e");
+  await expect(page.locator("#goal")).toContainText("Pick up");
+  await play(page, (g) => {
+    const { pick } = g.stage();
+    g.place(pick.x - 6.7, pick.z);
+    g.car.v.speed = 0;
+  });
+  await expect(page.locator("#goal")).toContainText("to the marker", {
+    timeout: 20000,
+  });
+  await page.screenshot({ path: "test-results/cab.png" });
+  // The firm is still there after a reload.
+  await page.reload();
+  await expect(page.locator("#go")).toBeEnabled({ timeout: 60000 });
+  expect(await play(page, (g) => [...g.estate.owned])).toEqual(["cabs"]);
+  expect(errors).toEqual([]);
+});

@@ -2,21 +2,19 @@
 // of its own, which the city leaves empty. Walls have gaps for doors, so the
 // rooms need no loading and no second map.
 import type { Spot } from "./crosstown";
-import type { Block } from "./types";
+import { fitted, sites } from "./rooms";
+import { builder, line, type Fit } from "./walls";
 
-export type Fit = Block & {
-  h: number;
-  look: string;
-  paint?: number;
-  // Which way the front of a thing looks.
-  turn?: number;
-};
+export type { Fit };
 export const plots = [
   { name: "Harbour Mutual", x: 50, z: -150, w: 44, d: 34, h: 8 },
   { name: "Golden Comet", x: -550, z: 348, w: 56, d: 52, h: 6.4 },
-] as const;
+  ...sites,
+];
+// The city block of a building: the first one on it, or -1.
+const cell = (n: number) => Math.floor(n / 100);
 export const plotAt = (x: number, z: number) =>
-  plots.findIndex((q) => Math.abs(x - q.x) < 50 && Math.abs(z - q.z) < 50);
+  plots.findIndex((q) => cell(x) === cell(q.x) && cell(z) === cell(q.z));
 export const within = (x: number, z: number) =>
   plots.findIndex(
     (q) => Math.abs(x - q.x) < q.w / 2 && Math.abs(z - q.z) < q.d / 2,
@@ -37,46 +35,7 @@ export const doors: Record<Door, Fit> = {
   staff: { look: "staff", x: -528.8, z: 350, w: 2.4, d: 0.3, h: 3.2, base: 0 },
   count: { look: "count", x: -556, z: 361.5, w: 0.4, d: 3, h: 3.2, base: 0 },
 };
-const put = (
-  look: string,
-  x: number,
-  z: number,
-  w: number,
-  d: number,
-  h: number,
-  extra: Partial<Fit> = {},
-) => fits.push({ look, x, z, w, d, h, base: 0, ...extra });
-// A straight wall from one end to the other. Above every gap the wall goes on.
-function wall(
-  look: string,
-  a: Spot,
-  b: Spot,
-  h: number,
-  paint: number,
-  gaps: [number, number][] = [],
-  thick = 0.5,
-  door = 3.2,
-) {
-  const along = a.z === b.z,
-    lo = along ? Math.min(a.x, b.x) : Math.min(a.z, b.z),
-    hi = along ? Math.max(a.x, b.x) : Math.max(a.z, b.z),
-    part = (from: number, to: number, base: number, tall: number) => {
-      const m = (from + to) / 2,
-        l = to - from;
-      if (l < 0.05) return;
-      if (along) put(look, m, a.z, l, thick, tall, { base, paint });
-      else put(look, a.x, m, thick, l, tall, { base, paint });
-    };
-  let at = lo;
-  for (const [from, to] of [...gaps].sort((m, n) => m[0] - n[0])) {
-    part(at, from, 0, h);
-    part(from, to, door, h - door);
-    at = to;
-  }
-  part(at, hi, 0, h);
-}
-const line = (n: number, from: number, step: number) =>
-  Array.from({ length: n }, (_, i) => from + i * step);
+const { put, wall } = builder(fits);
 
 // The table with the plans, on the corner across from the safe house.
 put("plans", -111.6, 113.6, 2.2, 1.1, 0.85);
@@ -237,3 +196,5 @@ export const casino = {
   for (const x of [-574, -567, -560]) put("safe", x, 373, 3, 1, 2);
   for (const x of [-571, -564]) put("count table", x, 363, 4, 1.4, 0.95);
 }
+// The shops, the club and the houses that are for sale.
+fits.push(...fitted);

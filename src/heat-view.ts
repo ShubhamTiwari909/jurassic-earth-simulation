@@ -67,7 +67,11 @@ import { hunt } from "./chase-view";
 import { bribes } from "./chase-map";
 import { count, heists, stageOf, table } from "./heists";
 import { plotView } from "./plot-view";
-import { within } from "./plots";
+import { holdings } from "./estate";
+import { music } from "./music";
+import { club } from "./rooms";
+import { roomsView } from "./rooms-view";
+import { plots, within } from "./plots";
 import type { Block } from "./types";
 
 const { sin, cos, min, max, hypot, abs } = Math;
@@ -146,6 +150,10 @@ function markers(scene: T.Scene) {
           opacity: 0.8,
           depthWrite: false,
           toneMapped: false,
+          // Floors of rooms lie in front of the paving, and rings on both.
+          polygonOffset: true,
+          polygonOffsetFactor: -8,
+          polygonOffsetUnits: -8,
         }),
       );
       m.visible = false;
@@ -330,6 +338,7 @@ export function mountHeat(host: HTMLElement) {
     pursuit = hunt(scene),
     island = isleView(scene, low),
     halls = plotView(scene),
+    rooms = roomsView(scene),
     rainfall = scene.getObjectByName("rain"),
     wakes = trails(scene),
     fire = flames(scene, low ? 90 : 200),
@@ -429,6 +438,8 @@ export function mountHeat(host: HTMLElement) {
   const keys = new Held(),
     nitro = nitroControl(host, signal, touch, keys),
     firing = () => keys.has("Fire") || keys.has("KeyF");
+  // The club plays its own music, which the walls dampen.
+  let band: ReturnType<typeof music> | undefined;
   let audio: ReturnType<typeof survivalAudio> | undefined,
     sound = true,
     paused = true,
@@ -572,17 +583,22 @@ export function mountHeat(host: HTMLElement) {
       credits(game.player.cash) +
       " credits";
   }
+  // Green once it is the player’s.
+  const tint = (id: string) =>
+    game.estate.owned.has(id as never) ? "#7fe08a" : "#ffffff";
   const touchKeys = [pad, shoot, jump, duck, sights, get("#reload")];
   function pause(value: boolean) {
     if (!value && (!ready || broken)) return;
     if (!value && sound && !audio && window.AudioContext) {
       try {
         audio = survivalAudio();
+        band = music();
       } catch {
         toggle.textContent = "Audio unavailable";
       }
     }
     audio?.pause(value || !sound);
+    if (value || !sound) band?.level(0);
     paused = value;
     if (!paused) began = true;
     else if (began) store();
@@ -1399,6 +1415,15 @@ export function mountHeat(host: HTMLElement) {
     );
     wakes.draw(game.cars, clock, scene.userData.dark ?? 0);
     const now = game.stage();
+    const beat = ((band?.time ?? clock) * 122) / 60;
+    rooms.update(
+      p,
+      clock,
+      scene.userData.dark ?? 0,
+      game.estate.owned,
+      beat,
+      reduced,
+    );
     halls.update(
       p,
       clock,
@@ -1449,6 +1474,7 @@ export function mountHeat(host: HTMLElement) {
       clock,
       dt,
       low,
+      beat,
     );
     me.draw(game, clock, dt, way, firing());
     // Do not look through the back of the own head.
@@ -1466,6 +1492,9 @@ export function mountHeat(host: HTMLElement) {
             ...(goal && !goal.plain ? [{ ...goal, color: "#ffcf4a" }] : []),
             ...spots.map((q) => ({ ...q, r: 1.7 })),
             ...(game.invited ? [{ ...table, r: 1.7, color: "#9fd0ff" }] : []),
+            ...holdings
+              .filter(({ at }) => hypot(at.x - p.x, at.z - p.z) < 70)
+              .map((h) => ({ ...h.at, r: 1.4, color: tint(h.id) })),
             ...tills.map((q) => ({ x: q.x, z: q.z, r: 1.4, color: "#f4e9c8" })),
             ...hoods.contacts.map((q, i) => ({
               ...q,
@@ -1781,6 +1810,7 @@ export function mountHeat(host: HTMLElement) {
         ...route.map((q) => ({ ...q, color: "#ffd873", dot: 2.4 })),
         ...spots.map(({ x, z, color }) => ({ x, z, color })),
         ...(game.invited ? [{ ...table, color: "#9fd0ff" }] : []),
+        ...holdings.map((h) => ({ ...h.at, color: tint(h.id), dot: 5 })),
         ...tills.map(({ x, z }) => ({ x, z, color: "#f4e9c8", dot: 3 })),
         ...moorings.map(({ x, z }) => ({ x, z, color: "#8fe3ff", dot: 4 })),
         ...game.rings.shown(car?.kind).map(({ x, z }, i) => ({
@@ -1869,6 +1899,11 @@ export function mountHeat(host: HTMLElement) {
     if (game.heists >= 3) log.unlock(52);
     if (game.stats.ghosts) log.unlock(53);
     if (game.heists === count) log.unlock(54);
+    const { owned, done, rides } = game.estate;
+    if (game.estate.home) log.unlock(55);
+    if (owned.size === holdings.length) log.unlock(56);
+    if (done.every((n) => n === 3)) log.unlock(57);
+    if (rides >= 5) log.unlock(58);
   }
   function hear() {
     if (!sound || !audio) return;
@@ -1908,6 +1943,15 @@ export function mountHeat(host: HTMLElement) {
               : 26;
     }
     audio.hum(pitch + 3 * sin(clock * 9), near * 0.5);
+    // Music from the club: clear inside, a dull beat out in the street.
+    if (band) {
+      const p = game.player,
+        inside = plots[within(p.x, p.z)]?.name === "Blue Hour",
+        d = hypot(p.x - club.floor.x, p.z - club.floor.z),
+        loud = inside ? 0.55 : 0.34 * max(0, 1 - (d - 18) / 60);
+      if (loud > 0 && d < 78 && !band.tune) band.start(0);
+      band.level(d < 78 ? loud : 0, inside ? 0 : 0.72);
+    }
     if (clock > wail) {
       wail = clock + 0.62;
       const unit = game.cars
@@ -1999,6 +2043,7 @@ export function mountHeat(host: HTMLElement) {
     if (began) store();
     abort.abort();
     audio?.close();
+    band?.dispose();
     folk.dispose();
     me.dispose();
     smoke.dispose();
@@ -2006,6 +2051,7 @@ export function mountHeat(host: HTMLElement) {
     quarters.dispose();
     island.dispose();
     halls.dispose();
+    rooms.dispose();
     wakes.dispose();
     env.dispose();
     screen.dispose();

@@ -138,6 +138,10 @@ const achievements = [
   "The big score",
   "Never there",
   "A week like no other",
+  "A door of your own",
+  "The whole keyring",
+  "Everybody’s boss",
+  "Keep the change",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,
