@@ -218,6 +218,13 @@ function Heat() {
               district back. You get a call and two and a half minutes to be
               there. The police stay out of these wars.
             </p>
+            <p>
+              Jobs and wars earn respect, and respect lets people join you: one
+              at 10 points, two at 35, three at 75. Ask at the safe house or in
+              a district of your own. Your crew follows you, rides along and
+              shoots back. <b>X</b> changes the order: follow, hold or attack.
+              Help a fallen friend up within half a minute.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="newRun" hidden>
@@ -248,7 +255,9 @@ function Heat() {
           Cycle
         </button>
       </aside>
-      <div id="meters" hidden />
+      <div id="meters" hidden>
+        <button id="crew" hidden />
+      </div>
       <div id="stars" role="img" hidden>
         <b />
         <i />

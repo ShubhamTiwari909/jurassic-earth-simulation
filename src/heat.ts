@@ -23,6 +23,7 @@ import { cityBounds } from "./metro";
 import { Bins, Field } from "./field";
 import { gangLife, type Town } from "./gang-life";
 import { named, ours } from "./gangs";
+import { squad as crew, vigour, type SquadSave } from "./squad";
 import { turf as turfWars, type TurfSave } from "./turf";
 import { bed, coast, contacts, sand, sea, shoreline, wet } from "./hoods";
 import { grenade, rocket, weapons } from "./outbreak";
@@ -94,6 +95,12 @@ export type Person = {
   mad?: number;
   foe?: Person;
   watch?: number;
+  // One of the player's crew: the name, the seat in the car, and seconds of
+  // being left behind or waiting for the car.
+  mate?: string;
+  seat?: number;
+  lost?: number;
+  wait?: number;
 };
 export type Drop = Spot & {
   y: number;
@@ -145,6 +152,8 @@ export type Save = {
   standing: number[];
   // Who owns the four districts, and the money waiting there.
   turf: TurfSave;
+  // Respect, and who came along.
+  squad: SquadSave;
 };
 // Guns in the order that Q goes through them.
 export const order = [0, 4, 2, 1, 3, 6, 7];
@@ -248,6 +257,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     time = 0,
     ids = 0,
     car: Car | undefined,
+    // The car that the player left last.
+    lastCar: Car | undefined,
     near: Block[] = [],
     solid: Block[] = [],
     scan = 0,
@@ -492,7 +503,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     law.crime(points, at.x, at.z);
   }
   function knock(q: Person, n: number, mine: boolean, vx = 0, vz = 0) {
-    if (q.state === "down") return;
+    // Nobody hits the own crew, and a car shelters whoever sits in it.
+    if (q.state === "down" || q.seat !== undefined || (mine && q.mate)) return;
     q.hp -= n;
     if (mine) {
       if (q.role === "civil") crime(9, q);
@@ -657,6 +669,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       if (cars[i].driver === "police" || cars[i].driver === "army")
         cars.splice(i, 1);
     life.forgive();
+    squad.gather();
     scan = 0;
     say(spot.name + (fee ? " · They kept " + fee + " credits" : ""), 6);
     dirty = true;
@@ -746,6 +759,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       return;
     }
     p.cash += c.pay;
+    squad.earn(10);
     progress = Math.max(progress, job!.i + 1);
     dirty = true;
     sound("win");
@@ -884,7 +898,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       }
     }
     for (const q of people) {
-      if (q.state === "down") continue;
+      if (q.state === "down" || q.mate) continue;
       const t = slab(
         o,
         d,
@@ -1255,13 +1269,18 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       const d = far(q, p);
       q.age += dt;
       q.cool -= dt;
+      if (q.seat !== undefined) {
+        if (car) squad.ride(q, car, dt);
+        continue;
+      }
       if (q.state === "down") {
         q.speed = 0;
         if (q.role === "civil" && q.age > 7) {
           // Civilians get up again and run.
           q.hp = tough.civil;
           scare(q);
-        } else if (q.age > 24 || (q.age > 9 && d > 60)) remove(people, q);
+        } else if (!q.mate && (q.age > 24 || (q.age > 9 && d > 60)))
+          remove(people, q);
         continue;
       }
       let want = 0,
@@ -1298,7 +1317,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           go = { x: q.x + q.dir.x * 9, z: q.z + q.dir.z * 9 };
         }
       } else if (q.role === "gang") {
-        ({ go, want } = life.act(q, d, dt));
+        ({ go, want } = (q.mate ? squad : life).act(q, d, dt));
         if (!people.includes(q)) continue;
       } else if (q.state === "post") {
         guard(q, d, dt);
@@ -1401,6 +1420,27 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     }
     const me = { x: q.x, y: q.y + 1.4, z: q.z },
       visible = d < 75 && sight(me, chest());
+    // A crew also shoots at whoever comes along with the player.
+    const other =
+      q.role === "crew" &&
+      squad.mates.find(
+        (o) =>
+          o.seat === undefined &&
+          o.state !== "down" &&
+          far(o, q) < Math.min(34, visible ? d * 0.8 : 34) &&
+          sight(me, { x: o.x, y: o.y + 1.2, z: o.z }),
+      );
+    if (other) {
+      q.yaw +=
+        turn(q.yaw, Math.atan2(-(other.x - q.x), -(other.z - q.z))) *
+        Math.min(1, dt * 8);
+      q.aim = Math.min(1, q.aim + dt * 2.5);
+      if (q.cool <= 0 && q.aim > 0.95) {
+        q.cool = (0.5 + random() * 0.9) * turns();
+        volley(me, other, 11);
+      }
+      return { want: 0 };
+    }
     if (visible && q.role !== "crew") seen = true;
     // At one star the police want to talk, not to shoot.
     const armed = q.role !== "police" || law.stars >= 2,
@@ -2135,12 +2175,14 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         p.cash += n;
         dirty = true;
       },
+      earn: (n) => squad.earn(n),
       heal(n) {
         p.hp = Math.min(100, p.hp + n);
       },
       banner(title, line, bad) {
         banner = { title, line, until: time + 6, bad };
       },
+      friends: () => squad.mates.length,
       sour: (gang, n) => life.feel(gang, -n),
       // One or two stars are forgotten when a war starts.
       calm() {
@@ -2148,6 +2190,28 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       },
     },
     saved?.turf,
+  );
+  const squad = crew(
+    {
+      ...town,
+      p,
+      pay(n) {
+        p.cash += n;
+        dirty = true;
+      },
+      stars: () => law.stars,
+      fallen: () => !!down,
+      last: () => lastCar,
+      free: (x, z) =>
+        !blocked(x, z, p.y, 0.4) &&
+        Math.abs(ground(x, z, p.y + 0.1) - p.y) < 0.6 &&
+        !(wet(x, z) && ground(x, z, p.y) < sea) &&
+        !cars.some((c) => Math.abs(c.y - p.y) < 1.5 && gapTo(c, x, z) < 0.45),
+      gap: gapTo,
+      size,
+    },
+    // Whoever played before the crew existed keeps what jobs and turf earned.
+    saved?.squad ?? { respect: done * 10 + turf.mine * 15 },
   );
 
   // --- the player ---
@@ -2158,6 +2222,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       s = Math.sin(c.yaw),
       k = Math.cos(c.yaw);
     car = undefined;
+    lastCar = c;
     p.y = c.y;
     p.vy = 0;
     for (const [a, b] of [
@@ -2300,6 +2365,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         },
       };
     }
+    const aid = squad.help();
+    if (aid) return aid;
     const hood = contacts.findIndex((q) => far(p, q) < 2.6 && p.y < 1),
       gang = hood < 0 ? -1 : turf.owner[hood];
     if (gang === ours && turf.till[hood] >= 1 && !turf.war)
@@ -2336,6 +2403,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         },
       };
     }
+    const join = squad.recruit();
+    if (join) return join;
     if (far(p, places.safe) < 3 && !law.stars)
       return {
         label: "Rest and save",
@@ -2655,6 +2724,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     },
     life,
     turf,
+    squad,
     field,
     get struck() {
       return time - hits < 0.12;
@@ -2697,11 +2767,14 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         cases: [...found],
         standing: life.standing.score.map(Math.round),
         turf: turf.save(),
+        squad: squad.save(),
       };
     },
     // Whether something worth saving happened.
     changed() {
-      const was = [life.changed, turf.changed, dirty].some(Boolean);
+      const was = [life.changed, turf.changed, squad.changed, dirty].some(
+        Boolean,
+      );
       dirty = false;
       return was;
     },
@@ -2799,6 +2872,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       streets();
       life.step(dt);
       turf.step(dt);
+      squad.step(dt);
       crowd(dt);
       motors(dt);
       fly(dt);

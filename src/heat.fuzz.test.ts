@@ -1,4 +1,4 @@
-import { beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import { cases, gap, gate, places, tills } from "./crosstown";
 import { stock, type Input } from "./heat";
 import { around, dice, idle, lay, start } from "./heat.kit";
@@ -6,6 +6,9 @@ import { ours } from "./gangs";
 import { bays, contacts, corners } from "./hoods";
 
 beforeAll(lay, 60000);
+// Moments with somebody of the crew in the car, over all runs.
+let along = 0;
+afterAll(() => expect(along).toBeGreaterThan(0));
 it.each([99, 7, 41])(
   "survives ten minutes of random play without a broken number (%i)",
   async (seed) => {
@@ -14,6 +17,7 @@ it.each([99, 7, 41])(
         cash: 9000,
         guns: [1, 2, 3, 4, 6, 7],
         reserve: Array(10).fill(500),
+        squad: { respect: 90, names: ["Juno", "Bram"] },
       });
     const spots = [
       ...Object.values(places),
@@ -55,6 +59,7 @@ it.each([99, 7, 41])(
         if (roll() < 0.004) g.abandon();
         if (roll() < 0.02) g.life.provoke();
         if (roll() < 0.01) g.turf.provoke();
+        if (roll() < 0.06) g.squad.command();
         const i = g.life.here?.i;
         if (i !== undefined && roll() < 0.05 && !g.turf.war && !g.job) {
           wars++;
@@ -68,6 +73,13 @@ it.each([99, 7, 41])(
       if (i % 1200 === 0) {
         const q = spots[Math.floor(roll() * spots.length)];
         if (!g.car) g.place(q.x, q.z);
+        // Somebody new when the crew is gone.
+        if (!g.squad.mates.length && !g.car) {
+          g.player.cash += 50;
+          const { x, z } = g.player;
+          g.person("gang", x + 1, z, { gang: ours, state: "post" });
+          g.squad.recruit()?.run();
+        }
       }
       g.step(
         1 / 30,
@@ -76,6 +88,8 @@ it.each([99, 7, 41])(
       );
       g.events();
       if (g.car) rides++;
+      if (g.squad.mates.some((q) => q.seat)) along++;
+      expect(g.squad.mates.length).toBeLessThan(4);
       if (!!g.down && !was) downs++;
       was = !!g.down;
       if (i % 60) continue;

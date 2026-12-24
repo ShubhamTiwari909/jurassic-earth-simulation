@@ -42,7 +42,7 @@ import type { Block } from "./types";
 
 beforeAll(lay, 60000);
 // Lets the runner report between long tests.
-afterEach(() => new Promise<void>((done) => setTimeout(done)));
+afterEach(() => new Promise<void>((done) => setTimeout(done, 5)));
 it("adds stars by deeds and forgets them out of sight", () => {
   expect([0, 9, 10, 40, 95, 170, 280].map(starsOf)).toEqual([
     0, 0, 1, 2, 3, 4, 5,

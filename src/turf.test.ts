@@ -7,7 +7,7 @@ import { contacts, corners, districts } from "./hoods";
 import { answer, full } from "./turf";
 
 beforeAll(lay, 60000);
-afterEach(() => new Promise<void>((done) => setTimeout(done)));
+afterEach(() => new Promise<void>((done) => setTimeout(done, 5)));
 // Beats everybody who fights, once a second.
 function sweep(g: Game, seconds: number, until: () => boolean) {
   for (let i = 0; i < seconds; i++) {
@@ -146,8 +146,10 @@ it("keeps wars and jobs apart", () => {
 
 it.each(districts.map((d, i) => [d.name, i] as const))(
   "brings every fighter to the player in %s",
-  (_, i) => {
+  async (_, i) => {
     for (const c of corners.filter((c) => c.gang === i)) {
+      // Lets the runner breathe.
+      await new Promise((done) => setTimeout(done, 5));
       const g = start();
       // From above, onto a terrace or the pier.
       g.place(c.x, c.z, 4);

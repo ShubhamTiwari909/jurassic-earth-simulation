@@ -21,6 +21,7 @@ import { debris } from "./debris";
 import { display } from "./display";
 import { gamepad, layouts } from "./gamepad";
 import { factions, gangs } from "./gangs";
+import { names, orders, vigour } from "./squad";
 import * as hoods from "./hoods";
 import { hoodView } from "./hood-view";
 import {
@@ -346,6 +347,7 @@ export function mountHeat(host: HTMLElement) {
     status = get("#vitals"),
     message = get("output"),
     meters = get("#meters"),
+    crew = get("#crew"),
     stars = get("#stars"),
     headline = get("#headline"),
     shop = get("#shop"),
@@ -423,7 +425,7 @@ export function mountHeat(host: HTMLElement) {
     signal,
     {
       ...layouts.fight,
-      help: "Left stick to move, right stick to aim · RT fire, or throttle · LT sights, or brake · LB fire from a car · A jump, climb or handbrake · B crouch or sink · X use, or reload · Y next weapon · RB nitro · Start for menu",
+      help: "Left stick to move, right stick to aim · RT fire, or throttle · LT sights, or brake · LB fire from a car · A jump, climb or handbrake · B crouch or sink · X use, or reload · Y next weapon · RB nitro · D-pad up for the crew · Start for menu",
       pedals: () => !!game.car && game.car.kind !== "heli",
       buttons: {
         0: "Space",
@@ -439,6 +441,7 @@ export function mountHeat(host: HTMLElement) {
         7: () => (game.car && game.car.kind !== "heli" ? undefined : "KeyF"),
         10: "ShiftLeft",
         11: "KeyR",
+        12: "KeyX",
       },
     },
     stick.movement,
@@ -575,6 +578,7 @@ export function mountHeat(host: HTMLElement) {
   );
   const use = () => game.action()?.run();
   action.addEventListener("click", use, { signal });
+  crew.addEventListener("click", () => game.squad.command(), { signal });
   get("#cycle").addEventListener("click", () => game.cycle(), { signal });
   get("#reload").addEventListener("click", () => game.reload(), { signal });
   sights.addEventListener("click", () => (aiming = !aiming), { signal });
@@ -629,6 +633,7 @@ export function mountHeat(host: HTMLElement) {
       if (e.code === "KeyE") use();
       if (e.code === "KeyQ") game.cycle();
       if (e.code === "KeyR") game.reload();
+      if (e.code === "KeyX") game.squad.command();
       if (e.code === "KeyC" && !game.car) crouched = !crouched;
       if (/^Digit[1-7]$/.test(e.code)) {
         const n = Number(e.code[5]) - 1;
@@ -1086,8 +1091,16 @@ export function mountHeat(host: HTMLElement) {
         z: next.at.z,
         yaw: Math.atan2(next.at.x + 1.5 - p.x, next.at.z - p.z),
       };
+    // Passengers are only seen when they lean out to shoot.
+    const seen = game.people.flatMap((q) =>
+      q.seat === undefined
+        ? [q]
+        : q.aim > 0.05
+          ? [{ ...q, y: q.y - 0.5 + 0.35 * q.aim, speed: 0 }]
+          : [],
+    );
     folk.draw(
-      host ? [...game.people, host] : game.people,
+      host ? [...seen, host] : seen,
       { x: p.x, y: p.y, z: p.z },
       clock,
       dt,
@@ -1158,7 +1171,8 @@ export function mountHeat(host: HTMLElement) {
       if (value === undefined) return;
       row = document.createElement("label");
       row.append(name, document.createElement("progress"));
-      meters.append(row);
+      meters.insertBefore(row, crew);
+      row.classList.toggle("mate", names.includes(name));
       bars.set(name, row);
     }
     row.hidden = value === undefined;
@@ -1193,6 +1207,19 @@ export function mountHeat(host: HTMLElement) {
         ? car.hp / { tank: 900, heli: 320, jeep: 220, car: 220 }[car.kind]
         : undefined,
     );
+    const { mates, respect } = game.squad;
+    for (const n of names) {
+      const q = mates.find((q) => q.mate === n);
+      bar(n, q && (q.state === "down" ? 0 : q.hp / vigour));
+    }
+    crew.hidden = !mates.length;
+    set(
+      crew,
+      (touch ? "Crew " + mates.length : "X · Crew") +
+        " · " +
+        orders[game.squad.order],
+    );
+    crew.title = respect + " respect";
     bar("Bag", game.robbing ? 1 - game.robbing.left / 5 : undefined);
     bar("Arrest", game.caught ? game.caught / (car ? 2.6 : 1.6) : undefined);
     const lit = "★".repeat(law.stars) + "☆".repeat(5 - law.stars);
@@ -1366,6 +1393,7 @@ export function mountHeat(host: HTMLElement) {
       log.unlock(41);
     if (game.turf.mine) log.unlock(42);
     if (game.turf.mine === gangs.length) log.unlock(43);
+    if (game.squad.mates.length === 3) log.unlock(44);
   }
   function hear() {
     if (!sound || !audio) return;
