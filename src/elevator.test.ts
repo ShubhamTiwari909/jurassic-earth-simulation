@@ -5,7 +5,7 @@ import { level, flightX } from "./storey";
 import { towers, type Tower } from "./venues";
 import { travel } from "./lift-state";
 // Lets the runner report between long tests.
-afterEach(() => new Promise<void>((done) => setTimeout(done)));
+afterEach(() => new Promise<void>((done) => setTimeout(done, 5)));
 function setup(v: Tower, x = 0, z = 3, floor = 0) {
   const p: Pose = {
     ...initial(),

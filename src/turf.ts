@@ -37,10 +37,13 @@ const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 export function turf(
   t: Town & {
     pay: (n: number) => void;
+    earn: (respect: number) => void;
     heal: (n: number) => void;
     banner: (title: string, line: string, bad?: boolean) => void;
     sour: (gang: number, n: number) => void;
     calm: () => void;
+    // How many fight beside the player.
+    friends: () => number;
   },
   saved?: Partial<TurfSave>,
 ) {
@@ -148,6 +151,7 @@ export function turf(
         t.sour(foe, 20);
       }
       t.pay(pay);
+      t.earn(hold ? 8 : 15);
       t.sound("win");
       t.banner(
         districts[i].name + (hold ? " is safe" : " is yours"),
@@ -199,7 +203,8 @@ export function turf(
     if (w.rest > 0) {
       if ((w.rest -= dt) > 0) return;
       w.wave++;
-      w.left = Math.max(1, (few ? 2 : 3) + w.wave - list.length);
+      // Whoever brings friends meets more of them.
+      w.left = Math.max(1, (few ? 2 : 3) + w.wave + t.friends() - list.length);
       t.sound("go");
       if (w.wave > 1)
         t.say(

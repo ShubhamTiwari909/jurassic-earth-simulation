@@ -312,3 +312,30 @@ test("a tap between two slow frames still fires", async ({ page }) => {
   });
   await expect.poll(() => play(page, (g) => g.mag[0])).toBe(before - 1);
 });
+test("recruits a friend who follows an order and is there again later", async ({
+  page,
+}) => {
+  const errors = await open(page, {
+    cash: 80,
+    squad: { respect: 12, names: [] },
+  });
+  await expect(page.locator("#crew")).toBeHidden();
+  // Two people wait at the safe house.
+  await play(page, (g) => {
+    const q = g.people.find((q: { tag?: string }) => q.tag === "home");
+    g.place(q.x, q.z + 1.2);
+  });
+  await expect(page.locator("#ride")).toContainText("Recruit");
+  await page.keyboard.press("e");
+  await expect(page.locator("#crew")).toContainText("Follow");
+  await page.keyboard.press("x");
+  await expect(page.locator("#crew")).toContainText("Hold");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#go")).toBeVisible();
+  const name = await play(page, (g) => g.squad.mates[0].mate);
+  await page.reload();
+  await page.locator("#go").click({ timeout: 60000 });
+  await expect(page.locator("#crew")).toContainText("Follow");
+  expect(await play(page, (g) => g.squad.mates[0].mate)).toBe(name);
+  expect(errors).toEqual([]);
+});

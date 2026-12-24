@@ -127,6 +127,7 @@ const achievements = [
   "Friend of the family",
   "First turf",
   "The whole coast",
+  "Three of a kind",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,

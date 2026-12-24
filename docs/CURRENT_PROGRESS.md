@@ -827,3 +827,13 @@ Checks: types, 543 unit tests, 100 Chromium tests and the production, offline an
 - Two new achievements bring the total to forty-three. Owners and money are saved; older saves load.
 
 Checks: types, 553 unit tests, 105 Chromium tests and the production, offline and Cloudflare builds passed. Draw calls were measured at the start and in three districts on Medium, between 283 and 306, and once on High with 402. Renders were inspected for wars, owned districts by day and night, a call for help and a simulated phone in both directions. No phone, controller or graphics card was used, and nobody has listened to the new calls.
+
+### Crosstown Heat G3: your own crew
+
+- **Up to three people** (`src/squad.ts`) join for 50 credits each, at the safe house or in an owned district. Respect opens the places at 10, 35 and 75 points; a job brings 10, a won war 15, a defence 8. Older saves get the respect that their jobs and districts are worth.
+- **They follow** round corners with the map of the ground from G2, run to the car, take its seats and lean out to shoot. Whoever falls far behind comes round a corner nearby. See [the crew](views/crew.jpg).
+- **Three orders** on X, the crew button and the upper D-pad: follow, hold, attack. An attack ends by itself when nobody is left.
+- **They can fall.** Help within 30 seconds puts them back on their feet, otherwise the place is free again. The player cannot hurt them. In a war every member brings one more enemy per wave. Hired guns also shoot at them, and what they do never raises the wanted level.
+- One new achievement brings the total to forty-four. Respect and names are saved.
+
+Checks: types, 560 unit tests and the production, offline and Cloudflare builds passed. In the full Chromium run 105 of 106 tests passed; the new crew test clicked a button that a captured mouse cannot reach, was corrected and passed twice on its own. A simulated player who stands in the open won every one of eight attacks with one or three members before the waves were made larger for a crew, and all eight afterwards in Belmira Heights. Renders were inspected for the crew on foot, in a fight, in a car, at the safe house and on a simulated phone in both directions. No phone, controller or graphics card was used.

@@ -145,7 +145,7 @@ export function gangLife(t: Town, saved?: unknown) {
       }
       if (
         (d < 26 && !fresh) ||
-        people.filter((q) => q.gang !== undefined).length + 2 > most
+        people.filter((q) => q.gang !== undefined && !q.mate).length + 2 > most
       )
         return;
       hire(i);

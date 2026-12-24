@@ -1981,6 +1981,23 @@ main [data-chosen] {
 .heat #meters progress {
   width: 116px;
 }
+.heat #crew:not([hidden]) {
+  width: auto;
+  height: auto;
+  margin-top: 3px;
+  padding: 5px 11px;
+  border: 1px solid #8fe07077;
+  border-radius: 14px;
+  background: #101a1ccc;
+  color: #cff3bd;
+  font-size: 12px;
+}
+.heat #meters .mate {
+  color: #bfe8ab;
+}
+.heat #meters .mate progress {
+  accent-color: #8fe070;
+}
 .heat #stars {
   position: fixed;
   z-index: 2;
@@ -2130,7 +2147,7 @@ main [data-chosen] {
 /* Phones on their side: the message goes above the crosshair. */
 @media (max-height: 480px) and (any-pointer: coarse) {
   .heat output {
-    top: 100px;
+    top: 124px;
     bottom: auto;
     max-width: min(430px, 52vw);
   }
@@ -2150,6 +2167,10 @@ main [data-chosen] {
   }
   .heat #meters progress {
     width: 84px;
+  }
+  /* No room for every name above the stick. */
+  .heat #meters .mate {
+    display: none;
   }
   .heat #shop:not([hidden]) {
     width: 176px;
