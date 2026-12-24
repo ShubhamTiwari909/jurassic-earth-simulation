@@ -386,7 +386,7 @@ export function fitting(model: number) {
 }
 
 // Soft glowing puffs in one draw call. Size and colour change with age.
-function flames(scene: T.Scene, room: number) {
+export function flames(scene: T.Scene, room: number) {
   const g = new T.BufferGeometry(),
     at = new Float32Array(room * 3),
     age = new Float32Array(room * 2);

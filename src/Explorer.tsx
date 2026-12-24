@@ -225,6 +225,14 @@ function Heat() {
               shoots back. <b>X</b> changes the order: follow, hold or attack.
               Help a fallen friend up within half a minute.
             </p>
+            <p>
+              Number keys pick a kind of weapon, and again the next of its kind:
+              hands, pistols, SMG, scattergun, rifles, heavy guns, bombs.{" "}
+              <b>V</b> rolls out of the way. Crouch beside a wall or a car and
+              shots from the other side hardly reach you. Behind somebody who
+              has not noticed you, <b>E</b> takes them down without a sound.
+              Sticky bombs wait until you press <b>G</b>.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="newRun" hidden>
@@ -244,6 +252,7 @@ function Heat() {
           </button>
         </section>
       </main>
+      <div id="scope" hidden />
       <div className="radar" hidden />
       <div className="unlock" hidden />
       <aside hidden>
@@ -294,6 +303,12 @@ function Heat() {
       </button>
       <button id="sights" hidden>
         Aim
+      </button>
+      <button id="roll" hidden>
+        Roll
+      </button>
+      <button id="trigger" hidden>
+        Set off
       </button>
       <button id="reload" hidden>
         Reload

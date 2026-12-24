@@ -246,7 +246,7 @@ it("sells guns, keeps them in the save and restores them", () => {
   // Broken saves start fresh.
   const odd = heat(dice(), { cash: NaN, done: 99, guns: [77], cases: [50] });
   expect(odd.player.cash).toBe(0);
-  expect([...odd.owned]).toEqual([0]);
+  expect([...odd.owned]).toEqual([0, 10]);
   expect(odd.found.size).toBe(0);
   expect(order).toContain(0);
 });
@@ -300,7 +300,7 @@ it("hands out guns at the armoury once a visit", () => {
   run(g, 0.1);
   expect(g.action()?.label).toBe("Take army weapons");
   g.action()!.run();
-  expect([...g.owned].sort()).toEqual([0, 1, 7]);
+  expect([...g.owned].sort()).toEqual([0, 1, 10, 7]);
   expect(g.player).toMatchObject({ armour: 100, gun: 1 });
   expect(g.action()?.label).not.toBe("Take army weapons");
   // The shelves are full again after some time away.

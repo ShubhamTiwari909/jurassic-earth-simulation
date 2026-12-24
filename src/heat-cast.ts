@@ -7,7 +7,9 @@ import { rig, type Rig } from "./avatar";
 import { mesher, satin } from "./bodywork";
 import { wheelRadius } from "./driving";
 import type { RoadUser } from "./fleet";
+import { bat, fists, grenade, knife, minigun, sticky, twins } from "./gear";
 import { factions } from "./gangs";
+import { carried, moves, muzzle } from "./heat-arms";
 import type { Car, Game, Person, Role } from "./heat";
 import { heading } from "./maneuvers";
 import { parachute } from "./sports-view";
@@ -69,7 +71,7 @@ function holder() {
   ) => {
     const s = sin(o.yaw),
       c = cos(o.yaw),
-      small = id === 0 || id === 6,
+      small = id === 0 || id === grenade || id === sticky,
       tube = id === 7,
       ahead = (small ? 0.24 + 0.24 * raise : 0.16 + 0.1 * raise) - kick * 0.05,
       side = tube ? 0.17 : 0.13 - 0.05 * raise,
@@ -89,7 +91,7 @@ function holder() {
     gun.updateMatrixWorld(true);
     grip.set(0, -0.03, 0.02).applyMatrix4(gun.matrixWorld);
     a.hold(1, grip, elbow.set(c * 0.6 + s * 0.2, -1, -s * 0.6 + c * 0.2));
-    if (id === 6) return;
+    if (id === grenade || id === sticky) return;
     fore
       .set(small ? -0.03 : 0, small ? -0.05 : -0.01, small ? 0.02 : -0.3)
       .applyMatrix4(gun.matrixWorld);
@@ -444,7 +446,8 @@ export function cast(scene: T.Scene, plain: T.Material) {
 export function hero(scene: T.Scene, plain: T.Material) {
   const body = new T.Group(),
     aim = holder(),
-    guns = new Map<number, T.Object3D>();
+    guns = carried(scene, plain),
+    move = moves();
   scene.add(body);
   let a: Rig | undefined,
     closed = false,
@@ -475,10 +478,10 @@ export function hero(scene: T.Scene, plain: T.Material) {
       kick = min(1, kick + k);
       hot = 1.6;
     },
-    muzzle(id: number, out: T.Vector3) {
-      const g = guns.get(id);
-      if (!g?.visible || !body.visible) return false;
-      const [z, y] = muzzles[id];
+    muzzle(id: number, out: T.Vector3, left = false) {
+      const g = guns.shown(id, id === twins && left);
+      if (!g || !body.visible) return false;
+      const [z, y] = muzzle(id);
       out.set(0, y, -z).applyMatrix4(g.matrixWorld);
       return true;
     },
@@ -491,10 +494,15 @@ export function hero(scene: T.Scene, plain: T.Material) {
     ) {
       const p = game.player;
       body.visible = !!a && !game.car;
-      for (const g of guns.values()) g.visible = false;
+      guns.hide();
       kick = max(0, kick - dt * 7);
       hot = firing ? 1.6 : max(0, hot - dt);
-      const armed = !p.canopy && !game.down && (p.aiming || hot > 0);
+      const { swing, grab, roll } = game.ring,
+        armed =
+          !p.canopy &&
+          !game.down &&
+          !roll &&
+          (p.aiming || hot > 0 || !!grab || !!swing);
       // Walk where the feet go. Turn to the view with a raised gun.
       const to = armed || p.canopy ? p.yaw : Math.atan2(-way.x, -way.z);
       if (armed || p.canopy || p.speed > 0.4)
@@ -534,6 +542,17 @@ export function hero(scene: T.Scene, plain: T.Material) {
         }
         return;
       }
+      if (roll) {
+        const way = Math.atan2(-roll.x, -roll.z);
+        face = way;
+        move.tumble(body, { x: p.x, y: p.y, z: p.z, yaw: way }, roll.age);
+        for (const s of ["L", "R"]) {
+          a.set("UpperLeg" + s, -1.9, 0, 0);
+          a.set("LowerLeg" + s, 2.1, 0, 0);
+        }
+        move.tuck(a, body);
+        return;
+      }
       body.updateMatrixWorld(true);
       if (p.canopy) {
         open = min(1, open + dt * 1.4);
@@ -547,25 +566,33 @@ export function hero(scene: T.Scene, plain: T.Material) {
       }
       open = 0;
       if (game.down || air) return;
-      const id = p.gun;
+      const id = p.gun,
+        stand = { x: p.x, y: p.y - crouch * 0.42, z: p.z, yaw: face };
+      if (grab) return move.seize(a, stand, grab.q, grab.age);
+      if (id === fists)
+        return move.melee(a, undefined, id, stand, swing, ease(up));
       // A small gun stays in its holster until it is needed.
-      if ((id === 0 || id === 6) && up < 0.06) return;
-      let gun = guns.get(id);
-      if (!gun) {
-        gun = gunModel(id, plain);
-        scene.add(gun);
-        guns.set(id, gun);
-      }
+      if ([0, grenade, sticky, twins].includes(id) && up < 0.06) return;
+      const gun = guns.get(id, game.kit);
       gun.visible = true;
-      aim(
-        a,
-        gun,
-        id,
-        { x: p.x, y: p.y - crouch * 0.42, z: p.z, yaw: face },
-        ease(up),
-        p.pitch,
-        kick,
-      );
+      if (id === bat || id === knife)
+        return move.melee(a, gun, id, stand, swing, ease(up));
+      if (id === minigun)
+        return move.heavy(a, gun, stand, p.pitch, game.spin, dt);
+      if (id === twins) {
+        const other = guns.get(id, game.kit, true);
+        other.visible = true;
+        return move.pair(
+          a,
+          [other, gun],
+          stand,
+          ease(up),
+          p.pitch,
+          kick,
+          game.left,
+        );
+      }
+      aim(a, gun, id, stand, ease(up), p.pitch, kick);
     },
     dispose() {
       closed = true;

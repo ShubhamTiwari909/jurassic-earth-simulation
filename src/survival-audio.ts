@@ -182,6 +182,10 @@ export function survivalAudio() {
         // A roar made of short overlapping gusts.
         sound(1100, 260, 0.2, 0.3, true);
         sound(130, 84, 0.18, 0.16);
+      } else if (event === "hush") {
+        // Through a silencer: the slide and a short puff.
+        sound(1500, 320, 0.07, 0.3, true);
+        sound(230, 90, 0.05, 0.16);
       } else if (event === "shot" && gun === 9) {
         sound(1500, 300, 0.07, 0.42, true);
         sound(330, 92, 0.14, 0.34);

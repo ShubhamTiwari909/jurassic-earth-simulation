@@ -514,6 +514,8 @@ canvas,
 #outbreak #duck,
 #outbreak #sights,
 #outbreak #reload,
+#outbreak #roll,
+#outbreak #trigger,
 #outbreak #swing {
   position: fixed;
   z-index: 2;
@@ -546,6 +548,16 @@ canvas,
 #outbreak #swing {
   right: calc(6vw + 148px);
   bottom: 154px;
+}
+#outbreak #roll {
+  right: calc(6vw + 148px);
+  bottom: 154px;
+}
+#outbreak #trigger {
+  right: calc(6vw + 78px);
+  bottom: 224px;
+  border-color: #ff9a7a;
+  background: #6d1f14d9;
 }
 #scope {
   position: fixed;
@@ -2072,6 +2084,14 @@ main [data-chosen] {
   opacity: 0;
   background: #05090b;
   pointer-events: none;
+}
+/* Ammunition and health stay readable beside the scope. */
+.heat #scope {
+  z-index: 0;
+}
+.heat #scope:not([hidden]) ~ #aim {
+  color: #0000;
+  text-shadow: none;
 }
 .heat #aim.hit {
   color: #ff7a5c;

@@ -128,6 +128,8 @@ const achievements = [
   "First turf",
   "The whole coast",
   "Three of a kind",
+  "Nobody heard a thing",
+  "Chain reaction",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,

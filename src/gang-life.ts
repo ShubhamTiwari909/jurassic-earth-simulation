@@ -269,7 +269,7 @@ export function gangLife(t: Town, saved?: unknown) {
     }
     if (q.foe && (!alive(q.foe) || !people.includes(q.foe))) q.foe = undefined;
     if (q.state === "post") {
-      const home = q.post![0];
+      const home = q.post?.[0] ?? q;
       if (far(q, home) > 1.1) return { go: home, want: 1.5 };
       const close = d < 7 && Math.abs(p.y - q.y) < 2.5;
       if (close) {
