@@ -1,7 +1,7 @@
 // Crosstown Heat on screen: camera, controls, effects and panels.
 import { Held } from "./held";
 import * as T from "three";
-import { material } from "./arsenal";
+import { material, model as gunModel, spare } from "./arsenal";
 import { baseView, lamps } from "./base-view";
 import { capers } from "./capers";
 import { touchControls } from "./controls";
@@ -36,7 +36,18 @@ import {
 import { cast, hero, motors } from "./heat-cast";
 import { journal, type Zone } from "./journal";
 import { nitroControl } from "./nitro";
-import { grenade, rocket, weapons } from "./outbreak";
+import {
+  extras,
+  grenade,
+  minigun,
+  page,
+  rocket,
+  sticky,
+  strikes,
+  twins,
+  weapons,
+} from "./gear";
+import { flames } from "./extras-view";
 import { parts } from "./parts";
 import { FrameBudget } from "./performance";
 import { settings, watch } from "./quality";
@@ -287,6 +298,7 @@ export function mountHeat(host: HTMLElement) {
     garage = motors(scene),
     litter = debris(scene),
     smoke = tyreSmoke(scene),
+    fire = flames(scene, low ? 90 : 200),
     marks = markers(scene);
   // Tracers, blasts and the flash of a shot.
   const beam = new T.InstancedMesh(
@@ -315,6 +327,19 @@ export function mountHeat(host: HTMLElement) {
   let nextBall = 0;
   const flash = new T.PointLight(0xffb658, 0, 26, 1.6);
   scene.add(flash);
+  // The red point of the laser sight.
+  const point = new T.Mesh(
+    new T.SphereGeometry(1, 10, 8),
+    new T.MeshBasicMaterial({ color: 0xff2a1c, toneMapped: false }),
+  );
+  point.visible = false;
+  scene.add(point);
+  const packs = Array.from({ length: 6 }, () => {
+    const m = gunModel(spare.bomb, plain);
+    m.visible = false;
+    scene.add(m);
+    return m;
+  });
   const shells = Array.from({ length: 8 }, () => {
     const g = new T.Group(),
       { box, finish } = parts(g);
@@ -351,6 +376,9 @@ export function mountHeat(host: HTMLElement) {
     stars = get("#stars"),
     headline = get("#headline"),
     shop = get("#shop"),
+    scope = get("#scope"),
+    dive = get("#roll"),
+    trigger = get("#trigger"),
     goalLine = get("#goal"),
     quarter = get("#hood"),
     veil = get("#blackout"),
@@ -375,6 +403,8 @@ export function mountHeat(host: HTMLElement) {
     yaw = 0,
     pitch = -0.08,
     aiming = false,
+    // The second step of the scope.
+    closer = false,
     crouched = false,
     lifting = false,
     sinking = false,
@@ -390,7 +420,8 @@ export function mountHeat(host: HTMLElement) {
     peak = 0,
     wail = 0,
     fainted = false,
-    glow = 0;
+    glow = 0,
+    turned = 0;
   const was = { x: game.player.x, z: game.player.z };
   const way = { x: 0, z: 0 };
   const friend: Person = {
@@ -425,7 +456,7 @@ export function mountHeat(host: HTMLElement) {
     signal,
     {
       ...layouts.fight,
-      help: "Left stick to move, right stick to aim · RT fire, or throttle · LT sights, or brake · LB fire from a car · A jump, climb or handbrake · B crouch or sink · X use, or reload · Y next weapon · RB nitro · D-pad up for the crew · Start for menu",
+      help: "Left stick to move, right stick to aim · RT fire, or throttle · LT sights, or brake · LB fire from a car · A jump, climb or handbrake · B crouch or sink · X use, or reload · Y next weapon · RB nitro · D-pad up for the crew, down to roll, left to set off bombs · Start for menu",
       pedals: () => !!game.car && game.car.kind !== "heli",
       buttons: {
         0: "Space",
@@ -442,6 +473,9 @@ export function mountHeat(host: HTMLElement) {
         10: "ShiftLeft",
         11: "KeyR",
         12: "KeyX",
+        13: "KeyV",
+        14: "KeyG",
+        15: () => void (closer = !closer),
       },
     },
     stick.movement,
@@ -523,7 +557,16 @@ export function mountHeat(host: HTMLElement) {
         paused;
     for (const e of touchKeys) e.hidden = paused || !touch;
     if (paused) {
-      for (const e of [action, shop, headline, goalLine, quarter])
+      for (const e of [
+        action,
+        shop,
+        headline,
+        goalLine,
+        quarter,
+        scope,
+        dive,
+        trigger,
+      ])
         e.hidden = true;
       if (document.pointerLockElement === canvas) document.exitPointerLock();
     } else if (!touch) canvas.requestPointerLock?.()?.catch(() => {});
@@ -582,6 +625,25 @@ export function mountHeat(host: HTMLElement) {
   get("#cycle").addEventListener("click", () => game.cycle(), { signal });
   get("#reload").addEventListener("click", () => game.reload(), { signal });
   sights.addEventListener("click", () => (aiming = !aiming), { signal });
+  dive.addEventListener("click", () => tap("KeyV"), { signal });
+  trigger.addEventListener("click", () => tap("KeyG"), { signal });
+  // A short press of a key that has no finger on it.
+  function tap(key: string) {
+    keys.add(key);
+    keys.delete(key);
+  }
+  window.addEventListener(
+    "wheel",
+    (e) => {
+      if (paused || !e.deltaY) return;
+      if (!scope.hidden) closer = e.deltaY < 0;
+      else if (!game.car && performance.now() - turned > 160) {
+        turned = performance.now();
+        game.cycle(Math.sign(e.deltaY));
+      }
+    },
+    { signal, passive: true },
+  );
   // Up and down are held in the air. On foot, crouching switches.
   for (const [button, down] of [
     [jump, () => (lifting = true)],
@@ -608,17 +670,41 @@ export function mountHeat(host: HTMLElement) {
     duck.addEventListener(type, () => (sinking = false), { signal });
     shoot.addEventListener(type, () => keys.delete("Fire"), { signal });
   }
-  const wares = stock.map((s, i) => {
-    const b = document.createElement("button"),
-      name = document.createElement("b"),
-      cost = document.createElement("span");
-    name.textContent = (touch ? "" : i + 1 + " · ") + s.name;
-    cost.textContent = credits(s.price);
-    b.append(name, cost);
-    b.addEventListener("click", () => game.buy(i), { signal });
-    shop.append(b);
-    return b;
-  });
+  // One page of the counter at a time, and a button for the next.
+  let shelf = 0;
+  const pages = Math.ceil(stock.length / page),
+    wares = Array.from({ length: page + 1 }, (_, i) => {
+      const b = document.createElement("button"),
+        name = document.createElement("b"),
+        cost = document.createElement("span");
+      b.append(name, cost);
+      b.addEventListener(
+        "click",
+        () => (i === page ? turnPage() : game.buy(shelf * page + i)),
+        { signal },
+      );
+      shop.append(b);
+      return b;
+    });
+  function turnPage() {
+    shelf = (shelf + 1) % pages;
+  }
+  function counter() {
+    wares.forEach((b, i) => {
+      const s = i === page ? undefined : stock[shelf * page + i],
+        [name, cost] = [...b.children] as HTMLElement[],
+        key = touch ? "" : i + 1 + " · ",
+        had = s?.extra !== undefined && game.kit.has(s.extra);
+      b.hidden = !s && i !== page;
+      set(name, key + (s ? s.name : "More"));
+      set(
+        cost,
+        s ? (had ? "Yours" : credits(s.price)) : `${shelf + 1} / ${pages}`,
+      );
+      b.title = s?.extra === undefined ? "" : extras[s.extra].line;
+      b.classList.toggle("dear", !!s && (had || s.price > game.player.cash));
+    });
+  }
   window.addEventListener(
     "keydown",
     (e) => {
@@ -635,10 +721,11 @@ export function mountHeat(host: HTMLElement) {
       if (e.code === "KeyR") game.reload();
       if (e.code === "KeyX") game.squad.command();
       if (e.code === "KeyC" && !game.car) crouched = !crouched;
-      if (/^Digit[1-7]$/.test(e.code)) {
+      if (/^Digit[1-8]$/.test(e.code)) {
         const n = Number(e.code[5]) - 1;
-        if (game.shopping()) game.buy(n);
-        else if (order[n] !== undefined) game.gun(order[n]);
+        if (!game.shopping()) game.pick(n);
+        else if (n === page) turnPage();
+        else game.buy(shelf * page + n);
       }
     },
     { signal },
@@ -752,6 +839,8 @@ export function mountHeat(host: HTMLElement) {
             stick.movement.right,
         ),
         up: held,
+        roll: keys.has("KeyV"),
+        trigger: keys.has("KeyG"),
         down: car ? keys.has("KeyC") || sinking : crouched,
         run:
           keys.has("ShiftLeft") ||
@@ -801,7 +890,7 @@ export function mountHeat(host: HTMLElement) {
       } else if (e.type === "trace") {
         const from = new T.Vector3(e.from.x, e.from.y, e.from.z);
         // Draw from the muzzle that the player sees.
-        if (e.mine) me.muzzle(p.gun, from);
+        if (e.mine) me.muzzle(game.armed(), from, game.left);
         else {
           const q = game.people.find(
             (q) => abs(q.x - e.from.x) < 0.01 && abs(q.z - e.from.z) < 0.01,
@@ -817,6 +906,25 @@ export function mountHeat(host: HTMLElement) {
         if (!reduced) {
           flash.position.copy(from);
           glow = max(glow, e.mine ? 1 : 0.5);
+        }
+      } else if (e.type === "flame") {
+        me.muzzle(p.gun, spot.set(e.from.x, e.from.y, e.from.z));
+        for (let i = 0; i < (low ? 2 : 4); i++) {
+          const v = 15 + Math.random() * 8,
+            off = () => (Math.random() - 0.5) * 0.2;
+          fire.add(
+            spot.x,
+            spot.y,
+            spot.z,
+            (e.dir.x + off()) * v,
+            (e.dir.y + off() * 0.7) * v,
+            (e.dir.z + off()) * v,
+            0.5 + Math.random() * 0.35,
+          );
+        }
+        if (!reduced) {
+          flash.position.copy(spot);
+          glow = max(glow, 0.8);
         }
       } else if (e.type === "spark") {
         const { at, dir: d, block: b } = e;
@@ -913,8 +1021,38 @@ export function mountHeat(host: HTMLElement) {
     }
     glow = max(0, glow - dt * 14 * max(1, glow * 0.4));
     flash.intensity = glow * 220;
+    for (const q of game.fire.burning.keys())
+      if (dt && Math.random() < dt * 40)
+        fire.add(
+          q.x + (Math.random() - 0.5) * 0.4,
+          q.y + 0.4 + Math.random() * 1.1,
+          q.z + (Math.random() - 0.5) * 0.4,
+          0,
+          0.9,
+          0,
+          0.35 + Math.random() * 0.25,
+        );
+    fire.update(dt, canvas.height * 0.75);
+    const bombs = game.shells.filter((s) => s.kind === "sticky"),
+      flying = game.shells.filter((s) => s.kind !== "sticky");
+    packs.forEach((m, i) => {
+      const s = bombs[i];
+      m.visible = !!s;
+      if (!s) return;
+      m.position.set(s.x, s.y, s.z);
+      if (!s.stuck) m.rotation.set(clock * 7, clock * 3, 0);
+      else if (s.on && "yaw" in s.on) m.rotation.set(0, Number(s.on.yaw), 0);
+    });
+    const spotted = aiming || firing() ? game.dot : undefined;
+    point.visible = !!spotted;
+    if (spotted) {
+      point.position.set(spotted.x, spotted.y, spotted.z);
+      point.scale.setScalar(
+        0.004 * max(2, camera.position.distanceTo(point.position)),
+      );
+    }
     shells.forEach((g, i) => {
-      const s = game.shells[i];
+      const s = flying[i];
       g.visible = !!s;
       if (!s) return;
       g.position.set(s.x, s.y, s.z);
@@ -966,15 +1104,17 @@ export function mountHeat(host: HTMLElement) {
       blend = (rate: number) => (snap || !dt ? 1 : min(1, dt * rate));
     const zoom = aiming && !car,
       long = p.gun === 3 && zoom,
-      want = car
-        ? { tank: 10, heli: 13, jeep: 6.8, car: car.model === 4 ? 13 : 6.4 }[
-            car.kind
-          ]
-        : p.canopy
-          ? 8.5
-          : zoom
-            ? 1.55
-            : 3.1,
+      want = long
+        ? 0.06
+        : car
+          ? { tank: 10, heli: 13, jeep: 6.8, car: car.model === 4 ? 13 : 6.4 }[
+              car.kind
+            ]
+          : p.canopy
+            ? 8.5
+            : zoom
+              ? 1.55
+              : 3.1,
       high = car
         ? { tank: 3, heli: 3.4, jeep: 2, car: car.model === 4 ? 3.6 : 1.75 }[
             car.kind
@@ -992,7 +1132,7 @@ export function mountHeat(host: HTMLElement) {
     const from = { x: p.x, y: p.y + high, z: p.z },
       s = sin(yaw),
       c = cos(yaw),
-      over = car || p.canopy ? 0 : zoom ? 0.5 : 0.58,
+      over = car || p.canopy || long ? 0 : zoom ? 0.5 : 0.58,
       flank = { x: from.x + c * over, y: from.y, z: from.z - s * over };
     side += (over * max(0, clear(from, flank, near) - 0.1) - side) * blend(14);
     const pivot = { x: from.x + c * side, y: from.y, z: from.z - s * side },
@@ -1020,9 +1160,18 @@ export function mountHeat(host: HTMLElement) {
     }
     camera.rotation.set(pitch, yaw, 0, "YXZ");
     me.body.userData.close = !car && back < 0.62;
+    // Breathing moves a scope, less so when crouching.
+    if (long && !reduced) {
+      const sway = (p.crouch ? 0.0007 : 0.0018) * (game.kit.has(2) ? 0.6 : 1);
+      camera.rotation.x += sway * sin(clock * 1.7);
+      camera.rotation.y += sway * sin(clock * 1.1 + 1);
+    }
+    scope.hidden = !long || back > 0.6 || paused;
     const speed = car ? abs(car.v.speed) : 0,
       fov = long
-        ? 22
+        ? closer
+          ? 9
+          : 21
         : zoom
           ? 50
           : 66 + (reduced || car?.kind === "heli" ? 0 : min(16, speed * 0.3));
@@ -1182,22 +1331,31 @@ export function mountHeat(host: HTMLElement) {
   function panels(goal: Spot | undefined, dt: number) {
     const p = game.player,
       { car, law, down } = game;
-    const id = car && car.kind !== "tank" && p.gun !== 4 ? 0 : p.gun,
+    const id = game.armed(),
       gun = weapons[id],
       ammo =
         car?.kind === "tank"
           ? "Cannon"
           : car?.kind === "heli"
             ? "Machine gun"
-            : id === grenade || id === rocket
-              ? gun.name + " " + game.reserve[id]
-              : gun.name +
-                " " +
-                game.mag[id] +
-                " / " +
-                (id ? game.reserve[id] : "∞") +
-                (game.loading === undefined ? "" : " · Reloading");
-    set(status, ammo + " · " + credits(p.cash) + " credits");
+            : strikes[id]
+              ? gun.name
+              : id === grenade || id === rocket || id === sticky
+                ? gun.name + " " + game.reserve[id]
+                : gun.name +
+                  " " +
+                  game.mag[id] +
+                  " / " +
+                  (id ? game.reserve[id] : "∞") +
+                  (game.loading === undefined ? "" : " · Reloading");
+    set(
+      status,
+      (game.ring.cover ? "In cover · " : "") +
+        ammo +
+        " · " +
+        credits(p.cash) +
+        " credits",
+    );
     get("#cycle").hidden = game.owned.size < 2;
     bar("Health", p.hp / 100);
     bar("Armour", p.armour ? p.armour / 100 : undefined);
@@ -1315,10 +1473,10 @@ export function mountHeat(host: HTMLElement) {
     }
     const open = game.shopping();
     if (shop.hidden === open) shop.hidden = !open;
-    if (open)
-      wares.forEach((b, i) =>
-        b.classList.toggle("dear", stock[i].price > p.cash),
-      );
+    if (open) counter();
+    else shelf = 0;
+    trigger.hidden = !game.shells.some((s) => s.kind === "sticky" && s.stuck);
+    dive.hidden = !touch || !!car || open;
     if (touch) {
       const heli = car?.kind === "heli";
       set(jump, heli ? "Up" : car ? "Slide" : "Jump");
@@ -1394,6 +1552,8 @@ export function mountHeat(host: HTMLElement) {
     if (game.turf.mine) log.unlock(42);
     if (game.turf.mine === gangs.length) log.unlock(43);
     if (game.squad.mates.length === 3) log.unlock(44);
+    if (game.stats.silent >= 3) log.unlock(45);
+    if (game.stats.chain >= 4) log.unlock(46);
   }
   function hear() {
     if (!sound || !audio) return;

@@ -1116,6 +1116,130 @@ const models: Model[] = [
       );
     },
   },
+  // Combat knife, held upright
+  {
+    body(k) {
+      k.cut(
+        bright,
+        0.004,
+        [
+          [0.014, 0.055],
+          [-0.014, 0.055],
+          [-0.015, 0.16],
+          [-0.002, 0.225],
+          [0.013, 0.17],
+        ],
+        0,
+        0.0014,
+      );
+      k.box(steel, 0.022, 0.009, 0.056, 0, 0.05, 0);
+      k.add(new T.CapsuleGeometry(0.014, 0.085, 4, 12), polymer, 0, -0.002, 0);
+      for (let i = 0; i < 4; i++)
+        k.add(
+          new T.TorusGeometry(0.0142, 0.0022, 5, 14).rotateX(Math.PI / 2),
+          black,
+          0,
+          -0.035 + i * 0.02,
+          0,
+        );
+    },
+  },
+  // Minigun, carried at the hip. `slide` holds the barrels.
+  {
+    body(k) {
+      grip(k, polymer, 0.034);
+      k.box(black, 0.13, 0.15, 0.26, 0, 0.06, -0.16, 0, 0, 0, 0.02);
+      k.box(green, 0.15, 0.05, 0.2, 0, 0.12, -0.15, 0, 0, 0, 0.012);
+      // Carrying handle over the housing.
+      k.box(polymer, 0.026, 0.026, 0.2, 0, 0.2, -0.2, 0, 0, 0, 0.01);
+      for (const z of [-0.11, -0.29])
+        k.box(black, 0.02, 0.08, 0.02, 0, 0.165, z);
+      k.turn(steel, [
+        [0.05, -0.33],
+        [0.078, -0.32],
+        [0.078, -0.28],
+        [0.06, -0.27],
+      ]);
+      // Drum with the belt.
+      k.add(
+        new T.CylinderGeometry(0.1, 0.1, 0.12, 22).rotateZ(Math.PI / 2),
+        green,
+        0.13,
+        -0.02,
+        -0.13,
+      );
+      k.add(
+        new T.CylinderGeometry(0.05, 0.05, 0.126, 16).rotateZ(Math.PI / 2),
+        black,
+        0.13,
+        -0.02,
+        -0.13,
+      );
+      for (let i = 0; i < 6; i++)
+        k.rod(brass, 0.007, 0.05, 0.075 + i * 0.012, 0.07 - i * 0.004, -0.13);
+      k.box(polymer, 0.03, 0.09, 0.03, 0, -0.03, -0.27, 0.1);
+    },
+    slide(k) {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        k.rod(
+          steel,
+          0.012,
+          0.56,
+          Math.cos(a) * 0.041,
+          Math.sin(a) * 0.041,
+          -0.58,
+          0.012,
+          10,
+        );
+        k.rod(
+          { color: 0x0c0d0e, metal: 0, rough: 1 },
+          0.008,
+          0.004,
+          Math.cos(a) * 0.041,
+          Math.sin(a) * 0.041,
+          -0.861,
+        );
+      }
+      for (const z of [-0.42, -0.62, -0.82])
+        k.rod(black, 0.058, 0.018, 0, 0, z, 0.058, 20);
+    },
+  },
+  // Sticky bomb
+  {
+    body(k) {
+      k.box(green, 0.13, 0.05, 0.17, 0, 0, 0, 0, 0, 0, 0.012);
+      k.box(tape, 0.134, 0.054, 0.028, 0, 0, 0.045);
+      k.box(tape, 0.134, 0.054, 0.028, 0, 0, -0.045);
+      k.box(black, 0.06, 0.022, 0.07, 0, 0.032, 0, 0, 0, 0, 0.006);
+      k.rod(red, 0.008, 0.01, 0.018, 0.047, 0.02);
+      k.rod(brass, 0.0028, 0.09, -0.035, 0.036, 0.02);
+      k.rod(red, 0.0028, 0.08, 0.04, 0.034, -0.02);
+    },
+  },
+  // Silencer, with its thread at the origin
+  {
+    body(k) {
+      k.turn(black, [
+        [0.0001, 0.004],
+        [0.012, 0.004],
+        [0.019, -0.006],
+        [0.019, -0.165],
+        [0.014, -0.176],
+        [0.007, -0.176],
+        [0.007, -0.17],
+      ]);
+      for (const z of [-0.03, -0.045, -0.06])
+        k.rod(steel, 0.0194, 0.004, 0, 0, z);
+    },
+  },
+  // Laser sight, hung below a barrel
+  {
+    body(k) {
+      k.box(black, 0.024, 0.026, 0.07, 0, 0, 0, 0, 0, 0, 0.005);
+      k.rod(red, 0.006, 0.006, 0, 0, -0.037);
+    },
+  },
 ];
 
 // A gloved right hand closed around a grip that runs along y.
@@ -1302,3 +1426,12 @@ export const muzzles: [number, number][] = [
   [0.64, 0.06],
   [0.48, 0.06],
 ];
+// Models that only exist outside the first-person arms.
+export const spare = {
+  bat: 10,
+  knife: 13,
+  minigun: 14,
+  bomb: 15,
+  silencer: 16,
+  laser: 17,
+};

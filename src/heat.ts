@@ -26,7 +26,27 @@ import { named, ours } from "./gangs";
 import { squad as crew, vigour, type SquadSave } from "./squad";
 import { turf as turfWars, type TurfSave } from "./turf";
 import { bed, coast, contacts, sand, sea, shoreline, wet } from "./hoods";
-import { grenade, rocket, weapons } from "./outbreak";
+import { blaze, most } from "./blaze";
+import { brawl, rollTime } from "./brawl";
+import {
+  bat,
+  drums,
+  extras,
+  fists,
+  flamer,
+  grenade,
+  laser,
+  minigun,
+  order,
+  rocket,
+  silencer,
+  slots,
+  sticky,
+  stock,
+  strikes,
+  twins,
+  weapons,
+} from "./gear";
 import type { Block } from "./types";
 
 export type Kind = "car" | "jeep" | "tank" | "heli";
@@ -115,13 +135,21 @@ export type Shell = {
   vx: number;
   vy: number;
   vz: number;
-  kind: "grenade" | "rocket";
+  kind: "grenade" | "rocket" | "sticky";
   fuse: number;
   mine: boolean;
+  // A sticky bomb that found its place, perhaps on something that moves.
+  stuck?: boolean;
+  on?: { x: number; y?: number; z: number };
+  at?: Point;
 };
+// Loud attacks are crimes, a tick is a later part of one, and nobody ever
+// hears of a silent one.
+export type How = "loud" | "tick" | "silent";
 export type Fx =
   | { type: "sound"; name: string; gun: number; x: number; z: number }
   | { type: "trace"; from: Point; to: Point; mine: boolean }
+  | { type: "flame"; from: Point; dir: Point }
   | { type: "spark"; at: Point; dir: Point; block?: Block; soft?: boolean }
   | { type: "blast"; at: Point; size: number }
   | { type: "kick"; gun: number }
@@ -137,6 +165,9 @@ export type Input = {
   fire: boolean;
   aim: boolean;
   boost: boolean;
+  // Dive out of the way, and set off the sticky bombs.
+  roll?: boolean;
+  trigger?: boolean;
   yaw: number;
   pitch: number;
 };
@@ -154,18 +185,11 @@ export type Save = {
   turf: TurfSave;
   // Respect, and who came along.
   squad: SquadSave;
+  // Silencer, magazines, laser.
+  kit: number[];
 };
 // Guns in the order that Q goes through them.
-export const order = [0, 4, 2, 1, 3, 6, 7];
-export const stock = [
-  { name: "SMG", gun: 4, rounds: 160, price: 500 },
-  { name: "Scattergun", gun: 2, rounds: 36, price: 800 },
-  { name: "Carbine", gun: 1, rounds: 150, price: 1200 },
-  { name: "Marksman", gun: 3, rounds: 25, price: 1800 },
-  { name: "Grenades", gun: grenade, rounds: 5, price: 400 },
-  { name: "Rocket launcher", gun: rocket, rounds: 4, price: 2600 },
-  { name: "Armour vest", gun: -1, rounds: 100, price: 350 },
-];
+export { order, stock };
 export const eye = 1.52;
 const top = 300;
 // Cars keep this far to the right of the middle of the road.
@@ -237,12 +261,19 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     // Seconds since the last wound.
     calm: 9,
   };
-  const mag = weapons.map((w) => w.mag),
+  const kit = new Set<number>(
+      (saved?.kit ?? []).filter((i) => extras[i] !== undefined),
+    ),
+    // Rounds in a full magazine.
+    room = (id: number) =>
+      Math.round(weapons[id].mag * (kit.has(drums) && id !== 9 ? 1.5 : 1));
+  const mag = weapons.map((_, i) => room(i)),
     reserve = weapons.map((_, i) =>
       Math.max(0, Number(saved?.reserve?.[i]) || 0),
     ),
     owned = new Set<number>([
       0,
+      fists,
       ...(saved?.guns ?? []).filter((g) => order.includes(g)),
     ]);
   const cars: Car[] = [],
@@ -278,7 +309,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     down: { left: number; kind: "out" | "caught" } | undefined,
     // The breadcrumbs that a pursuer on foot follows.
     trail: Spot[] = [],
-    ringing = 0;
+    ringing = 0,
+    // How fast the barrels of the minigun turn, up to half a second.
+    spin = 0,
+    left = false;
   const say = (text: string, seconds = 5) => {
     note = { text, until: time + seconds };
   };
@@ -502,11 +536,35 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     if (turf.war) return;
     law.crime(points, at.x, at.z);
   }
-  function knock(q: Person, n: number, mine: boolean, vx = 0, vz = 0) {
+  // Somebody armed on the same side who sees it happen.
+  const witness = (q: Person) =>
+    people.some(
+      (o) =>
+        o !== q &&
+        !o.mate &&
+        o.state !== "down" &&
+        (o.role === q.role || o.role === "police") &&
+        o.role !== "civil" &&
+        far(o, q) < 26 &&
+        Math.abs(turn(o.yaw, Math.atan2(-(q.x - o.x), -(q.z - o.z)))) < 1.3 &&
+        sight(
+          { x: o.x, y: o.y + 1.5, z: o.z },
+          { x: q.x, y: q.y + 1.2, z: q.z },
+        ),
+    );
+  function knock(
+    q: Person,
+    n: number,
+    mine: boolean,
+    vx = 0,
+    vz = 0,
+    how: How = "loud",
+  ) {
     // Nobody hits the own crew, and a car shelters whoever sits in it.
     if (q.state === "down" || q.seat !== undefined || (mine && q.mate)) return;
     q.hp -= n;
-    if (mine) {
+    if (how === "silent" && witness(q)) how = "loud";
+    if (mine && how !== "silent" && (how === "loud" || q.hp <= 0)) {
       if (q.role === "civil") crime(9, q);
       else if (q.role === "police") crime(q.hp <= 0 ? 26 : 12, q);
       else if (q.role === "army") alarm();
@@ -520,10 +578,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       return;
     }
     q.state = "down";
-    if (mine && q.role === "gang") {
+    if (mine && q.role === "gang" && how !== "silent") {
       life.hurt(q, share);
       turf.struck(q);
     }
+    if (mine && how === "silent") stats.silent++;
     q.age = 0;
     walk(q, vx * 0.12, vz * 0.12);
     sound("thud", 0, q);
@@ -622,7 +681,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   }
 
   // --- losing and starting again ---
-  const stats = { out: 0, wrecks: 0 };
+  const stats = { out: 0, wrecks: 0, silent: 0, chain: 0 };
   function lose(kind: "out" | "caught") {
     if (down) return;
     down = { left: 3.2, kind };
@@ -663,6 +722,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     ringing = caught = 0;
     trail = [];
     shells.length = 0;
+    ring.reset();
+    fire.burning.clear();
     for (let i = people.length - 1; i >= 0; i--)
       if (people[i].role === "police") people.splice(i, 1);
     for (let i = cars.length - 1; i >= 0; i--)
@@ -952,14 +1013,24 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   function hush(r: number) {
     for (const q of people) if (far(q, p) < r) scare(q);
     // Shots inside the base are heard.
-    if (inBase(p.x, p.z, -25)) alarm();
+    if (r > 12 && inBase(p.x, p.z, -25)) alarm();
   }
   function bullet(from: Point, dir: Point, n: number, gun: number) {
     const hit = cast(from, dir, 160, car);
     fx.push({ type: "trace", from, to: hit.at, mine: true });
     if (hit.body) {
-      const high = hit.at.y - hit.body.y > 1.5;
-      knock(hit.body, n * (high ? 2.2 : 1), true, dir.x * 9, dir.z * 9);
+      const high = hit.at.y - hit.body.y > 1.5,
+        n2 = n * (high ? 2.2 : 1),
+        // A silenced shot that ends it is never heard.
+        quiet = muted(gun) && n2 >= hit.body.hp && hit.body.state !== "fight";
+      knock(
+        hit.body,
+        n2,
+        true,
+        dir.x * 9,
+        dir.z * 9,
+        quiet ? "silent" : "loud",
+      );
       fx.push({ type: "spark", at: hit.at, dir, soft: true });
       sound(high ? "head" : "hit", gun, hit.at);
       hits = time;
@@ -976,8 +1047,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       fx.push({ type: "spark", at: hit.at, dir, block: hit.block });
   }
   let hits = -9;
+  const muted = (id: number) =>
+    kit.has(silencer) && extras[0].fits.includes(id);
+  // Guns that reuse the voice of another one.
+  const voice = (id: number) => (id === twins ? 0 : id === minigun ? 5 : id);
   function shoot() {
     if (cool > 0 || loading !== undefined || down || p.swim) return;
+    if (!car && (ring.roll || ring.grab)) return;
     const line = sightLine ?? {
       from: { ...chest(), y: p.y + eye },
       dir: toward(p.yaw, p.pitch),
@@ -1018,10 +1094,15 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       return;
     }
     // Drivers use their short guns only.
-    const id = car && p.gun !== 4 ? 0 : p.gun,
+    const id = armed(),
       gun = weapons[id];
-    if (id === grenade || id === rocket) {
+    if (strikes[id]) return ring.strike(id);
+    // The barrels have to turn first.
+    if (id === minigun && spin < 0.45) return;
+    if (id === grenade || id === rocket || id === sticky) {
       if (reserve[id] < 1) return void sound("tick");
+      if (id === sticky && fire.waiting >= most)
+        return void say("Set the others off first.", 2);
       reserve[id]--;
       const from = chest();
       from.y += 0.25;
@@ -1031,15 +1112,22 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           z: seen.at.z - from.z,
         },
         l = Math.hypot(d.x, d.y, d.z) || 1;
-      if (id === grenade)
+      if (id !== rocket) {
+        // Bombs fly flat to what the crosshair covers, grenades in a bow.
+        const bomb = id === sticky,
+          v = bomb ? 17 : clamp(l * 0.75, 7, 19);
         launch(
           from,
-          { x: d.x / l, y: d.y / l + 0.34, z: d.z / l },
-          clamp(l * 0.75, 7, 19),
-          "grenade",
+          {
+            x: d.x / l,
+            y: d.y / l + (bomb ? Math.min(0.5, (5.5 * l) / v ** 2) : 0.34),
+            z: d.z / l,
+          },
+          v,
+          bomb ? "sticky" : "grenade",
           true,
         );
-      else {
+      } else {
         launch(
           from,
           { x: d.x / l, y: d.y / l, z: d.z / l },
@@ -1065,7 +1153,16 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       },
       l = Math.hypot(d.x, d.y, d.z) || 1,
       wide =
-        gun.spread * (p.aiming ? 0.3 : car ? 1.8 : 1) * (id === 2 ? 0.6 : 1);
+        gun.spread *
+        (p.aiming ? 0.3 : car ? 1.8 : 1) *
+        (id === 2 ? 0.6 : 1) *
+        (kit.has(laser) && extras[laser].fits.includes(id) ? 0.55 : 1);
+    if (id === flamer) {
+      fire.flame(from, { x: d.x / l, y: d.y / l, z: d.z / l });
+      sound("shot", id);
+      hush(16);
+      return;
+    }
     for (let i = 0; i < gun.pellets; i++) {
       const dir = {
           x: d.x / l + (random() - 0.5) * 2 * wide,
@@ -1080,8 +1177,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         id,
       );
     }
-    sound("shot", id);
+    left = !left;
+    sound(muted(id) ? "hush" : "shot", voice(id));
     fx.push({ type: "kick", gun: id });
+    if (muted(id)) return hush(7);
     hush(38);
     // Shooting in the street brings the police, even without a victim.
     if (
@@ -1110,7 +1209,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     });
   }
   function reload(id = p.gun) {
-    if (loading !== undefined || !weapons[id].mag || mag[id] >= weapons[id].mag)
+    if (loading !== undefined || !weapons[id].mag || mag[id] >= room(id))
       return;
     if (id && reserve[id] < 1) {
       sound("tick");
@@ -1119,7 +1218,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       return;
     }
     loading = id === 2 ? 1.5 : weapons[id].load;
-    sound("reload", id);
+    sound("reload", voice(id));
   }
   function fly(dt: number) {
     for (let i = shells.length - 1; i >= 0; i--) {
@@ -1127,11 +1226,20 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         v = Math.hypot(s.vx, s.vy, s.vz),
         go = v * dt;
       s.fuse -= dt;
-      if (s.kind === "grenade") s.vy -= 11 * dt;
+      if (s.stuck) {
+        if (s.fuse <= 0) {
+          shells.splice(i, 1);
+          blast(s.x, s.y, s.z, 340, 7.5, s.mine);
+        }
+        continue;
+      }
+      if (s.kind !== "rocket") s.vy -= 11 * dt;
       const d = { x: s.vx / v, y: s.vy / v, z: s.vz / v },
         hit = v > 0.01 ? cast(s, d, go, car) : undefined;
       if (hit && !hit.open) {
         if (s.kind === "rocket") s.fuse = 0;
+        else if (s.kind === "sticky")
+          fire.stick(s, hit.body ?? hit.car ?? hit.user);
         else if (
           (!hit.block && !hit.body && !hit.car && !hit.user) ||
           (hit.block && tall(hit.block) < s.y + 0.1)
@@ -1273,6 +1381,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         if (car) squad.ride(q, car, dt);
         continue;
       }
+      if (ring.grab?.q === q && q.state !== "down") continue;
       if (q.state === "down") {
         q.speed = 0;
         if (q.role === "civil" && q.age > 7) {
@@ -1496,7 +1605,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         0.05,
         0.6,
       ),
-      hit = random() < chance,
+      hit = random() < chance * (car ? 1 : ring.shelter(from)),
       to = chest();
     if (!hit) {
       to.x += (random() - 0.5) * 3;
@@ -2167,6 +2276,38 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     owner: (i) => turf.owner[i],
     warring: () => turf.war?.i ?? -1,
   };
+  const ring = brawl({
+    p,
+    people,
+    cars,
+    car: () => car,
+    knock: (q, n, vx, vz, how) => knock(q, n, true, vx, vz, how),
+    dent: wound,
+    sight,
+    sound: (name, gun = 0, at) =>
+      sound(name, gun >= fists ? Math.min(2, gun - fists) : gun, at),
+    walls: () => near,
+    tall,
+    gapTo,
+    startle(r) {
+      for (const q of people) if (far(q, p) < r) scare(q);
+    },
+  });
+  const fire = blaze({
+    p,
+    people,
+    cars,
+    shells,
+    car: () => car,
+    random,
+    sight,
+    knock: (q, n, vx, vz, how) => knock(q, n, true, vx, vz, how),
+    wound,
+    scare: (q) => scare(q),
+    sound,
+    fx: (e) => fx.push(e),
+    heading,
+  });
   const life = gangLife(town, saved?.standing);
   const turf = turfWars(
     {
@@ -2365,6 +2506,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         },
       };
     }
+    if (ring.mark()) return { label: "Take down", run: () => ring.takedown() };
     const aid = squad.help();
     if (aid) return aid;
     const hood = contacts.findIndex((q) => far(p, q) < 2.6 && p.y < 1),
@@ -2459,21 +2601,42 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       return false;
     }
     p.cash -= s.price;
-    if (s.gun < 0) p.armour = 100;
+    if (s.extra !== undefined) {
+      if (kit.has(s.extra)) {
+        p.cash += s.price;
+        say("You have that already.", 2.5);
+        return false;
+      }
+      kit.add(s.extra);
+      if (s.extra === drums) say("It counts from the next reload.", 3);
+    } else if (s.gun < 0) p.armour = 100;
     else {
       owned.add(s.gun);
       reserve[s.gun] += s.rounds;
       p.gun = s.gun;
       loading = undefined;
     }
-    sound("loaded", Math.max(0, s.gun));
+    sound("loaded", Math.max(0, voice(s.gun)));
     dirty = true;
     return true;
   }
+  const ready = (g: number) =>
+    owned.has(g) && !!(strikes[g] || weapons[g].mag || reserve[g] > 0);
+  // The weapon in use. Drivers only have a hand free for the short guns.
+  const armed = () => (car && p.gun !== 4 && p.gun !== twins ? 0 : p.gun);
+  // The number keys: one kind each, and again for the next of that kind.
+  function pick(slot: number) {
+    const list = (slots[slot] ?? []).filter(ready);
+    if (!list.length) return;
+    const next = list[(list.indexOf(p.gun) + 1) % list.length];
+    if (next === p.gun) return;
+    p.gun = next;
+    loading = undefined;
+    cool = Math.max(cool, 0.2);
+    sound("gate");
+  }
   function cycle(n = 1) {
-    const list = order.filter(
-      (g) => owned.has(g) && (weapons[g].mag || reserve[g] > 0),
-    );
+    const list = order.filter(ready);
     const i = list.indexOf(p.gun);
     p.gun = list[(i + n + list.length) % list.length] ?? 0;
     loading = undefined;
@@ -2510,10 +2673,25 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       floor = ground(p.x, p.z, p.y),
       standing = p.y <= floor + 0.02;
     p.crouch = input.down && standing;
-    p.aiming = input.aim;
-    const v = p.crouch ? 1.7 : input.aim ? 2.2 : input.run ? 6.4 : 3.9,
-      dx = ((r * k - f * s) / l) * v * dt,
-      dz = ((-r * s - f * k) / l) * v * dt,
+    p.aiming = input.aim && !ring.roll && !ring.grab;
+    if (input.roll && standing) ring.dive(r * k - f * s, -r * s - f * k);
+    const { roll } = ring,
+      heavy = p.gun === minigun && input.fire,
+      v = ring.grab
+        ? 0
+        : p.crouch
+          ? 1.7
+          : input.aim || heavy
+            ? 2.2
+            : ring.swing
+              ? 2.8
+              : input.run
+                ? 6.4
+                : 3.9,
+      // A roll starts fast and ends at a run.
+      fast = roll ? 10.5 - (roll.age / rollTime) * 5 : 0,
+      dx = roll ? roll.x * fast * dt : ((r * k - f * s) / l) * v * dt,
+      dz = roll ? roll.z * fast * dt : ((-r * s - f * k) / l) * v * dt,
       went = walk(p, dx, dz);
     p.speed += (went / Math.max(dt, 1e-3) - p.speed) * Math.min(1, dt * 12);
     p.phase += p.speed * dt * (p.speed > 2.4 ? 2.3 : 3.1);
@@ -2738,6 +2916,26 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     action,
     buy,
     cycle,
+    pick,
+    kit,
+    room,
+    ring,
+    fire,
+    armed,
+    // Which hand the next shot of two pistols comes from.
+    get left() {
+      return left;
+    },
+    get spin() {
+      return spin;
+    },
+    // Where the red dot falls.
+    get dot() {
+      if (!sightLine || car || !kit.has(laser) || strikes[p.gun]) return;
+      if (!extras[laser].fits.includes(p.gun)) return;
+      const hit = cast(sightLine.from, sightLine.dir, 90);
+      return hit.open ? undefined : hit.at;
+    },
     shopping,
     reload: () => reload(),
     // Give up the current job.
@@ -2768,6 +2966,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         standing: life.standing.score.map(Math.round),
         turf: turf.save(),
         squad: squad.save(),
+        kit: [...kit],
       };
     },
     // Whether something worth saving happened.
@@ -2823,12 +3022,12 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       p.yaw = input.yaw;
       p.pitch = input.pitch;
       if (loading !== undefined && (loading -= dt) <= 0) {
-        const need = weapons[p.gun].mag - mag[p.gun],
+        const need = room(p.gun) - mag[p.gun],
           n = p.gun ? Math.min(need, reserve[p.gun]) : need;
         mag[p.gun] += n;
         if (p.gun) reserve[p.gun] -= n;
         loading = undefined;
-        sound("loaded", p.gun);
+        sound("loaded", voice(p.gun));
       }
       roads(dt);
       gateWork(dt);
@@ -2864,7 +3063,14 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         if (car) Object.assign(p, { x: c.x, y: c.y, z: c.z });
         p.speed = Math.abs(c.v.speed);
       } else onFoot(dt, input);
+      ring.step(dt);
+      fire.step(dt);
+      spin =
+        input.fire && !car && p.gun === minigun
+          ? Math.min(0.5, spin + dt)
+          : Math.max(0, spin - dt * 0.6);
       if (input.fire) shoot();
+      if (input.trigger) stats.chain = Math.max(stats.chain, fire.detonate());
       if (!trail.length || far(trail.at(-1)!, p) > 1.6) {
         trail.push({ x: p.x, z: p.z });
         if (trail.length > 45) trail.shift();

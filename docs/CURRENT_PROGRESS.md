@@ -837,3 +837,15 @@ Checks: types, 553 unit tests, 105 Chromium tests and the production, offline an
 - One new achievement brings the total to forty-four. Respect and names are saved.
 
 Checks: types, 560 unit tests and the production, offline and Cloudflare builds passed. In the full Chromium run 105 of 106 tests passed; the new crew test clicked a button that a captured mouse cannot reach, was corrected and passed twice on its own. A simulated player who stands in the open won every one of eight attacks with one or three members before the waves were made larger for a crew, and all eight afterwards in Belmira Heights. Renders were inspected for the crew on foot, in a fight, in a car, at the safe house and on a simulated phone in both directions. No phone, controller or graphics card was used.
+
+### Crosstown Heat G4: weapons and fighting
+
+- **New weapons** (`src/gear.ts`): fists, nailed bat, knife, twin pistols, minigun with barrels that turn first, flamethrower, and sticky bombs that ride along on cars until they are set off. Models are built in `src/arsenal.ts`, the poses in `src/heat-arms.ts`.
+- **Close combat** (`src/brawl.ts`): three blows in a row, a dive with a pause before the next one, quiet takedowns from behind, and cover behind walls and cars that only helps against shots from the other side.
+- **Quiet work:** a takedown or a silenced shot that ends it is no crime and rings no alarm, unless somebody armed looks on.
+- **Fire** (`src/blaze.ts`) goes on burning for a few seconds and can jump to whoever stands very close.
+- **Extras:** a silencer, magazines with half as much again and a laser sight with a visible point. They are saved, older saves load without them.
+- **The scope** of the Marksman fills the view, sways a little and has two steps.
+- Two new achievements bring the total to forty-six. See [fighting](views/fight.jpg).
+
+Checks: types, 571 unit tests, 107 Chromium tests and the production, offline and Cloudflare builds passed. Renders were inspected for every weapon and pose, the roll, flames, the scope, the shop and a simulated phone in both directions. No phone, controller or graphics card was used, and nobody has listened to the new sounds.

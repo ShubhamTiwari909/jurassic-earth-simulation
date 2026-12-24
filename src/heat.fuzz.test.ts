@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { cases, gap, gate, places, tills } from "./crosstown";
-import { stock, type Input } from "./heat";
+import { order, stock, type Input } from "./heat";
 import { around, dice, idle, lay, start } from "./heat.kit";
 import { ours } from "./gangs";
 import { bays, contacts, corners } from "./hoods";
@@ -15,8 +15,9 @@ it.each([99, 7, 41])(
     const roll = dice(seed),
       g = start({
         cash: 9000,
-        guns: [1, 2, 3, 4, 6, 7],
-        reserve: Array(10).fill(500),
+        guns: order,
+        reserve: Array(16).fill(500),
+        kit: [0, 1, 2],
         squad: { respect: 90, names: ["Juno", "Bram"] },
       });
     const spots = [
@@ -38,7 +39,7 @@ it.each([99, 7, 41])(
       was = false;
     for (let i = 0; i < 10 * 60 * 30; i++) {
       // Lets the runner breathe.
-      if (i % 900 === 0) await new Promise((done) => setTimeout(done));
+      if (i % 900 === 0) await new Promise((done) => setTimeout(done, 5));
       if (i % 30 === 0) {
         input = {
           forward: roll() < 0.8 ? 1 : -1,
@@ -49,6 +50,8 @@ it.each([99, 7, 41])(
           fire: roll() < 0.35,
           aim: roll() < 0.3,
           boost: roll() < 0.3,
+          roll: roll() < 0.1,
+          trigger: roll() < 0.1,
           yaw: (input.yaw ?? 0) + roll() - 0.5,
           pitch: roll() * 0.8 - 0.5,
         };
@@ -60,6 +63,8 @@ it.each([99, 7, 41])(
         if (roll() < 0.02) g.life.provoke();
         if (roll() < 0.01) g.turf.provoke();
         if (roll() < 0.06) g.squad.command();
+        if (roll() < 0.3) g.pick(Math.floor(roll() * 7));
+        if (roll() < 0.1) g.ring.takedown();
         const i = g.life.here?.i;
         if (i !== undefined && roll() < 0.05 && !g.turf.war && !g.job) {
           wars++;
@@ -79,6 +84,12 @@ it.each([99, 7, 41])(
           const { x, z } = g.player;
           g.person("gang", x + 1, z, { gang: ours, state: "post" });
           g.squad.recruit()?.run();
+        }
+        // Every third time a car waits right here, on open road.
+        if (i % 3600 === 1200 && !g.car) {
+          g.place(100, 178);
+          g.make({ x: 102.2, z: 178 });
+          g.action()?.run();
         }
       }
       g.step(

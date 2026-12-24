@@ -339,3 +339,42 @@ test("recruits a friend who follows an order and is there again later", async ({
   expect(await play(page, (g) => g.squad.mates[0].mate)).toBe(name);
   expect(errors).toEqual([]);
 });
+test("turns the page of the counter, looks through the scope and rolls", async ({
+  page,
+}) => {
+  const errors = await open(page, {
+    cash: 1000,
+    guns: [3],
+    reserve: [0, 0, 0, 30],
+  });
+  await play(page, (g) => g.place(-233, 84));
+  await expect(page.locator("#shop")).toContainText("SMG");
+  await page.keyboard.press("8");
+  await expect(page.locator("#shop")).toContainText("Sticky bombs");
+  await page.keyboard.press("4");
+  await expect(page.locator("#vitals")).toContainText("Sticky bombs 5");
+  await play(page, (g, view) => {
+    g.place(100, -240);
+    view(0, -0.6);
+  });
+  await expect(page.locator("#shop")).toBeHidden();
+  // A bomb waits on the road until the key.
+  await page.keyboard.press("f");
+  await expect(page.locator("#trigger")).toBeVisible({ timeout: 30000 });
+  await play(page, (g) => g.place(100, -200));
+  await page.keyboard.press("g");
+  await expect(page.locator("#trigger")).toBeHidden();
+  await page.keyboard.press("5");
+  await expect(page.locator("#vitals")).toContainText("Marksman");
+  await expect(page.locator("#scope")).toBeHidden();
+  await page.mouse.down({ button: "right" });
+  await expect(page.locator("#scope")).toBeVisible();
+  await page.mouse.up({ button: "right" });
+  await expect(page.locator("#scope")).toBeHidden();
+  const z = await play(page, (g) => g.player.z);
+  await page.keyboard.press("v");
+  await expect
+    .poll(() => play(page, (g) => g.player.z), { timeout: 30000 })
+    .toBeLessThan(z - 2);
+  expect(errors).toEqual([]);
+});
