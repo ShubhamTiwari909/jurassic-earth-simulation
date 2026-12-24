@@ -56,12 +56,13 @@ export function run(
   seconds: number,
   input: Partial<Input> = {},
   stop?: () => boolean,
+  world = {},
 ) {
   for (let i = 0; i < seconds * 60; i++) {
     g.step(
       1 / 60,
       { ...idle, ...input },
-      { blocks: around(g.player), rain: 0 },
+      { blocks: around(g.player), rain: 0, ...world },
     );
     if (stop?.()) return true;
   }

@@ -194,6 +194,76 @@ export function jeep(): Machine {
     }
   return { root, body, top, wheels };
 }
+// The heavy van of a special unit: a square armoured box on four wheels.
+export function van(): Machine {
+  const root = new T.Group(),
+    body = new T.Group(),
+    top = new T.Group();
+  root.add(patch(2.7, 5.5), body);
+  body.add(top);
+  const m = mesher(),
+    coat = 0x18243c,
+    trim = 0x0f1724,
+    pane = 0x0c1418;
+  m.box(0, 0.86, 0, 2.02, 0.5, 4.86, coat);
+  // Box at the back, sloped cab in front.
+  m.box(0, 1.72, 0.72, 2.02, 1.3, 3.38, coat);
+  m.box(0, 1.62, -1.32, 1.94, 1.06, 0.9, coat, -0.2);
+  m.box(0, 1.24, -1.98, 1.94, 0.3, 0.96, coat, 0.12);
+  m.box(0, 1.84, -1.64, 1.66, 0.52, 0.05, pane, -0.42);
+  m.box(0, 2.4, 0.72, 1.9, 0.06, 3.2, trim);
+  m.box(0, 2.45, 1.5, 0.9, 0.08, 0.9, trim);
+  for (const s of [-1, 1]) {
+    m.box(s * 1.0, 1.84, -1.12, 0.05, 0.46, 0.62, pane);
+    // Slits for the people inside, rails and a white band.
+    for (const z of [0, 0.86, 1.72])
+      m.box(s * 1.02, 1.96, z, 0.02, 0.16, 0.46, pane);
+    m.box(s * 1.02, 1.3, 0.72, 0.02, 0.18, 3.36, 0xe9edf0);
+    m.box(s * 1.08, 0.58, 0.2, 0.16, 0.06, 2.3, trim);
+    m.box(s * 1.12, 1.7, -1.62, 0.16, 0.26, 0.06, trim);
+    m.add(
+      new T.CylinderGeometry(0.12, 0.12, 0.06, 16),
+      0xf4f2df,
+      [s * 0.72, 1.02, -2.45],
+      [PI / 2, 0, 0],
+    );
+    m.box(s * 0.84, 1.02, 2.44, 0.16, 0.18, 0.03, 0xa32118);
+    m.box(s * 0.5, 1.7, 2.43, 0.92, 1.14, 0.03, trim);
+  }
+  // Bull bar.
+  for (const y of [0.62, 0.9, 1.14]) m.box(0, y, -2.62, 1.7, 0.07, 0.07, steel);
+  for (const s of [-0.7, 0.7]) m.box(s, 0.88, -2.6, 0.08, 0.7, 0.08, steel);
+  shell(body, m);
+  for (const [i, color] of [0x2f62ff, 0xff3324].entries()) {
+    const lamp = new T.Mesh(
+      new T.BoxGeometry(0.5, 0.13, 0.24),
+      new T.MeshBasicMaterial({ color, toneMapped: false }),
+    );
+    lamp.position.set(i ? 0.42 : -0.42, 2.48, -0.7);
+    top.add(lamp);
+  }
+  const wheels: T.Object3D[] = [];
+  for (const z of [-1.5, 1.5])
+    for (const s of [-1, 1]) {
+      const w = mesher();
+      for (const [r, wide, color] of [
+        [0.44, 0.28, 0x141615],
+        [0.22, 0.3, 0x2c333c],
+      ])
+        w.add(
+          new T.CylinderGeometry(r, r, wide, 20),
+          color,
+          [0, 0, 0],
+          [0, 0, PI / 2],
+        );
+      const g = new T.Group();
+      shell(g, w);
+      g.position.set(s * 0.92, 0.44, z);
+      root.add(g);
+      wheels.push(g);
+    }
+  return { root, body, top, wheels };
+}
 export function helicopter(police = false): Machine {
   const root = new T.Group(),
     body = new T.Group(),

@@ -7,6 +7,8 @@ type Paint = "jacket" | "trim" | "legs" | "boots" | "hair";
 const cloth: Record<string, Paint> = {
   Green: "jacket",
   LightGreen: "trim",
+  // The trousers and the patches on them.
+  Brown: "legs",
   Brown2: "legs",
   Black: "boots",
   Hair: "hair",
@@ -29,8 +31,10 @@ export function dresser(root: T.Object3D) {
   root.traverse((o) => {
     if (o.name === "Backpack") pack.push(o);
     if (!(o instanceof T.SkinnedMesh)) return;
-    const key = cloth[o.material.name];
-    if (key) {
+    const key = cloth[o.material.name],
+      bag = o.name === "Backpack" || o.parent?.name === "Backpack";
+    // The straps of the backpack are of the same leather.
+    if (key && !(bag && key === "legs")) {
       let m = cloned.get(o.material);
       if (!m) {
         m = (o.material as T.MeshStandardMaterial).clone();
@@ -41,8 +45,7 @@ export function dresser(root: T.Object3D) {
       o.material = m;
       if (key === "hair") hair.push(o);
     }
-    if (o.name === "Backpack" || o.parent?.name === "Backpack") return;
-    swell(o);
+    if (!bag) swell(o);
   });
   // Push the skin outwards from its bone, by how much it belongs to that bone.
   function swell(o: T.SkinnedMesh) {
@@ -285,7 +288,10 @@ export function dresser(root: T.Object3D) {
     wear(l: Look) {
       for (const { m, key, was } of paints)
         if (l[key] < 0) m.color.copy(was);
-        else m.color.setHex(l[key]);
+        else {
+          m.color.setHex(l[key]);
+          if (m.name === "Brown2") m.color.multiplyScalar(0.72);
+        }
       const natural = paints.find((q) => q.key === "hair")?.m.color;
       if (natural) tint.color.copy(natural);
       felt.color.setHex([0, 0x24548c, 0xa22a20, 0xd9bd84, 0][l.hat] ?? 0);

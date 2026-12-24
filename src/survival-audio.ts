@@ -182,6 +182,10 @@ export function survivalAudio() {
         // A roar made of short overlapping gusts.
         sound(1100, 260, 0.2, 0.3, true);
         sound(130, 84, 0.18, 0.16);
+      } else if (event === "pop") {
+        // A tyre: a bang and the air after it.
+        sound(2100, 160, 0.08, 0.7, true);
+        sound(3300, 700, 0.55, 0.22, true);
       } else if (event === "hush") {
         // Through a silencer: the slide and a short puff.
         sound(1500, 320, 0.07, 0.3, true);

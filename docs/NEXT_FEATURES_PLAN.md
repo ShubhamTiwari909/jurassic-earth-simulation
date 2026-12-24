@@ -219,7 +219,7 @@ Written on December 24, 2026. The owner asked for gangs, hoods, weapons, police 
 | G2 Turf wars (built)            | Take a hood in three waves, earn from it, and defend it when rivals come back                          |
 | G3 Your own crew (built)        | Up to three members who follow, ride along and shoot, with orders and growing respect                  |
 | G4 Weapons and fighting (built) | Fists, blades, new guns, upgrades, cover, rolls and quiet takedowns                                    |
-| G5 Smarter police chases        | Roadblocks, spike strips, special units, searchlight, disguises and visible damage                     |
+| G5 Smarter police (built)       | Roadblocks, spike strips, special units, searchlight, disguises and visible damage                     |
 | G6 Air and sea                  | Planes, a jet, boats, a harbour, an airfield and an island                                             |
 | G7 Heists                       | Bank, casino and cargo ship, quiet or loud, with a crew                                                |
 | G8 Properties and business      | Safe houses, garages, a club and other firms with missions and income in game money                    |

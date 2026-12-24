@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { bribes } from "./chase-map";
 import { cases, gap, gate, places, tills } from "./crosstown";
 import { order, stock, type Input } from "./heat";
 import { around, dice, idle, lay, start } from "./heat.kit";
@@ -22,6 +23,7 @@ it.each([99, 7, 41])(
       });
     const spots = [
       ...Object.values(places),
+      ...bribes,
       ...tills,
       ...cases,
       gate,
@@ -39,7 +41,7 @@ it.each([99, 7, 41])(
       was = false;
     for (let i = 0; i < 10 * 60 * 30; i++) {
       // Lets the runner breathe.
-      if (i % 900 === 0) await new Promise((done) => setTimeout(done, 5));
+      if (i % 300 === 0) await new Promise((done) => setTimeout(done, 5));
       if (i % 30 === 0) {
         input = {
           forward: roll() < 0.8 ? 1 : -1,
@@ -65,6 +67,9 @@ it.each([99, 7, 41])(
         if (roll() < 0.06) g.squad.command();
         if (roll() < 0.3) g.pick(Math.floor(roll() * 7));
         if (roll() < 0.1) g.ring.takedown();
+        if (roll() < 0.01)
+          g.law.raise(3 + Math.floor(roll() * 3), g.player.x, g.player.z);
+        if (roll() < 0.02) g.skip();
         const i = g.life.here?.i;
         if (i !== undefined && roll() < 0.05 && !g.turf.war && !g.job) {
           wars++;
@@ -95,7 +100,11 @@ it.each([99, 7, 41])(
       g.step(
         1 / 30,
         { ...idle, ...input },
-        { blocks: around(g.player), rain: roll() < 0.5 ? 0 : 1 },
+        {
+          blocks: around(g.player),
+          rain: roll() < 0.5 ? 0 : 1,
+          dark: i % 6000 < 3000 ? 0 : 1,
+        },
       );
       g.events();
       if (g.car) rides++;

@@ -167,6 +167,7 @@ export const places = {
   station: { x: -211.5, z: -88.5, name: "Police station", color: "#6fa8ff" },
   arms: { x: -233, z: 84, name: "Longshot arms", color: "#ff9a5c" },
   spray: { x: -133, z: 64.4, name: "Quick coat", color: "#e58bff" },
+  threads: { x: -67, z: 84, name: "Second Skin", color: "#ff9fd0" },
 } as const;
 // Tills that open for a drawn gun.
 export const tills = [
