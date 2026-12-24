@@ -55,6 +55,12 @@ import { runtime } from "./runtime";
 import { signals } from "./signals";
 import { guard, steady, trouble } from "./steady";
 import { survivalAudio } from "./survival-audio";
+import { airborne } from "./air";
+import { courses } from "./course";
+import { crafts, moorings } from "./craft";
+import { trails } from "./craft-view";
+import { isleView } from "./isle-view";
+import { isle, pieces, refuge, strip } from "./isle";
 import { tyreSmoke } from "./tyre-smoke";
 import { hunt } from "./chase-view";
 import { bribes } from "./chase-map";
@@ -91,6 +97,7 @@ function label(text: string, color: string) {
 // Everything that offers something, wherever it stands.
 const spots = [
   ...Object.values(places),
+  refuge,
   { ...armoury, name: "Armoury", color: "#c9d27a" },
 ];
 // The radar shows the sea, the base and whose streets are whose.
@@ -100,6 +107,22 @@ const water = { fill: "#1d5563", line: "#1d5563" },
     { x0: -3000, x1: hoods.sand - 47, z0: 0, z1: 300, ...water },
     { x0: -3000, x1: hoods.quay, z0: 300, z1: 4000, ...water },
     { ...fence, fill: "#4d4030", line: "#d98a4a" },
+    {
+      x0: isle.x - isle.w / 2 + 14,
+      x1: isle.x + isle.w / 2 - 14,
+      z0: isle.z - isle.d / 2 + 14,
+      z1: isle.z + isle.d / 2 - 14,
+      fill: "#5b7a45",
+      line: "#e6d3a2",
+    },
+    {
+      x0: strip.x - strip.w / 2,
+      x1: strip.x + strip.w / 2,
+      z0: strip.z - strip.d / 2,
+      z1: strip.z + strip.d / 2,
+      fill: "#3a3f42",
+      line: "#e8ebe6",
+    },
   ],
   // Every district in the colour of its owner.
   realms = (owner: number[]): Zone[] =>
@@ -286,7 +309,7 @@ export function mountHeat(host: HTMLElement) {
   const env = runtime("city", true, {
       cleared,
       bare: hoods.bare,
-      blocks: [...props, ...hoods.props],
+      blocks: [...props, ...hoods.props, ...pieces],
       lamps: [...lamps, ...hoods.lamps],
       pit: hoods.pit,
     }),
@@ -301,6 +324,8 @@ export function mountHeat(host: HTMLElement) {
     litter = debris(scene),
     smoke = tyreSmoke(scene),
     pursuit = hunt(scene),
+    island = isleView(scene, low),
+    wakes = trails(scene),
     fire = flames(scene, low ? 90 : 200),
     marks = markers(scene);
   // Tracers, blasts and the flash of a shot.
@@ -381,6 +406,7 @@ export function mountHeat(host: HTMLElement) {
     headline = get("#headline"),
     shop = get("#shop"),
     scope = get("#scope"),
+    lockBox = get("#lock"),
     dive = get("#roll"),
     trigger = get("#trigger"),
     goalLine = get("#goal"),
@@ -461,7 +487,7 @@ export function mountHeat(host: HTMLElement) {
     {
       ...layouts.fight,
       help: "Left stick to move, right stick to aim · RT fire, or throttle · LT sights, or brake · LB fire from a car · A jump, climb or handbrake · B crouch or sink · X use, or reload · Y next weapon · RB nitro · D-pad up for the crew, down to roll, left to set off bombs · Start for menu",
-      pedals: () => !!game.car && game.car.kind !== "heli",
+      pedals: () => !!game.car && !airborne(game.car),
       buttons: {
         0: "Space",
         1: "KeyC",
@@ -473,7 +499,7 @@ export function mountHeat(host: HTMLElement) {
           handheld = true;
           aiming = down && !game.car;
         },
-        7: () => (game.car && game.car.kind !== "heli" ? undefined : "KeyF"),
+        7: () => (game.car && !airborne(game.car) ? undefined : "KeyF"),
         10: "ShiftLeft",
         11: "KeyR",
         12: "KeyX",
@@ -814,7 +840,7 @@ export function mountHeat(host: HTMLElement) {
   }
   function update(dt: number) {
     const { car } = game,
-      heli = car?.kind === "heli",
+      flies = airborne(car),
       held = keys.has("Space") || lifting;
     yaw += axis("ArrowLeft", "ArrowRight") * dt * (car ? 0 : 1.9);
     if (!car) look(0, axis("ArrowDown", "ArrowUp") * dt * 380);
@@ -822,7 +848,7 @@ export function mountHeat(host: HTMLElement) {
     still += dt;
     if (
       car &&
-      !heli &&
+      !flies &&
       still > 1.1 &&
       abs(car.v.speed) > 2 &&
       !keys.has("Fire")
@@ -830,6 +856,9 @@ export function mountHeat(host: HTMLElement) {
       yaw += wrap(car.yaw - yaw) * min(1, dt * 3.2);
       pitch += (-0.13 - pitch) * min(1, dt * 2);
     }
+    // In a plane the way leads where one looks, so its rudder turns the view.
+    if (car?.kind === "plane")
+      yaw -= unit(axis("KeyD", "KeyA") + stick.movement.right) * dt * 0.8;
     const settle = recoil * min(1, dt * 7);
     recoil -= settle;
     pitch -= settle * 0.75;
@@ -1049,6 +1078,18 @@ export function mountHeat(host: HTMLElement) {
           0,
           0.35 + Math.random() * 0.25,
         );
+    // Burning flares fall away behind.
+    if (dt && game.sky.glare && game.car && Math.random() < dt * 45) {
+      const { x, y, z, yaw: a } = game.car,
+        out = (Math.random() - 0.5) * 7;
+      litter.burn(
+        x + sin(a) * 9 + cos(a) * out,
+        y - Math.random() * 4,
+        z + cos(a) * 9 - sin(a) * out,
+        0.7,
+        1.2,
+      );
+    }
     fire.update(dt, canvas.height * 0.75);
     const bombs = game.shells.filter((s) => s.kind === "sticky"),
       flying = game.shells.filter((s) => s.kind !== "sticky");
@@ -1124,18 +1165,43 @@ export function mountHeat(host: HTMLElement) {
       want = long
         ? 0.06
         : car
-          ? { tank: 10, heli: 13, jeep: 6.8, car: car.model === 4 ? 13 : 6.4 }[
-              car.kind
-            ]
+          ? car.craft
+            ? { cargo: 19, prop: 11, jet: 17, speeder: 10, ski: 6, patrol: 11 }[
+                car.craft
+              ]
+            : car.kind === "tank"
+              ? 10
+              : car.kind === "heli"
+                ? 13
+                : car.kind === "jeep"
+                  ? 6.8
+                  : car.model === 4
+                    ? 13
+                    : 6.4
           : p.canopy
             ? 8.5
             : zoom
               ? 1.55
               : 3.1,
       high = car
-        ? { tank: 3, heli: 3.4, jeep: 2, car: car.model === 4 ? 3.6 : 1.75 }[
-            car.kind
-          ]
+        ? car.craft
+          ? {
+              cargo: 5,
+              prop: 2.9,
+              jet: 3.6,
+              speeder: 2.7,
+              ski: 1.9,
+              patrol: 3,
+            }[car.craft]
+          : car.kind === "tank"
+            ? 3
+            : car.kind === "heli"
+              ? 3.4
+              : car.kind === "jeep"
+                ? 2
+                : car.model === 4
+                  ? 3.6
+                  : 1.75
         : p.canopy
           ? 2.6
           : p.swim
@@ -1191,7 +1257,10 @@ export function mountHeat(host: HTMLElement) {
           : 21
         : zoom
           ? 50
-          : 66 + (reduced || car?.kind === "heli" ? 0 : min(16, speed * 0.3));
+          : 66 +
+            (reduced || car?.kind === "heli"
+              ? 0
+              : min(car?.kind === "plane" ? 12 : 16, speed * 0.3));
     if (abs(fov - camera.fov) > 0.05) {
       camera.fov += (fov - camera.fov) * blend(9);
       camera.updateProjectionMatrix();
@@ -1209,7 +1278,7 @@ export function mountHeat(host: HTMLElement) {
     if (!goal || hypot(goal.x - p.x, goal.z - p.z) < 45) return;
     const kind = game.car?.kind,
       path =
-        kind === "heli"
+        kind === "heli" || kind === "plane" || kind === "boat"
           ? [{ x: p.x, z: p.z }, goal]
           : wayTo(p, goal, kind && kind !== "car" ? "gate" : "gap");
     for (let i = 1; i < path.length && route.length < 40; i++) {
@@ -1237,7 +1306,8 @@ export function mountHeat(host: HTMLElement) {
       .filter(
         (c) =>
           !c.dead &&
-          c.kind !== "heli" &&
+          !airborne(c) &&
+          c.kind !== "boat" &&
           (c === car || c.driver) &&
           hypot(c.x - p.x, c.z - p.z) < 90,
       )
@@ -1247,6 +1317,13 @@ export function mountHeat(host: HTMLElement) {
     const dark = scene.userData.glow ?? 0;
     fort.update(p.x, p.z, game.gate, game.broken, dt, dark);
     quarters.update(p.x, p.z, p.y, clock, scene.userData.dark ?? 0);
+    island.update(
+      camera.position,
+      clock,
+      dark,
+      game.job || game.law.stars ? [] : game.rings.shown(car?.kind),
+    );
+    wakes.draw(game.cars, clock, scene.userData.dark ?? 0);
     lights.update(p.x, p.z, game.time);
     // Whoever offers the next job waits beside the marker.
     const next = game.job ? undefined : capers[game.progress],
@@ -1354,8 +1431,20 @@ export function mountHeat(host: HTMLElement) {
       ammo =
         car?.kind === "tank"
           ? "Cannon"
-          : car?.kind === "heli"
-            ? "Machine gun"
+          : car && airborne(car)
+            ? (car.craft === "jet"
+                ? game.sky.lock
+                  ? "Missiles · locked"
+                  : "Missiles"
+                : car.craft === "cargo"
+                  ? car.load
+                    ? "Hook · loaded"
+                    : "Hook · empty"
+                  : "Machine gun") +
+              (law.stars ? " · " + game.sky.flares + " flares" : "") +
+              " · " +
+              Math.round(max(0, car.y)) +
+              " m up"
             : strikes[id]
               ? gun.name
               : id === grenade || id === rocket || id === sticky
@@ -1370,17 +1459,25 @@ export function mountHeat(host: HTMLElement) {
       status,
       (game.ring.cover ? "In cover · " : "") +
         ammo +
-        " · " +
-        credits(p.cash) +
-        " credits",
+        (car && airborne(car) && law.stars
+          ? ""
+          : " · " + credits(p.cash) + " credits"),
     );
-    get("#cycle").hidden = game.owned.size < 2;
+    // Planes bring their own weapons.
+    get("#cycle").hidden = game.owned.size < 2 || airborne(car);
     bar("Health", p.hp / 100);
     bar("Armour", p.armour ? p.armour / 100 : undefined);
     bar(
       "Vehicle",
       car
-        ? car.hp / { tank: 900, heli: 320, jeep: 220, car: 220 }[car.kind]
+        ? car.hp /
+            (car.craft
+              ? crafts[car.craft].hp
+              : car.kind === "tank"
+                ? 900
+                : car.kind === "heli"
+                  ? 320
+                  : 220)
         : undefined,
     );
     const { mates, respect } = game.squad;
@@ -1413,10 +1510,24 @@ export function mountHeat(host: HTMLElement) {
       down
         ? ""
         : touch
-          ? game.message.replace(
-              "Space climbs, C sinks, W and S move.",
-              "Up and Down change height, the stick moves.",
-            )
+          ? game.message
+              .replace(
+                "Space climbs, C sinks, W and S move.",
+                "Up and Down change height, the stick moves.",
+              )
+              .replace(
+                "W for speed, then Space lifts off. C sinks, S slows down.",
+                "Push the stick for speed, then hold Up. Down sinks.",
+              )
+              .replace(
+                "W, then Space to lift off. Fire sends missiles, G drops flares.",
+                "Push the stick, then hold Up. Fire sends missiles.",
+              )
+              .replace(
+                "W and S move, A and D steer.",
+                "The stick moves and steers.",
+              )
+              .replace("G hooks it, and G again lets go", "Hook takes it")
           : game.message,
     );
     const { banner } = game;
@@ -1443,7 +1554,18 @@ export function mountHeat(host: HTMLElement) {
     );
     const step = game.stage(),
       order = step ? undefined : game.turf.order,
+      race = game.rings.run,
       text =
+        (race &&
+          courses[race.i].name +
+            " · ring " +
+            race.next +
+            " of " +
+            (courses[race.i].gates.length - 1) +
+            " · " +
+            race.t.toFixed(1) +
+            " s of " +
+            courses[race.i].gold) ??
         step?.text ??
         order?.text ??
         (goal ? "Next job: " + capers[game.progress].name : undefined);
@@ -1451,7 +1573,7 @@ export function mountHeat(host: HTMLElement) {
     if (text) {
       const left = step ? game.job?.left : order?.left,
         held = step?.hold ? step.hold - game.job!.held : undefined,
-        d = goal ? hypot(goal.x - p.x, goal.z - p.z) : undefined;
+        d = goal && !race ? hypot(goal.x - p.x, goal.z - p.z) : undefined;
       set(
         goalLine.querySelector("span")!,
         text +
@@ -1460,10 +1582,11 @@ export function mountHeat(host: HTMLElement) {
           (held === undefined ? "" : " · hold " + Math.ceil(held) + " s"),
       );
       const arrow = goalLine.querySelector("i")!;
-      arrow.hidden = !goal;
-      if (goal) {
-        const dx = goal.x - p.x,
-          dz = goal.z - p.z,
+      const to = race ? courses[race.i].gates[race.next] : goal;
+      arrow.hidden = !to;
+      if (to) {
+        const dx = to.x - p.x,
+          dz = to.z - p.z,
           ahead = -dx * sin(yaw) - dz * cos(yaw),
           right = dx * cos(yaw) - dz * sin(yaw);
         arrow.style.transform = `rotate(${(Math.atan2(right, ahead) - Math.PI / 2).toFixed(2)}rad)`;
@@ -1493,16 +1616,32 @@ export function mountHeat(host: HTMLElement) {
     if (shop.hidden === open) shop.hidden = !open;
     if (open) counter();
     else shelf = 0;
-    trigger.hidden = !game.shells.some((s) => s.kind === "sticky" && s.stuck);
+    trigger.hidden =
+      !(touch && airborne(car)) &&
+      !game.shells.some((s) => s.kind === "sticky" && s.stuck);
+    if (touch)
+      set(
+        trigger,
+        !airborne(car)
+          ? "Set off"
+          : car!.craft === "cargo" && !(game.sky.threat < 200)
+            ? car!.load
+              ? "Let go"
+              : "Hook"
+            : "Flares",
+      );
+    aimed();
     dive.hidden = !touch || !!car || open;
     if (touch) {
-      const heli = car?.kind === "heli";
+      const heli = airborne(car);
+      get("#reload").hidden = heli;
+      host.classList.toggle("flying", heli);
       set(jump, heli ? "Up" : car ? "Slide" : "Jump");
       set(duck, heli ? "Down" : "Crouch");
       duck.hidden = !!car && !heli;
       sights.hidden = !!car;
       sights.classList.toggle("on", aiming);
-      jump.hidden = car?.kind === "tank";
+      jump.hidden = car?.kind === "tank" || car?.kind === "boat";
     }
     nitro.show(
       car && (car.kind === "car" || car.kind === "jeep") ? car.v : undefined,
@@ -1523,6 +1662,13 @@ export function mountHeat(host: HTMLElement) {
         ...route.map((q) => ({ ...q, color: "#ffd873", dot: 2.4 })),
         ...spots.map(({ x, z, color }) => ({ x, z, color })),
         ...tills.map(({ x, z }) => ({ x, z, color: "#f4e9c8", dot: 3 })),
+        ...moorings.map(({ x, z }) => ({ x, z, color: "#8fe3ff", dot: 4 })),
+        ...game.rings.shown(car?.kind).map(({ x, z }, i) => ({
+          x,
+          z,
+          color: i && game.rings.run ? "#6fd6ff" : "#ffc93a",
+          dot: 6,
+        })),
         ...game.people
           .filter((q) => q.role !== "civil" && q.state !== "down")
           .map((q) => ({
@@ -1560,6 +1706,22 @@ export function mountHeat(host: HTMLElement) {
       ),
     );
   }
+  // A frame around what a missile will follow, red once one follows us.
+  const ahead3 = new T.Vector3();
+  function aimed() {
+    const { lock, threat } = game.sky;
+    let shown = false;
+    if (lock) {
+      ahead3.set(lock.x, lock.y + 1, lock.z).project(camera);
+      shown = ahead3.z < 1 && abs(ahead3.x) < 1 && abs(ahead3.y) < 1;
+      if (shown) {
+        lockBox.style.left = ((ahead3.x + 1) * 50).toFixed(2) + "%";
+        lockBox.style.top = ((1 - ahead3.y) * 50).toFixed(2) + "%";
+      }
+    }
+    lockBox.hidden = !shown;
+    host.classList.toggle("chased", threat < 160);
+  }
   function medals() {
     const { law, car, down } = game;
     peak = down ? 0 : max(peak, law.stars);
@@ -1580,26 +1742,49 @@ export function mountHeat(host: HTMLElement) {
     if (game.stats.silent >= 3) log.unlock(45);
     if (game.stats.chain >= 4) log.unlock(46);
     if (game.hunters.broken) log.unlock(47);
+    if (car?.kind === "plane" && car.y > 30) log.unlock(49);
+    if (courses.every((c, i) => (game.rings.best[i] ?? 999) <= c.gold))
+      log.unlock(50);
+    if (game.stats.aces) log.unlock(51);
   }
   function hear() {
     if (!sound || !audio) return;
     const { car } = game;
     audio.rev(
-      car && car.kind !== "heli" && !car.dead
-        ? { model: car.kind === "tank" ? 4 : car.model, v: car.v }
+      car && !airborne(car) && !car.dead
+        ? {
+            // A heavy engine for tanks and boats, a bike for the jet ski.
+            model:
+              car.craft === "ski"
+                ? 2
+                : car.kind === "tank" || car.craft
+                  ? 4
+                  : car.model,
+            v: car.v,
+          }
         : undefined,
     );
     // One rotor is enough: the own one, or the closest.
-    let near = 0;
-    for (const c of game.cars)
-      if (c.kind === "heli" && !c.dead && (c === car || c.driver))
-        near = max(
-          near,
-          c === car
-            ? 1
-            : 1 - hypot(c.x - camera.position.x, c.z - camera.position.z) / 150,
-        );
-    audio.hum(26 + 3 * sin(clock * 9), near * 0.5);
+    let near = 0,
+      pitch = 26;
+    for (const c of game.cars) {
+      if (!airborne(c) || c.dead || !(c === car || c.driver)) continue;
+      const n =
+        c === car
+          ? 1
+          : 1 - hypot(c.x - camera.position.x, c.z - camera.position.z) / 150;
+      if (n <= near) continue;
+      near = n;
+      pitch =
+        c.craft === "cargo"
+          ? 19
+          : c.craft === "prop"
+            ? 44 + c.v.speed * 0.5
+            : c.craft === "jet"
+              ? 70 + c.v.speed * 0.8
+              : 26;
+    }
+    audio.hum(pitch + 3 * sin(clock * 9), near * 0.5);
     if (clock > wail) {
       wail = clock + 0.62;
       const unit = game.cars
@@ -1696,6 +1881,8 @@ export function mountHeat(host: HTMLElement) {
     smoke.dispose();
     fort.dispose();
     quarters.dispose();
+    island.dispose();
+    wakes.dispose();
     env.dispose();
     screen.dispose();
     renderer.dispose();

@@ -204,6 +204,15 @@ function Heat() {
               open a parachute. Ten golden cases are hidden around the city.
             </p>
             <p>
+              Boats lie at the pier, at the quay and at Gull Island, far out in
+              the bay. The island has an airfield with small planes and a
+              transport helicopter whose hook lifts cars: G hooks them and lets
+              go. A jet waits at the end of the runway in the military base.
+              Push forward for speed, then hold Space to take off. Fly through a
+              golden ring to start a race. From four stars on, army jets fire
+              missiles at you in the air: G drops flares, and a hard turn helps.
+            </p>
+            <p>
               Four gangs run a district each, marked in their colours on the
               map. Leave them alone and they leave you alone. Hurt one or take
               their car and they all remember it, while their rivals like you
@@ -265,6 +274,7 @@ function Heat() {
         </section>
       </main>
       <div id="scope" hidden />
+      <div id="lock" hidden />
       <div className="radar" hidden />
       <div className="unlock" hidden />
       <aside hidden>

@@ -25,9 +25,13 @@ import { gangLife, type Town } from "./gang-life";
 import { named, ours } from "./gangs";
 import { squad as crew, vigour, type SquadSave } from "./squad";
 import { turf as turfWars, type TurfSave } from "./turf";
+import { refuge } from "./isle";
 import { bed, coast, contacts, sand, sea, shoreline, wet } from "./hoods";
 import { blaze, most } from "./blaze";
 import { brawl, rollTime } from "./brawl";
+import { air, airborne } from "./air";
+import { courses, racing } from "./course";
+import { crafts, fly as glide, moorings, sail, type Craft } from "./craft";
 import { chase, dazzle, from as since } from "./chase";
 import { fitting, outfits } from "./chase-map";
 import {
@@ -51,7 +55,7 @@ import {
 } from "./gear";
 import type { Block } from "./types";
 
-export type Kind = "car" | "jeep" | "tank" | "heli";
+export type Kind = "car" | "jeep" | "tank" | "heli" | "plane" | "boat";
 export type Role = "civil" | "police" | "army" | "crew" | "gang";
 export type Car = {
   id: number;
@@ -93,6 +97,11 @@ export type Car = {
   hold?: boolean;
   // A van with a special unit.
   van?: boolean;
+  // Which plane, boat or heavy helicopter it is.
+  craft?: Craft;
+  // What hangs under it, and whether this hangs somewhere.
+  load?: Car;
+  hung?: boolean;
   // Where the searchlight of a helicopter falls.
   beam?: Spot;
 };
@@ -154,6 +163,8 @@ export type Shell = {
   stuck?: boolean;
   on?: { x: number; y?: number; z: number };
   at?: Point;
+  // What a missile follows, or null once it has lost it.
+  prey?: Car | null;
 };
 // Loud attacks are crimes, a tick is a later part of one, and nobody ever
 // hears of a silent one.
@@ -205,6 +216,8 @@ export type Save = {
   // Silencer, magazines, laser.
   kit: number[];
   outfit: number;
+  // Best times of the ring races.
+  best: (number | null)[];
 };
 // Guns in the order that Q goes through them.
 export { order, stock };
@@ -375,11 +388,18 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       z: c.z,
       w: w * k + d * s,
       d: d * k + w * s,
-      h: c.kind === "tank" ? 2.4 : c.kind === "heli" ? 2.8 : 1.4,
+      h: c.craft
+        ? crafts[c.craft].h
+        : c.kind === "tank"
+          ? 2.4
+          : c.kind === "heli"
+            ? 2.8
+            : 1.4,
       base: c.y,
     };
   };
   function size(c: Car) {
+    if (c.craft) return crafts[c.craft];
     if (c.kind === "tank") return { w: 3, d: 6 };
     if (c.kind === "heli") return { w: 2.4, d: 6 };
     return models[c.model];
@@ -453,7 +473,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       vx: 0,
       vy: 0,
       vz: 0,
-      hp: o.kind === "tank" ? 900 : o.kind === "heli" ? 320 : 220,
+      hp: o.craft
+        ? crafts[o.craft].hp
+        : o.kind === "tank"
+          ? 900
+          : o.kind === "heli"
+            ? 320
+            : 220,
       dead: false,
       crew: 0,
       turret: o.yaw ?? 0,
@@ -508,7 +534,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     { kind: "jeep", x: 476, z: 352, yaw: 0 },
     { kind: "jeep", x: 424, z: 452, yaw: -Math.PI / 2 },
     { kind: "heli", tag: "heli", x: helipad.x, z: helipad.z, yaw: 0 },
-  ];
+    { kind: "plane", craft: "jet", x: 562, z: 565, yaw: Math.PI / 2 },
+  ] as (Partial<Car> & Spot)[];
   let staffed = false,
     looted = false;
   function staff() {
@@ -539,6 +566,26 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           !cars.some((c) => far(c, y) < 4)
         )
           make({ ...y });
+  }
+
+  // Boats and planes wait at their places again once the player was away.
+  const docked: (Car | undefined)[] = [];
+  function moor() {
+    moorings.forEach((m, i) => {
+      const d = far(m, p),
+        c = docked[i];
+      if (!c && d < 240) {
+        if (!cars.some((q) => far(q, m) < 4))
+          docked[i] = make({
+            ...m,
+            kind: crafts[m.craft].kind,
+            y: crafts[m.craft].kind === "boat" ? sea : 0,
+          });
+      } else if (c && d > 300) {
+        if (c !== car && far(c, m) < 12) remove(cars, c);
+        docked[i] = undefined;
+      }
+    });
   }
 
   // --- harm ---
@@ -633,7 +680,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     c.hp -=
       n * (c.kind === "tank" ? 0.55 : c === car && c.kind !== "heli" ? 0.6 : 1);
     if (c.hp <= 0 && c.burning === undefined) {
-      c.burning = c.kind === "heli" ? 0.2 : 2.6;
+      c.burning = airborne(c) ? 0.2 : 2.6;
       sound("flare", 0, c);
       if (c === car) say("Get out! It is going to blow.", 3);
     }
@@ -669,7 +716,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       const f = Math.max(0.15, fade(d));
       // Its own shells do little to a tank.
       wound(c, n * f * (mine && c === car && c.kind === "tank" ? 0.2 : 1));
-      if (c.kind === "tank" || c.kind === "heli") continue;
+      if (c.kind === "tank" || airborne(c)) continue;
       const push = (9 * f) / Math.max(1, d);
       c.vx += (c.x - x) * push;
       c.vz += (c.z - z) * push;
@@ -703,7 +750,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   }
 
   // --- losing and starting again ---
-  const stats = { out: 0, wrecks: 0, silent: 0, chain: 0 };
+  const stats = { out: 0, wrecks: 0, silent: 0, chain: 0, aces: 0 };
   function lose(kind: "out" | "caught") {
     if (down) return;
     down = { left: 3.2, kind };
@@ -1130,7 +1177,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       hush(60);
       return;
     }
-    if (car?.kind === "heli") {
+    if (car?.craft === "cargo") return;
+    if (car?.craft === "jet") {
+      sky.strike();
+      cool = 0.9;
+      return;
+    }
+    if (car && airborne(car)) {
       const s = Math.sin(car.yaw),
         k = Math.cos(car.yaw),
         from = { x: car.x - s * 3.4, y: car.y + 0.9, z: car.z - k * 3.4 },
@@ -1287,6 +1340,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         continue;
       }
       if (s.kind !== "rocket") s.vy -= 11 * dt;
+      sky.guide(s, dt);
+      if (s.prey === null && !s.mine) s.fuse -= dt * 1.5;
       const d = { x: s.vx / v, y: s.vy / v, z: s.vz / v },
         hit = v > 0.01 ? cast(s, d, go, car) : undefined;
       if (hit && !hit.open) {
@@ -1318,7 +1373,14 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         });
       if (s.fuse > 0) continue;
       shells.splice(i, 1);
-      blast(s.x, s.y, s.z, s.kind === "rocket" ? 420 : 300, 7.5, s.mine);
+      blast(
+        s.x,
+        s.y,
+        s.z,
+        s.kind !== "rocket" ? 300 : s.prey === undefined || s.mine ? 420 : 190,
+        7.5,
+        s.mine,
+      );
     }
   }
 
@@ -1756,7 +1818,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         on = (s * nx + k * nz) / l;
       if (on < 0.15) continue;
       const heavy = c.kind === "tank",
-        still = o.kind === "tank" || o.kind === "heli",
+        still = o.kind === "tank" || airborne(o),
         rel = Math.max(0, v - (o.vx * s + o.vz * k)) * on;
       if (rel < 0.4) continue;
       if (!still) {
@@ -1815,7 +1877,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   };
   // Rolls and slides on after a knock.
   function slide(c: Car, dt: number) {
-    if (c.kind === "heli") return;
+    if (c.hung || airborne(c) || c.kind === "boat") return;
     const floor = under(c);
     if (c.y > floor + 0.12 || c.vy > 0) {
       c.vy -= 15 * dt;
@@ -1934,6 +1996,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       d = far(c, p),
       v = c.v;
     if (c.kind === "heli") return circle(c, d, dt);
+    if (c.kind === "plane") return sky.dogfight(c, dt);
+    if (c.kind === "boat") return sky.escort(c, dt);
     // Part of a roadblock: it stays where it is.
     if (c.hold) return;
     if (c.driver === "gang") return ride(c, dt);
@@ -2176,19 +2240,37 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         if (inside) harm(70, c);
         c.vy = 4;
         stats.wrecks++;
+        if (c.kind === "plane" && !inside && c.crew) stats.aces++;
         c.idle = 0;
       }
       if (c.dead) {
         slide(c, dt);
-        if (c.kind === "heli" && c.y > 0)
-          c.y = Math.max(ground(c.x, c.z, c.y), c.y - 14 * dt);
+        if (airborne(c)) c.y = Math.max(ground(c.x, c.z, c.y), c.y - 14 * dt);
+        if (c.kind === "boat") c.y -= dt * 0.5;
         if ((c.idle += dt) > 40 || far(c, p) > 220) remove(cars, c);
         continue;
       }
       slide(c, dt);
-      if (c === car) continue;
+      if (c === car || c.hung) continue;
       if (c.driver) pilot(c, dt);
-      else if (c.crew && c.kind !== "heli") {
+      else if (c.kind === "boat") {
+        // Nobody at the wheel: it drifts and rocks, or drops into the water.
+        if (c.y > sea + 0.5) {
+          c.vy -= 11 * dt;
+          c.y = Math.max(ground(c.x, c.z, c.y), c.y + c.vy * dt);
+          if (wet(c.x, c.z) && c.y < sea + 0.5) sound("splash", 0, c);
+        } else if (far(c, p) < 200)
+          sail(c, dt, adrift, time, { blocked, hit: () => {} });
+      } else if (airborne(c)) {
+        // Rolls out after the pilot left.
+        if (c.v.speed > 0.2 && c.y <= ground(c.x, c.z, c.y) + 0.2)
+          glide(
+            c,
+            dt,
+            { ...adrift, up: false, down: false, yaw: c.yaw },
+            skyward(c),
+          );
+      } else if (c.crew) {
         // The driver of a rammed car sits still for a moment, then leaves.
         if (Math.hypot(c.vx, c.vz) < 0.4 && (c.wait += dt) > 0.8) {
           c.crew = 0;
@@ -2224,7 +2306,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       const d = far(c, p);
       if (
         !stay &&
-        (d > 260 || (c.driver && c.driver !== "gang" && !law.stars && d > 90))
+        (d > (c.kind === "plane" ? 560 : 260) ||
+          (c.driver && c.driver !== "gang" && !law.stars && d > 90))
       )
         remove(cars, c);
       else if (
@@ -2249,7 +2332,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         c.crew,
     ).length;
     const helis = cars.filter((c) => c.driver && c.kind === "heli").length;
-    if (n >= 4 && !helis)
+    // Far from the city only boats and jets come.
+    if (n >= 4 && !helis && p.x > coast - 420)
       make({
         kind: "heli",
         driver: n > 4 ? "army" : "police",
@@ -2378,6 +2462,78 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     say,
     sound,
   });
+  const sky = air({
+    p,
+    law,
+    cars,
+    people,
+    shells,
+    few,
+    random,
+    time: () => time,
+    car: () => car,
+    make,
+    ground,
+    blocked,
+    sight,
+    fireAt,
+    wound,
+    spot: () => (seen = true),
+    say,
+    sound,
+  });
+  const adrift = { forward: 0, right: 0 },
+    skyward = (c: Car) => ({
+      ground,
+      blocked,
+      top,
+      hit: (n: number) => {
+        wound(c, n);
+        if (c === car && n > 60) harm(Math.min(45, n * 0.1), c);
+        sound("thud", 1, c);
+      },
+    });
+  // Whether the button of flares and bombs was down already.
+  let held = false,
+    past = { x: p.x, y: p.y, z: p.z };
+  const rings = racing((saved?.best ?? []).map((n) => n ?? undefined));
+  function circuit(dt: number) {
+    const now = { x: p.x, y: p.y, z: p.z },
+      e =
+        !job && far(now, past) < 40
+          ? rings.step(dt, now, past, car?.kind)
+          : void (rings.run && job && rings.quit());
+    past = now;
+    if (!e) return;
+    const c = courses[e.i],
+      s = e.t.toFixed(1);
+    if (e.type === "start") {
+      say(c.name + ": " + c.gold + " seconds for the prize. Go!", 4);
+      sound("gate");
+    } else if (e.type === "ring") sound("level");
+    else if (e.type === "lost") say(c.name + " called off.", 3);
+    else {
+      const old = rings.best[e.i],
+        won = e.t <= c.gold && !(old !== undefined && old <= c.gold),
+        pay = won ? c.pay : old === undefined || e.t < old ? 100 : 40;
+      if (old === undefined || e.t < old) rings.best[e.i] = +s;
+      p.cash += pay;
+      dirty = true;
+      sound("win");
+      banner = {
+        title: c.name + " · " + s + " s",
+        line:
+          "+" +
+          pay +
+          " credits" +
+          (won ? " · Prize won" : "") +
+          " · Best: " +
+          rings.best[e.i] +
+          " s",
+        until: time + 6,
+      };
+    }
+  }
   const ring = brawl({
     p,
     people,
@@ -2468,22 +2624,35 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     lastCar = c;
     p.y = c.y;
     p.vy = 0;
+    let found = false;
     for (const [a, b] of [
       [-1, 0],
       [1, 0],
       [0, 1],
       [0, -1],
     ]) {
-      const x = c.x + a * k * (w / 2 + 0.75) + b * s * (d / 2 + 0.8),
-        z = c.z - a * s * (w / 2 + 0.75) + b * k * (d / 2 + 0.8);
-      if (blocked(x, z, c.y)) continue;
+      const out = w / 2 + (c.kind === "boat" ? 1.7 : 0.75),
+        x = c.x + a * k * out + b * s * (d / 2 + 0.8),
+        z = c.z - a * s * out + b * k * (d / 2 + 0.8);
+      // From a boat it is one step up to a quay or a pier.
+      const y = c.kind === "boat" ? c.y + 1.75 : c.y;
+      if (blocked(x, z, y)) continue;
+      const h = c.kind === "boat" ? ground(x, z, y) : c.y;
+      if (h < sea && found) continue;
       p.x = x;
       p.z = z;
-      break;
+      p.y = Math.max(h, sea - 1);
+      found = true;
+      if (h >= sea) break;
     }
     const v = Math.abs(c.v.speed);
-    if (!thrown && v > 9 && c.kind !== "heli") harm((v - 8) * 1.6, c);
-    if (c.kind === "heli") {
+    if (!thrown && v > 9 && !airborne(c) && c.kind !== "boat")
+      harm((v - 8) * 1.6, c);
+    if (c.load) c.load.hung = false;
+    c.load = undefined;
+    if (c.kind === "plane") {
+      if (c.y > ground(c.x, c.z, c.y) + 1.5) c.burning = 2.2;
+    } else if (c.kind === "heli") {
       // Without a pilot it comes down.
       if (c.y > ground(c.x, c.z, c.y) + 1.5) c.burning = 1.6;
       c.vx = c.vz = 0;
@@ -2493,16 +2662,16 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   }
   // The car or person that E reaches.
   function closest() {
-    if (
-      p.y > 1 &&
-      !cars.some((c) => c.kind === "heli" && Math.abs(c.y - p.y) < 1.5)
-    )
+    if (p.y > 1 && !cars.some((c) => airborne(c) && Math.abs(c.y - p.y) < 1.5))
       return;
     let best: Car | RoadUser | undefined,
       range = 3;
     for (const c of [...cars, ...traffic]) {
       if (
-        ("dead" in c && (c.dead || Math.abs(c.y - p.y) > 1.6)) ||
+        ("dead" in c &&
+          (c.dead ||
+            c.hung ||
+            Math.abs(c.y - p.y) > (c.kind === "boat" ? 2.3 : 1.6))) ||
         Math.abs(c.x - p.x) > 9 ||
         Math.abs(c.z - p.z) > 9
       )
@@ -2554,8 +2723,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     c.crew = 0;
     c.hold = c.van = undefined;
     c.driver = undefined;
-    c.vx = c.kind === "heli" ? 0 : c.vx;
+    c.vx = airborne(c) ? 0 : c.vx;
     car = c;
+    if (airborne(c)) sky.fresh();
     p.canopy = p.crouch = false;
     p.x = c.x;
     p.z = c.z;
@@ -2564,10 +2734,18 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     sound("motor", 0);
     if (c.kind === "tank")
       say("Fire shoots the cannon. Cars do not stop a tank.", 5);
-    if (c.kind === "heli") say(hint.fly, 7);
+    if (c.craft === "cargo") say(hint.hook, 7);
+    else if (c.kind === "heli") say(hint.fly, 7);
+    if (c.kind === "plane") say(c.craft === "jet" ? hint.jet : hint.plane, 8);
+    if (c.kind === "boat") say(hint.boat, 5);
   }
   const hint = {
     fly: "Space climbs, C sinks, W and S move. The nose follows your view.",
+    hook: "Hover above an empty car: G hooks it, and G again lets go.",
+    plane:
+      "W for speed, then Space lifts off. C sinks, S slows down. The nose follows your view.",
+    jet: "W, then Space to lift off. Fire sends missiles, G drops flares.",
+    boat: "W and S move, A and D steer. The city’s boats come from two stars on.",
   };
   function shopping() {
     return !car && !down && !law.stars && far(p, places.arms) < 5;
@@ -2709,6 +2887,18 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           say("Carbine, rocket launcher and a vest.", 5);
         },
       };
+    if (far(p, refuge) < 2.6 && p.y < 1 && (p.hp < 100 || p.armour < 50))
+      return {
+        label: "First aid and a vest · 80",
+        run() {
+          if (p.cash < 80) return say("That costs 80 credits.", 3);
+          p.cash -= 80;
+          p.hp = 100;
+          p.armour = Math.max(p.armour, 50);
+          dirty = true;
+          sound("perk");
+        },
+      };
     const till = tills.findIndex((q, i) => shut[i] <= time && far(p, q) < 3);
     if (till >= 0 && !robbing)
       return {
@@ -2722,9 +2912,15 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     const c = closest();
     if (!c) return;
     const name =
-      "kind" in c && c.kind !== "car"
-        ? { jeep: "army jeep", tank: "tank", heli: "helicopter" }[c.kind]
-        : models[c.model].name;
+      "kind" in c && c.craft
+        ? crafts[c.craft].name
+        : "kind" in c && c.kind !== "car"
+          ? c.kind === "jeep"
+            ? "army jeep"
+            : c.kind === "tank"
+              ? "tank"
+              : "helicopter"
+          : models[c.model].name;
     return { label: "Take the " + name, run: () => board(c) };
   }
   function buy(i: number) {
@@ -3062,6 +3258,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       return left;
     },
     hunters,
+    sky,
+    rings,
     get outfit() {
       return outfit;
     },
@@ -3119,6 +3317,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         squad: squad.save(),
         kit: [...kit],
         outfit,
+        best: courses.map((_, i) => rings.best[i] ?? null),
       };
     },
     // Whether something worth saving happened.
@@ -3161,6 +3360,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         solid = solid.filter((b) => b !== barrier);
       }
       staff();
+      moor();
       seen = false;
       cool -= dt;
       ringing = Math.max(0, ringing - dt);
@@ -3191,6 +3391,15 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           crush(c, dt, input.forward, input.right);
           c.turret += clamp(turn(c.turret, input.yaw), -1.6 * dt, 1.6 * dt);
         } else if (c.kind === "heli") hover(c, dt, input);
+        else if (c.kind === "plane") glide(c, dt, input, skyward(c));
+        else if (c.kind === "boat")
+          sail(c, dt, input, time, {
+            blocked,
+            hit: (n) => {
+              wound(c, n);
+              sound("thud", 1, c);
+            },
+          });
         else {
           drive(
             c,
@@ -3230,7 +3439,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           ? Math.min(0.5, spin + dt)
           : Math.max(0, spin - dt * 0.6);
       if (input.fire) shoot();
-      if (input.trigger) stats.chain = Math.max(stats.chain, fire.detonate());
+      if (input.trigger && !held && !sky.drop())
+        stats.chain = Math.max(stats.chain, fire.detonate());
+      held = !!input.trigger;
       if (!trail.length || far(trail.at(-1)!, p) > 1.6) {
         trail.push({ x: p.x, z: p.z });
         if (trail.length > 45) trail.shift();
@@ -3243,6 +3454,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       motors(dt);
       fly(dt);
       patrol(dt);
+      sky.step(dt);
+      circuit(dt);
       hunters.step(dt);
       const badge = hunters.badge();
       if (badge !== undefined) hunters.take(badge);

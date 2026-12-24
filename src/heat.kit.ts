@@ -4,9 +4,10 @@ import { create } from "./city";
 import { cleared, props } from "./crosstown";
 import { heat, type Input } from "./heat";
 import { bare, props as hoodProps } from "./hoods";
+import { pieces } from "./isle";
 import type { Block } from "./types";
 
-export const blocks: Block[] = [...props, ...hoodProps];
+export const blocks: Block[] = [...props, ...hoodProps, ...pieces];
 export const lay = () => {
   const city = create(new T.Scene(), cleared, bare);
   for (let x = -550; x <= 650; x += 100)

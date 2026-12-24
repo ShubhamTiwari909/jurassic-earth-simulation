@@ -293,6 +293,10 @@ export function survivalAudio() {
       else if (event === "head") {
         sound(1900, 140, 0.16, 0.5, true);
         sound(210, 60, 0.18, 0.4);
+      } else if (event === "flare") {
+        // Three charges leave the plane one after the other.
+        for (let i = 0; i < 3; i++)
+          setTimeout(() => sound(2600, 500, 0.35, 0.3, true), i * 110);
       } else if (event === "gate") sound(520, 780, 0.2, 0.24);
       else if (event === "tick") sound(440, 430, 0.16, 0.3);
       else if (event === "go") sound(880, 870, 0.5, 0.34);

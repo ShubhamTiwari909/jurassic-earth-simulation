@@ -862,3 +862,19 @@ Checks: types, 571 unit tests, 107 Chromium tests and the production, offline an
 - Two new achievements bring the total to forty-eight.
 
 Checks: types, 581 unit tests, 108 Chromium tests and the production, offline and Cloudflare builds passed. Renders were inspected for the road block, the van and its team, the searchlight by day and night, damage, badges, every outfit, the clothes shop, and the game and its menu on a simulated phone in both directions. No phone, controller or graphics card was used, and nobody has listened to the new sound of a bursting tyre.
+
+### Crosstown Heat G6: air and sea
+
+- **Gull Island** (`src/isle.ts`, `src/isle-view.ts`) lies in the bay, 1,400 m west of the middle of the city. It has a beach, a runway of 440 m, two open hangars, a tower, a lighthouse, huts with first aid, and a jetty. See [the island from the air](views/crosstown-air.jpg).
+- **Six new machines** (`src/craft.ts`, `src/craft-model.ts`): a small plane, an army jet, a transport helicopter with two rotors, a speedboat, a jet ski and a patrol boat. They wait at the pier, the quay, the jetty, the airfield and at the end of the runway in the military base. All names and shapes are our own.
+- **Flying:** speed carries a plane, the nose follows the view, and it levels out by itself. The jet lifts off from the runway of the base, and a test does that every time.
+- **The hook** under the transport helicopter lifts an empty car or boat and sets it down elsewhere.
+- **Air fights** (`src/air.ts`): from four stars on army jets come in from behind, fire a missile that follows, break away and return. Flares or a hard turn shake a missile off. The player's jet locks on to what flies or drives ahead.
+- **Patrol boats** come from two stars on, keep to deep water and shoot from beside the player.
+- **Ring races** (`src/course.ts`): one for planes, one for boats, one for helicopters between the towers. A simulated pilot needed 42, 58 and 72 seconds; the prizes are for 54, 72 and 88. Best times are saved.
+- **Building the city in time:** a detailed tile takes 0.4 ms in the median and 4.8 ms at the 95th percentile, and the jet crosses one in about a second. The frame rate on a real graphics card has not been measured.
+- The number of draw calls on the island is 45, 68 and 84 on Low, Medium and High, against 218, 369 and 414 at the start of the game.
+- The rail around the head of the pier now has openings where the boats lie. White streaks no longer cross the open sea.
+- Three new achievements bring the total to fifty-one.
+
+Checks: types; 597 unit tests; production, offline and Cloudflare builds; and 108 of 109 Chromium tests. The one failure, the eruption notice in `tests/ember.pw.ts`, passed in all four repeats: a stampede that falls into the same seconds hides that notice, and this phase does not touch Earth. Renders were inspected, including a simulated phone in both directions. A real phone, a controller and a graphics card have not been tried, and nobody has listened to the engines.

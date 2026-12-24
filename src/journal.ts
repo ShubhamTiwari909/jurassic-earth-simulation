@@ -132,6 +132,9 @@ const achievements = [
   "Chain reaction",
   "Through the wall",
   "Never caught",
+  "Wheels up",
+  "Through every ring",
+  "Ace of the bay",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,

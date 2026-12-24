@@ -4,6 +4,7 @@ import { glow, mesher, satin } from "./bodywork";
 import { frond, palmStem } from "./botany";
 import { bladeGeometry } from "./city";
 import { gangs } from "./gangs";
+import { shoreGlsl, slope } from "./isle";
 import {
   bed,
   coast,
@@ -24,7 +25,7 @@ import {
 
 const { PI, sin, cos, abs, max, min, round, hypot } = Math;
 type Paint = (g: CanvasRenderingContext2D, w: number, h: number) => void;
-function picture(w: number, h: number, paint: Paint, wrap = false) {
+export function picture(w: number, h: number, paint: Paint, wrap = false) {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
@@ -35,7 +36,7 @@ function picture(w: number, h: number, paint: Paint, wrap = false) {
   if (wrap) map.wrapS = map.wrapT = T.RepeatWrapping;
   return map;
 }
-const spray = (
+export const spray = (
   g: CanvasRenderingContext2D,
   n: number,
   tones: string[],
@@ -510,6 +511,7 @@ varying vec3 spot;uniform float time;
 float grain(vec2 p){return fract(sin(dot(mod(p,512.),vec2(127.1,311.7)))*43758.5);}
 float wave(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 return mix(mix(grain(i),grain(i+vec2(1,0)),f.x),mix(grain(i+vec2(0,1)),grain(i+1.),f.x),f.y);}
+${shoreGlsl}
 float swell(vec2 p){float h=1.1*wave(p*.11+vec2(-.32,.06)*time)+.5*wave(p*.43+vec2(-.5,.3)*time);
 ${fine ? "h+=.25*wave(p*1.6+vec2(-.9,-.7)*time);" : ""}return h;}`,
       )
@@ -527,8 +529,10 @@ outgoingLight=mix(outgoingLight,fogColor*.86,clamp(rim,0.,1.)*.72);
 #endif
 float bay=step(0.,at.y)*step(at.y,300.);
 float shallow=mix(9.,(${(sand + sea / 0.032).toFixed(1)}-at.x),bay);
+float reef=isle(at)-${(-sea / slope).toFixed(1)};
+if(reef<60.){shallow=reef;bay=1.;}
 float lap=sin(time*.7+at.y*.05)*2.2+(h-.8)*3.;
-float foam=smoothstep(3.4,.4,shallow+lap)+.55*smoothstep(1.2,.2,abs(shallow-9.-lap*1.6));
+float foam=smoothstep(3.4,.4,shallow+lap)+.55*bay*smoothstep(1.2,.2,abs(shallow-9.-lap*1.6));
 float berth=step(-400.,at.y)*step(at.y,-100.);
 foam=max(foam,(1.-bay)*smoothstep(1.6,.1,mix(${quay.toFixed(1)},${dock.toFixed(1)},berth)-at.x+(h-.8)*1.6));
 foam=max(foam,.5*smoothstep(1.32,1.6,h)/(1.+away*.01));
