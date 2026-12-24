@@ -2089,6 +2089,27 @@ main [data-chosen] {
 .heat #scope {
   z-index: 0;
 }
+#outbreak.flying #trigger {
+  bottom: 154px;
+}
+.heat #lock {
+  position: fixed;
+  z-index: 1;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border: 2px solid #ff6b4a;
+  box-shadow: 0 0 0 1px #0006;
+  pointer-events: none;
+}
+.heat.chased::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 9vmin #ff2f16b0;
+}
 .heat #scope:not([hidden]) ~ #aim {
   color: #0000;
   text-shadow: none;
@@ -2176,6 +2197,7 @@ main [data-chosen] {
 .heat #skip,
 .heat #abandon {
   margin-right: 10px;
+  text-decoration: underline;
 }
 @media (max-height: 580px) {
   /* Beside the map, away from the buttons. */

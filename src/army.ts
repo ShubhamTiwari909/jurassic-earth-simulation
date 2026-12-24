@@ -14,18 +14,20 @@ export type Machine = {
   body: T.Group;
   // The part that aims, or the main rotor.
   top: T.Group;
+  // Whoever steers an open boat.
+  rider?: T.Object3D;
   tail?: T.Group;
   wheels: T.Object3D[];
   muzzle?: T.Object3D;
 };
-function shell(parent: T.Object3D, m: ReturnType<typeof mesher>) {
+export function shell(parent: T.Object3D, m: ReturnType<typeof mesher>) {
   const mesh = m.finish(satin());
   mesh.castShadow = mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
 }
 // A soft dark patch under a vehicle.
-function patch(w: number, d: number) {
+export function patch(w: number, d: number) {
   const mesh = new T.Mesh(
     new T.PlaneGeometry(w, d).rotateX(-PI / 2),
     new T.MeshBasicMaterial({

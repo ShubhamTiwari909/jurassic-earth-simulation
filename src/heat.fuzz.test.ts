@@ -1,15 +1,23 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { bribes } from "./chase-map";
+import { crafts, type Craft } from "./craft";
 import { cases, gap, gate, places, tills } from "./crosstown";
 import { order, stock, type Input } from "./heat";
 import { around, dice, idle, lay, start } from "./heat.kit";
 import { ours } from "./gangs";
-import { bays, contacts, corners } from "./hoods";
+import { bays, contacts, corners, sea } from "./hoods";
+import { refuge } from "./isle";
 
 beforeAll(lay, 60000);
 // Moments with somebody of the crew in the car, over all runs.
-let along = 0;
-afterAll(() => expect(along).toBeGreaterThan(0));
+let along = 0,
+  air = 0,
+  water = 0;
+afterAll(() => {
+  expect(along).toBeGreaterThan(0);
+  expect(air).toBeGreaterThan(300);
+  expect(water).toBeGreaterThan(300);
+});
 it.each([99, 7, 41])(
   "survives ten minutes of random play without a broken number (%i)",
   async (seed) => {
@@ -28,6 +36,7 @@ it.each([99, 7, 41])(
       ...cases,
       gate,
       gap,
+      refuge,
       { x: 392, z: 520 },
       ...corners,
       ...contacts,
@@ -37,6 +46,8 @@ it.each([99, 7, 41])(
     let input: Partial<Input> = {},
       wars = 0,
       rides = 0,
+      flights = 0,
+      trips = 0,
       downs = 0,
       was = false;
     for (let i = 0; i < 10 * 60 * 30; i++) {
@@ -97,6 +108,20 @@ it.each([99, 7, 41])(
           g.action()?.run();
         }
       }
+      // A plane, a boat or the transport helicopter, on or over the water.
+      if (i % 3600 === 2400 && !g.car && !g.down) {
+        const list = Object.keys(crafts) as Craft[],
+          craft = list[Math.floor(roll() * list.length)],
+          { kind } = crafts[craft],
+          y = kind === "boat" ? sea : 60;
+        g.place(-950, 100, y);
+        const c = g.make({ kind, craft, x: -950, z: 100, y });
+        g.action()?.run();
+        if (g.player.y > 40 && kind === "plane") c.v.speed = 45;
+        if (roll() < 0.6) g.law.raise(4, -950, 100);
+      }
+      if (g.car?.kind === "boat") trips++;
+      else if (g.car?.craft) flights++;
       g.step(
         1 / 30,
         { ...idle, ...input },
@@ -126,6 +151,8 @@ it.each([99, 7, 41])(
       expect(g.people.length).toBeLessThan(90);
     }
     expect(rides).toBeGreaterThan(200);
+    air += flights;
+    water += trips;
     expect(wars).toBeGreaterThan(0);
     expect(downs).toBeGreaterThan(0);
   },

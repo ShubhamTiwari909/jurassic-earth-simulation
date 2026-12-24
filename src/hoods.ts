@@ -2,6 +2,7 @@
 // Heat. They replace the towers of some city blocks, only inside this mode.
 // Gang and district share their number. North is towards negative z.
 import type { Spot } from "./crosstown";
+import { isleBed, near } from "./isle";
 import type { Lamp } from "./night";
 import type { Block } from "./types";
 
@@ -33,6 +34,7 @@ export const coast = -600,
 const deep = -6;
 export function bed(x: number, z: number) {
   if (x >= sand) return 0;
+  if (near(x, z)) return Math.max(deep, isleBed(x, z));
   if (z >= 0 && z <= 300) return Math.max(deep, (x - sand) * 0.032);
   return x >= (z > -400 && z < -100 ? dock : quay) ? 0 : deep;
 }
@@ -357,7 +359,9 @@ function beach() {
   put("pier", -784, 150, 26, 40, 0.55, { base: -0.55 });
   for (const s of [-1, 1]) {
     put("rail", -699, 150 + s * 6.3, 144, 0.16, 1.1);
-    put("rail", -784, 150 + s * 19.8, 26, 0.16, 1.1);
+    // Open in the middle, where the boats lie.
+    for (const k of [-1, 1])
+      put("rail", -784 + k * 9.75, 150 + s * 19.8, 6.5, 0.16, 1.1);
     put("rail", -771.2, 150 + s * 13.2, 0.16, 13.2, 1.1);
     put("strut", wheel.x, wheel.z + s * 4.4, 9, 1, 3);
     for (let i = 0; i < 6; i++) {

@@ -430,3 +430,88 @@ test("a hunt: road block, badge, new clothes and a skipped job", async ({
   await expect(page.locator("#record")).toContainText("Jobs 1 /");
   expect(errors).toEqual([]);
 });
+
+test("air and sea: a boat, a plane, a ring and a missile", async ({ page }) => {
+  const errors = await open(page, {});
+  const vitals = page.locator("#vitals");
+  // From the pier into a boat and out to sea.
+  await play(page, (g) => g.place(-784, 168.6));
+  await expect(page.locator("#ride")).toHaveText(
+    "E · Take the Riptide speedboat",
+  );
+  await page.keyboard.press("e");
+  await page.keyboard.down("w");
+  await expect
+    .poll(() => play(page, (g) => g.car?.v.speed ?? 0))
+    .toBeGreaterThan(6);
+  await page.screenshot({ path: "test-results/boat.png" });
+  await page.keyboard.up("w");
+  // A plane over the island, straight through the first ring.
+  await play(page, (g) => {
+    g.action()!.run();
+    g.place(-1450, -360, 34);
+    const c = g.make({
+      kind: "plane",
+      craft: "prop",
+      x: -1450,
+      z: -360,
+      y: 34,
+    });
+    g.action()!.run();
+    c.v.speed = 40;
+    (window as any).heat.view(0, 0);
+  });
+  await expect(vitals).toContainText("Machine gun");
+  await expect(vitals).toContainText("m up");
+  await expect(page.locator("#goal")).toContainText("Island circuit · ring", {
+    timeout: 60000,
+  });
+  await expect(page.locator(".unlock")).toContainText("Wheels up");
+  // A jet locks on to another one and is warned of a missile.
+  await play(page, (g) => {
+    g.action()!.run();
+    g.place(-1000, 300, 120);
+    g.cars.length = 0;
+    const c = g.make({
+      kind: "plane",
+      craft: "jet",
+      x: -1000,
+      z: 300,
+      y: 120,
+      hp: 9e4,
+    });
+    g.action()!.run();
+    c.v.speed = 60;
+    g.law.raise(4, -1000, 300);
+    const foe = g.make({
+      kind: "plane",
+      craft: "jet",
+      driver: "army",
+      crew: 1,
+      x: -1000,
+      y: 125,
+      z: 140,
+      hp: 9e4,
+    });
+    foe.v.speed = 70;
+    g.shells.push({
+      x: -1000,
+      y: 120,
+      z: 400,
+      vx: 0,
+      vy: 0,
+      vz: -70,
+      kind: "rocket",
+      fuse: 9,
+      mine: false,
+      prey: c,
+    });
+  });
+  await expect(page.locator("#lock")).toBeVisible();
+  await expect(page.locator("#outbreak")).toHaveClass(/chased/);
+  await expect(vitals).toContainText("Missiles · locked");
+  await page.screenshot({ path: "test-results/jet.png" });
+  await page.keyboard.press("g");
+  await expect.poll(() => play(page, (g) => g.sky.flares)).toBe(2);
+  expect(errors).toEqual([]);
+});

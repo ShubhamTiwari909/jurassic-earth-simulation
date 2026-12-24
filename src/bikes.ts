@@ -456,7 +456,7 @@ export function bike(index: number, coat?: number) {
 }
 
 // A rider in leathers. Sits upright on the cruiser and crouches otherwise.
-function rider(cruiser: boolean) {
+export function rider(cruiser: boolean) {
   const m = mesher(),
     root = new T.Group(),
     suit = cruiser ? 0x2b2622 : 0x20303f,

@@ -1,5 +1,6 @@
 // People and vehicles of Crosstown Heat. Pools follow the lists of the rules.
 import * as T from "three";
+import { craftModel } from "./craft-model";
 import { helicopter, jeep, tank, van, type Machine } from "./army";
 import { model as gunModel, muzzles } from "./arsenal";
 import { model } from "./assets";
@@ -689,19 +690,47 @@ export function motors(scene: T.Scene) {
   }
   function machine(c: Car, mine: boolean, t: number, dt: number) {
     const police = c.driver === "police",
-      rig = borrow(army, (c.van ? "van" : c.kind) + (police ? "p" : ""), () =>
-        c.van
-          ? van()
-          : c.kind === "tank"
-            ? tank()
-            : c.kind === "jeep"
-              ? jeep()
-              : helicopter(police),
+      rig = borrow(
+        army,
+        (c.craft ?? (c.van ? "van" : c.kind)) + (police ? "p" : ""),
+        () =>
+          c.craft
+            ? craftModel(c.craft)
+            : c.van
+              ? van()
+              : c.kind === "tank"
+                ? tank()
+                : c.kind === "jeep"
+                  ? jeep()
+                  : helicopter(police),
       ),
       { root, body, top } = rig;
     root.position.set(c.x, c.y, c.z);
     root.rotation.y = c.yaw;
     body.rotation.set(c.v.pitch, 0, c.v.lean);
+    if (rig.rider) rig.rider.visible = !c.dead && (mine || c.crew > 0);
+    if (c.craft === "patrol")
+      top.children.forEach(
+        (m, i) =>
+          (m.visible = !c.dead && c.crew > 0 && (t * 2.6 + i * 0.5) % 1 < 0.5),
+      );
+    if (c.kind === "plane") {
+      const running = !c.dead && (mine || c.crew > 0 || c.v.speed > 1);
+      root.children[0].visible = c.y < 0.3;
+      if (c.craft === "prop") {
+        top.getObjectByName("blur")!.visible = running;
+        if (running) top.rotation.z += dt * 31;
+      } else {
+        rig.wheels[0].visible = c.y < 7 || c.v.speed < 30;
+        // The flames grow with the speed.
+        top.visible = running && c.v.speed > 4;
+        top.scale.set(
+          1,
+          1,
+          0.3 + c.v.speed / 90 + 0.12 * Math.sin(t * 50 + c.id),
+        );
+      }
+    }
     if (c.kind === "tank") top.rotation.y = c.turret - c.yaw;
     if (c.kind === "jeep" || c.van)
       for (const w of rig.wheels) w.rotation.x = c.v.spin;
@@ -716,7 +745,8 @@ export function motors(scene: T.Scene) {
       top.getObjectByName("blur")!.visible = turning;
       if (turning) {
         top.rotation.y = (t * 23) % (PI * 2);
-        rig.tail!.rotation.x += dt * 38;
+        if (c.craft) rig.tail!.rotation.y = -top.rotation.y;
+        else rig.tail!.rotation.x += dt * 38;
       }
     }
   }
