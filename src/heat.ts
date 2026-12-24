@@ -16,8 +16,8 @@ import {
 import { capers, type Caper, type Step } from "./capers";
 import { brief, count, heists, helpers, share, stageOf, table } from "./heists";
 import { doors, plotAt, type Door } from "./plots";
-import { estate as holding, type EstateSave } from "./estate";
-import { ride as booking } from "./firms";
+import { estate as holding, holdings, type EstateSave } from "./estate";
+import { curbs, ride as booking } from "./firms";
 import { counters, works } from "./rooms";
 import { projector } from "./scenes";
 import { drive, models, motion, obstructed } from "./driving";
@@ -59,6 +59,19 @@ import {
   twins,
   weapons,
 } from "./gear";
+import {
+  bays as ranks,
+  duties,
+  raced,
+  round,
+  sprints,
+  type Livery,
+} from "./calls";
+import { happenings } from "./happenings";
+import { phone as handset } from "./phone";
+import { jumps, lift, ramps, sides, slices } from "./ramps";
+import { rivals } from "./derby";
+import { share as portion, type Line } from "./tally";
 import type { Block } from "./types";
 
 export type Kind = "car" | "jeep" | "tank" | "heli" | "plane" | "boat";
@@ -83,7 +96,7 @@ export type Car = {
   burning?: number;
   dead: boolean;
   // Who drives, when it is not the player.
-  driver?: "police" | "army" | "flees" | "gang";
+  driver?: "police" | "army" | "flees" | "gang" | "races";
   gang?: number;
   // Where a gang car is going. It follows the player as its prey.
   goal?: Spot;
@@ -103,6 +116,10 @@ export type Car = {
   hold?: boolean;
   // A van with a special unit.
   van?: boolean;
+  // An ambulance or a fire engine.
+  livery?: Livery;
+  // Nose up or down on a ramp and in the air.
+  tilt?: number;
   // Which plane, boat or heavy helicopter it is.
   craft?: Craft;
   // What hangs under it, and whether this hangs somewhere.
@@ -150,7 +167,7 @@ export type Person = {
   wait?: number;
   // People at work, or waiting for a cab, do not run away.
   calm?: boolean;
-  act?: "dance";
+  act?: "dance" | "lie" | "wave";
   goal?: Spot;
 };
 export type Drop = Spot & {
@@ -183,6 +200,7 @@ export type Fx =
   | { type: "sound"; name: string; gun: number; x: number; z: number }
   | { type: "trace"; from: Point; to: Point; mine: boolean }
   | { type: "flame"; from: Point; dir: Point }
+  | { type: "water"; from: Point; to: Point }
   | { type: "spark"; at: Point; dir: Point; block?: Block; soft?: boolean }
   | { type: "blast"; at: Point; size: number }
   | { type: "kick"; gun: number }
@@ -232,6 +250,13 @@ export type Save = {
   heists: number;
   // Homes, garages with their cars, and firms.
   estate: EstateSave;
+  // Best runs of the three side jobs, races won, jumps made, people helped,
+  // and whether everything was finished once.
+  calls: number[];
+  won: number[];
+  jumps: number[];
+  helped: number;
+  whole: boolean;
 };
 // Guns in the order that Q goes through them.
 export { order, stock };
@@ -246,6 +271,8 @@ const remove = <T>(list: T[], one: T) => {
 };
 const turn = (from: number, to: number) =>
   Math.atan2(Math.sin(to - from), Math.cos(to - from));
+const whole01 = (n: unknown) =>
+  Number.isFinite(n) ? Math.max(0, Math.min(999, Math.floor(n as number))) : 0;
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 export const tough: Record<Role, number> = {
   civil: 60,
@@ -615,6 +642,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   function crime(points: number, at: Spot = p) {
     // The police stay out of a war, and nobody calls them to the own yard.
     if (turf.war || stage()?.own) return;
+    // Colleagues forgive bumps and stray shots at cars, not hurt people.
+    if (job?.shift?.duty === 2 && points < 9) return;
     law.crime(points, at.x, at.z);
   }
   // Somebody armed on the same side who sees it happen.
@@ -787,9 +816,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     down = { left: 3.2, kind };
     banner = {
       title: kind === "out" ? "Knocked out" : "Arrested",
-      line: job
-        ? "“" + job.c.name + "” failed. Go back to the marker to retry."
-        : "",
+      line: !job
+        ? ""
+        : job.shift
+          ? "Shift over. " + earned()
+          : "“" + job.c.name + "” failed. Go back to the marker to retry.",
       until: time + 4.5,
       bad: true,
     };
@@ -851,7 +882,14 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           // Work for one of the player’s own firms, or a shift in a cab with
           // the rides so far, what they paid and where the last one ended.
           firm?: number;
-          shift?: { n: number; sum: number };
+          shift?: { n: number; sum: number; duty?: number };
+          // A street race, or a favour for somebody in the street.
+          race?: number;
+          favour?: boolean;
+          // Seconds away from the wheel during a race.
+          out?: number;
+          // How hot each fire still is.
+          heat?: number[];
           step: number;
           left?: number;
           held: number;
@@ -876,6 +914,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     job!.blown = false;
     job!.got.clear();
     job!.left = s.limit;
+    job!.heat = s.douse?.map(() => 1);
     if (s.scene) film.play(s.scene);
     for (const w of s.cars ?? []) {
       // Something else may have parked there.
@@ -944,7 +983,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     c: Caper,
     story: boolean,
     heist?: number,
-    more: { firm?: number; shift?: { n: number; sum: number } } = {},
+    more: Partial<
+      Pick<NonNullable<typeof job>, "firm" | "shift" | "race" | "favour">
+    > = {},
   ) => {
     job = {
       c,
@@ -978,6 +1019,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       ...(s.wave ? [s.wave.tag] : []),
     ]);
     job = undefined;
+    derby.end();
+    for (const c of cars) if (c.tag === "duty") c.tag = undefined;
     film.next(true);
     for (let i = people.length - 1; i >= 0; i--)
       if (tags.includes(people[i].tag ?? "")) people.splice(i, 1);
@@ -992,7 +1035,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     if (job.shift?.n) return clockOff();
     banner = {
       title: "Job failed",
-      line: why + " Go back to the marker to retry.",
+      line:
+        why +
+        (job.story || job.heist !== undefined || job.firm !== undefined
+          ? " Go back to the marker to retry."
+          : ""),
       until: time + 5,
       bad: true,
     };
@@ -1001,12 +1048,17 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     drop();
   }
   // A shift ends without shame, whatever the reason.
+  const earned = () => {
+    const { n, sum, duty } = job!.shift!,
+      unit = duty === undefined ? ["ride", "rides"] : duties[duty].unit;
+    return n + " " + unit[n === 1 ? 0 : 1] + " · " + sum + " credits";
+  };
   function clockOff() {
-    const { n, sum } = job!.shift!;
-    estate.record(n);
+    const { n, duty } = job!.shift!;
+    tallied(n, duty);
     banner = {
       title: "Shift over",
-      line: n + (n > 1 ? " rides" : " ride") + " · " + sum + " credits",
+      line: earned(),
       until: time + 6,
     };
     sound("level");
@@ -1037,12 +1089,23 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     if (shift && job!.step === c.steps.length - 1) {
       // The better the cab looks, the better the tip.
       const pay = Math.round(c.pay * clamp((car?.hp ?? 200) / 200, 0.5, 1.1)),
-        next = booking(p, random, ++shift.n);
+        next =
+          shift.duty === undefined
+            ? booking(p, random, ++shift.n)
+            : onDuty(shift.duty, ++shift.n);
       p.cash += pay;
       shift.sum += pay;
-      estate.record(shift.n);
+      tallied(shift.n, shift.duty);
       sound("pickup");
-      say("+" + pay + " credits. Somebody else needs a cab.", 5);
+      say(
+        "+" +
+          pay +
+          " credits. " +
+          (shift.duty === undefined
+            ? "Somebody else needs a cab."
+            : "Here comes the next call."),
+        5,
+      );
       dirty = true;
       job!.c = {
         ...c,
@@ -1058,6 +1121,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     dirty = true;
     sound("win");
     if (heist !== undefined) return score(heist);
+    if (job!.race !== undefined) return finish(job!.race);
+    if (job!.favour) {
+      p.cash += c.pay;
+      squad.earn(2);
+      say("“Thank you!” +" + c.pay + " credits.", 5);
+      return drop();
+    }
     if (firm !== undefined) {
       p.cash += c.pay;
       squad.earn(6);
@@ -1169,7 +1239,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     ];
   }
   function choose(i: number) {
-    const own = estate.rows();
+    const own = handy.rows() ?? (planning() ? undefined : desk());
     if (own) return own[i]?.run();
     const rows = planning();
     if (!rows?.[i]) return;
@@ -1220,6 +1290,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   function goal(): (Spot & { r: number; plain?: boolean }) | undefined {
     const s = stage();
     if (!s) {
+      if (mark && !turf.war) return { ...mark, r: 5 };
       const { order } = turf;
       if (order) return order.at && { ...order.at, r: 2.6, plain: !!turf.war };
       const next = capers[progress];
@@ -1238,6 +1309,12 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     }
     if (s.drop) return { ...s.drop.at, r: s.drop.r };
     if (s.go) return { ...s.go, r };
+    if (s.douse) {
+      const left = s.douse.filter((_, i) => job!.heat![i] > 0);
+      return left.length
+        ? { ...left.reduce((a, b) => (far(b, p) < far(a, p) ? b : a)), r: 3 }
+        : undefined;
+    }
     if (s.car && car?.tag !== s.car) {
       const c = tagged(s.car);
       return c && { x: c.x, z: c.z, r };
@@ -1302,6 +1379,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     if (
       s.go &&
       mine &&
+      (job.race === undefined || (car && !derby.red)) &&
       far(p, s.go) < (s.r ?? 4) &&
       (s.deck === undefined || Math.abs(p.y - s.deck) < 1)
     )
@@ -1319,10 +1397,17 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     )
       return advance();
     if (s.lose && !law.stars) return advance();
+    if (s.douse && job.heat!.every((n) => n <= 0)) return advance();
+    if (job.race !== undefined) {
+      job.out = car ? 0 : (job.out ?? 0) + dt;
+      if (job.out > 12) return fail("You left the race.");
+      if (derby.step(dt)) return fail("Everybody else went home.");
+    }
     if (
       s.model !== undefined &&
       car?.kind === "car" &&
       !car.van &&
+      !car.livery &&
       car.model === s.model
     )
       return advance();
@@ -1335,7 +1420,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         car.model !== 2 &&
         car.model !== 3 &&
         q.state !== "down" &&
-        far(q, car) < 11 &&
+        far(q, car) < 14 &&
         Math.abs(car.v.speed) < 1.5;
       q.goal = stop ? { x: car!.x, z: car!.z } : undefined;
       if (stop && gapTo(car!, q.x, q.z) < 0.9) {
@@ -2171,8 +2256,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   const under = (c: Car) =>
     far(c, p) < 100
       ? c.x < sand
-        ? ground(c.x, c.z, c.y + 0.05)
-        : 0
+        ? lift(c.x, c.z) || ground(c.x, c.z, c.y + 0.05)
+        : lift(c.x, c.z)
       : c.tag && c.y > 0
         ? c.y
         : 0;
@@ -2193,11 +2278,14 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     }
   }
   // Buildings and other things that stop a car, without cars.
-  const around = (c: Car, r = 9) =>
-    solid.filter(
-      (b) =>
-        Math.abs(b.x - c.x) < b.w / 2 + r && Math.abs(b.z - c.z) < b.d / 2 + r,
-    );
+  const around = (c: Car, r = 9) => {
+    const close = (b: Block) =>
+      Math.abs(b.x - c.x) < b.w / 2 + r && Math.abs(b.z - c.z) < b.d / 2 + r;
+    // Whoever is on a ramp already does not run into it.
+    return c.y < 0.25
+      ? [...solid.filter(close), ...sides.filter(close)]
+      : solid.filter(close);
+  };
   function bump(c: Car) {
     // Pushes whatever a moving car runs into.
     const v = Math.abs(c.v.speed);
@@ -2242,8 +2330,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         c.v.speed *= still ? 0 : 1 - 0.32 * on;
         if (rel > 5) {
           // One hard ram should not cost a third of the player's car.
-          wound(o, rel * (o === car ? 2.2 : 4.4));
-          wound(c, rel * 1.8);
+          // Racers bump all the time and only fear bullets.
+          if (o.driver !== "races") wound(o, rel * (o === car ? 2.2 : 4.4));
+          if (c.driver !== "races") wound(c, rel * 1.8);
           if (c === car && o.driver === "police") crime(6);
         }
         if (o === car && rel > 7) harm(rel * 0.35, c);
@@ -2412,6 +2501,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     // Part of a roadblock: it stays where it is.
     if (c.hold) return;
     if (c.driver === "gang") return ride(c, dt);
+    if (c.driver === "races") return derby.pilot(c, dt, job?.step ?? 0);
     c.think -= dt;
     const target = flees ? c.path.at(-1) : law.stars && !down ? p : undefined;
     if (flees && (c.path.length < 2 || !target)) {
@@ -2725,6 +2815,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         c.driver &&
         c.driver !== "flees" &&
         c.driver !== "gang" &&
+        c.driver !== "races" &&
         !law.stars &&
         c.kind !== "heli"
       )
@@ -3009,6 +3100,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       few,
       random,
       car: () => car,
+      dark: () => night,
       busy: () => !!job || !!down || !!turf.war,
       stars: () => law.stars,
       make,
@@ -3048,6 +3140,376 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     // Whoever played before the crew existed keeps what jobs and turf earned.
     saved?.squad ?? { respect: done * 10 + turf.mine * 15 },
   );
+
+  // --- a living city ---
+  const calls = duties.map((_, i) => whole01(saved?.calls?.[i])),
+    won = new Set(
+      (Array.isArray(saved?.won) ? saved.won : []).filter(
+        (n) => sprints[n] !== undefined,
+      ),
+    ),
+    leaps = jumps(saved?.jumps);
+  let mark: Spot | undefined,
+    whole = !!saved?.whole,
+    counting = 1,
+    screen: "map" | "camera" | undefined;
+  const busy = () => !!job || !!down || !!turf.war;
+  const derby = rivals({
+    cars,
+    p,
+    make,
+    follow,
+    lane,
+    ahead,
+    skip,
+    sound,
+    say,
+  });
+  const events = happenings(
+    {
+      p,
+      people,
+      cars,
+      drops,
+      random,
+      car: () => car,
+      busy: () => busy() || law.stars > 0 || !!film.now,
+      dark: () => night,
+      make,
+      person,
+      free: (x, z) => !blocked(x, z, 0, 0.5),
+      begin: (c) => fresh(c, false, undefined, { favour: true }),
+      earn: (n) => squad.earn(n),
+      say,
+      sound,
+    },
+    whole01(saved?.helped),
+  );
+  const tally = (): Line[] => [
+    { name: "Story jobs", have: progress, of: capers.length },
+    { name: "Heists", have: scored, of: count },
+    { name: "Districts", have: turf.mine, of: turf.owner.length },
+    {
+      name: "Homes, garage and firms",
+      have: estate.owned.size,
+      of: holdings.length,
+    },
+    {
+      name: "Jobs for your firms",
+      have: estate.done.reduce((a, b) => a + b, 0),
+      of: 9,
+    },
+    { name: "Hidden cases", have: found.size, of: cases.length },
+    { name: "Stunt jumps", have: leaps.done.size, of: ramps.length },
+    { name: "Street races", have: won.size, of: sprints.length },
+    {
+      name: "Ring races with a prize",
+      have: courses.filter((c, i) => (rings.best[i] ?? 1e9) <= c.gold).length,
+      of: courses.length,
+    },
+    {
+      name: "Five calls or rides in one shift",
+      have: [...calls, estate.rides].filter((n) => n >= 5).length,
+      of: 4,
+    },
+    { name: "People helped in the street", have: events.count, of: 10 },
+  ];
+  // Once, when the last line is done.
+  function complete(dt: number) {
+    if (whole || (counting -= dt) > 0) return;
+    counting = 2;
+    if (busy() || portion(tally()) < 100) return;
+    whole = true;
+    p.cash += 20000;
+    dirty = true;
+    sound("win");
+    banner = {
+      title: "Crosstown is yours",
+      line: "Everything done: +20,000 credits, and Lantern now brings a golden Zephyr.",
+      until: time + 10,
+    };
+  }
+  function tallied(n: number, duty?: number) {
+    if (duty === undefined) estate.record(n);
+    else calls[duty] = Math.max(calls[duty], n);
+  }
+  const onDuty = (duty: number, n: number) => {
+    const next = round(duty, p, random, n);
+    for (const s of next.steps) s.car = "duty";
+    return next;
+  };
+  // Which calls the vehicle of the player can answer.
+  const duty = (): -1 | 0 | 1 | 2 =>
+    !car || car.dead
+      ? -1
+      : car.livery === "medic"
+        ? 0
+        : car.livery === "fire"
+          ? 1
+          : car.kind === "car" && car.model === 8 && !car.van
+            ? 2
+            : -1;
+  function report(i: 0 | 1 | 2) {
+    if (law.stars) return say("Lose the police first.", 3);
+    const d = duties[i],
+      next = onDuty(i, 0);
+    car!.tag = "duty";
+    fresh(
+      {
+        name: d.title,
+        from: "Radio",
+        brief: d.line,
+        at: d.at,
+        ...next,
+      },
+      false,
+      undefined,
+      { shift: { n: 0, sum: 0, duty: i } },
+    );
+  }
+  // The desk of a firm, or the radio of a vehicle that stands still.
+  function desk() {
+    const own = estate.rows();
+    if (own) return own;
+    const i = duty();
+    if (i === -1 || busy() || Math.abs(car!.v.speed) > 1.5) return;
+    return [
+      {
+        name: "Start: " + duties[i].name,
+        note: calls[i] ? "Best: " + calls[i] : "",
+        on: false,
+        line: duties[i].line,
+        run: () => report(i),
+      },
+    ];
+  }
+  // A race waits for a car on its line.
+  const grid = () =>
+    !busy() && car?.kind === "car" && !car.livery && Math.abs(car.v.speed) < 3
+      ? sprints.findIndex((s) => far(s.at, p) < 9)
+      : -1;
+  function race(i: number) {
+    const s = sprints[i];
+    if (law.stars) return say("Not with the police behind you.", 3);
+    if (p.cash < s.stake)
+      return say("The stake is " + s.stake + " credits.", 3);
+    p.cash -= s.stake;
+    fresh(raced(s), false, undefined, { race: i });
+    derby.start(i, car!);
+    Object.assign(p, { x: car!.x, z: car!.z });
+  }
+  function finish(i: number) {
+    const s = sprints[i],
+      place = derby.ahead + 1,
+      first = !won.has(i);
+    if (place === 1) {
+      // Later wins pay less, and always more than the stake.
+      const pay = first ? s.pay : Math.round(s.pay / 2);
+      p.cash += pay;
+      won.add(i);
+      squad.earn(first ? 6 : 2);
+      banner = {
+        title: s.name + ": won",
+        line: "+" + pay + " credits" + (first ? "" : " · Again"),
+        until: time + 7,
+      };
+    } else
+      banner = {
+        title: s.name + ": " + ["", "", "second", "third", "last"][place],
+        line: "Only the first one is paid. Come back for another try.",
+        until: time + 6,
+        bad: true,
+      };
+    sound(place === 1 ? "win" : "lost");
+    drop();
+  }
+  // Water from the fire engine.
+  let drip = 0;
+  function hose(dt: number, input: Input) {
+    const c = car!,
+      from = {
+        x: c.x + Math.sin(c.yaw) * 0.4,
+        y: c.y + 2.9,
+        z: c.z + Math.cos(c.yaw) * 0.4,
+      },
+      reach = 26;
+    const s = stage(),
+      // Flames close to the middle of the view pull the water towards them.
+      goal = s?.douse
+        ?.filter(
+          (q, i) =>
+            job!.heat![i] > 0 &&
+            far(q, from) < reach + 2 &&
+            Math.abs(
+              turn(input.yaw, Math.atan2(-(q.x - from.x), -(q.z - from.z))),
+            ) < 0.2,
+        )
+        .sort((a, b) => far(a, from) - far(b, from))[0],
+      // Otherwise it bends down to the ground wherever one looks.
+      flat = goal
+        ? far(goal, from)
+        : clamp((input.pitch + 0.75) / 0.75, 0.25, 1) * reach,
+      dir = toward(
+        goal ? Math.atan2(-(goal.x - from.x), -(goal.z - from.z)) : input.yaw,
+        0,
+      ),
+      stop = cast({ ...from, y: 1.4 }, dir, flat, c),
+      l = Math.min(flat, far(stop.at, from)),
+      to = { x: from.x + dir.x * l, y: 0.3, z: from.z + dir.z * l };
+    if ((drip -= dt) <= 0) {
+      drip = 0.05;
+      fx.push({ type: "water", from, to });
+    }
+    // Everything along the last part of the arc gets wet.
+    const wetted = (q: Spot) => {
+      const dx = q.x - from.x,
+        dz = q.z - from.z,
+        along = dx * dir.x + dz * dir.z,
+        aside = Math.abs(dx * dir.z - dz * dir.x);
+      return along > 1 && along < l + 3 && aside < 1.7 + along * 0.05;
+    };
+    s?.douse?.forEach((q, i) => {
+      const h = job!.heat!;
+      if (h[i] <= 0 || !wetted(q)) return;
+      h[i] -= dt / 1.3;
+      if (h[i] <= 0) sound("pickup", 0, q);
+    });
+    for (const o of cars)
+      if (o !== c && o.burning !== undefined && !o.dead && wetted(o)) {
+        o.burning = undefined;
+        o.hp = Math.max(o.hp, 40);
+        say("The fire is out.", 2);
+      }
+    for (const q of [...fire.burning.keys()])
+      if (wetted(q)) fire.burning.delete(q);
+  }
+  function leap(dt: number) {
+    const c = car,
+      on = !!c && (c.kind === "car" || c.kind === "jeep");
+    const hit = leaps.step(on ? c : undefined);
+    if (!c) return;
+    // The nose follows the slope and the flight.
+    const up = lift(c.x, c.z) > 0.02 && c.y > 0.02,
+      goal = !on
+        ? 0
+        : leaps.air
+          ? clamp(Math.atan2(c.vy, Math.max(8, c.v.speed)), -0.4, 0.4) * 0.8
+          : up
+            ? 0.26
+            : 0;
+    c.tilt = (c.tilt ?? 0) + (goal - (c.tilt ?? 0)) * Math.min(1, dt * 9);
+    if (!hit) return;
+    sound("land", 0, c);
+    const m = Math.round(hit.far);
+    if (hit.fresh) {
+      const n = leaps.done.size,
+        all = n === ramps.length;
+      p.cash += all ? 2000 : 150;
+      dirty = true;
+      sound("victory");
+      banner = {
+        title: "Stunt jump " + n + " of " + ramps.length,
+        line: m + " metres · +" + (all ? "2,000" : "150") + " credits",
+        until: time + 5,
+      };
+    } else if (hit.made) say("Jump: " + m + " metres", 3);
+    else say(m + " metres. More speed: it takes 20.", 3);
+  }
+  // Ambulance, fire engine and patrol car wait at their places.
+  const service: (Car | undefined)[] = [];
+  function stands() {
+    [ranks.medic, ranks.fire, ranks.patrol].forEach((q, i) => {
+      const d = far(q, p),
+        c = service[i];
+      if (!c && d < 160) {
+        if (!cars.some((o) => far(o, q) < 4))
+          service[i] = make({
+            ...q,
+            model: i === 2 ? 8 : 1,
+            livery: i === 2 ? undefined : i ? "fire" : "medic",
+            hp: [320, 480, 260][i],
+          });
+      } else if (c && d > 240) {
+        if (c !== car && far(c, q) < 8 && !c.tag) remove(cars, c);
+        service[i] = undefined;
+      }
+    });
+  }
+  // The nearest free kerb, for whoever brings a car.
+  function kerb() {
+    const list = [];
+    for (const vertical of [true, false])
+      for (const along of [9, -9, 14, -14, 20, -20])
+        for (const side of [1, -1]) {
+          const axis =
+              Math.round((vertical ? p.x : p.z) / 100) * 100 + side * 5,
+            u = (vertical ? p.z : p.x) + along,
+            q = vertical ? { x: axis, z: u } : { x: u, z: axis };
+          if (
+            far(q, p) < 60 &&
+            q.x > coast &&
+            !inBase(q.x, q.z, 6) &&
+            !blocked(q.x, q.z, 0, 2.6) &&
+            !cars.some((c) => far(c, q) < 6) &&
+            !traffic.some((c) => far(c, q) < 6)
+          )
+            list.push({
+              ...q,
+              // Parked the way the traffic goes.
+              yaw: vertical
+                ? side > 0
+                  ? 0
+                  : Math.PI
+                : side > 0
+                  ? -Math.PI / 2
+                  : Math.PI / 2,
+            });
+        }
+    return list.sort((a, b) => far(a, p) - far(b, p))[0];
+  }
+  const handy = handset({
+    p,
+    busy: () => busy() || !!car,
+    stars: () => law.stars,
+    mark: () => mark,
+    aim(at, name) {
+      mark = { x: at.x, z: at.z };
+      say(name + " is marked on the map.", 4);
+      sound("gate");
+    },
+    home: () => estate.home ?? { at: places.safe, name: "Safe house" },
+    carry(to) {
+      const at = curbs().reduce((a, b) => (far(b, to) < far(a, to) ? b : a));
+      Object.assign(p, { x: at.x, y: 0, z: at.z, vy: 0, swim: false });
+      mark = undefined;
+      scan = 0;
+      trail = [];
+      field.reset();
+      squad.gather();
+      sound("gate");
+      say("“Here we are.”", 3);
+    },
+    fetch() {
+      const at = p.y < 2 && kerb();
+      if (!at) return false;
+      const own = whole
+        ? { model: 6, paint: 0xe8b526 }
+        : (estate.fetch() ?? { model: [0, 1, 5, 6][Math.floor(random() * 4)] });
+      make({ ...at, ...own, hp: 260 });
+      return true;
+    },
+    soothe() {
+      law.soften(1);
+      dirty = true;
+    },
+    crew: () => squad.mates.length,
+    gather: () => squad.gather(),
+    screen(name) {
+      screen = name;
+    },
+    say,
+    sound,
+  });
 
   // --- the player ---
   function leave(thrown = false) {
@@ -3194,6 +3656,12 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   function action(): { label: string; run: () => void } | undefined {
     if (down) return;
     if (car) {
+      const line = grid();
+      if (line >= 0)
+        return {
+          label: "Race: " + sprints[line].name + " · " + sprints[line].stake,
+          run: () => race(line),
+        };
       if (
         far(p, places.spray) < 4 &&
         car.kind === "car" &&
@@ -3330,7 +3798,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         },
       };
     }
-    const join = squad.recruit();
+    const join = squad.recruit() ?? events.action();
     if (join) return join;
     if (inside && !law.stars)
       return {
@@ -3393,7 +3861,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
             : c.kind === "tank"
               ? "tank"
               : "helicopter"
-          : models[c.model].name;
+          : "livery" in c && c.livery
+            ? { medic: "ambulance", fire: "fire engine" }[c.livery]
+            : models[c.model].name;
     return { label: "Take the " + name, run: () => board(c) };
   }
   function buy(i: number) {
@@ -3609,6 +4079,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       );
       if (few) traffic = traffic.filter((b) => far(b, p) < 170);
     }
+    // The streets stay clear for a race.
+    if (derby.now && traffic.length) traffic = [];
     advanceFleet(
       traffic,
       car && car.y < 2
@@ -3793,6 +4265,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         best: courses.map((_, i) => rings.best[i] ?? null),
         heists: scored,
         estate: estate.save(),
+        calls: [...calls],
+        won: [...won],
+        jumps: [...leaps.done],
+        helped: events.count,
+        whole,
       };
     },
     // Whether something worth saving happened.
@@ -3802,6 +4279,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         turf.changed,
         squad.changed,
         estate.changed,
+        events.changed,
         dirty,
       ].some(Boolean);
       dirty = false;
@@ -3822,8 +4300,32 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     blast,
     film,
     opened,
-    // The lines of a panel: the plan of a heist or the desk of a firm.
-    planning: () => planning() ?? estate.rows(),
+    // The lines of a panel: the phone, the plan of a heist, the desk of a firm
+    // or the radio of an ambulance.
+    planning: () => handy.rows() ?? planning() ?? desk(),
+    phone: handy,
+    get finished() {
+      return whole;
+    },
+    derby,
+    leaps,
+    street: events,
+    calls,
+    won,
+    tally,
+    whole: () => portion(tally()),
+    get mark() {
+      return mark;
+    },
+    set mark(at: Spot | undefined) {
+      mark = at;
+    },
+    // Which screen the phone asks for, once.
+    get screen() {
+      const was = screen;
+      screen = undefined;
+      return was;
+    },
     choose,
     estate,
     // The heists: finished parts, and whether the table has something.
@@ -3854,12 +4356,15 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           if (!opened.has(name as Door) && far(p, d) < 160) near.push(d);
         // Cars only care about what stands on the ground.
         solid = near.filter((b) => (b.base ?? 0) < 1.85 && tall(b) > 0.2);
+        // Feet walk up a ramp like up a stair. Cars have their own slope.
+        for (const b of slices) if (far(p, b) < 160) near.push(b);
       } else if (gateUp > 0 || broken) {
         near = near.filter((b) => b !== barrier);
         solid = solid.filter((b) => b !== barrier);
       }
       staff();
       moor();
+      stands();
       seen = false;
       cool -= dt;
       ringing = Math.max(0, ringing - dt);
@@ -3884,7 +4389,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       roads(dt);
       gateWork(dt);
       if (car) {
-        const c = car;
+        const c = car,
+          stood = { x: c.x, z: c.z, yaw: c.yaw };
         p.aiming = input.aim;
         if (c.kind === "tank") {
           crush(c, dt, input.forward, input.right);
@@ -3927,7 +4433,12 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
             sound("thud", 1);
           }
         }
+        if (derby.red) {
+          c.v.speed = c.vx = c.vz = 0;
+          Object.assign(c, { x: stood.x, z: stood.z, yaw: stood.yaw });
+        }
         bump(c);
+        leap(dt);
         if (car) Object.assign(p, { x: c.x, y: c.y, z: c.z });
         p.speed = Math.abs(c.v.speed);
       } else onFoot(dt, input);
@@ -3937,7 +4448,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         input.fire && !car && p.gun === minigun
           ? Math.min(0.5, spin + dt)
           : Math.max(0, spin - dt * 0.6);
-      if (input.fire) shoot();
+      if (input.fire && car?.livery === "fire") hose(dt, input);
+      else if (input.fire) shoot();
       if (input.trigger && !held && !sky.drop())
         stats.chain = Math.max(stats.chain, fire.detonate());
       held = !!input.trigger;
@@ -3950,6 +4462,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       turf.step(dt);
       squad.step(dt);
       estate.step(dt);
+      events.step(dt);
+      if (mark && far(mark, p) < 12) mark = undefined;
+      complete(dt);
       crowd(dt);
       motors(dt);
       fly(dt);

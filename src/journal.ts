@@ -142,6 +142,11 @@ const achievements = [
   "The whole keyring",
   "Everybody’s boss",
   "Keep the change",
+  "First to answer",
+  "King of the lights",
+  "Ten times airborne",
+  "Good neighbour",
+  "Crosstown is yours",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,

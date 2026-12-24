@@ -223,7 +223,7 @@ Written on December 24, 2026. The owner asked for gangs, hoods, weapons, police 
 | G6 Air and sea (built)             | Planes, a jet, a transport helicopter, boats, an airfield on an island, ring races and missiles        |
 | G7 Heists (built)                  | Bank, casino and cargo ship, quiet or loud, with a crew                                                |
 | G8 Properties and business (built) | Safe houses, garages, a club and other firms with missions and income in game money                    |
-| G9 A living city                   | Side jobs, a phone, street events, day and night life and a completion list                            |
+| G9 A living city (built)           | Side jobs, a phone, street events, day and night life and a completion list                            |
 
 ## 6. Rules and risks
 

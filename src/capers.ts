@@ -83,6 +83,8 @@ export type Step = {
   pick?: Spot & { tag: string };
   // The passenger gets out once the step is done.
   alight?: boolean;
+  // Fires to put out with the fire engine.
+  douse?: Spot[];
   // Trouble on the player’s own ground. Nobody calls the police.
   own?: boolean;
 };

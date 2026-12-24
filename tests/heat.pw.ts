@@ -593,3 +593,77 @@ test("buys the cab firm, takes its money and drives a passenger", async ({
   expect(await play(page, (g) => [...g.estate.owned])).toEqual(["cabs"]);
   expect(errors).toEqual([]);
 });
+
+test("sets a mark on the phone map, takes a photo and calls a cab", async ({
+  page,
+}) => {
+  const errors = await open(page, { cash: 500 });
+  const rows = page.locator("#shop button:visible"),
+    map = page.locator("#cityMap");
+  await play(page, (g) => g.place(-188.5, 40));
+  await page.keyboard.press("t");
+  await expect(rows).toHaveCount(5);
+  await page.keyboard.press("1");
+  await expect(map).toBeVisible();
+  // The city waits while the map is open.
+  const time = await play(page, (g) => g.time);
+  await page.waitForTimeout(400);
+  expect(await play(page, (g) => g.time)).toBe(time);
+  await expect(map.locator("li").first()).toHaveText(/Story jobs0 \/ 8/);
+  const box = (await map.locator("canvas").boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.2);
+  await expect(map.locator("p")).toHaveText(/Mark set · \d/);
+  await page.screenshot({ path: "test-results/city-map.png" });
+  await page.keyboard.press("Escape");
+  await expect(map).toBeHidden();
+  await expect(page.locator("main")).toBeHidden();
+  await expect(page.locator("#goal")).toContainText("Your mark");
+  await page.keyboard.press("t");
+  await page.keyboard.press("2");
+  const photo = page.locator("#photo");
+  await expect(photo).toBeVisible();
+  await expect(page.locator("#vitals")).toBeHidden();
+  const [saved] = await Promise.all([
+    page.waitForEvent("download"),
+    photo.getByRole("button", { name: "Take photo" }).click(),
+  ]);
+  expect(saved.suggestedFilename()).toMatch(/\.(png|jpe?g)$/);
+  await page.keyboard.press("Escape");
+  await expect(photo).toBeHidden();
+  await expect(page.locator("#vitals")).toBeVisible();
+  // The cab drives to the mark.
+  await page.keyboard.press("t");
+  await page.keyboard.press("3");
+  await expect(rows.first()).toContainText("Odile");
+  await page.keyboard.press("1");
+  await expect
+    .poll(() => play(page, (g) => g.player.x), { timeout: 20000 })
+    .toBeGreaterThan(100);
+  expect(errors).toEqual([]);
+});
+
+test("starts the fire calls and puts a fire out", async ({ page }) => {
+  const errors = await open(page, { cash: 500 });
+  await play(page, (g) => {
+    g.place(249, -166);
+  });
+  await expect(page.locator("#ride")).toHaveText(/E · .*[Ff]ire engine/);
+  await page.keyboard.press("e");
+  const row = page.locator("#shop button:visible").first();
+  await expect(row).toContainText("Start: Fire calls");
+  await page.keyboard.press("1");
+  await expect(page.locator("#goal")).toContainText("Put out the fire");
+  await play(page, (g, view) => {
+    const q = g.stage().douse[0];
+    g.place(q.x - 9, q.z + 9);
+    g.car.v.speed = 0;
+    view(-0.78, -0.2);
+  });
+  await page.keyboard.down("f");
+  await expect
+    .poll(() => play(page, (g) => g.job.heat[0]), { timeout: 20000 })
+    .toBeLessThanOrEqual(0);
+  await page.screenshot({ path: "test-results/fire.png" });
+  await page.keyboard.up("f");
+  expect(errors).toEqual([]);
+});
