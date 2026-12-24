@@ -1,0 +1,162 @@
+// The phone: map, camera, people to call, and work nearby.
+import { duties, sprints } from "./calls";
+import type { Spot } from "./crosstown";
+
+export type Row = {
+  name: string;
+  note: string;
+  on: boolean;
+  line: string;
+  run: () => void;
+};
+type World = {
+  p: Spot & { cash: number };
+  // Nobody comes while a job, a war or the police keep the player busy.
+  busy: () => boolean;
+  stars: () => number;
+  mark: () => Spot | undefined;
+  aim: (at: Spot, name: string) => void;
+  home: () => { at: Spot; name: string };
+  carry: (to: Spot) => void;
+  fetch: () => boolean;
+  soothe: () => void;
+  crew: () => number;
+  gather: () => void;
+  screen: (name: "map" | "camera") => void;
+  say: (text: string, seconds?: number) => void;
+  sound: (name: string) => void;
+};
+const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
+export const fees = { cab: 40, car: 60, calm: 300 };
+
+export function phone(t: World) {
+  const { p } = t;
+  let page: "main" | "people" | "work" | undefined;
+  const pay = (n: number) => {
+    if (p.cash < n) {
+      t.say("That costs " + n + " credits.", 3);
+      return false;
+    }
+    p.cash -= n;
+    return true;
+  };
+  const shut = () => (page = undefined);
+  // Calls that need a quiet moment.
+  const quiet = () => {
+    if (!t.busy() && !t.stars()) return true;
+    t.say("“Not now. Call again when it is quiet.”", 3);
+    return false;
+  };
+  const row = (
+    name: string,
+    note: string,
+    line: string,
+    run: () => void,
+    on = false,
+  ): Row => ({ name, note, on, line, run });
+  return {
+    get open() {
+      return !!page;
+    },
+    toggle(on = !page) {
+      page = on ? "main" : undefined;
+      if (on) t.sound("loaded");
+    },
+    rows(): Row[] | undefined {
+      if (!page) return;
+      const back = row("Back", "", "", () => (page = "main"));
+      if (page === "people") {
+        const mark = t.mark(),
+          home = t.home(),
+          to = mark ?? home.at;
+        return [
+          row(
+            "Odile · cab",
+            (mark ? "To your mark · " : home.name + " · ") + fees.cab,
+            "A cab takes you there at once.",
+            () => {
+              if (!quiet() || !pay(fees.cab)) return;
+              shut();
+              t.carry(to);
+            },
+          ),
+          row(
+            "Lantern · car",
+            "Brings one · " + fees.car,
+            "One of the cars you keep, or any car if you keep none.",
+            () => {
+              if (!quiet() || p.cash < fees.car) return void pay(fees.car);
+              if (!t.fetch())
+                return t.say("“There is no road where you are.”", 3);
+              pay(fees.car);
+              shut();
+              t.say("“Your car is at the kerb.”", 4);
+            },
+          ),
+          row(
+            "Moss · favour",
+            "One star less · " + fees.calm,
+            "Moss knows somebody at the station.",
+            () => {
+              if (!t.stars()) return t.say("“Nobody is looking for you.”", 3);
+              if (!pay(fees.calm)) return;
+              t.soothe();
+              t.say("“They look the other way. A little.”", 4);
+            },
+          ),
+          row(
+            "Your crew",
+            t.crew() ? t.crew() + " with you" : "Nobody yet",
+            "Calls everybody to your side.",
+            () => {
+              if (!t.crew())
+                return t.say("Finish jobs first. Respect brings people.", 4);
+              shut();
+              t.gather();
+            },
+          ),
+          back,
+        ];
+      }
+      if (page === "work")
+        return [
+          ...duties.map((d) =>
+            row(d.name, Math.round(far(d.at, p)) + " m", d.line, () => {
+              shut();
+              t.aim(d.at, d.name);
+            }),
+          ),
+          ...sprints.map((s) =>
+            row(
+              s.name,
+              "Race · " + Math.round(far(s.at, p)) + " m",
+              s.line,
+              () => {
+                shut();
+                t.aim(s.at, s.name);
+              },
+            ),
+          ),
+          back,
+        ];
+      return [
+        row(
+          "Map",
+          "Set a mark",
+          "The whole city, and how much is done.",
+          () => {
+            shut();
+            t.screen("map");
+          },
+        ),
+        row("Camera", "Photo", "Stops the world for a picture.", () => {
+          shut();
+          t.screen("camera");
+        }),
+        row("Call somebody", "4 people", "", () => (page = "people")),
+        row("Work", "Calls and races", "", () => (page = "work")),
+        row("Put it away", "", "", shut),
+      ];
+    },
+  };
+}

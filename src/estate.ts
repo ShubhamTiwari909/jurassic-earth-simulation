@@ -108,6 +108,7 @@ type World = {
   cars: Car[];
   people: Person[];
   few: boolean;
+  dark: () => number;
   random: () => number;
   car: () => Car | undefined;
   // Nothing else may start now, and whether somebody is looking for the player.
@@ -350,6 +351,7 @@ export function estate(t: World, saved?: Partial<EstateSave>) {
   const empty = (c: Car, any = false) =>
     c.kind === "car" &&
     !c.van &&
+    !c.livery &&
     !c.dead &&
     !c.driver &&
     !c.crew &&
@@ -443,7 +445,8 @@ export function estate(t: World, saved?: Partial<EstateSave>) {
       for (const q of guests) people.splice(people.indexOf(q), 1);
     } else if (
       d < 50 &&
-      guests.length < (t.few ? 3 : 10) &&
+      // Nights are busier than days.
+      guests.length < (t.few ? 3 : t.dark() > 0.5 ? 12 : 6) &&
       // Nobody comes back while it is loud in here.
       !people.some((q) => q.state === "fight" && far(q, floor) < 30)
     ) {
@@ -475,6 +478,17 @@ export function estate(t: World, saved?: Partial<EstateSave>) {
     },
     get home() {
       return home;
+    },
+    // Takes a car out of a garage and brings it along.
+    fetch(): Kept | undefined {
+      const i = kept.findIndex(
+        (c, i) => c && !live[i] && owned.has(bays[i].of),
+      );
+      if (i < 0) return;
+      const c = kept[i];
+      kept[i] = undefined;
+      changed = true;
+      return c;
     },
     get spent() {
       return spent;

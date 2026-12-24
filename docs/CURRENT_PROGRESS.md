@@ -907,3 +907,20 @@ Checks: types, 611 unit tests, 110 Chromium tests and the production, offline an
 - Four new achievements bring the total to fifty-eight.
 
 Checks: types, 628 unit tests, 111 Chromium tests and the production, offline and Cloudflare builds passed. Random play with buying, selling and driving found no broken number, and every state it saved loaded again unchanged. Renders were inspected for all new buildings, the club and the yard also by night, and the panels on a simulated phone in both directions. No phone, controller or graphics card was used, and nobody has listened to the music in the club.
+
+### Crosstown Heat G9: a living city
+
+- **Side work without an end** (`src/calls.ts`): ambulance, fire engine and patrol car wait at their places. Patients walk to the ambulance and get out at the hospital, crates burn until the hose on the roof puts them out, and reported cars flee. Later calls bring more patients, more fires and more pay. During a patrol bumps and stray hits on cars do not count as crimes; hurting people does. See [city life](views/crosstown-life.jpg).
+- **Three street races** (`src/derby.ts`) against three drivers. In a simulation the others finished in 118 to 142 seconds.
+- **Ten stunt ramps** (`src/ramps.ts`). A test drives over each one and lands; another keeps the way there and the landing free. People can walk up, and cars stop at the back and the sides.
+- **Street events** (`src/happenings.ts`): six kinds, with a green dot on the radar.
+- **The phone** (`src/phone.ts`, `src/city-map.ts`) has a map with a mark, the camera from the photo mode of the other worlds, three friends to call, and a list of work with distances. The game stands still while the map or the camera is open.
+- **Eleven lists** add up to a percentage. A hundred percent brings 20,000 credits and a golden car.
+- **Day and night:** twelve guests in the club after dark, six by day.
+- **Controllers** can go through the rows of every panel in this mode with the D-pad and X.
+- **A simulated player** answered ten to thirteen fire calls in seven minutes, five ambulance calls in the same time in three of four tries, and two or three arrests before it was caught or knocked out in three of four patrols. It won “Four Corners” and lost the two longer races, where it got stuck on corners or came second or third.
+- **Found by playing:** patients waited for an ambulance that had stopped 11.1 m away because the limit was 11 (now 14, and a test checks every kerb); the ambulance's time was too short; the ramps were drawn the wrong way round; the button beside the fire engine named another car; and a shift that ended with an arrest told the player to go back to a marker that does not exist.
+- **Draw calls** near the new places are 123 to 210 on Low, 185 to 453 on Medium and 269 to 495 on High.
+- Five new achievements bring the total to sixty-three.
+
+Checks: types, 652 unit tests, 114 Chromium tests and the production, offline and Cloudflare builds passed. Random play with calls, races, ramps, events and the phone found no broken number. Renders were inspected for both vehicles, ramps, races, events, flames and water, the map and the camera, some of them by night, and the phone on a simulated touch screen in both directions. No real phone, controller or graphics card was used, and nobody has listened to the street music.

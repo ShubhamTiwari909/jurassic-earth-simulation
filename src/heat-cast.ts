@@ -1,6 +1,7 @@
 // People and vehicles of Crosstown Heat. Pools follow the lists of the rules.
 import * as T from "three";
 import { dance } from "./moves";
+import { rescue } from "./rescue";
 import { craftModel } from "./craft-model";
 import { helicopter, jeep, tank, van, type Machine } from "./army";
 import { model as gunModel, muzzles } from "./arsenal";
@@ -356,7 +357,7 @@ export function cast(scene: T.Scene, plain: T.Material) {
             continue;
           }
           a.who = q.id;
-          a.lie = q.state === "down" ? 1 : 0;
+          a.lie = q.state === "down" || q.act === "lie" ? 1 : 0;
           a.fabric.forEach((m, i) => {
             const tone = uniform
               ? uniform[m.name]
@@ -389,7 +390,7 @@ export function cast(scene: T.Scene, plain: T.Material) {
         const { root, animate, guns } = a;
         root.visible = true;
         // Falls take half a second. Getting up takes a little longer.
-        const down = q.state === "down";
+        const down = q.state === "down" || q.act === "lie";
         a.lie = down ? min(1, a.lie + dt * 2.2) : max(0, a.lie - dt * 1.3);
         const lie = ease(a.lie),
           onBack = q.id % 3 > 0;
@@ -414,6 +415,11 @@ export function cast(scene: T.Scene, plain: T.Material) {
           continue;
         }
         animate(q.phase, q.speed, 0, lie > 0.05, t + q.id, down ? 0.2 : 0);
+        // One arm up, for a cab or anybody else with a seat.
+        if (q.act === "wave" && !down) {
+          animate.set("UpperArmL", 0, 0, -2.5 + 0.28 * Math.sin(t * 7 + q.id));
+          animate.set("LowerArmL", 0, 0, -0.3 + 0.35 * Math.sin(t * 7 + 1));
+        }
         if (down) {
           for (const s of [-1, 1]) {
             const side = s > 0 ? "L" : "R";
@@ -667,7 +673,12 @@ export function motors(scene: T.Scene) {
       }),
       { root, body, wheels } = rig;
     root.position.set(c.x, own ? c.y : 0, c.z);
-    root.rotation.y = own ? c.yaw : (c.yaw ?? heading(c));
+    root.rotation.set(
+      own ? (c.tilt ?? 0) : 0,
+      own ? c.yaw : (c.yaw ?? heading(c)),
+      0,
+      "YXZ",
+    );
     const v = own ? c.v : undefined;
     rig.detail(
       d,
@@ -675,7 +686,9 @@ export function motors(scene: T.Scene) {
     );
     rig.jet.visible = mine && !!v?.boosting;
     if (rig.rider) rig.rider.visible = own ? mine || c.crew > 0 : true;
-    const lit = own && c.driver === "police" && (c.crew > 0 || c.hold);
+    const lit =
+      own &&
+      ((c.driver === "police" && (c.crew > 0 || c.hold)) || c.tag === "duty");
     rig.beacons.forEach(
       (m, i) => (m.visible = !!lit && (t * 2.6 + i * 0.5) % 1 < 0.5),
     );
@@ -700,21 +713,23 @@ export function motors(scene: T.Scene) {
     const police = c.driver === "police",
       rig = borrow(
         army,
-        (c.craft ?? (c.van ? "van" : c.kind)) + (police ? "p" : ""),
+        (c.craft ?? c.livery ?? (c.van ? "van" : c.kind)) + (police ? "p" : ""),
         () =>
           c.craft
             ? craftModel(c.craft)
-            : c.van
-              ? van()
-              : c.kind === "tank"
-                ? tank()
-                : c.kind === "jeep"
-                  ? jeep()
-                  : helicopter(police),
+            : c.livery
+              ? rescue(c.livery)
+              : c.van
+                ? van()
+                : c.kind === "tank"
+                  ? tank()
+                  : c.kind === "jeep"
+                    ? jeep()
+                    : helicopter(police),
       ),
       { root, body, top } = rig;
     root.position.set(c.x, c.y, c.z);
-    root.rotation.y = c.yaw;
+    root.rotation.set(c.tilt ?? 0, c.yaw, 0, "YXZ");
     body.rotation.set(c.v.pitch, 0, c.v.lean);
     if (rig.rider) rig.rider.visible = !c.dead && (mine || c.crew > 0);
     if (c.craft === "patrol")
@@ -740,11 +755,16 @@ export function motors(scene: T.Scene) {
       }
     }
     if (c.kind === "tank") top.rotation.y = c.turret - c.yaw;
-    if (c.kind === "jeep" || c.van)
+    if (c.kind === "jeep" || c.van || c.livery)
       for (const w of rig.wheels) w.rotation.x = c.v.spin;
-    if (c.van)
+    if (c.van || c.livery)
       top.children.forEach(
-        (m, i) => (m.visible = !c.dead && (t * 2.6 + i * 0.5) % 1 < 0.5),
+        (m, i) =>
+          (m.visible =
+            !c.dead &&
+            // Quiet while it waits at its place.
+            (!!c.van || c.tag === "duty") &&
+            (t * 2.6 + i * 0.5) % 1 < 0.5),
       );
     if (c.kind === "heli") {
       const turning = !c.dead && (mine || !!c.driver || c.y > 0.6);
@@ -778,7 +798,8 @@ export function motors(scene: T.Scene) {
           .slice(0, low ? 16 : 34);
       for (const { c, d } of list) {
         const mine = c === game.car;
-        if ("kind" in c && (c.kind !== "car" || c.van)) machine(c, mine, t, dt);
+        if ("kind" in c && (c.kind !== "car" || c.van || c.livery))
+          machine(c, mine, t, dt);
         else wheeled(c, d, mine, t);
       }
       for (const pools of [cars, army])

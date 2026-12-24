@@ -71,6 +71,10 @@ import { holdings } from "./estate";
 import { music } from "./music";
 import { club } from "./rooms";
 import { roomsView } from "./rooms-view";
+import { bays as ranks, sprints } from "./calls";
+import { cityMap } from "./city-map";
+import { photoMode } from "./photo";
+import { streetView } from "./street-view";
 import { plots, within } from "./plots";
 import type { Block } from "./types";
 
@@ -339,6 +343,7 @@ export function mountHeat(host: HTMLElement) {
     island = isleView(scene, low),
     halls = plotView(scene),
     rooms = roomsView(scene),
+    streets = streetView(scene, low),
     rainfall = scene.getObjectByName("rain"),
     wakes = trails(scene),
     fire = flames(scene, low ? 90 : 200),
@@ -491,12 +496,71 @@ export function mountHeat(host: HTMLElement) {
   };
 
   function look(x: number, y: number) {
-    if (paused) return;
+    if (photo.active) {
+      photo.look(x * 0.003, y * 0.003);
+      return;
+    }
+    if (paused || chart.open) return;
     const rate = (0.0029 * camera.fov) / 66;
     yaw -= x * rate;
     pitch = T.MathUtils.clamp(pitch - y * rate, -1.25, 1.1);
     still = 0;
   }
+  // Two screens of the phone hold the game: the map and the camera.
+  const chart = cityMap(host, signal, () => screenOff()),
+    photo = photoMode(
+      host,
+      () => {
+        // One sharper frame for the saved picture, then back to normal.
+        const ratio = renderer.getPixelRatio();
+        renderer.setPixelRatio(max(ratio, min(2, devicePixelRatio)));
+        renderer.setSize(innerWidth, innerHeight);
+        draw(0);
+        const copy = document.createElement("canvas");
+        copy.width = canvas.width;
+        copy.height = canvas.height;
+        copy.getContext("2d")!.drawImage(canvas, 0, 0);
+        photo.status.textContent = "Photo saved";
+        renderer.setPixelRatio(ratio);
+        renderer.setSize(innerWidth, innerHeight);
+        return copy;
+      },
+      () => screenOff(),
+    ),
+    held = () => photo.active || chart.open;
+  function screenOn(name: "map" | "camera") {
+    keys.clear();
+    stick.reset();
+    aiming = lifting = sinking = false;
+    host.classList.add("held");
+    if (name === "map") chart.show(game);
+    else photo.open(canvas, camera);
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    audio?.pause(true);
+    band?.level(0);
+  }
+  function screenOff(resume = true) {
+    if (!held()) return;
+    chart.hide();
+    photo.close();
+    host.classList.remove("held");
+    camera.fov = 66;
+    camera.updateProjectionMatrix();
+    keys.clear();
+    stick.reset();
+    last = performance.now();
+    if (!resume) return;
+    audio?.pause(!sound);
+    if (!touch) canvas.requestPointerLock?.()?.catch(() => {});
+  }
+  // The row that a controller points at.
+  let cursor = 0,
+    browsing = false;
+  const offers = () => wares.filter((b) => !b.hidden),
+    browse = (by: number) => {
+      const n = offers().length;
+      if (n) cursor = (cursor + by + n) % n;
+    };
   const stick = touchControls(pad, canvas, signal, look);
   let handheld = touch;
   const pads = gamepad(
@@ -504,12 +568,19 @@ export function mountHeat(host: HTMLElement) {
     signal,
     {
       ...layouts.fight,
-      help: "Left stick to move, right stick to aim · RT fire, or throttle · LT sights, or brake · LB fire from a car · A jump, climb or handbrake · B crouch or sink · X use, or reload · Y next weapon · RB nitro · D-pad up for the crew, down to roll, left to set off bombs · Start for menu",
+      help: "Left stick to move, right stick to aim · RT fire, or throttle · LT sights, or brake · LB fire from a car · A jump, climb or handbrake · B crouch or sink · X use, or reload · Y next weapon · RB nitro · D-pad up for the crew, down to roll, left to set off bombs · In a panel, D-pad and X choose · Back for the phone · Start for menu",
       pedals: () => !!game.car && !airborne(game.car),
       buttons: {
         0: "Space",
         1: "KeyC",
-        2: () => (action.hidden ? "KeyR" : "KeyE"),
+        2: (down: boolean) => {
+          if (!shop.hidden && browsing) {
+            if (down) offers()[cursor]?.click();
+            return;
+          }
+          return action.hidden ? "KeyR" : "KeyE";
+        },
+        8: "KeyT",
         3: "KeyQ",
         4: () => (game.car ? "KeyF" : "KeyQ"),
         5: "KeyN",
@@ -520,8 +591,17 @@ export function mountHeat(host: HTMLElement) {
         7: () => (game.car && !airborne(game.car) ? undefined : "KeyF"),
         10: "ShiftLeft",
         11: "KeyR",
-        12: "KeyX",
-        13: "KeyV",
+        // Up and down go through the rows of an open panel.
+        12: (down: boolean) => {
+          if (shop.hidden) return "KeyX";
+          if (down) browse(browsing ? -1 : 0);
+          browsing = true;
+        },
+        13: (down: boolean) => {
+          if (shop.hidden) return "KeyV";
+          if (down) browse(browsing ? 1 : 0);
+          browsing = true;
+        },
         14: "KeyG",
         15: () => void (closer = !closer),
       },
@@ -589,6 +669,7 @@ export function mountHeat(host: HTMLElement) {
   const touchKeys = [pad, shoot, jump, duck, sights, get("#reload")];
   function pause(value: boolean) {
     if (!value && (!ready || broken)) return;
+    screenOff(false);
     if (!value && sound && !audio && window.AudioContext) {
       try {
         audio = survivalAudio();
@@ -697,7 +778,10 @@ export function mountHeat(host: HTMLElement) {
     },
     { signal },
   );
-  const use = () => game.action()?.run();
+  const use = () => game.action()?.run(),
+    ring = () => game.phone.toggle();
+  get("#phone").addEventListener("click", ring, { signal });
+  if (!touch) get("#phone").textContent = "T · Phone";
   action.addEventListener("click", use, { signal });
   crew.addEventListener("click", () => game.squad.command(), { signal });
   get("#cycle").addEventListener("click", () => game.cycle(), { signal });
@@ -810,6 +894,13 @@ export function mountHeat(host: HTMLElement) {
         if (e.code === "Enter" && e.target === document.body) go.click();
         return;
       }
+      if (held()) {
+        if (/^(Escape|KeyT|KeyM)$/.test(e.code)) {
+          e.preventDefault();
+          screenOff();
+        } else if (photo.active) keys.add(e.code);
+        return;
+      }
       if (e.code === "Escape" || e.code === "KeyM") return pause(true);
       if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault();
       keys.add(e.code);
@@ -821,6 +912,7 @@ export function mountHeat(host: HTMLElement) {
         return keys.clear();
       }
       if (e.code === "KeyE") use();
+      if (e.code === "KeyT") ring();
       if (e.code === "KeyQ") game.cycle();
       if (e.code === "KeyR") game.reload();
       if (e.code === "KeyX") game.squad.command();
@@ -840,14 +932,18 @@ export function mountHeat(host: HTMLElement) {
   document.addEventListener(
     "pointerlockchange",
     () => {
-      if (!document.pointerLockElement && !paused) pause(true);
+      if (!document.pointerLockElement && !paused && !held()) pause(true);
     },
     { signal },
   );
   document.addEventListener(
     "mousemove",
     (e) => {
-      if (document.pointerLockElement === canvas || e.buttons === 2)
+      if (
+        document.pointerLockElement === canvas ||
+        e.buttons === 2 ||
+        (photo.active && e.buttons && e.target === canvas)
+      )
         look(e.movementX, e.movementY);
     },
     { signal },
@@ -855,7 +951,7 @@ export function mountHeat(host: HTMLElement) {
   canvas.addEventListener(
     "mousedown",
     (e) => {
-      if (paused) return;
+      if (paused || held()) return;
       if (game.film.now) return game.film.next();
       if (e.button === 0) keys.add("Fire");
       if (e.button === 2) aiming = true;
@@ -1039,6 +1135,15 @@ export function mountHeat(host: HTMLElement) {
           flash.position.copy(spot);
           glow = max(glow, 0.8);
         }
+      } else if (e.type === "water") {
+        streets.spray(e.from, e.to);
+        if (Math.random() < 0.5)
+          litter.puff(
+            spot.set(e.to.x, 0.2, e.to.z),
+            dir.set(0, 0.6, 0),
+            0.5,
+            0.7,
+          );
       } else if (e.type === "spark") {
         const { at, dir: d, block: b } = e;
         if (e.soft)
@@ -1242,9 +1347,11 @@ export function mountHeat(host: HTMLElement) {
                 ? 13
                 : car.kind === "jeep"
                   ? 6.8
-                  : car.model === 4
-                    ? 13
-                    : 6.4
+                  : car.livery
+                    ? 8.6
+                    : car.model === 4
+                      ? 13
+                      : 6.4
           : p.canopy
             ? 8.5
             : zoom
@@ -1266,9 +1373,11 @@ export function mountHeat(host: HTMLElement) {
               ? 3.4
               : car.kind === "jeep"
                 ? 2
-                : car.model === 4
-                  ? 3.6
-                  : 1.75
+                : car.livery
+                  ? 3.2
+                  : car.model === 4
+                    ? 3.6
+                    : 1.75
         : p.canopy
           ? 2.6
           : p.swim
@@ -1389,6 +1498,17 @@ export function mountHeat(host: HTMLElement) {
     const take = game.film.now;
     if (take) direct();
     else film(dt, snap);
+    if (photo.active) {
+      camera.position.set(photo.x, photo.y, photo.z);
+      camera.rotation.set(photo.pitch, photo.yaw, 0, "YXZ");
+      camera.fov = photo.fov;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      scope.hidden = true;
+      // Opened from close behind, the head would fill the frame.
+      me.body.userData.close =
+        hypot(photo.x - p.x, photo.y - p.y - 1.4, photo.z - p.z) < 0.9;
+    }
     env.headlights = game.cars
       .filter(
         (c) =>
@@ -1434,6 +1554,30 @@ export function mountHeat(host: HTMLElement) {
       now?.worth ? now.grab!.filter((_, i) => !game.job!.got.has(i)) : [],
     );
     lights.update(p.x, p.z, game.time);
+    const street = game.street.now,
+      blazes = now?.douse ?? [];
+    streets.update(
+      p,
+      dt,
+      blazes,
+      street?.kind === "party" ? street.at : undefined,
+    );
+    blazes.forEach((q, i) => {
+      const h = game.job!.heat![i];
+      if (!dt || h <= 0 || hypot(q.x - p.x, q.z - p.z) > 170) return;
+      // As many as the time asks for, also at a low frame rate.
+      let n = dt * (low ? 14 : 34) * (0.35 + h) + Math.random();
+      while (--n > 0)
+        fire.add(
+          q.x + (Math.random() - 0.5) * 1.1,
+          0.5 + Math.random() * 0.6,
+          q.z + (Math.random() - 0.5) * 1.1,
+          (Math.random() - 0.5) * 0.4,
+          1.6 + h * 1.4,
+          (Math.random() - 0.5) * 0.4,
+          0.45 + Math.random() * 0.45 * (0.4 + h),
+        );
+    });
     // Whoever offers the next job waits beside the marker.
     const next = game.job ? undefined : capers[game.progress],
       host = next && {
@@ -1496,6 +1640,9 @@ export function mountHeat(host: HTMLElement) {
               .filter(({ at }) => hypot(at.x - p.x, at.z - p.z) < 70)
               .map((h) => ({ ...h.at, r: 1.4, color: tint(h.id) })),
             ...tills.map((q) => ({ x: q.x, z: q.z, r: 1.4, color: "#f4e9c8" })),
+            ...(game.job
+              ? []
+              : sprints.map((s) => ({ ...s.at, r: 4, color: "#ff9de0" }))),
             ...hoods.contacts.map((q, i) => ({
               ...q,
               r: 1.6,
@@ -1708,13 +1855,17 @@ export function mountHeat(host: HTMLElement) {
             race.t.toFixed(1) +
             " s of " +
             courses[race.i].gold) ??
-        step?.text ??
+        (step && game.derby.now
+          ? "Place " + game.derby.place(game.job!.step) + " of 4 · " + step.text
+          : step?.text) ??
         order?.text ??
         (!goal
           ? undefined
-          : game.progress < capers.length
-            ? "Next job: " + capers[game.progress].name
-            : "Next heist: " + heists[stageOf(game.heists).heist].name);
+          : game.mark
+            ? "Your mark"
+            : game.progress < capers.length
+              ? "Next job: " + capers[game.progress].name
+              : "Next heist: " + heists[stageOf(game.heists).heist].name);
     goalLine.hidden = !text || !!down;
     if (text) {
       const left = step ? game.job?.left : order?.left,
@@ -1758,12 +1909,22 @@ export function mountHeat(host: HTMLElement) {
       quarter.style.setProperty("--gang", factions[hood.lord].color);
       quarter.dataset.mood = hood.mood;
     }
+    const asked = game.screen;
+    if (asked) screenOn(asked);
     const rows = game.planning(),
       open = game.shopping() || !!rows;
     if (shop.hidden === open) shop.hidden = !open;
+    shop.classList.toggle("phone", game.phone.open);
+    if (!open) {
+      browsing = false;
+      cursor = 0;
+    }
     if (rows) board(rows);
     else if (open) counter();
     else shelf = 0;
+    offers().forEach((b, i) =>
+      b.classList.toggle("aimed", browsing && i === cursor),
+    );
     trigger.hidden =
       !(touch && airborne(car)) &&
       !game.shells.some((s) => s.kind === "sticky" && s.stuck);
@@ -1813,6 +1974,19 @@ export function mountHeat(host: HTMLElement) {
         ...holdings.map((h) => ({ ...h.at, color: tint(h.id), dot: 5 })),
         ...tills.map(({ x, z }) => ({ x, z, color: "#f4e9c8", dot: 3 })),
         ...moorings.map(({ x, z }) => ({ x, z, color: "#8fe3ff", dot: 4 })),
+        ...sprints.map((s) => ({ ...s.at, color: "#ff9de0", dot: 5 })),
+        { ...ranks.medic, color: "#ffffff", dot: 4 },
+        { ...ranks.fire, color: "#ff6a55", dot: 4 },
+        { ...ranks.patrol, color: "#7fb2ff", dot: 4 },
+        ...(game.street.now && game.street.now.kind !== "spill"
+          ? [{ ...game.street.now.at, color: "#8fe9a8", dot: 6 }]
+          : []),
+        ...(game.derby.now?.list ?? []).map(({ car: c }) => ({
+          x: c.x,
+          z: c.z,
+          color: "#ff9de0",
+          dot: 5,
+        })),
         ...game.rings.shown(car?.kind).map(({ x, z }, i) => ({
           x,
           z,
@@ -1904,6 +2078,11 @@ export function mountHeat(host: HTMLElement) {
     if (owned.size === holdings.length) log.unlock(56);
     if (done.every((n) => n === 3)) log.unlock(57);
     if (rides >= 5) log.unlock(58);
+    if (game.calls.every((n) => n >= 5)) log.unlock(59);
+    if (game.won.size === sprints.length) log.unlock(60);
+    if (game.leaps.done.size === 10) log.unlock(61);
+    if (game.street.count >= 10) log.unlock(62);
+    if (game.finished) log.unlock(63);
   }
   function hear() {
     if (!sound || !audio) return;
@@ -1948,9 +2127,15 @@ export function mountHeat(host: HTMLElement) {
       const p = game.player,
         inside = plots[within(p.x, p.z)]?.name === "Blue Hour",
         d = hypot(p.x - club.floor.x, p.z - club.floor.z),
-        loud = inside ? 0.55 : 0.34 * max(0, 1 - (d - 18) / 60);
-      if (loud > 0 && d < 78 && !band.tune) band.start(0);
-      band.level(d < 78 ? loud : 0, inside ? 0 : 0.72);
+        loud = inside ? 0.55 : 0.34 * max(0, 1 - (d - 18) / 60),
+        party = game.street.now?.kind === "party" ? game.street.now.at : null,
+        near = party
+          ? 0.4 * max(0, 1 - hypot(p.x - party.x, p.z - party.z) / 55)
+          : 0,
+        blue = d < 78 ? loud : 0;
+      if ((blue > 0 || near > 0) && !band.tune) band.start(0);
+      // A speaker in the street sounds clearer than a wall with a club.
+      band.level(max(blue, near), inside || near > blue ? 0 : 0.72);
     }
     if (clock > wail) {
       wail = clock + 0.62;
@@ -1973,6 +2158,21 @@ export function mountHeat(host: HTMLElement) {
         mark();
         dirty = true;
       } else if (now - shown > 700) dirty = true;
+    }
+    if (held() && !paused) {
+      if (!photo.active) return;
+      const p = game.player;
+      photo.move(
+        dt,
+        unit(axis("KeyW", "KeyS") + stick.movement.forward),
+        unit(axis("KeyD", "KeyA") + stick.movement.right),
+        axis("Space", "KeyC"),
+        keys.has("ShiftLeft"),
+        { x: p.x, y: p.y + 1.2, z: p.z },
+        () => 0,
+      );
+      draw(0);
+      return;
     }
     if (paused) {
       // The body may arrive after the scenery.
@@ -2052,6 +2252,8 @@ export function mountHeat(host: HTMLElement) {
     island.dispose();
     halls.dispose();
     rooms.dispose();
+    chart.dispose();
+    photo.dispose();
     wakes.dispose();
     env.dispose();
     screen.dispose();

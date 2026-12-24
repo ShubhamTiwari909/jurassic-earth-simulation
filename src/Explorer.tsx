@@ -272,6 +272,15 @@ function Heat() {
               can change at the safe house. A burst tyre makes a car slow until
               Quick coat repairs it.
             </p>
+            <p>
+              <b>T</b> takes out your phone: a map where you set a mark, a
+              camera, friends who send a cab or a car, and work nearby. Get into
+              the ambulance or the fire engine by the hospital, or into a patrol
+              car, stop, and the first row starts the calls. Three street races
+              wait at the pink dots. Ten hidden ramps want a jump of 20 metres.
+              Now and then somebody in the street needs you. The map also counts
+              how much of the city is done.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="newRun" hidden>
@@ -306,6 +315,7 @@ function Heat() {
         <button id="cycle" hidden>
           Cycle
         </button>
+        <button id="phone">Phone</button>
       </aside>
       <div id="meters" hidden>
         <button id="crew" hidden />

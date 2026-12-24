@@ -97,3 +97,26 @@ test("walks, looks and fires in Dead Streets with a controller", async ({
   expect(to.yaw).toBeLessThan(from.yaw - 0.3);
   expect(errors).toEqual([]);
 });
+
+test("the phone of Crosstown Heat works with a controller", async ({
+  page,
+}) => {
+  await plug(page);
+  await page.goto("/?quality=low&world=heat");
+  await expect(page.locator("#go")).toBeEnabled({ timeout: 60000 });
+  await page.locator("#go").click();
+  await expect(page.locator("#vitals")).toBeVisible();
+  await press(page, 8);
+  const rows = page.locator("#shop button:visible");
+  await expect(rows).toHaveCount(5);
+  await press(page, 13);
+  await expect(rows.nth(0)).toHaveClass(/aimed/);
+  await press(page, 13);
+  await press(page, 12);
+  await expect(rows.nth(0)).toHaveClass(/aimed/);
+  await press(page, 2);
+  await expect(page.locator("#cityMap")).toBeVisible();
+  await press(page, 8);
+  await expect(page.locator("#cityMap")).toBeHidden();
+  await expect(page.locator("#vitals")).toBeVisible();
+});

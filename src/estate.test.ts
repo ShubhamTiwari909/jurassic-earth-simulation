@@ -334,9 +334,12 @@ it("feeds, dresses and arms people in the walk-in shops", () => {
 it("fills the club with guests who run when it gets loud", () => {
   const g = heat(dice(5), {}, false);
   g.place(-150, 240);
-  run(g, 5);
   const guests = () => g.people.filter((q) => q.act === "dance" && !q.calm);
-  expect(guests().length).toBe(10);
+  // Half as many come by day.
+  run(g, 5);
+  expect(guests().length).toBe(6);
+  run(g, 5, {}, undefined, { dark: 1 });
+  expect(guests().length).toBe(12);
   g.owned.add(1);
   g.reserve[1] = 60;
   g.gun(1);
