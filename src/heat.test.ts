@@ -1,7 +1,5 @@
-import * as T from "three";
-import { beforeAll, expect, it } from "vitest";
+import { afterEach, beforeAll, expect, it } from "vitest";
 import { capers } from "./capers";
-import { create } from "./city";
 import {
   cases,
   fence,
@@ -10,66 +8,41 @@ import {
   inBase,
   places,
   posts,
-  props,
   roadPath,
   wayTo,
   tills,
   helipad,
   armoury,
 } from "./crosstown";
+import {
+  blocks,
+  dice,
+  free,
+  idle,
+  lay,
+  run,
+  start,
+  type Game,
+} from "./heat.kit";
 import { heat, order, stock, type Input } from "./heat";
 import { Law, patience, starsOf } from "./law";
+import { gangs, moodOf, Standing } from "./gangs";
+import {
+  bays,
+  bed,
+  contacts,
+  corners,
+  districtAt,
+  districts,
+  props as hoodProps,
+  sea,
+  ship,
+} from "./hoods";
 import type { Block } from "./types";
 
-const blocks: Block[] = [...props];
-beforeAll(() => {
-  const city = create(new T.Scene(), (x, z) => inBase(x, z));
-  for (let x = -450; x <= 650; x += 100)
-    for (let z = -350; z <= 650; z += 100)
-      blocks.push(...city.tile(x, z, true).blocks);
-}, 60000);
-const idle: Input = {
-  forward: 0,
-  right: 0,
-  up: false,
-  down: false,
-  run: false,
-  fire: false,
-  aim: false,
-  boost: false,
-  yaw: 0,
-  pitch: 0,
-};
-// The same numbers every time.
-function dice(seed = 7) {
-  return () => {
-    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-}
-const start = (save = {}) => heat(dice(), save, true);
-type Game = ReturnType<typeof heat>;
-function run(
-  g: Game,
-  seconds: number,
-  input: Partial<Input> = {},
-  stop?: () => boolean,
-) {
-  for (let i = 0; i < seconds * 60; i++) {
-    g.step(1 / 60, { ...idle, ...input }, { blocks, rain: 0 });
-    if (stop?.()) return true;
-  }
-  return false;
-}
-const free = (x: number, z: number, r = 0.34) =>
-  !blocks.some(
-    (b) =>
-      Math.abs(b.x - x) < b.w / 2 + r &&
-      Math.abs(b.z - z) < b.d / 2 + r &&
-      (b.base ?? 0) < 1.7 &&
-      (b.base ?? 0) + (b.h ?? 5.1) > 0.42,
-  );
-
+beforeAll(lay, 60000);
+// Lets the runner report between long tests.
+afterEach(() => new Promise<void>((done) => setTimeout(done)));
 it("adds stars by deeds and forgets them out of sight", () => {
   expect([0, 9, 10, 40, 95, 170, 280].map(starsOf)).toEqual([
     0, 0, 1, 2, 3, 4, 5,
@@ -85,6 +58,38 @@ it("adds stars by deeds and forgets them out of sight", () => {
   expect(law.stars).toBe(2);
   expect(law.update(0.2, false, 0, 0)).toBe(true);
   expect(law.stars).toBe(0);
+});
+it("earns a single star for noise, and more for victims", () => {
+  const law = new Law();
+  for (let i = 0; i < 200; i++) law.noise(0, 0);
+  expect(law.stars).toBe(1);
+  law.crime(26, 0, 0);
+  expect(law.stars).toBe(2);
+  const heat = law.heat;
+  law.noise(5, 6);
+  expect(law.heat).toBe(heat);
+  expect(law.last).toEqual({ x: 5, z: 6 });
+});
+it("makes a pack of gunmen take turns", () => {
+  // How much a still player loses to one, and to six of them.
+  const loss = (n: number) => {
+    const g = start();
+    g.place(-88, 112);
+    for (let i = 0; i < n; i++)
+      g.person("crew", -96 + i * 3, 98, { state: "fight" });
+    let lost = 0;
+    run(g, 20, {}, () => {
+      lost += 100 - g.player.hp;
+      g.player.hp = 100;
+      return false;
+    });
+    return lost;
+  };
+  const one = loss(1),
+    six = loss(6);
+  expect(one).toBeGreaterThan(10);
+  expect(six).toBeGreaterThan(one);
+  expect(six).toBeLessThan(one * 4);
 });
 it("leaves every marker, guard and hidden case in the open", () => {
   const spots = [
@@ -391,72 +396,238 @@ it("goes on when a shot ends the job and clears its people and cars", () => {
   }
   expect(ends).toBe(6);
 });
-it("survives half an hour of random play without a broken number", () => {
-  const roll = dice(99),
-    g = start({
-      cash: 9000,
-      guns: [1, 2, 3, 4, 6, 7],
-      reserve: Array(10).fill(500),
-    });
-  const spots = [
-    ...Object.values(places),
-    ...tills,
-    ...cases,
-    gate,
-    gap,
-    { x: 392, z: 520 },
-  ];
-  let input: Partial<Input> = {},
-    rides = 0,
-    downs = 0,
-    was = false;
-  for (let i = 0; i < 30 * 60 * 30; i++) {
-    if (i % 30 === 0) {
-      input = {
-        forward: roll() < 0.8 ? 1 : -1,
-        right: roll() * 2 - 1,
-        up: roll() < 0.2,
-        down: roll() < 0.1,
-        run: roll() < 0.6,
-        fire: roll() < 0.35,
-        aim: roll() < 0.3,
-        boost: roll() < 0.3,
-        yaw: (input.yaw ?? 0) + roll() - 0.5,
-        pitch: roll() * 0.8 - 0.5,
-      };
-      if (roll() < 0.12) g.action()?.run();
-      if (roll() < 0.1) g.cycle();
-      if (roll() < 0.02) g.reload();
-      if (roll() < 0.05) g.buy(Math.floor(roll() * stock.length));
-      if (roll() < 0.004) g.abandon();
-    }
-    // Now and then somewhere else, so that every place gets its turn.
-    if (i % 2400 === 0) {
-      const q = spots[Math.floor(roll() * spots.length)];
-      if (!g.car) g.place(q.x, q.z);
-    }
-    g.step(
-      1 / 30,
-      { ...idle, ...input },
-      { blocks, rain: roll() < 0.5 ? 0 : 1 },
+it("gives every gang a district with room to stand, park and talk", () => {
+  districts.forEach((d, g) => {
+    const own = corners.filter((c) => c.gang === g);
+    expect(own.length).toBeGreaterThanOrEqual(5);
+    for (const c of own) expect(districtAt(c.x, c.z)).toBe(g);
+    expect(districtAt(contacts[g].x, contacts[g].z)).toBe(g);
+  });
+  // Terraces are ground to stand on. Anything taller is in the way.
+  const height = (x: number, z: number) =>
+    Math.max(
+      bed(x, z),
+      ...hoodProps
+        .filter(
+          (b) =>
+            ["terrace", "pier", "step"].includes(b.look) &&
+            Math.abs(b.x - x) < b.w / 2 &&
+            Math.abs(b.z - z) < b.d / 2,
+        )
+        .map((b) => (b.base ?? 0) + b.h),
     );
-    g.events();
-    if (g.car) rides++;
-    if (!!g.down && !was) downs++;
-    was = !!g.down;
-    if (i % 60) continue;
-    const { x, y, z, hp } = g.player;
-    expect([x, y, z, hp].every(Number.isFinite)).toBe(true);
-    expect(Math.abs(x)).toBeLessThan(5100);
-    expect(y).toBeGreaterThan(-0.01);
-    for (const c of g.cars)
-      expect(Number.isFinite(c.x + c.y + c.z + c.yaw + c.hp)).toBe(true);
+  const stands = (x: number, z: number) => {
+    const y = height(x, z);
+    return !blocks.some(
+      (b) =>
+        Math.abs(b.x - x) < b.w / 2 + 0.34 &&
+        Math.abs(b.z - z) < b.d / 2 + 0.34 &&
+        (b.base ?? 0) < y + 1.7 &&
+        (b.base ?? 0) + (b.h ?? 5.1) > y + 0.45,
+    );
+  };
+  for (const c of corners)
+    for (let k = 0; k < c.n; k++) {
+      const a = (k / c.n) * 6.28 + corners.indexOf(c);
+      expect([
+        c,
+        k,
+        stands(c.x + Math.cos(a) * 1.7, c.z + Math.sin(a) * 1.7),
+      ]).toEqual([c, k, true]);
+    }
+  for (const q of contacts) expect([q, stands(q.x, q.z)]).toEqual([q, true]);
+  for (const b of bays)
+    for (const s of [-2, 0, 2])
+      expect([
+        b,
+        stands(b.x + Math.sin(b.yaw) * s, b.z + Math.cos(b.yaw) * s),
+      ]).toEqual([b, true]);
+});
+
+it("keeps score with the gangs and never forgets an old save", () => {
+  expect([-100, -60, -59, -20, -19, 39, 40].map(moodOf)).toEqual([
+    "hostile",
+    "hostile",
+    "wary",
+    "wary",
+    "neutral",
+    "neutral",
+    "friendly",
+  ]);
+  expect(new Standing().score).toEqual(gangs.map((g) => g.start));
+  expect(new Standing([5, "x", null, 900]).score).toEqual([5, 10, 0, 100]);
+  const s = new Standing();
+  s.add(0, -40);
+  expect(s.mood(0)).toBe("wary");
+  expect(s.score[gangs[0].rival]).toBeCloseTo(14);
+  for (let i = 0; i < 1000; i++) s.calm(1);
+  expect(s.score[0]).toBe(gangs[0].start);
+  const g = start({ cash: 400 });
+  g.place(contacts[0].x, contacts[0].z);
+  run(g, 0.5);
+  const act = g.action()!;
+  expect(act.label).toContain("Pay respect");
+  act.run();
+  expect(g.player.cash).toBe(150);
+  expect(g.save().standing[0]).toBe(10);
+  expect(heat(dice(), g.save()).life.standing.score[0]).toBe(10);
+});
+
+it("has the corner filled for a player who wakes up beside it", () => {
+  const g = start();
+  g.place(corners[0].x, corners[0].z + 8);
+  run(g, 1.5);
+  expect(g.people.filter((q) => q.corner === 0).length).toBe(2);
+});
+
+it("fills the corners, and members strike back together", () => {
+  const g = start();
+  g.place(-250, -100);
+  run(g, 3);
+  const court = g.people.filter((q) => q.corner === 0);
+  expect(court.length).toBe(2);
+  expect(court.every((q) => q.gang === 0 && q.state === "post")).toBe(true);
+  // Nobody minds a visitor.
+  g.place(-250, -147);
+  run(g, 8);
+  expect(g.player.hp).toBe(100);
+  g.blast(court[0].x, 1, court[0].z + 3, 60, 5, true);
+  run(g, 0.2);
+  expect(court.some((q) => q.state === "fight" && q.mad)).toBe(true);
+  expect(g.life.standing.score[0]).toBeLessThan(-10);
+  expect(run(g, 14, {}, () => g.player.hp < 100)).toBe(true);
+});
+
+it("sends the rival gang on a raid that ends in a street fight", () => {
+  let fights = 0;
+  for (const seed of [3, 5, 9]) {
+    const g = heat(dice(seed), {}, true);
+    g.place(-250, -118);
+    run(g, 3);
+    g.life.provoke();
+    let met = false;
+    run(g, 60, {}, () => {
+      g.player.hp = 100;
+      const raiders = g.people.filter((q) => q.raid);
+      met ||= raiders.some((q) => q.foe);
+      return (
+        met && g.people.some((q) => q.gang !== undefined && q.state === "down")
+      );
+    });
+    if (met) fights++;
     for (const q of g.people)
-      expect(Number.isFinite(q.x + q.z + q.yaw + q.phase)).toBe(true);
-    // Nothing piles up.
-    expect(g.cars.length).toBeLessThan(70);
-    expect(g.people.length).toBeLessThan(90);
+      expect([Number.isFinite(q.x), Number.isFinite(q.y)]).toEqual([
+        true,
+        true,
+      ]);
   }
-  expect(rides).toBeGreaterThan(1000);
-  expect(downs).toBeGreaterThan(2);
-}, 180000);
+  expect(fights).toBe(3);
+}, 40000);
+
+it("lets the player swim, climb out and lose a car to the sea", () => {
+  const g = start();
+  // Down the beach on foot.
+  g.place(-630, 60);
+  run(g, 0.2);
+  expect(
+    run(g, 40, { forward: 1, yaw: Math.PI / 2 }, () => g.player.swim),
+  ).toBe(true);
+  expect(g.player.y).toBeLessThan(sea - 0.8);
+  run(g, 3, { forward: 1, yaw: Math.PI / 2 });
+  expect(g.player.y).toBeCloseTo(sea - 1.32, 1);
+  // Guns stay dry.
+  const rounds = g.mag[0];
+  run(g, 1, { fire: true, yaw: Math.PI / 2 });
+  expect(g.mag[0]).toBe(rounds);
+  expect(
+    run(g, 60, { forward: 1, yaw: -Math.PI / 2 }, () => g.player.x > -625),
+  ).toBe(true);
+  expect(g.player.swim).toBe(false);
+  expect(g.player.y).toBeCloseTo(bed(g.player.x, g.player.z), 0);
+  // Over the edge of the docks, and up again.
+  g.place(-697, -378);
+  expect(run(g, 8, { forward: 1, yaw: Math.PI / 2 }, () => g.player.swim)).toBe(
+    true,
+  );
+  expect(g.player.hp).toBe(100);
+  expect(
+    run(g, 20, { forward: 1, yaw: -Math.PI / 2 }, () => g.player.x > -698.5),
+  ).toBe(true);
+  run(g, 1);
+  expect(g.player.y).toBe(0);
+  const car = g.make({ model: 0, x: -690, z: -378, yaw: Math.PI / 2 });
+  g.place(-690, -375.5);
+  run(g, 0.3);
+  g.action()!.run();
+  expect(g.car).toBe(car);
+  expect(run(g, 15, { forward: 1, yaw: Math.PI / 2 }, () => car.dead)).toBe(
+    true,
+  );
+  expect(g.car).toBeUndefined();
+  expect(g.player.swim).toBe(true);
+});
+
+it("leads up the gangway of the freighter and onto the terraces", () => {
+  const g = start();
+  g.place(-697, ship.z);
+  run(g, 6, { forward: 1, yaw: Math.PI / 2 }, () => g.player.x < -713);
+  expect(g.player.y).toBeCloseTo(ship.deck, 1);
+  g.place(150, -510);
+  run(g, 9, { forward: 1, yaw: 0 }, () => g.player.z < -545);
+  expect(g.player.y).toBeCloseTo(2.4, 1);
+  run(g, 9, { forward: 1, yaw: 0 }, () => g.player.z < -560);
+  expect(g.player.y).toBeCloseTo(4.8, 1);
+});
+
+it("lets the courier get away by road instead of through a block", () => {
+  for (const seed of [2, 5, 8, 13, 21, 34]) {
+    const g = heat(dice(seed), { done: 3 }, false),
+      { at } = capers[3];
+    g.place(at.x, at.z);
+    run(g, 0.2);
+    g.action()!.run();
+    const c = g.cars.find((q) => q.tag === "courier")!,
+      near = (n: number) => Math.abs(n - Math.round(n / 100) * 100);
+    let off = 0,
+      moved = 0;
+    run(g, 14, {}, () => {
+      if (Math.min(near(c.x), near(c.z)) > 13) off++;
+      moved += Math.abs(c.v.speed) / 60;
+      return false;
+    });
+    expect([seed, off]).toEqual([seed, 0]);
+    expect(moved).toBeGreaterThan(90);
+  }
+}, 40000);
+
+it("counts any way out of the base", () => {
+  const n = capers.findIndex((c) => c.name === "Lights Out"),
+    g = start({ done: n });
+  g.place(capers[n].at.x, capers[n].at.z);
+  run(g, 0.2);
+  g.action()!.run();
+  for (const q of capers[n].steps[0].grab!) {
+    g.place(q.x, q.z);
+    g.player.hp = 100;
+    run(g, 0.1);
+  }
+  expect(g.job!.step).toBe(1);
+  // Still inside, by the gate, then out in the street.
+  g.place(gate.x, gate.z + 12);
+  run(g, 0.1);
+  expect(g.job!.step).toBe(1);
+  g.law.raise(4, gate.x, gate.z);
+  g.place(gate.x, gate.z - 25);
+  run(g, 0.1);
+  expect(g.job!.step).toBe(2);
+  // Moss jams the radios.
+  expect(g.law.stars).toBe(1);
+});
+
+it("turns the traffic round at the shore", () => {
+  const g = start();
+  g.place(-570, -8);
+  run(g, 40);
+  expect(g.traffic.length).toBeGreaterThan(4);
+  for (const b of g.traffic) expect(b.x).toBeGreaterThan(-612);
+});

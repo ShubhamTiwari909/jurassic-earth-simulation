@@ -1,9 +1,11 @@
-import { expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { CityPhysics } from "./physics";
 import { initial, restore, type Pose } from "./navigation";
 import { level, flightX } from "./storey";
 import { towers, type Tower } from "./venues";
 import { travel } from "./lift-state";
+// Lets the runner report between long tests.
+afterEach(() => new Promise<void>((done) => setTimeout(done)));
 function setup(v: Tower, x = 0, z = 3, floor = 0) {
   const p: Pose = {
     ...initial(),

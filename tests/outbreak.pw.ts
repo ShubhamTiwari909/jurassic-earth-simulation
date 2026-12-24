@@ -589,7 +589,10 @@ test("a T. rex comes through a rift and a raptor can be ridden", async ({
   await expect(page.getByText("Ride raptor")).toBeVisible();
   await page.keyboard.press("e");
   await expect(page.getByText("Leave raptor")).toBeVisible();
-  await expect(page.locator(".unlock")).toContainText("Raptor rider");
+  // A contract of the day may be done in the same moment and go first.
+  await expect(page.locator(".unlock")).toContainText("Raptor rider", {
+    timeout: 15000,
+  });
   await page.waitForTimeout(3500);
   await page.keyboard.press("Escape");
   // Nothing of the run may cover the menu.

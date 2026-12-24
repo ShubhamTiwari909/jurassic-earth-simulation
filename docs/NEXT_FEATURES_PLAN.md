@@ -209,6 +209,22 @@ Written on December 23, 2026. The owner asked for better vehicles, more places i
 
 Exploration stays free of combat and progression. Everything with weapons aimed at people belongs to V4, which needs an amendment to `docs/MASTER_PLAN.md` like Dead Streets did.
 
+## 5d. Fourth round: gangs and turf
+
+Written on December 24, 2026. The owner asked for gangs, hoods, weapons, police chases and helicopters in the spirit of classic open-city games. Everything stays inside Crosstown Heat, and every name, place and story is original.
+
+| Phase                      | What                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------ |
+| G1 Hoods and gangs (built) | Four districts with their own look, four gangs that judge the player and fight each other, a sea shore |
+| G2 Turf wars               | Take a hood in three waves, earn from it, and defend it when rivals come back                          |
+| G3 Your own crew           | Up to three members who follow, ride along and shoot, with orders and growing respect                  |
+| G4 Weapons and fighting    | Fists, blades, new guns, upgrades, cover, rolls and quiet takedowns                                    |
+| G5 Smarter police chases   | Roadblocks, spike strips, special units, searchlight, disguises and visible damage                     |
+| G6 Air and sea             | Planes, a jet, boats, a harbour, an airfield and an island                                             |
+| G7 Heists                  | Bank, casino and cargo ship, quiet or loud, with a crew                                                |
+| G8 Properties and business | Safe houses, garages, a club and other firms with missions and income in game money                    |
+| G9 A living city           | Side jobs, a phone, street events, day and night life and a completion list                            |
+
 ## 6. Rules and risks
 
 - **Project rules.** The larger map stays inside Dead Streets, the separate survival mode. Exploration keeps its two worlds and stays free of combat. `docs/MASTER_PLAN.md` needs a short amendment before Z5.

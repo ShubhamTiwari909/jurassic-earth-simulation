@@ -7,6 +7,7 @@ import { rig, type Rig } from "./avatar";
 import { mesher, satin } from "./bodywork";
 import { wheelRadius } from "./driving";
 import type { RoadUser } from "./fleet";
+import { gangs } from "./gangs";
 import type { Car, Game, Person, Role } from "./heat";
 import { heading } from "./maneuvers";
 import { parachute } from "./sports-view";
@@ -19,7 +20,10 @@ const ease = (t: number) => {
 };
 const wrap = (a: number) => Math.atan2(sin(a), cos(a));
 // Clothes by material name. Uniforms are the same for everyone in them.
-const uniforms: Record<Exclude<Role, "civil">, Record<string, number>> = {
+const uniforms: Record<
+  Exclude<Role, "civil" | "gang">,
+  Record<string, number>
+> = {
   police: { Purple: 0x1b2a4c, White: 0x2f4a80, LightBlue: 0x121a2b },
   army: {
     Green: 0x4d5836,
@@ -31,6 +35,16 @@ const uniforms: Record<Exclude<Role, "civil">, Record<string, number>> = {
   crew: { Purple: 0x5e1c25, White: 0x222226, LightBlue: 0x1a1a1d },
 };
 const plainly = { police: 0x24386a, army: 0x55603c, crew: 0x5e1c25 };
+// Gangs wear their colours over two different figures.
+const colours = gangs.map(({ clothes: [top, extra, legs] }) => ({
+  commuter: { Purple: top, White: extra, LightBlue: legs },
+  local: { White: top, Orange: extra, Grey: legs, Brown: 0x26211d },
+}));
+function dress(q: Person, name: string): Record<string, number> | undefined {
+  if (q.role === "civil") return;
+  if (q.role !== "gang") return uniforms[q.role];
+  return colours[q.gang ?? 0][name === "local" ? "local" : "commuter"];
+}
 const shirts = [
   0x2f6f8f, 0xb8553a, 0x4f7a4a, 0xc9a24a, 0x6b4f86, 0xd8d3c6, 0x35404a,
   0xa83f5c,
@@ -85,7 +99,47 @@ function holder() {
 function hats() {
   const cap = mesher(),
     helmet = mesher(),
-    beanie = mesher();
+    beanie = mesher(),
+    scarf = mesher(),
+    visor = mesher(),
+    knit = mesher(),
+    felt = mesher();
+  // One hat for every gang: a headscarf, a sun visor, a docker's cap, felt.
+  const tone = gangs.map((g) => g.hat);
+  scarf.add(
+    new T.SphereGeometry(0.123, 18, 10, 0, PI * 2, 0, PI * 0.5),
+    tone[0],
+    [0, -0.045, 0],
+  );
+  scarf.box(0, -0.05, -0.135, 0.07, 0.05, 0.06, tone[0], 0.4);
+  scarf.box(0.02, -0.11, -0.15, 0.035, 0.12, 0.02, tone[0], 0.3);
+  visor.add(
+    new T.CylinderGeometry(0.124, 0.12, 0.045, 18, 1, true),
+    tone[1],
+    [0, -0.045, 0],
+  );
+  visor.box(0, -0.055, 0.15, 0.2, 0.012, 0.12, 0xf0e2b8, 0.16);
+  knit.add(
+    new T.SphereGeometry(0.124, 18, 10, 0, PI * 2, 0, PI * 0.52),
+    tone[2],
+    [0, -0.04, 0],
+  );
+  knit.add(
+    new T.CylinderGeometry(0.129, 0.126, 0.05, 18, 1, true),
+    0x9c6c12,
+    [0, -0.055, 0],
+  );
+  felt.add(new T.CylinderGeometry(0.1, 0.122, 0.12, 20), tone[3], [0, 0.01, 0]);
+  felt.add(
+    new T.CylinderGeometry(0.2, 0.2, 0.014, 26),
+    tone[3],
+    [0, -0.052, 0],
+  );
+  felt.add(
+    new T.CylinderGeometry(0.1235, 0.1245, 0.03, 20, 1, true),
+    0xd9c07a,
+    [0, -0.034, 0],
+  );
   cap.add(new T.CylinderGeometry(0.128, 0.112, 0.075, 18), 0x15203a, [0, 0, 0]);
   cap.add(
     new T.CylinderGeometry(0.114, 0.114, 0.03, 18),
@@ -112,7 +166,9 @@ function hats() {
     [0, -0.05, 0],
   );
   const skin = satin();
-  return [cap, helmet, beanie].map((m) => m.finish(skin));
+  return [cap, helmet, beanie, scarf, visor, knit, felt].map((m) =>
+    m.finish(skin),
+  );
 }
 export function cast(scene: T.Scene, plain: T.Material) {
   type Actor = {
@@ -182,7 +238,7 @@ export function cast(scene: T.Scene, plain: T.Material) {
   const look = (q: Person) =>
     q.role === "army"
       ? "explorer"
-      : q.role === "civil" && q.id % 2
+      : (q.role === "civil" || q.role === "gang") && q.id % 2
         ? "local"
         : "commuter";
   // Everyone else shares one simple figure.
@@ -219,7 +275,11 @@ export function cast(scene: T.Scene, plain: T.Material) {
     crowd.setColorAt(
       crowd.count++,
       ink.setHex(
-        q.role === "civil" ? shirts[q.id % shirts.length] : plainly[q.role],
+        q.role === "civil"
+          ? shirts[q.id % shirts.length]
+          : q.role === "gang"
+            ? gangs[q.gang ?? 0].clothes[0]
+            : plainly[q.role],
       ),
     );
   }
@@ -263,8 +323,8 @@ export function cast(scene: T.Scene, plain: T.Material) {
         }
       crowd.count = 0;
       for (const { q, d } of near) {
-        const uniform = q.role === "civil" ? undefined : uniforms[q.role],
-          name = look(q);
+        const name = look(q),
+          uniform = dress(q, name);
         let a = rich.has(q.id) ? pool.find((a) => a.who === q.id) : undefined;
         if (!a && rich.has(q.id)) {
           const i = free.findIndex((a) => a.name === name);
@@ -286,12 +346,18 @@ export function cast(scene: T.Scene, plain: T.Material) {
               m.name === "Skin"
                 ? // Long trousers for people on duty.
                   uniform && m.userData.leg
-                  ? (uniform.LightBlue ?? skins[0])
+                  ? (uniform.LightBlue ?? uniform.Grey ?? skins[0])
                   : skins[(q.id >> 1) % 4]
                 : (tone ?? m.userData.own),
             );
           });
-          const hat = { civil: -1, police: 0, army: 1, crew: 2 }[q.role];
+          const hat = {
+            civil: -1,
+            police: 0,
+            army: 1,
+            crew: 2,
+            gang: 3 + (q.gang ?? 0),
+          }[q.role];
           a.hats.forEach((h, i) => (h.visible = i === hat));
           a.root.scale.setScalar(0.95 + (q.id % 7) * 0.012);
         }
@@ -441,6 +507,25 @@ export function hero(scene: T.Scene, plain: T.Material) {
         t,
         p.canopy ? 2.5 : game.down?.kind === "caught" ? 2.3 : 0,
       );
+      if (p.swim) {
+        // Face down at the surface, one arm after the other.
+        body.position.y = p.y + 1.02 + 0.04 * sin(t * 2);
+        body.rotation.set(1.36, face + PI, 0.12 * sin(p.phase), "YXZ");
+        for (const s of [0, 1]) {
+          const turn = p.phase + s * PI,
+            side = s ? "R" : "L";
+          a.set(
+            "UpperArm" + side,
+            -PI + 1.5 * sin(turn),
+            0,
+            0.2 * (s ? 1 : -1),
+          );
+          a.set("LowerArm" + side, -0.5 - 0.5 * cos(turn), 0, 0);
+          a.set("UpperLeg" + side, 0.24 * sin(t * 7 + s * PI), 0, 0);
+          a.set("LowerLeg" + side, 0.25, 0, 0);
+        }
+        return;
+      }
       body.updateMatrixWorld(true);
       if (p.canopy) {
         open = min(1, open + dt * 1.4);

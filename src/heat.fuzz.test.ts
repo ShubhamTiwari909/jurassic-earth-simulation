@@ -1,0 +1,87 @@
+import { beforeAll, expect, it } from "vitest";
+import { cases, gap, gate, places, tills } from "./crosstown";
+import { stock, type Input } from "./heat";
+import { around, dice, idle, lay, start } from "./heat.kit";
+import { bays, contacts, corners } from "./hoods";
+
+beforeAll(lay, 60000);
+it.each([99, 7, 41])(
+  "survives ten minutes of random play without a broken number (%i)",
+  async (seed) => {
+    const roll = dice(seed),
+      g = start({
+        cash: 9000,
+        guns: [1, 2, 3, 4, 6, 7],
+        reserve: Array(10).fill(500),
+      });
+    const spots = [
+      ...Object.values(places),
+      ...tills,
+      ...cases,
+      gate,
+      gap,
+      { x: 392, z: 520 },
+      ...corners,
+      ...contacts,
+      // Beside parked gang cars.
+      ...[...bays, ...bays].map((b) => ({ x: b.x + 1.8, z: b.z + 1.8 })),
+    ];
+    let input: Partial<Input> = {},
+      rides = 0,
+      downs = 0,
+      was = false;
+    for (let i = 0; i < 10 * 60 * 30; i++) {
+      // Lets the runner breathe.
+      if (i % 900 === 0) await new Promise((done) => setTimeout(done));
+      if (i % 30 === 0) {
+        input = {
+          forward: roll() < 0.8 ? 1 : -1,
+          right: roll() * 2 - 1,
+          up: roll() < 0.2,
+          down: roll() < 0.1,
+          run: roll() < 0.6,
+          fire: roll() < 0.35,
+          aim: roll() < 0.3,
+          boost: roll() < 0.3,
+          yaw: (input.yaw ?? 0) + roll() - 0.5,
+          pitch: roll() * 0.8 - 0.5,
+        };
+        if (roll() < 0.12) g.action()?.run();
+        if (roll() < 0.1) g.cycle();
+        if (roll() < 0.02) g.reload();
+        if (roll() < 0.05) g.buy(Math.floor(roll() * stock.length));
+        if (roll() < 0.004) g.abandon();
+        if (roll() < 0.02) g.life.provoke();
+      }
+      // Now and then somewhere else, so that every place gets its turn.
+      if (i % 1200 === 0) {
+        const q = spots[Math.floor(roll() * spots.length)];
+        if (!g.car) g.place(q.x, q.z);
+      }
+      g.step(
+        1 / 30,
+        { ...idle, ...input },
+        { blocks: around(g.player), rain: roll() < 0.5 ? 0 : 1 },
+      );
+      g.events();
+      if (g.car) rides++;
+      if (!!g.down && !was) downs++;
+      was = !!g.down;
+      if (i % 60) continue;
+      const { x, y, z, hp } = g.player;
+      expect([x, y, z, hp].every(Number.isFinite)).toBe(true);
+      expect(Math.abs(x)).toBeLessThan(5100);
+      expect(y).toBeGreaterThan(-6.1);
+      for (const c of g.cars)
+        expect(Number.isFinite(c.x + c.y + c.z + c.yaw + c.hp)).toBe(true);
+      for (const q of g.people)
+        expect(Number.isFinite(q.x + q.y + q.z + q.yaw + q.phase)).toBe(true);
+      // Nothing piles up.
+      expect(g.cars.length).toBeLessThan(75);
+      expect(g.people.length).toBeLessThan(90);
+    }
+    expect(rides).toBeGreaterThan(200);
+    expect(downs).toBeGreaterThan(0);
+  },
+  120000,
+);

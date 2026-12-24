@@ -32,9 +32,13 @@ export type Step = {
   cars?: Wheels[];
   people?: Cast[];
   stars?: number;
+  // A friend calls some of them off: at most this many stars.
+  jam?: number;
   say?: string;
   // Seconds for this step.
   limit?: number;
+  // Also done as soon as the player is out of the base, whatever the way.
+  out?: boolean;
   // Guards notice less while the power is off.
   dark?: boolean;
 };
@@ -192,12 +196,18 @@ export const capers: Caper[] = [
         say: "Moss: Crouch behind their backs and nobody has to know.",
       },
       {
-        text: "Leave the base",
+        text: "Leave the base by the gap, or drive out through the gate",
         go: { x: 600, z: 536 },
         r: 9,
+        out: true,
         dark: true,
       },
-      { text: "Lose the police", lose: true },
+      {
+        text: "Lose the police",
+        lose: true,
+        jam: 1,
+        say: "Moss: Their radar is dark and I jammed the radios. Lose the rest!",
+      },
     ],
   },
   {

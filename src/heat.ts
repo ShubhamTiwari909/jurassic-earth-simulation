@@ -20,11 +20,14 @@ import { heading } from "./maneuvers";
 import { Law, patience } from "./law";
 import { roof as deck, towerX, towerZ } from "./lookout";
 import { cityBounds } from "./metro";
+import { gangLife } from "./gang-life";
+import { gangs } from "./gangs";
+import { bed, coast, contacts, sand, sea, shoreline, wet } from "./hoods";
 import { grenade, rocket, weapons } from "./outbreak";
 import type { Block } from "./types";
 
 export type Kind = "car" | "jeep" | "tank" | "heli";
-export type Role = "civil" | "police" | "army" | "crew";
+export type Role = "civil" | "police" | "army" | "crew" | "gang";
 export type Car = {
   id: number;
   kind: Kind;
@@ -45,7 +48,11 @@ export type Car = {
   burning?: number;
   dead: boolean;
   // Who drives, when it is not the player.
-  driver?: "police" | "army" | "flees";
+  driver?: "police" | "army" | "flees" | "gang";
+  gang?: number;
+  // Where a gang car is going. It follows the player as its prey.
+  goal?: Spot;
+  prey?: boolean;
   crew: number;
   tag?: string;
   turret: number;
@@ -77,6 +84,14 @@ export type Person = {
   // Walking direction along a street.
   dir?: Spot;
   notice: number;
+  // Members of a gang: which one, their corner, seconds of anger at the
+  // player, whom they fight and when they look round again.
+  gang?: number;
+  corner?: number;
+  raid?: boolean;
+  mad?: number;
+  foe?: Person;
+  watch?: number;
 };
 export type Drop = Spot & {
   y: number;
@@ -124,6 +139,8 @@ export type Save = {
   reserve: number[];
   armour: number;
   cases: number[];
+  // What the four gangs think of the player.
+  standing: number[];
 };
 // Guns in the order that Q goes through them.
 export const order = [0, 4, 2, 1, 3, 6, 7];
@@ -138,6 +155,8 @@ export const stock = [
 ];
 export const eye = 1.52;
 const top = 300;
+// Cars keep this far to the right of the middle of the road.
+const keep = 2.3;
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 const remove = <T>(list: T[], one: T) => {
   const i = list.indexOf(one);
@@ -151,6 +170,7 @@ export const tough: Record<Role, number> = {
   police: 85,
   army: 130,
   crew: 75,
+  gang: 80,
 };
 // Entry point and length along a ray, or nothing.
 export function slab(
@@ -200,6 +220,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     crouch: false,
     canopy: false,
     aiming: false,
+    swim: false,
     // Seconds since the last wound.
     calm: 9,
   };
@@ -256,7 +277,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       y > deck - 6 &&
       Math.max(Math.abs(x - towerX), Math.abs(z - towerZ)) < 13.4
         ? deck
-        : 0;
+        : bed(x, z);
     for (const b of near)
       if (
         Math.abs(b.x - x) < b.w / 2 + 0.2 &&
@@ -319,6 +340,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       n = Math.max(1, Math.ceil(wide / 0.25)),
       full = (x: number, z: number) =>
         blocked(x, z, q.y, r) ||
+        // Only the player swims.
+        (q !== p && wet(x, z) && ground(x, z, q.y) < sea) ||
         cars.some(
           (c) =>
             c !== car &&
@@ -469,13 +492,17 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       if (q.role === "civil") crime(9, q);
       else if (q.role === "police") crime(q.hp <= 0 ? 26 : 12, q);
       else if (q.role === "army") alarm();
+      else if (q.role === "gang") crime(q.hp <= 0 ? 7 : 2, q);
     }
     if (q.role !== "civil" && q.state === "post") q.state = "fight";
+    const share = Math.min(1, n / tough[q.role]);
     if (q.hp > 0) {
       if (q.role === "civil") scare(q);
+      if (mine && q.role === "gang") life.hurt(q, share);
       return;
     }
     q.state = "down";
+    if (mine && q.role === "gang") life.hurt(q, share);
     q.age = 0;
     walk(q, vx * 0.12, vz * 0.12);
     sound("thud", 0, q);
@@ -605,6 +632,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       armour: 0,
       canopy: false,
       crouch: false,
+      swim: false,
     });
     if (kind === "caught") reserve.forEach((n, i) => (reserve[i] = n >> 1));
     law.clear();
@@ -616,6 +644,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     for (let i = cars.length - 1; i >= 0; i--)
       if (cars[i].driver === "police" || cars[i].driver === "army")
         cars.splice(i, 1);
+    life.forgive();
     scan = 0;
     say(spot.name + (fee ? " · They kept " + fee + " credits" : ""), 6);
     dirty = true;
@@ -655,6 +684,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     for (const q of s.people ?? [])
       person(q.role, q.x, q.z, { tag: q.tag, state: "post", post: [q] });
     if (s.stars) law.raise(s.stars, p.x, p.z);
+    if (s.jam) law.ease(s.jam);
     if (s.say) say(s.say, 7);
   }
   function begin() {
@@ -767,6 +797,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       return fail("The car is a wreck.");
     const mine = !s.car || car?.tag === s.car;
     if (s.go && mine && far(p, s.go) < (s.r ?? 4)) return advance();
+    if (s.out && !inBase(p.x, p.z, -5)) return advance();
     if (s.take && car?.tag === s.take) return advance();
     if (
       s.bring &&
@@ -825,9 +856,17 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         block = b;
       }
     }
-    if (d.y < 0 && -o.y / d.y < best) {
-      best = -o.y / d.y;
-      block = undefined;
+    if (d.y < 0) {
+      let t = -o.y / d.y;
+      // West of the coast road it goes on down to the sand or the water.
+      if (o.x + d.x * t < sand) {
+        const low = Math.max(sea, bed(o.x + d.x * t, o.z + d.z * t));
+        t = (low - o.y) / d.y;
+      }
+      if (t < best) {
+        best = Math.max(0, t);
+        block = undefined;
+      }
     }
     for (const q of people) {
       if (q.state === "down") continue;
@@ -909,7 +948,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   }
   let hits = -9;
   function shoot() {
-    if (cool > 0 || loading !== undefined || down) return;
+    if (cool > 0 || loading !== undefined || down || p.swim) return;
     const line = sightLine ?? {
       from: { ...chest(), y: p.y + eye },
       dir: toward(p.yaw, p.pitch),
@@ -1016,7 +1055,12 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     fx.push({ type: "kick", gun: id });
     hush(38);
     // Shooting in the street brings the police, even without a victim.
-    if (people.some((q) => q.role !== "crew" && far(q, p) < 60)) crime(2);
+    if (
+      people.some(
+        (q) => q.role !== "crew" && q.role !== "gang" && far(q, p) < 60,
+      )
+    )
+      law.noise(p.x, p.z);
   }
   function launch(
     from: Point,
@@ -1059,7 +1103,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       if (hit && !hit.open) {
         if (s.kind === "rocket") s.fuse = 0;
         else if (
-          hit.at.y < 0.05 ||
+          (!hit.block && !hit.body && !hit.car && !hit.user) ||
           (hit.block && tall(hit.block) < s.y + 0.1)
         ) {
           s.vy = Math.abs(s.vy) * 0.34;
@@ -1072,13 +1116,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         }
         Object.assign(s, {
           x: hit.at.x - d.x * 0.05,
-          y: Math.max(0.07, hit.at.y - d.y * 0.05),
+          y: hit.at.y - d.y * 0.05,
           z: hit.at.z - d.z * 0.05,
         });
       } else
         Object.assign(s, {
           x: s.x + s.vx * dt,
-          y: Math.max(0.06, s.y + s.vy * dt),
+          y: Math.max(bed(s.x, s.z) + 0.06, s.y + s.vy * dt),
           z: s.z + s.vz * dt,
         });
       if (s.fuse > 0) continue;
@@ -1108,6 +1152,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       far({ x, z }, p) > 95 ||
       Math.abs(axis) < 20 ||
       inBase(x, z, 9) ||
+      x < sand ||
       blocked(x, z, 0)
     )
       return;
@@ -1174,6 +1219,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           want = 1.25;
           go = { x: q.x + q.dir.x * 9, z: q.z + q.dir.z * 9 };
         }
+      } else if (q.role === "gang") {
+        ({ go, want } = life.act(q, d, dt));
+        if (!people.includes(q)) continue;
       } else if (q.state === "post") {
         guard(q, d, dt);
         const next = q.post?.[1] && q.post[q.leg % 2]!;
@@ -1214,6 +1262,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           }
         }
       }
+      // Stairs, terraces and the slope of the beach.
+      if (d < 90 && (moved || q.y))
+        q.y += (ground(q.x, q.z, q.y + 0.1) - q.y) * Math.min(1, dt * 12);
       q.speed += (moved / Math.max(dt, 1e-3) - q.speed) * Math.min(1, dt * 9);
       q.phase += q.speed * dt * (q.speed > 2.4 ? 2.3 : 3.1);
     }
@@ -1276,6 +1327,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       if (q.cool <= 0 && q.aim > 0.95) {
         q.cool =
           q.role === "army" ? 0.2 + random() * 0.5 : 0.5 + random() * 0.9;
+        if (q.role === "crew") q.cool *= turns();
         fireAt(me, d, q.role === "army" ? 7 : 6, q.role === "army" ? 1 : 0);
       }
       const near = q.role === "army" ? 13 : 9;
@@ -1299,6 +1351,18 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       return { want: 0 };
     }
     return { go: visible ? p : hunt(q), want: 4.7 };
+  }
+  // Crews and gangs take turns: two may fire freely, more of them wait longer.
+  function turns() {
+    let n = 0;
+    for (const q of people)
+      if (
+        q.state === "fight" &&
+        (q.role === "crew" || (q.role === "gang" && q.mad)) &&
+        far(q, p) < 45
+      )
+        n++;
+    return Math.max(1, n / 2);
   }
   function fireAt(from: Point, d: number, n: number, gun: number) {
     const v = car ? Math.hypot(car.v.speed, car.vy) : p.speed,
@@ -1325,7 +1389,48 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     harm(n, from);
   }
 
+  // One stranger shoots at another.
+  function volley(from: Point, foe: Person, n: number) {
+    const d = Math.hypot(foe.x - from.x, foe.z - from.z),
+      hit = random() < clamp(0.5 - d / 80, 0.08, 0.45),
+      to = {
+        x: foe.x + (hit ? 0 : (random() - 0.5) * 3),
+        y: foe.y + 1.1 + (hit ? 0 : (random() - 0.3) * 1.4),
+        z: foe.z + (hit ? 0 : (random() - 0.5) * 3),
+      };
+    fx.push({ type: "trace", from, to, mine: false });
+    sound("shot", 0, from);
+    for (const q of people) if (far(q, from) < 24) scare(q, from);
+    if (hit)
+      knock(
+        foe,
+        n,
+        false,
+        ((to.x - from.x) / (d + 0.1)) * 6,
+        ((to.z - from.z) / (d + 0.1)) * 6,
+      );
+  }
+
   // --- cars ---
+  // The ground under a car. Far away nobody checks for piers.
+  const under = (c: Car) =>
+    c.x < sand && far(c, p) < 100 ? ground(c.x, c.z, c.y + 0.05) : 0;
+  // Cars do not float.
+  function drown(c: Car) {
+    if (c.dead || c.y > sea - 0.55 || bed(c.x, c.z) > sea - 0.55) return;
+    const inside = c === car;
+    c.dead = true;
+    c.driver = c.burning = undefined;
+    c.crew = 0;
+    c.idle = 34;
+    c.v.speed = 0;
+    sound("splash", 0, c);
+    if (inside) {
+      leave(true);
+      p.swim = true;
+      say("The car is gone. Swim to the shore.", 4);
+    }
+  }
   // Buildings and other things that stop a car, without cars.
   const around = (c: Car, r = 9) =>
     solid.filter(
@@ -1423,11 +1528,15 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   // Rolls and slides on after a knock.
   function slide(c: Car, dt: number) {
     if (c.kind === "heli") return;
-    if (c.y > 0 || c.vy > 0) {
+    const floor = under(c);
+    if (c.y > floor + 0.12 || c.vy > 0) {
       c.vy -= 15 * dt;
-      c.y = Math.max(0, c.y + c.vy * dt);
-      if (!c.y) c.vy = 0;
-    }
+      // Water brakes the fall.
+      if (c.y < sea) c.vy = Math.max(c.vy, -1.1);
+      c.y = Math.max(floor, c.y + c.vy * dt);
+      if (c.y === floor) c.vy = 0;
+    } else c.y = floor;
+    if (c.x < sand) drown(c);
     const v = Math.hypot(c.vx, c.vz);
     if (v < 0.15) {
       c.vx = c.vz = 0;
@@ -1516,8 +1625,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         else c.vz *= -0.4;
       }
     c.y = Math.min(top, c.y + c.vy * dt);
-    const base = ground(c.x, c.z, c.y);
-    if (c.y <= base) {
+    const base = Math.max(sea - 0.2, ground(c.x, c.z, c.y));
+    if (c.y <= base && base < bed(c.x, c.z) + 9 && base === sea - 0.2) {
+      // The sea swallows it.
+      wound(c, 900);
+      c.y = base;
+      c.vy = 0;
+    } else if (c.y <= base) {
       if (c.vy < -10) wound(c, -c.vy * 9);
       c.y = base;
       c.vy = Math.max(0, c.vy);
@@ -1532,6 +1646,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       d = far(c, p),
       v = c.v;
     if (c.kind === "heli") return circle(c, d, dt);
+    if (c.driver === "gang") return ride(c, dt);
     c.think -= dt;
     const target = flees ? c.path.at(-1) : law.stars && !down ? p : undefined;
     if (flees && (c.path.length < 2 || !target)) {
@@ -1544,11 +1659,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           { x: (i + s * 5) * 100, z: (j + t) * 100 },
           { x: (i + s) * 100, z: (j + t * 5) * 100 },
         ][random() < 0.5 ? 0 : 1];
-      c.path = roadPath(c, {
-        x: clamp(way.x, -1400, 1400),
+      c.path = roadPath(ahead(c), {
+        x: clamp(way.x, coast, 1400),
         z: clamp(way.z, -1400, 1400),
       });
-      c.path.shift();
     }
     const clear =
       !flees &&
@@ -1559,15 +1673,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       c.think = 0.8 + random() * 0.5;
       const from = c.path[0] && far(c, c.path[0]) < 45 ? c.path[0] : c;
       c.path = target ? roadPath(from, seen ? p : law.last) : [];
-      if (from === c && c.path.length > 1) {
-        // Skip a first junction that lies behind.
-        const [a, b] = c.path;
-        if (far(c, b) < far(a, b) + 4) c.path.shift();
-      }
+      if (from === c) skip(c);
     }
     while (c.path.length && far(c, c.path[0]) < 11 + Math.abs(v.speed) * 0.35)
       c.path.shift();
-    let way: Spot | undefined = clear ? p : c.path[0];
+    let way: Spot | undefined = clear ? p : c.path[0] && lane(c, c.path[0]);
     if (!way && target && !flees) way = seen ? p : law.last;
     // Officers get out next to somebody on foot.
     const stop =
@@ -1590,26 +1700,96 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       way = undefined;
     }
     if (!flees && !c.crew) way = undefined;
+    const l = way ? far(c, way) : 0;
+    follow(
+      c,
+      way,
+      clear
+        ? car
+          ? Math.max(9, Math.abs(car.v.speed) + 9)
+          : 13
+        : l < 34 && c.path.length > 1
+          ? 11
+          : flees
+            ? 17
+            : 17 + law.stars * 2.5,
+      dt,
+    );
+    // Officers lean out of the window during a chase.
+    if (!flees && c.crew && clear && law.stars >= 3 && d < 34) {
+      c.idle -= dt;
+      if (c.idle <= 0) {
+        c.idle = 0.55 + random() * 0.9;
+        fireAt({ x: c.x, y: 1.4, z: c.z }, d + 18, 5, 0);
+      }
+    }
+  }
+  // Routes start at the next junction ahead, which saves turning round.
+  const ahead = (c: Car): Spot => ({
+    x: c.x - Math.sin(c.yaw) * 45,
+    z: c.z - Math.cos(c.yaw) * 45,
+  });
+  // The right-hand side of the road on the way to a junction, like the rest of
+  // the traffic.
+  function lane(c: Car, q: Spot): Spot {
+    const dx = q.x - c.x,
+      dz = q.z - c.z;
+    if (Math.hypot(dx, dz) < 14) return q;
+    return Math.abs(dx) > Math.abs(dz)
+      ? { x: q.x, z: q.z + Math.sign(dx) * keep }
+      : { x: q.x - Math.sign(dz) * keep, z: q.z };
+  }
+  // Forgets a first junction that lies behind. Only a car that is already on
+  // the road to the second one may do so, or it cuts across the block.
+  function skip(c: Car) {
+    const [a, b] = c.path;
+    if (!b) return;
+    const l = far(a, b) || 1,
+      x = (b.x - a.x) / l,
+      z = (b.z - a.z) / l,
+      along = (c.x - a.x) * x + (c.z - a.z) * z,
+      aside = Math.abs((c.x - a.x) * z - (c.z - a.z) * x);
+    if (along > 0 && aside < 9) c.path.shift();
+  }
+  // Gang cars drive to their goal, where everybody gets out.
+  function ride(c: Car, dt: number) {
+    const goal = c.prey ? p : c.goal!,
+      left = far(c, goal);
+    c.wait += dt;
+    c.think -= dt;
+    if (c.think <= 0) {
+      c.think = 1.4;
+      c.path = roadPath(
+        c.path[0] && far(c, c.path[0]) < 45 ? c.path[0] : ahead(c),
+        goal,
+      );
+      skip(c);
+    }
+    while (c.path.length && far(c, c.path[0]) < 11 + c.v.speed * 0.35)
+      c.path.shift();
+    const there = left < 24 || (!c.path.length && left < 60) || c.wait > 32;
+    follow(
+      c,
+      there ? undefined : c.path[0] ? lane(c, c.path[0]) : goal,
+      17,
+      dt,
+    );
+    if (there && Math.abs(c.v.speed) < 2) life.unload(c);
+  }
+  // Steers towards a spot, or stops without one.
+  function follow(c: Car, way: Spot | undefined, limit: number, dt: number) {
+    const v = c.v;
     let throttle = 0,
       steer = 0,
       brake = !way;
     if (way) {
       const off = turn(c.yaw, Math.atan2(-(way.x - c.x), -(way.z - c.z)));
       steer = clamp(-off * 2.4, -1, 1);
-      const l = far(c, way),
-        hot = law.stars,
-        fast = flees ? 17 : 17 + hot * 2.5,
-        limit = clear
-          ? car
-            ? Math.max(9, Math.abs(car.v.speed) + 9)
-            : 13
-          : l < 34 && c.path.length > 1
-            ? 11
-            : fast,
-        goal = Math.abs(off) > 0.9 ? 6 : Math.min(limit, 32);
+      const goal = Math.abs(off) > 0.9 ? 6 : Math.min(limit, 32);
       throttle = v.speed < goal ? 1 : 0;
       brake = v.speed > goal + 3;
-      if (Math.abs(v.speed) < 0.8 && !brake) c.stuck += dt;
+      // Whoever only pushes something along is stuck as well.
+      if (Math.abs(v.speed) < 2 && !brake) c.stuck += dt;
       else c.stuck = Math.max(0, c.stuck - dt * 2);
       if (c.stuck > 1.1) {
         c.back = 1.2;
@@ -1637,14 +1817,6 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       false,
       true,
     );
-    // Officers lean out of the window during a chase.
-    if (!flees && c.crew && clear && law.stars >= 3 && d < 34) {
-      c.idle -= dt;
-      if (c.idle <= 0) {
-        c.idle = 0.55 + random() * 0.9;
-        fireAt({ x: c.x, y: 1.4, z: c.z }, d + 18, 5, 0);
-      }
-    }
   }
   function circle(c: Car, d: number, dt: number) {
     if (!law.stars || down) {
@@ -1735,11 +1907,15 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       bump(c);
       const stay = c.tag !== undefined || inBase(c.x, c.z);
       const d = far(c, p);
-      if (!stay && (d > 260 || (c.driver && !law.stars && d > 90)))
+      if (
+        !stay &&
+        (d > 260 || (c.driver && c.driver !== "gang" && !law.stars && d > 90))
+      )
         remove(cars, c);
       else if (
         c.driver &&
         c.driver !== "flees" &&
+        c.driver !== "gang" &&
         !law.stars &&
         c.kind !== "heli"
       )
@@ -1772,7 +1948,20 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       (q) => q.role === "police" && q.state !== "down",
     ).length;
     if (active >= Math.min(few ? 4 : 6, n + 1) || feet > (few ? 5 : 8)) return;
-    // On a road out of view, but not too far.
+    const at = roadside(80, 175);
+    if (!at) return;
+    const army = n >= 5 && random() < 0.55;
+    const c = make({
+      kind: army ? "jeep" : "car",
+      model: 8,
+      driver: army ? "army" : "police",
+      crew: 2,
+      ...at,
+    });
+    c.v.speed = 14;
+  }
+  // A free piece of road out of view, but not too far.
+  function roadside(min: number, max: number) {
     for (let i = 0; i < 12; i++) {
       const vertical = random() < 0.5,
         axis =
@@ -1782,40 +1971,62 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           100,
         along =
           (vertical ? p.z : p.x) +
-          (random() < 0.5 ? -1 : 1) * (85 + random() * 70),
-        x = vertical ? axis - 3 : along,
-        z = vertical ? along : axis + 3,
+          (random() < 0.5 ? -1 : 1) * (min + 5 + random() * (max - min - 25)),
+        // Towards the player, on the right-hand side.
+        on = along > (vertical ? p.z : p.x) ? keep : -keep,
+        x = vertical ? axis + on : along,
+        z = vertical ? along : axis - on,
         d = far({ x, z }, p);
       if (
-        d < 80 ||
-        d > 175 ||
+        // Not in the middle of a junction.
+        Math.abs(along - Math.round(along / 100) * 100) < 16 ||
+        d < min ||
+        d > max ||
+        x < coast - 5 ||
         inBase(x, z, 4) ||
         (!axis && Math.abs(along) < 105) ||
         cars.some((c) => far(c, { x, z }) < 9) ||
         traffic.some((c) => far(c, { x, z }) < 9)
       )
         continue;
-      const army = n >= 5 && random() < 0.55,
-        yaw = vertical
+      return {
+        x,
+        z,
+        yaw: vertical
           ? along > p.z
             ? 0
             : Math.PI
           : along > p.x
             ? Math.PI / 2
-            : -Math.PI / 2;
-      const c = make({
-        kind: army ? "jeep" : "car",
-        model: 8,
-        driver: army ? "army" : "police",
-        crew: 2,
-        x,
-        z,
-        yaw,
-      });
-      c.v.speed = 14;
-      break;
+            : -Math.PI / 2,
+      };
     }
   }
+  const life = gangLife(
+    {
+      p,
+      people,
+      cars,
+      few,
+      random,
+      time: () => time,
+      car: () => car,
+      busy: () => !!job || !!down,
+      person,
+      make,
+      drop: (c) => remove(cars, c),
+      say,
+      sound,
+      sight,
+      chest,
+      ground,
+      fireAt,
+      turns,
+      volley,
+      roadside,
+    },
+    saved?.standing,
+  );
 
   // --- the player ---
   function leave(thrown = false) {
@@ -1887,13 +2098,24 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
             ? "police"
             : c.driver === "army"
               ? "army"
-              : "civil";
+              : c.driver === "gang"
+                ? "gang"
+                : "civil";
       for (let i = 0; i < owner; i++) {
-        const q = person(role, c.x - k * (2 + i), c.z + s * (2 + i));
+        const q = person(role, c.x - k * (2 + i), c.z + s * (2 + i), {
+          gang: c.gang,
+          mad: 28,
+        });
         if (role === "civil") scare(q);
       }
     } else if (c.kind !== "car" && inBase(c.x, c.z) && c.kind !== "jeep")
       alarm();
+    // A gang wants its car back.
+    if (c.gang !== undefined) {
+      life.feel(c.gang, -8);
+      life.anger(c.gang, c, 26);
+      c.gang = undefined;
+    }
     c.crew = 0;
     c.driver = undefined;
     c.vx = c.kind === "heli" ? 0 : c.vx;
@@ -1953,6 +2175,27 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         run() {
           if (law.stars) return say("Lose the police first.", 3);
           begin();
+        },
+      };
+    }
+    const gang = contacts.findIndex((q) => far(p, q) < 2.6 && p.y < 1);
+    if (gang >= 0 && life.standing.mood(gang) !== "friendly") {
+      const sour = life.standing.mood(gang) === "hostile",
+        price = sour ? 600 : 250;
+      return {
+        label:
+          (sour ? "Make peace with " : "Pay respect to ") +
+          gangs[gang].name.replace(/^The /, "the ") +
+          " · " +
+          price,
+        run() {
+          if (p.cash < price)
+            return say("That costs " + price + " credits.", 3);
+          p.cash -= price;
+          life.feel(gang, sour ? -30 - life.standing.score[gang] : 20);
+          for (const q of people) if (q.gang === gang) q.mad = 0;
+          sound("perk");
+          dirty = true;
         },
       };
     }
@@ -2031,7 +2274,28 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     cool = Math.max(cool, 0.25);
     sound("gate");
   }
+  function swim(dt: number, input: Input) {
+    const l = Math.max(1, Math.hypot(input.forward, input.right)),
+      s = Math.sin(p.yaw),
+      k = Math.cos(p.yaw),
+      v = input.run ? 3.3 : 2.1,
+      f = (input.forward / l) * v * dt,
+      r = (input.right / l) * v * dt,
+      went = walk(p, r * k - f * s, -r * s - f * k);
+    p.crouch = p.aiming = p.canopy = false;
+    p.vy = 0;
+    p.speed += (went / Math.max(dt, 1e-3) - p.speed) * Math.min(1, dt * 6);
+    p.phase += dt * (2 + p.speed);
+    const floor = ground(p.x, p.z, p.y),
+      afloat = sea - 1.32;
+    if (floor > afloat) {
+      // Up the sand, or over the edge of a quay.
+      p.y = Math.min(floor, p.y + dt * (floor > sea + 0.4 ? 4.5 : 1.6));
+      if (p.y >= floor - 0.01) p.swim = false;
+    } else p.y += (afloat - p.y) * Math.min(1, dt * 5);
+  }
   function onFoot(dt: number, input: Input) {
+    if (p.swim) return swim(dt, input);
     const f = input.forward,
       r = input.right,
       l = Math.max(1, Math.hypot(f, r)),
@@ -2065,8 +2329,17 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       p.vy = Math.max(p.vy, -4.2);
       walk(p, -s * 5 * dt, -k * 5 * dt);
     }
+    const from = p.y;
     p.y += p.vy * dt;
     const under = ground(p.x, p.z, p.y + Math.max(0, -p.vy * dt));
+    if (p.y < sea - 1.2 && under < sea - 1.3) {
+      p.swim = true;
+      sound("splash");
+      return;
+    }
+    // Feet stay on a slope on the way down.
+    if (standing && p.vy < 0 && p.vy > -1 && under < from && from - under < 0.2)
+      p.y = under;
     if (p.y > under) return;
     if (p.vy < -13 && !p.canopy) harm((-p.vy - 12) * 8, p);
     else if (p.vy < -7) sound("land");
@@ -2143,6 +2416,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       traffic = fleet(p.x, p.z, traffic).filter(
         (b) =>
           (!dead(b) || (far(b, p) < 90 && !inBase(b.x, b.z, 9))) &&
+          b.x > coast - 8 &&
           !(Math.hypot(b.x, b.z) < 20),
       );
       if (few) traffic = traffic.filter((b) => far(b, p) < 170);
@@ -2158,7 +2432,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         ...people
           .filter((q) => far(q, p) < 80)
           .map((q) => ({ x: q.x, z: q.z, w: 0.7, d: 0.7 })),
-        // The end of the roads at the base.
+        // The end of the roads at the shore and at the base.
+        shoreline,
         { x: 450, z: fence.z0 - 5, w: 120, d: 1 },
         { x: 450, z: fence.z1 + 5, w: 120, d: 1 },
         { x: fence.x0 - 5, z: 450, w: 1, d: 120 },
@@ -2238,6 +2513,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     get banner() {
       return banner && time < banner.until ? banner : undefined;
     },
+    get hood() {
+      return life.here;
+    },
+    life,
     get struck() {
       return time - hits < 0.12;
     },
@@ -2277,17 +2556,18 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         reserve: [...reserve],
         armour: Math.round(p.armour),
         cases: [...found],
+        standing: life.standing.score.map(Math.round),
       };
     },
     // Whether something worth saving happened.
     changed() {
-      const was = dirty;
+      const was = life.changed || dirty;
       dirty = false;
       return was;
     },
     // Puts things somewhere, for tests and pictures.
     place(x: number, z: number, y = 0) {
-      Object.assign(p, { x, z, y, vy: 0 });
+      Object.assign(p, { x, z, y, vy: 0, swim: false });
       if (car) Object.assign(car, { x, z, y });
       scan = 0;
       trail = [];
@@ -2376,6 +2656,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         if (trail.length > 45) trail.shift();
       }
       streets();
+      life.step(dt);
       crowd(dt);
       motors(dt);
       fly(dt);

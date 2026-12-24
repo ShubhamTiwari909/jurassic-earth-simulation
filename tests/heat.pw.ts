@@ -232,3 +232,29 @@ test("plays with fingers", async ({ browser, baseURL }) => {
   expect(errors).toEqual([]);
   await context.close();
 });
+test("shows whose streets these are and pays respect to a gang", async ({
+  page,
+}) => {
+  const errors = await open(page, { cash: 300 });
+  await expect(page.locator("#hood")).toBeHidden();
+  // The ring of Rust Street, away from the court.
+  await play(page, (g) => g.place(-258, -151));
+  await expect(page.locator("#hood")).toContainText("Rust Street");
+  await expect(page.locator("#hood")).toContainText("neutral");
+  await expect(page.locator("#ride")).toContainText("Pay respect to");
+  await page.keyboard.press("e");
+  await expect.poll(() => play(page, (g) => g.player.cash)).toBe(50);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(localStorage.getItem("wb-heat")!).standing?.[0],
+      ),
+    )
+    .toBe(10);
+  // Into the sea, where no gun works.
+  await play(page, (g) => g.place(-740, 60));
+  await expect
+    .poll(() => play(page, (g) => g.player.swim), { timeout: 30000 })
+    .toBe(true);
+  expect(errors).toEqual([]);
+});

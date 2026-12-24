@@ -2083,6 +2083,31 @@ main [data-chosen] {
 .heat #shop button.dear {
   opacity: 0.5;
 }
+/* Name of the district, below the map. */
+.heat #hood:not([hidden]) {
+  position: fixed;
+  z-index: 2;
+  right: 18px;
+  top: calc(clamp(82px, 12vw, 144px) + 24px);
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+  padding: 5px 10px;
+  border-right: 3px solid var(--gang, #fff);
+  border-radius: 8px 0 0 8px;
+  background: #101a1ccc;
+  font-size: 12px;
+  color: #dfe8e4;
+  text-shadow: 0 1px 4px #000;
+  pointer-events: none;
+}
+.heat #hood b {
+  font-size: 15px;
+  color: var(--gang, #fff);
+}
+.heat #hood[data-mood="hostile"] span {
+  color: #ff8f7d;
+}
 /* Upright phones: one thing below the other. */
 @media (max-width: 640px) {
   .heat #stars {
@@ -2115,6 +2140,11 @@ main [data-chosen] {
   margin-right: 10px;
 }
 @media (max-height: 580px) {
+  /* Beside the map, away from the buttons. */
+  .heat #hood:not([hidden]) {
+    top: 24px;
+    right: calc(clamp(82px, 12vw, 144px) + 28px);
+  }
   .heat #meters {
     top: 98px;
   }
