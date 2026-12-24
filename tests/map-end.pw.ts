@@ -95,3 +95,59 @@ for (const world of ["zombie", "race"])
         await expect(page.locator("#go")).toContainText("Resume wave");
     },
   );
+for (const world of ["zombie", "race", "heat"])
+  test(
+    "a new resolution never leaves an empty frame in " + world,
+    async ({ page }) => {
+      await page.addInitScript(() => {
+        // Changing the size erases a canvas. Something has to be drawn again
+        // before the browser shows the frame.
+        const state = Object.assign(window, { resized: 0, empty: 0 }),
+          size = Object.getOwnPropertyDescriptor(
+            HTMLCanvasElement.prototype,
+            "width",
+          )!,
+          gl = WebGL2RenderingContext.prototype,
+          frame = window.requestAnimationFrame.bind(window),
+          { port1, port2 } = new MessageChannel();
+        let blank = false;
+        Object.defineProperty(HTMLCanvasElement.prototype, "width", {
+          ...size,
+          set(n: number) {
+            size.set!.call(this, n);
+            if (this.isConnected && this.getContext("webgl2")) {
+              blank = true;
+              state.resized++;
+            }
+          },
+        });
+        for (const name of ["drawArrays", "drawElements"] as const) {
+          const draw = gl[name] as (...a: number[]) => void;
+          gl[name] = function (this: WebGL2RenderingContext, ...a: number[]) {
+            blank = false;
+            draw.apply(this, a);
+          } as never;
+        }
+        port1.onmessage = () => {
+          if (blank) state.empty++;
+          blank = false;
+        };
+        const watch = () => {
+          frame(watch);
+          port2.postMessage(0);
+        };
+        frame(watch);
+      });
+      await page.goto("/?world=" + world + "&quality=high");
+      await page.locator("#go").click({ timeout: 90000 });
+      const read = (key: string) =>
+        page.evaluate((k) => (window as never)[k] as number, key);
+      // Software drawing is slow, so the game lowers its resolution soon.
+      const before = await read("resized");
+      await expect
+        .poll(() => read("resized"), { timeout: 60000 })
+        .toBeGreaterThan(before);
+      await page.waitForTimeout(500);
+      expect(await read("empty")).toBe(0);
+    },
+  );

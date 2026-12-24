@@ -51,6 +51,21 @@ export const gangs = [
     warn: "This hill is private. Turn around.",
   },
 ] as const;
+// The player's own people come after the four gangs.
+export const ours = 4;
+export const factions = [
+  ...gangs,
+  {
+    name: "Your crew",
+    short: "Crew",
+    color: "#8fe070",
+    clothes: [0x3d8a45, 0x1f2a24, 0x2a2d31],
+    hat: 0x24462b,
+    car: { model: 6, paint: 0x2f7a3a },
+    greet: ["All quiet, boss.", "We keep an eye on things."],
+    warn: "",
+  },
+] as const;
 export const moodOf = (score: number): Mood =>
   score >= 40
     ? "friendly"
@@ -70,7 +85,8 @@ export class Standing {
         : g.start,
     );
   }
-  mood(i: number) {
+  mood(i: number): Mood {
+    if (i === ours) return "friendly";
     return moodOf(this.score[i]);
   }
   add(i: number, n: number) {
@@ -89,4 +105,10 @@ export class Standing {
         this.score[i] = Math.min(g.start, this.score[i] + dt * 0.06);
     });
   }
+}
+// The name inside a sentence, or at its start.
+export function named(i: number, start = false) {
+  const { name } = factions[i];
+  if (i === 2 || i === ours) return name;
+  return (start ? "The " : "the ") + name.replace(/^The /, "");
 }

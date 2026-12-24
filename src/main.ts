@@ -1,3 +1,4 @@
+import { Held } from "./held";
 import { nitroControl } from "./nitro";
 import { settings, watch } from "./quality";
 import { Spar } from "./spar";
@@ -161,7 +162,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     revision = 0,
     dirty = true,
     rendered = 0;
-  const keys = new Set<string>();
+  const keys = new Held();
   const nitro = nitroControl(host, signal, touch, keys);
   const look = (dx: number, dy: number) => {
     if (photo.active) return photo.look(dx * 0.005, dy * 0.005);
@@ -1580,6 +1581,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
           { x: p.x, y: (p.air?.y ?? wing?.y ?? y) + 1.5, z: p.z },
           (a, b) => height(id, a, b),
         );
+        keys.seen();
         elapsed = 0;
         draw();
         return;
@@ -1597,6 +1599,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
       elapsed += Math.min(0.18, dt);
       while (elapsed >= 1 / 60 && !busy) {
         step(1 / 60);
+        keys.seen();
         elapsed -= 1 / 60;
       }
       if (busy) return;

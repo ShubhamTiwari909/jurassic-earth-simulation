@@ -1,3 +1,4 @@
+import { Held } from "./held";
 import { guard, steady, trouble } from "./steady";
 import { tyreSmoke } from "./tyre-smoke";
 import { chooser, type Blow } from "./blow";
@@ -365,11 +366,10 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     { signal } = abort;
   const touch =
     matchMedia("(any-pointer: coarse)").matches || navigator.maxTouchPoints > 0;
-  const keys = new Set<string>();
+  const keys = new Held();
   const nitro = nitroControl(host, signal, touch, keys);
   let yaw = restored?.yaw ?? 0,
     pitch = restored?.pitch ?? 0,
-    fire = false,
     aiming = false,
     turned = 0,
     pace = 0,
@@ -662,7 +662,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     if (paused) bar.hidden = true;
     keys.clear();
     nitro.show();
-    fire = aiming = false;
+    aiming = false;
     stick.reset();
     menu.hidden = !paused;
     get("aside").hidden = get("#aim").hidden = paused;
@@ -769,19 +769,19 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     "pointerdown",
     (e) => {
       if (paused || e.button !== 0) return;
-      fire = true;
+      keys.add("Fire");
       shoot.setPointerCapture(e.pointerId);
     },
     { signal },
   );
   for (const type of ["pointerup", "pointercancel"])
-    shoot.addEventListener(type, () => (fire = false), { signal });
+    shoot.addEventListener(type, () => keys.delete("Fire"), { signal });
   // Mouse events report each button, so aiming and firing can overlap.
   canvas.addEventListener(
     "mousedown",
     (e) => {
       if (paused) return;
-      if (e.button === 0) fire = true;
+      if (e.button === 0) keys.add("Fire");
       if (e.button === 2) aiming = true;
     },
     { signal },
@@ -789,7 +789,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   window.addEventListener(
     "mouseup",
     (e) => {
-      if (e.button === 0) fire = false;
+      if (e.button === 0) keys.delete("Fire");
       if (e.button === 2) aiming = false;
     },
     { signal },
@@ -820,7 +820,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     yaw += axis("ArrowLeft", "ArrowRight") * dt * 1.8;
     look(0, axis("ArrowDown", "ArrowUp") * dt * 380);
     const { f, r, dx, dz } = wanted(),
-      firing = fire || keys.has("KeyF");
+      firing = keys.has("Fire") || keys.has("KeyF");
     if (game.car) {
       game.steer(dt, f, r, firing || keys.has("Space"), nitro.held());
       yaw = game.car.yaw;
@@ -1797,10 +1797,12 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     while (dt > 0) {
       const s = Math.min(dt, 1 / 50);
       update(s * growing.pace(s));
+      keys.seen();
       dt -= s;
     }
-    draw(elapsed);
+    // Before drawing: a new size erases the picture.
     if (budget.sample(elapsed)) resize();
+    draw(elapsed);
     if (clock - saved > 3) {
       saveRun();
       saved = clock;

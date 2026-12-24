@@ -216,7 +216,7 @@ Written on December 24, 2026. The owner asked for gangs, hoods, weapons, police 
 | Phase                      | What                                                                                                   |
 | -------------------------- | ------------------------------------------------------------------------------------------------------ |
 | G1 Hoods and gangs (built) | Four districts with their own look, four gangs that judge the player and fight each other, a sea shore |
-| G2 Turf wars               | Take a hood in three waves, earn from it, and defend it when rivals come back                          |
+| G2 Turf wars (built)       | Take a hood in three waves, earn from it, and defend it when rivals come back                          |
 | G3 Your own crew           | Up to three members who follow, ride along and shoot, with orders and growing respect                  |
 | G4 Weapons and fighting    | Fists, blades, new guns, upgrades, cover, rolls and quiet takedowns                                    |
 | G5 Smarter police chases   | Roadblocks, spike strips, special units, searchlight, disguises and visible damage                     |

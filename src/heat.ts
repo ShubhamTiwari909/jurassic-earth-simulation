@@ -20,8 +20,10 @@ import { heading } from "./maneuvers";
 import { Law, patience } from "./law";
 import { roof as deck, towerX, towerZ } from "./lookout";
 import { cityBounds } from "./metro";
-import { gangLife } from "./gang-life";
-import { gangs } from "./gangs";
+import { Bins, Field } from "./field";
+import { gangLife, type Town } from "./gang-life";
+import { named, ours } from "./gangs";
+import { turf as turfWars, type TurfSave } from "./turf";
 import { bed, coast, contacts, sand, sea, shoreline, wet } from "./hoods";
 import { grenade, rocket, weapons } from "./outbreak";
 import type { Block } from "./types";
@@ -141,6 +143,8 @@ export type Save = {
   cases: number[];
   // What the four gangs think of the player.
   standing: number[];
+  // Who owns the four districts, and the money waiting there.
+  turf: TurfSave;
 };
 // Guns in the order that Q goes through them.
 export const order = [0, 4, 2, 1, 3, 6, 7];
@@ -483,6 +487,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     if (p.hp <= 0) lose("out");
   }
   function crime(points: number, at: Spot = p) {
+    // The police stay out of a war.
+    if (turf.war) return;
     law.crime(points, at.x, at.z);
   }
   function knock(q: Person, n: number, mine: boolean, vx = 0, vz = 0) {
@@ -502,7 +508,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       return;
     }
     q.state = "down";
-    if (mine && q.role === "gang") life.hurt(q, share);
+    if (mine && q.role === "gang") {
+      life.hurt(q, share);
+      turf.struck(q);
+    }
     q.age = 0;
     walk(q, vx * 0.12, vz * 0.12);
     sound("thud", 0, q);
@@ -615,6 +624,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     };
     sound("lost");
     if (job) drop();
+    const text = banner;
+    turf.fell();
+    banner = text;
   }
   function revive() {
     const kind = down!.kind,
@@ -751,9 +763,12 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     drop();
   }
   // Where the current step sends the player.
-  function goal(): (Spot & { r: number }) | undefined {
+  // A fighter gets no light beam, only a dot on the map.
+  function goal(): (Spot & { r: number; plain?: boolean }) | undefined {
     const s = stage();
     if (!s) {
+      const { order } = turf;
+      if (order) return order.at && { ...order.at, r: 2.6, plain: !!turf.war };
       const next = capers[progress];
       return next && { ...next.at, r: 2.6 };
     }
@@ -1056,11 +1071,12 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     hush(38);
     // Shooting in the street brings the police, even without a victim.
     if (
+      !turf.war &&
       people.some(
         (q) => q.role !== "crew" && q.role !== "gang" && far(q, p) < 60,
       )
     )
-      law.noise(p.x, p.z);
+      if (!turf.war) law.noise(p.x, p.z);
   }
   function launch(
     from: Point,
@@ -1169,7 +1185,69 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       if (sight(from, { ...trail[i], y: 1.1 })) return trail[i];
     return law.last;
   }
+  // Ways to the player on foot.
+  let bins = new Bins<Block>([], p),
+    parked: Block[] = [];
+  const stair = (b: Block) => (b as { look?: string }).look === "step",
+    // The height of the ground at a place next to one at the height `y`.
+    foothold = (x: number, z: number, y: number) => {
+      const list = bins.at(x, z);
+      let h = bed(x, z);
+      for (const b of list)
+        if (
+          tall(b) > h &&
+          tall(b) <= y + 0.5 &&
+          Math.abs(b.x - x) < b.w / 2 + 0.2 &&
+          Math.abs(b.z - z) < b.d / 2 + 0.2
+        )
+          h = tall(b);
+      if (Math.abs(h - y) > 0.55 || (h < sea && wet(x, z))) return;
+      for (const b of list)
+        if (
+          tall(b) > h + 0.42 &&
+          (b.base ?? 0) < h + 1.7 &&
+          Math.abs(b.x - x) < b.w / 2 + (stair(b) ? 0 : 0.42) &&
+          Math.abs(b.z - z) < b.d / 2 + (stair(b) ? 0 : 0.42)
+        )
+          return;
+      return h;
+    };
+  const field = new Field(
+    (x, z, y, x0, z0) => {
+      const h = foothold(x, z, y);
+      if (
+        h !== undefined ||
+        !(bins.at(x, z).some(stair) || bins.at(x0, z0).some(stair))
+      )
+        return h;
+      // Steep stairs, one step after the other.
+      let at: number | undefined = y;
+      for (let i = 1; i <= 7 && at !== undefined; i++)
+        at = foothold(x0 + ((x - x0) * i) / 7, z0 + ((z - z0) * i) / 7, at);
+      return at;
+    },
+    () => {
+      // Parked cars stand in the way like walls do.
+      parked = cars
+        .filter((c) => c !== car && !c.driver && Math.abs(c.v.speed) < 0.5)
+        .map((c) => {
+          const { w, d } = size(c),
+            s = Math.abs(Math.sin(c.yaw)),
+            k = Math.abs(Math.cos(c.yaw));
+          return {
+            x: c.x,
+            z: c.z,
+            w: w * k + d * s,
+            d: w * s + d * k,
+            h: 1.5,
+            base: c.y,
+          };
+        });
+      bins = new Bins([...near, ...parked], p);
+    },
+  );
   function crowd(dt: number) {
+    field.step(dt, p);
     const quick = car && car.kind !== "heli" ? Math.abs(car.v.speed) : 0;
     // A shot can end a job, which takes several people away at once.
     for (const q of people.slice()) {
@@ -1247,6 +1325,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           if (q.state !== "fight" || want > 3)
             q.yaw += turn(q.yaw, face) * Math.min(1, dt * 7);
           moved = walk(q, (dx / l) * want * dt, (dz / l) * want * dt);
+          if (moved < want * dt * 0.3 && q.role !== "civil") {
+            // Slide along a wall for as long as that leads closer.
+            const step = want * dt;
+            if (Math.abs(dx) > 0.12) moved = walk(q, clamp(dx, -step, step), 0);
+            if (moved < step * 0.3 && Math.abs(dz) > 0.12)
+              moved = walk(q, 0, clamp(dz, -step, step));
+          }
           if (moved < want * dt * 0.3) {
             // Step round whatever is in the way.
             const s = q.id % 2 ? 1 : -1;
@@ -2002,30 +2087,67 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       };
     }
   }
-  const life = gangLife(
-    {
-      p,
-      people,
-      cars,
-      few,
-      random,
-      time: () => time,
-      car: () => car,
-      busy: () => !!job || !!down,
-      person,
-      make,
-      drop: (c) => remove(cars, c),
-      say,
-      sound,
-      sight,
-      chest,
-      ground,
-      fireAt,
-      turns,
-      volley,
-      roadside,
+  const town: Town = {
+    p,
+    people,
+    cars,
+    few,
+    random,
+    time: () => time,
+    car: () => car,
+    busy: () => !!job || !!down,
+    person,
+    make,
+    drop: (c) => remove(cars, c),
+    say,
+    sound,
+    sight,
+    chest,
+    ground,
+    fireAt,
+    turns,
+    volley,
+    roadside,
+    hunt(q) {
+      // Straight ahead only where both shoulders fit past every corner.
+      const l = Math.max(0.1, far(q, p)),
+        a = (0.45 * (p.z - q.z)) / l,
+        b = (0.45 * (q.x - p.x)) / l,
+        free = [-1, 1].every((m) => {
+          const from = { x: q.x + a * m, y: q.y + 0.5, z: q.z + b * m },
+            to = { x: p.x + a * m, y: p.y + 0.5, z: p.z + b * m },
+            d = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+          return (
+            sight(from, to) &&
+            !parked.some((c) => slab(from, d, c, 1) !== undefined)
+          );
+        });
+      return free ? p : (field.way(q) ?? p);
     },
-    saved?.standing,
+    owner: (i) => turf.owner[i],
+    warring: () => turf.war?.i ?? -1,
+  };
+  const life = gangLife(town, saved?.standing);
+  const turf = turfWars(
+    {
+      ...town,
+      pay(n) {
+        p.cash += n;
+        dirty = true;
+      },
+      heal(n) {
+        p.hp = Math.min(100, p.hp + n);
+      },
+      banner(title, line, bad) {
+        banner = { title, line, until: time + 6, bad };
+      },
+      sour: (gang, n) => life.feel(gang, -n),
+      // One or two stars are forgotten when a war starts.
+      calm() {
+        if (law.stars < 3) law.clear();
+      },
+    },
+    saved?.turf,
   );
 
   // --- the player ---
@@ -2169,7 +2291,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       return { label: "Get out", run: () => leave() };
     }
     const next = capers[progress];
-    if (!job && next && far(p, next.at) < 3 && p.y < 1) {
+    if (!job && !turf.war && next && far(p, next.at) < 3 && p.y < 1) {
       return {
         label: "Start “" + next.name + "”",
         run() {
@@ -2178,14 +2300,29 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         },
       };
     }
-    const gang = contacts.findIndex((q) => far(p, q) < 2.6 && p.y < 1);
-    if (gang >= 0 && life.standing.mood(gang) !== "friendly") {
+    const hood = contacts.findIndex((q) => far(p, q) < 2.6 && p.y < 1),
+      gang = hood < 0 ? -1 : turf.owner[hood];
+    if (gang === ours && turf.till[hood] >= 1 && !turf.war)
+      return {
+        label: "Collect " + Math.floor(turf.till[hood]) + " credits",
+        run() {
+          p.cash += turf.collect(hood);
+          sound("pickup");
+          dirty = true;
+        },
+      };
+    if (
+      gang >= 0 &&
+      gang !== ours &&
+      !turf.war &&
+      life.standing.mood(gang) !== "friendly"
+    ) {
       const sour = life.standing.mood(gang) === "hostile",
         price = sour ? 600 : 250;
       return {
         label:
           (sour ? "Make peace with " : "Pay respect to ") +
-          gangs[gang].name.replace(/^The /, "the ") +
+          named(gang) +
           " · " +
           price,
         run() {
@@ -2403,7 +2540,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           (car ? gapTo(car, q.x, q.z) < 1.6 : far(q, p) < 2),
       );
     caught = hand ? caught + dt : Math.max(0, caught - dt * 2);
-    if (caught > (car ? 2.6 : 1.6)) lose("caught");
+    if (caught > (car ? 2.6 : 1.6) && !turf.war) lose("caught");
   }
   function roads(dt: number) {
     if ((flow -= dt) <= 0) {
@@ -2517,6 +2654,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       return life.here;
     },
     life,
+    turf,
+    field,
     get struck() {
       return time - hits < 0.12;
     },
@@ -2557,11 +2696,12 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         armour: Math.round(p.armour),
         cases: [...found],
         standing: life.standing.score.map(Math.round),
+        turf: turf.save(),
       };
     },
     // Whether something worth saving happened.
     changed() {
-      const was = life.changed || dirty;
+      const was = [life.changed, turf.changed, dirty].some(Boolean);
       dirty = false;
       return was;
     },
@@ -2571,6 +2711,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       if (car) Object.assign(car, { x, z, y });
       scan = 0;
       trail = [];
+      field.reset();
     },
     make,
     person,
@@ -2657,6 +2798,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       }
       streets();
       life.step(dt);
+      turf.step(dt);
       crowd(dt);
       motors(dt);
       fly(dt);

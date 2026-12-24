@@ -2,6 +2,7 @@ import { beforeAll, expect, it } from "vitest";
 import { cases, gap, gate, places, tills } from "./crosstown";
 import { stock, type Input } from "./heat";
 import { around, dice, idle, lay, start } from "./heat.kit";
+import { ours } from "./gangs";
 import { bays, contacts, corners } from "./hoods";
 
 beforeAll(lay, 60000);
@@ -27,6 +28,7 @@ it.each([99, 7, 41])(
       ...[...bays, ...bays].map((b) => ({ x: b.x + 1.8, z: b.z + 1.8 })),
     ];
     let input: Partial<Input> = {},
+      wars = 0,
       rides = 0,
       downs = 0,
       was = false;
@@ -46,12 +48,21 @@ it.each([99, 7, 41])(
           yaw: (input.yaw ?? 0) + roll() - 0.5,
           pitch: roll() * 0.8 - 0.5,
         };
-        if (roll() < 0.12) g.action()?.run();
+        if (roll() < 0.2) g.action()?.run();
         if (roll() < 0.1) g.cycle();
         if (roll() < 0.02) g.reload();
         if (roll() < 0.05) g.buy(Math.floor(roll() * stock.length));
         if (roll() < 0.004) g.abandon();
         if (roll() < 0.02) g.life.provoke();
+        if (roll() < 0.01) g.turf.provoke();
+        const i = g.life.here?.i;
+        if (i !== undefined && roll() < 0.05 && !g.turf.war && !g.job) {
+          wars++;
+          const lord = g.turf.owner[i];
+          // Half of the districts belong to the player already.
+          if (roll() < 0.5) g.turf.owner[i] = ours;
+          g.turf.start(i, lord === ours ? i : lord, g.turf.owner[i] === ours);
+        }
       }
       // Now and then somewhere else, so that every place gets its turn.
       if (i % 1200 === 0) {
@@ -81,6 +92,7 @@ it.each([99, 7, 41])(
       expect(g.people.length).toBeLessThan(90);
     }
     expect(rides).toBeGreaterThan(200);
+    expect(wars).toBeGreaterThan(0);
     expect(downs).toBeGreaterThan(0);
   },
   120000,

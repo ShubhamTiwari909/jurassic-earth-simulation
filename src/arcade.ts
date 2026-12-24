@@ -1,3 +1,4 @@
+import { Held } from "./held";
 import { guard, steady, trouble } from "./steady";
 import { nitroControl } from "./nitro";
 import { settings, watch } from "./quality";
@@ -122,7 +123,7 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     results = get("#results"),
     toggle = get("#survivalSound"),
     choices = get("#choices");
-  const keys = new Set<string>();
+  const keys = new Held();
   const nitro = nitroControl(host, signal, touch, keys);
   const choice = stage.options.map(() => 0);
   try {
@@ -138,7 +139,6 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     running = false,
     finished = 0,
     last = performance.now(),
-    pressing = false,
     dirty = true;
   const stick = touchControls(pad, canvas, signal, () => {});
   const pads = gamepad(host, signal, layouts.drive, stick.movement);
@@ -234,7 +234,6 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
     audio?.pause(value || !sound);
     keys.clear();
     nitro.show();
-    pressing = false;
     stick.reset();
     menu.hidden = !value;
     get("aside").hidden = value;
@@ -312,13 +311,13 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
   held.addEventListener(
     "pointerdown",
     (e) => {
-      pressing = true;
+      keys.add("Hold");
       held.setPointerCapture(e.pointerId);
     },
     { signal },
   );
   for (const type of ["pointerup", "pointercancel"])
-    held.addEventListener(type, () => (pressing = false), { signal });
+    held.addEventListener(type, () => keys.delete("Hold"), { signal });
   canvas.oncontextmenu = held.oncontextmenu = (e) => e.preventDefault();
   window.addEventListener("resize", resize, { signal });
   const axis = (...codes: string[]) =>
@@ -370,14 +369,16 @@ export async function mountArcade(host: HTMLElement, key: ModeKey) {
               stick.movement.right,
           ),
         ),
-        hold: keys.has("Space") || pressing,
+        hold: keys.has("Space") || keys.has("Hold"),
         boost: nitro.held(),
       });
+      keys.seen();
       rest -= 1 / 60;
     }
+    // Before drawing: a new size erases the picture.
+    if (budget.sample(dt)) resize();
     stage.draw(camera, dt, true);
     show();
-    if (budget.sample(dt)) resize();
     const h = stage.hud();
     nitro.show(h.nitro);
     status.textContent = h.left;

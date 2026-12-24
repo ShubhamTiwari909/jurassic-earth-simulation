@@ -258,3 +258,57 @@ test("shows whose streets these are and pays respect to a gang", async ({
     .toBe(true);
   expect(errors).toEqual([]);
 });
+test("starts a war for a hood, takes it and collects its money", async ({
+  page,
+}) => {
+  const errors = await open(page, { cash: 0 });
+  await play(page, (g) => {
+    g.place(-258, -151);
+    g.turf.start(0, 0, false);
+  });
+  await expect(page.locator("#headline")).toContainText("War for Rust Street");
+  await expect(page.locator("#goal")).toContainText("Wave 1 of 3");
+  // Beats everybody until the hood changes hands.
+  await expect
+    .poll(
+      () =>
+        play(page, (g) => {
+          g.player.hp = 100;
+          for (const q of g.people.slice())
+            if (q.gang === 0 && q.state !== "down")
+              g.blast(q.x, q.y + 1, q.z, 200, 1, true);
+          return g.turf.owner[0];
+        }),
+      { timeout: 90000 },
+    )
+    .toBe(4);
+  await expect(page.locator("#hood")).toContainText("Your crew");
+  await play(page, (g) => {
+    g.player.hp = 100;
+    g.turf.till[0] = 120;
+    g.place(-258, -151);
+  });
+  await expect(page.locator("#ride")).toContainText("Collect");
+  await page.keyboard.press("e");
+  await expect
+    .poll(() => play(page, (g) => g.player.cash))
+    .toBeGreaterThanOrEqual(720);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(localStorage.getItem("wb-heat")!).turf?.owner[0],
+      ),
+    )
+    .toBe(4);
+  expect(errors).toEqual([]);
+});
+test("a tap between two slow frames still fires", async ({ page }) => {
+  await open(page);
+  const before = await play(page, (g) => g.mag[0]);
+  // Down and up again within one task, so that no frame can lie between.
+  await page.evaluate(() => {
+    for (const type of ["keydown", "keyup"])
+      window.dispatchEvent(new KeyboardEvent(type, { code: "KeyF" }));
+  });
+  await expect.poll(() => play(page, (g) => g.mag[0])).toBe(before - 1);
+});

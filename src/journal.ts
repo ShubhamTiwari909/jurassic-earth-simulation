@@ -125,6 +125,8 @@ const achievements = [
   "Case closed",
   "Crosstown legend",
   "Friend of the family",
+  "First turf",
+  "The whole coast",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,
@@ -153,7 +155,8 @@ export function journal(host: HTMLElement) {
   // Messages that wait for their turn.
   const line: string[] = [];
   let until = 0,
-    next = 0;
+    next = 0,
+    held = false;
   return {
     unlock(i: number) {
       if (earned.has(i)) return;
@@ -163,6 +166,10 @@ export function journal(host: HTMLElement) {
       try {
         localStorage.setItem("wb-medals", JSON.stringify([...earned]));
       } catch {}
+    },
+    // Messages wait while a big title is on the screen.
+    hold(on: boolean) {
+      held = on;
     },
     // A short line in the same place as a new achievement.
     say(text: string) {
@@ -184,7 +191,7 @@ export function journal(host: HTMLElement) {
       const now = performance.now();
       radar.hidden = !playing;
       // One after the other, so that none replaces another unread.
-      if (playing && now > until && line.length) {
+      if (playing && !held && now > until && line.length) {
         notice.textContent = line.shift()!;
         until = now + (line.length ? 2200 : 3500);
       }
