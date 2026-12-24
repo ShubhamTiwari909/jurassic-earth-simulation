@@ -77,6 +77,14 @@ export type Step = {
   // More people arrive while the step lasts: seconds between them.
   wave?: { tag: string; at: Spot[]; every: number; most: number };
   scene?: Scene;
+  // Any car of this model will do.
+  model?: number;
+  // Somebody waits here for a car that stops beside them.
+  pick?: Spot & { tag: string };
+  // The passenger gets out once the step is done.
+  alight?: boolean;
+  // Trouble on the player’s own ground. Nobody calls the police.
+  own?: boolean;
 };
 export type Caper = {
   name: string;

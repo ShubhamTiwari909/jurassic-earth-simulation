@@ -1,5 +1,6 @@
 // People and vehicles of Crosstown Heat. Pools follow the lists of the rules.
 import * as T from "three";
+import { dance } from "./moves";
 import { craftModel } from "./craft-model";
 import { helicopter, jeep, tank, van, type Machine } from "./army";
 import { model as gunModel, muzzles } from "./arsenal";
@@ -319,6 +320,8 @@ export function cast(scene: T.Scene, plain: T.Material) {
       t: number,
       dt: number,
       low: boolean,
+      // Beats of the music, for those who dance.
+      beat = t * 2,
     ) {
       const limit = low ? 6 : most;
       const near = list
@@ -405,6 +408,11 @@ export function cast(scene: T.Scene, plain: T.Material) {
         if (d > 14 && !shown && t < a.nextPose && a.nextPose - t < 0.1)
           continue;
         a.nextPose = t + (d > 14 ? 1 / 20 : 0);
+        if (q.act === "dance" && !down && q.speed < 0.2 && lie < 0.05) {
+          a.root.position.y = q.y;
+          dance(animate, a.root, beat, q.id);
+          continue;
+        }
         animate(q.phase, q.speed, 0, lie > 0.05, t + q.id, down ? 0.2 : 0);
         if (down) {
           for (const s of [-1, 1]) {

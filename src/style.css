@@ -2148,6 +2148,14 @@ main [data-chosen] {
 .heat.staged > :not(canvas, #scene, #main) {
   visibility: hidden;
 }
+.heat #shop button span {
+  flex: none;
+}
+/* Nobody crouches in a car, so nitro takes that place above Fire. */
+.heat #nitro.touchBoost {
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(max(24px, env(safe-area-inset-bottom)) + 150px);
+}
 .heat #shop button[hidden] {
   display: none;
 }
@@ -2176,6 +2184,8 @@ main [data-chosen] {
   height: auto;
   display: flex;
   justify-content: space-between;
+  gap: 10px;
+  text-align: left;
   padding: 8px 12px;
   border: 1px solid #ffdf9c66;
   border-radius: 10px;

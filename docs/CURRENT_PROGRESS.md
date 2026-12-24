@@ -891,3 +891,19 @@ Checks: types; 597 unit tests; production, offline and Cloudflare builds; and 10
 - Three new achievements bring the total to fifty-four.
 
 Checks: types, 611 unit tests, 110 Chromium tests and the production, offline and Cloudflare builds passed. Random play through all heists found no broken number. Renders were inspected for both buildings by day and night, every scene, the planning table, and a simulated phone in both directions. No phone, controller or graphics card was used, and nobody has listened to the drill and the alarm.
+
+### Crosstown Heat G8: properties and business
+
+- **Seven places to buy** (`src/estate.ts`): two flats, Villa Ondine, Lantern Lock-up and three firms, for 1,200 to 9,000 credits of the game. No real money is involved anywhere.
+- **Nine buildings to walk into** (`src/rooms.ts`, `src/rooms-view.ts`) on four blocks that were empty: a gun shop, a clothes shop and a noodle bar on a square with a fountain, the club, the cab office, the lock-up, the car yard, and the villa with its garage. A test walks from the street to every counter, desk and parking place, and another keeps every drive wide enough for a car. See [the club](views/crosstown-property.jpg).
+- **Garages** keep up to six cars with their paint, also after a reload.
+- **Firms** (`src/firms.ts`) earn only while the game runs and hold ten minutes of income at most. Three jobs each raise it. New in the jobs: passengers who walk to a waiting car, get in, and get out at the end.
+- **Cab shifts** go on until the player stops. A test checks 300 rides: no ride needs an average above 47 km/h as the crow flies.
+- **The car yard** asks for three models at a time and pays four times the price for them.
+- **The club** has guests who dance to the beat, moving lights and music that is muffled outside. With reduced motion the floor changes four times slower. Guests run when shots fall.
+- **A simulated player**, with a pistol and an SMG, played every job of the firms from outside the building, four times each with different seeds. Each of the nine jobs was won at least once. “Missing Headliner” sometimes ran out of time, “Dry Night” was lost once in four, and the second car of “Bad Neighbours” was caught within its four minutes in two of four tries.
+- **Fixed on the way:** passers-by who were knocked down stayed on the ground for good; a car that starts far away no longer counts as escaped before the player was near it, and fleeing cars stay in the city; on a phone the Nitro button covered Slide and Reload.
+- **Draw calls** in and around the new buildings are 156 to 249 on Low, 189 to 492 on Medium and 176 to 550 on High. The club is the most expensive.
+- Four new achievements bring the total to fifty-eight.
+
+Checks: types, 628 unit tests, 111 Chromium tests and the production, offline and Cloudflare builds passed. Random play with buying, selling and driving found no broken number, and every state it saved loaded again unchanged. Renders were inspected for all new buildings, the club and the yard also by night, and the panels on a simulated phone in both directions. No phone, controller or graphics card was used, and nobody has listened to the music in the club.

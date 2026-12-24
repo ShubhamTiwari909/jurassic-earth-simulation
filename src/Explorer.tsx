@@ -222,6 +222,18 @@ function Heat() {
               tap turns the page in the story scenes.
             </p>
             <p>
+              White dots on the map are for sale: two flats and a villa, a
+              lock-up, and the firms Magpie Cabs, Second Spring and Blue Hour.
+              You wake up in the home where you rested last. A car parked in
+              your lock-up or at the villa stays there. A firm earns while you
+              play, up to ten minutes of income at a time. At its desk, collect
+              with <b>E</b>, or start one of its three jobs, which raise the
+              income. The cab firm has shifts with one passenger after another,
+              and the car yard pays well for three models it is looking for:
+              park one between the yellow lines and use the stand. The shops on
+              the square east of the start sell guns, clothes and noodles.
+            </p>
+            <p>
               Four gangs run a district each, marked in their colours on the
               map. Leave them alone and they leave you alone. Hurt one or take
               their car and they all remember it, while their rivals like you

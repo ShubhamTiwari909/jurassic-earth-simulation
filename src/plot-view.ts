@@ -12,7 +12,7 @@ const brass = 0xc9a04a,
   ink = 0x1c2024,
   leaf = 0x3f6f3a;
 // Walls and floors keep some light of their own indoors.
-function lit(
+export function lit(
   o: { map?: T.Texture; color?: number; roughness?: number },
   room: T.Vector4,
   power: { value: number },
@@ -65,7 +65,7 @@ const stones = () =>
     },
     true,
   );
-const cloth = () =>
+export const cloth = () =>
   picture(
     256,
     256,
@@ -142,7 +142,7 @@ const carpet = () =>
     },
     true,
   );
-const tiles = () =>
+export const tiles = () =>
   picture(
     256,
     256,
@@ -159,7 +159,7 @@ const tiles = () =>
     },
     true,
   );
-function sign(text: string, sub: string, tone: string, back: string) {
+export function sign(text: string, sub: string, tone: string, back: string) {
   const map = picture(1024, 256, (g, w, h) => {
     g.fillStyle = back;
     g.fillRect(0, 0, w, h);
@@ -206,7 +206,7 @@ export function plotView(scene: T.Scene) {
     shine = glow(),
     screens = new T.MeshBasicMaterial({ map: reels() }),
     signs: T.MeshBasicMaterial[] = [];
-  const groups = plots.map((q, i) => {
+  const groups = plots.slice(0, 2).map((q, i) => {
     const group = new T.Group(),
       room = new T.Vector4(
         q.x - q.w / 2,
@@ -1013,8 +1013,9 @@ export function plotView(scene: T.Scene) {
       drilling: boolean,
       left: { x: number; z: number }[],
     ) {
-      plots.forEach((q, i) => {
-        groups[i].visible = hypot(q.x - p.x, q.z - p.z) < 420;
+      groups.forEach((g, i) => {
+        const q = plots[i];
+        g.visible = hypot(q.x - p.x, q.z - p.z) < 420;
       });
       lamps.value = 0.3 + 0.24 * dim;
       const bloom = scene.userData.glow ?? 0;
