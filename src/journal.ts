@@ -135,6 +135,9 @@ const achievements = [
   "Wheels up",
   "Through every ring",
   "Ace of the bay",
+  "The big score",
+  "Never there",
+  "A week like no other",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,

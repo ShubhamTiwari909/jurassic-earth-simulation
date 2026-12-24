@@ -267,6 +267,7 @@ export function sky(
   );
   particles.frustumCulled = false;
   const shower = rainfall(!forest && !arena, u.time, u.day);
+  shower.name = "rain";
   scene.add(dome, hemi, sun, sun.target, particles, shower);
   // Added after the sun: the shader expects the wide map second.
   const wide = distantShadow(scene);

@@ -221,7 +221,7 @@ Written on December 24, 2026. The owner asked for gangs, hoods, weapons, police 
 | G4 Weapons and fighting (built) | Fists, blades, new guns, upgrades, cover, rolls and quiet takedowns                                    |
 | G5 Smarter police (built)       | Roadblocks, spike strips, special units, searchlight, disguises and visible damage                     |
 | G6 Air and sea (built)          | Planes, a jet, a transport helicopter, boats, an airfield on an island, ring races and missiles        |
-| G7 Heists                       | Bank, casino and cargo ship, quiet or loud, with a crew                                                |
+| G7 Heists (built)               | Bank, casino and cargo ship, quiet or loud, with a crew                                                |
 | G8 Properties and business      | Safe houses, garages, a club and other firms with missions and income in game money                    |
 | G9 A living city                | Side jobs, a phone, street events, day and night life and a completion list                            |
 

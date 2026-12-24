@@ -213,6 +213,15 @@ function Heat() {
               missiles at you in the air: G drops flares, and a hard turn helps.
             </p>
             <p>
+              After three jobs Moss waits at the <b>planning table</b>, across
+              the street from the safe house. Three big heists start there: a
+              bank, a casino and a freighter. Each needs two preparations first.
+              Then choose quiet or loud and who comes along; everybody takes a
+              share. On the quiet way crouch, stay behind the guards and use{" "}
+              <b>E</b> on them. Once somebody notices you, it is loud. E or a
+              tap turns the page in the story scenes.
+            </p>
+            <p>
               Four gangs run a district each, marked in their colours on the
               map. Leave them alone and they leave you alone. Hurt one or take
               their car and they all remember it, while their rivals like you
@@ -306,6 +315,13 @@ function Heat() {
         <span />
       </div>
       <div id="shop" aria-label="Longshot arms" hidden />
+      <div id="scene" role="status" hidden>
+        <p>
+          <b />
+          <span />
+        </p>
+        <button>Skip</button>
+      </div>
       <output hidden />
       <div id="aim" hidden>
         +

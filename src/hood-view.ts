@@ -50,7 +50,7 @@ export const spray = (
   }
 };
 // Quads with a texture that repeats by the metre.
-function sheets() {
+export function sheets() {
   const position: number[] = [],
     normal: number[] = [],
     color: number[] = [],

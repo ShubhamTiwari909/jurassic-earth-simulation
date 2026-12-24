@@ -1,6 +1,8 @@
 // The map of Crosstown Heat: the downtown streets with a military base cut
 // into them. North is towards negative z. One unit is a metre.
 import * as hoods from "./hoods";
+import { pieces } from "./isle";
+import { fits, plotAt } from "./plots";
 import type { Block } from "./types";
 
 export type Spot = { x: number; z: number };
@@ -264,6 +266,11 @@ export function roadPath(from: Spot, to: Spot, reach = 12): Spot[] {
 // coast road.
 export const cleared = (x: number, z: number) =>
   inBase(x, z) || hoods.cleared(x);
+// Blocks without towers: the districts and the plots of walk-in buildings.
+export const bare = (x: number, z: number) =>
+  hoods.bare(x, z) || plotAt(x, z) >= 0;
+// Everything solid that this mode adds to the city.
+export const extra: Block[] = [...props, ...hoods.props, ...pieces, ...fits];
 // The two ways through the fence, from the road to the yard.
 const doors = {
   gate: [

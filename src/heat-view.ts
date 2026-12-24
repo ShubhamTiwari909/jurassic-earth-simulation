@@ -7,12 +7,13 @@ import { capers } from "./capers";
 import { touchControls } from "./controls";
 import {
   armoury,
+  bare,
   cases,
   cleared,
+  extra,
   fence,
   inBase,
   places,
-  props,
   wayTo,
   tills,
   type Spot,
@@ -60,10 +61,13 @@ import { courses } from "./course";
 import { crafts, moorings } from "./craft";
 import { trails } from "./craft-view";
 import { isleView } from "./isle-view";
-import { isle, pieces, refuge, strip } from "./isle";
+import { isle, refuge, strip } from "./isle";
 import { tyreSmoke } from "./tyre-smoke";
 import { hunt } from "./chase-view";
 import { bribes } from "./chase-map";
+import { count, heists, stageOf, table } from "./heists";
+import { plotView } from "./plot-view";
+import { within } from "./plots";
 import type { Block } from "./types";
 
 const { sin, cos, min, max, hypot, abs } = Math;
@@ -308,8 +312,8 @@ export function mountHeat(host: HTMLElement) {
   let game = heat(Math.random, saved, low);
   const env = runtime("city", true, {
       cleared,
-      bare: hoods.bare,
-      blocks: [...props, ...hoods.props, ...pieces],
+      bare,
+      blocks: extra,
       lamps: [...lamps, ...hoods.lamps],
       pit: hoods.pit,
     }),
@@ -325,6 +329,8 @@ export function mountHeat(host: HTMLElement) {
     smoke = tyreSmoke(scene),
     pursuit = hunt(scene),
     island = isleView(scene, low),
+    halls = plotView(scene),
+    rainfall = scene.getObjectByName("rain"),
     wakes = trails(scene),
     fire = flames(scene, low ? 90 : 200),
     marks = markers(scene);
@@ -411,6 +417,7 @@ export function mountHeat(host: HTMLElement) {
     trigger = get("#trigger"),
     goalLine = get("#goal"),
     quarter = get("#hood"),
+    stageBox = get("#scene"),
     veil = get("#blackout"),
     pad = get("#walk"),
     shoot = get("#shoot"),
@@ -553,6 +560,10 @@ export function mountHeat(host: HTMLElement) {
       game.progress +
       " / " +
       capers.length +
+      " · Heists " +
+      Math.floor(game.heists / 3) +
+      " / " +
+      heists.length +
       " · Hidden cases " +
       game.found.size +
       " / " +
@@ -594,6 +605,7 @@ export function mountHeat(host: HTMLElement) {
         headline,
         goalLine,
         quarter,
+        stageBox,
         scope,
         dive,
         trigger,
@@ -612,6 +624,17 @@ export function mountHeat(host: HTMLElement) {
     { signal },
   );
   get("#menu").addEventListener("click", () => pause(true), { signal });
+  // One tap for the next line, the button for all of them.
+  stageBox.addEventListener("click", () => game.film.next(), { signal });
+  if (!touch) stageBox.querySelector("button")!.textContent = "Enter · Skip";
+  stageBox.querySelector("button")!.addEventListener(
+    "click",
+    (e) => {
+      e.stopPropagation();
+      game.film.next(true);
+    },
+    { signal },
+  );
   pass.addEventListener(
     "click",
     () => {
@@ -719,7 +742,12 @@ export function mountHeat(host: HTMLElement) {
       b.append(name, cost);
       b.addEventListener(
         "click",
-        () => (i === page ? turnPage() : game.buy(shelf * page + i)),
+        () =>
+          game.planning()
+            ? game.choose(i)
+            : i === page
+              ? turnPage()
+              : game.buy(shelf * page + i),
         { signal },
       );
       shop.append(b);
@@ -727,6 +755,20 @@ export function mountHeat(host: HTMLElement) {
     });
   function turnPage() {
     shelf = (shelf + 1) % pages;
+  }
+  // The plan of a heist uses the same buttons as the counter of the shop.
+  function board(rows: NonNullable<ReturnType<typeof game.planning>>) {
+    wares.forEach((b, i) => {
+      const q = rows[i],
+        [name, note] = [...b.children] as HTMLElement[];
+      b.hidden = !q;
+      if (!q) return;
+      set(name, (touch ? "" : i + 1 + " · ") + q.name);
+      set(note, q.note);
+      b.title = q.line;
+      b.classList.toggle("picked", q.on);
+      b.classList.remove("dear");
+    });
   }
   function counter() {
     wares.forEach((b, i) => {
@@ -741,6 +783,7 @@ export function mountHeat(host: HTMLElement) {
         s ? (had ? "Yours" : credits(s.price)) : `${shelf + 1} / ${pages}`,
       );
       b.title = s?.extra === undefined ? "" : extras[s.extra].line;
+      b.classList.remove("picked");
       b.classList.toggle("dear", !!s && (had || s.price > game.player.cash));
     });
   }
@@ -755,6 +798,12 @@ export function mountHeat(host: HTMLElement) {
       if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault();
       keys.add(e.code);
       if (e.repeat) return;
+      if (game.film.now) {
+        // The mouse is captured, so a key skips the rest as well.
+        if (e.code === "Enter") game.film.next(true);
+        else if (/^(KeyE|Space)$/.test(e.code)) game.film.next();
+        return keys.clear();
+      }
       if (e.code === "KeyE") use();
       if (e.code === "KeyQ") game.cycle();
       if (e.code === "KeyR") game.reload();
@@ -762,7 +811,8 @@ export function mountHeat(host: HTMLElement) {
       if (e.code === "KeyC" && !game.car) crouched = !crouched;
       if (/^Digit[1-8]$/.test(e.code)) {
         const n = Number(e.code[5]) - 1;
-        if (!game.shopping()) game.pick(n);
+        if (game.planning()) game.choose(n);
+        else if (!game.shopping()) game.pick(n);
         else if (n === page) turnPage();
         else game.buy(shelf * page + n);
       }
@@ -790,6 +840,7 @@ export function mountHeat(host: HTMLElement) {
     "mousedown",
     (e) => {
       if (paused) return;
+      if (game.film.now) return game.film.next();
       if (e.button === 0) keys.add("Fire");
       if (e.button === 2) aiming = true;
     },
@@ -1267,6 +1318,24 @@ export function mountHeat(host: HTMLElement) {
     }
     camera.updateMatrixWorld();
   }
+  // The camera of a story scene moves on its own, slowly at both ends.
+  function direct() {
+    const { shot, part } = game.film.now!,
+      k = part * part * (3 - 2 * part),
+      to = shot.to ?? shot.from;
+    camera.position.set(
+      shot.from[0] + (to[0] - shot.from[0]) * k,
+      shot.from[1] + (to[1] - shot.from[1]) * k,
+      shot.from[2] + (to[2] - shot.from[2]) * k,
+    );
+    if (abs(camera.fov - 48) > 0.05) {
+      camera.fov = 48;
+      camera.updateProjectionMatrix();
+    }
+    camera.lookAt(...shot.look);
+    camera.updateMatrixWorld();
+    scope.hidden = true;
+  }
   let route: Spot[] = [],
     planned = 0;
   // The way to the goal along the streets, as dots on the map.
@@ -1301,7 +1370,9 @@ export function mountHeat(host: HTMLElement) {
     fainted = !!game.down;
     Object.assign(was, { x: p.x, z: p.z });
     env.stream(p.x, p.z, low);
-    film(dt, snap);
+    const take = game.film.now;
+    if (take) direct();
+    else film(dt, snap);
     env.headlights = game.cars
       .filter(
         (c) =>
@@ -1314,6 +1385,9 @@ export function mountHeat(host: HTMLElement) {
       .slice(0, 8)
       .map(({ x, z, yaw }) => ({ x, z, yaw, d: 13 }));
     env.update(clock, p.x, p.z, low, undefined, undefined, 0, reduced, p.y);
+    // No rain falls below the roofs of the bank and the casino.
+    if (rainfall && camera.position.y < 8)
+      rainfall.visible &&= within(camera.position.x, camera.position.z) < 0;
     const dark = scene.userData.glow ?? 0;
     fort.update(p.x, p.z, game.gate, game.broken, dt, dark);
     quarters.update(p.x, p.z, p.y, clock, scene.userData.dark ?? 0);
@@ -1324,6 +1398,16 @@ export function mountHeat(host: HTMLElement) {
       game.job || game.law.stars ? [] : game.rings.shown(car?.kind),
     );
     wakes.draw(game.cars, clock, scene.userData.dark ?? 0);
+    const now = game.stage();
+    halls.update(
+      p,
+      clock,
+      dt,
+      scene.userData.dark ?? 0,
+      game.opened,
+      now?.door === "vault" && !!now.hold,
+      now?.worth ? now.grab!.filter((_, i) => !game.job!.got.has(i)) : [],
+    );
     lights.update(p.x, p.z, game.time);
     // Whoever offers the next job waits beside the marker.
     const next = game.job ? undefined : capers[game.progress],
@@ -1334,6 +1418,23 @@ export function mountHeat(host: HTMLElement) {
         z: next.at.z,
         yaw: Math.atan2(next.at.x + 1.5 - p.x, next.at.z - p.z),
       };
+    // Everybody in a scene, and the three at the table with the plans.
+    const waiting =
+        !take &&
+        !game.job &&
+        game.invited &&
+        game.heists < count &&
+        hypot(table.x - p.x, table.z - p.z) < 60,
+      players = [
+        ...(take?.cast ?? []),
+        ...(waiting
+          ? [{ who: "Moss", x: table.x + 0.7, z: 114.7, yaw: 0 }]
+          : []),
+      ].map((q) => ({
+        ...friend,
+        ...q,
+        id: 900000 + ["Vega", "Moss", "Ruby"].indexOf(q.who) * 3,
+      }));
     // Passengers are only seen when they lean out to shoot.
     const seen = game.people.flatMap((q) =>
       q.seat === undefined
@@ -1343,8 +1444,8 @@ export function mountHeat(host: HTMLElement) {
           : [],
     );
     folk.draw(
-      host ? [...seen, host] : seen,
-      { x: p.x, y: p.y, z: p.z },
+      [...seen, ...players, ...(host ? [host] : [])],
+      take ? camera.position : { x: p.x, y: p.y, z: p.z },
       clock,
       dt,
       low,
@@ -1359,19 +1460,22 @@ export function mountHeat(host: HTMLElement) {
     plan(goal);
     marks.hoist(game.turf.owner, p, clock);
     marks.draw(
-      [
-        ...(goal && !goal.plain ? [{ ...goal, color: "#ffcf4a" }] : []),
-        ...spots.map((q) => ({ ...q, r: 1.7 })),
-        ...tills.map((q) => ({ x: q.x, z: q.z, r: 1.4, color: "#f4e9c8" })),
-        ...hoods.contacts.map((q, i) => ({
-          ...q,
-          r: 1.6,
-          color: factions[game.turf.owner[i]].color,
-        })),
-      ]
-        .filter((q) => hypot(q.x - p.x, q.z - p.z) < 130)
-        .slice(0, 12),
-      goal,
+      take
+        ? []
+        : [
+            ...(goal && !goal.plain ? [{ ...goal, color: "#ffcf4a" }] : []),
+            ...spots.map((q) => ({ ...q, r: 1.7 })),
+            ...(game.invited ? [{ ...table, r: 1.7, color: "#9fd0ff" }] : []),
+            ...tills.map((q) => ({ x: q.x, z: q.z, r: 1.4, color: "#f4e9c8" })),
+            ...hoods.contacts.map((q, i) => ({
+              ...q,
+              r: 1.6,
+              color: factions[game.turf.owner[i]].color,
+            })),
+          ]
+            .filter((q) => hypot(q.x - p.x, q.z - p.z) < 130)
+            .slice(0, 12),
+      take ? undefined : goal,
       p,
       clock,
     );
@@ -1388,7 +1492,7 @@ export function mountHeat(host: HTMLElement) {
         things.push({ x: q.x, y: 0.5, z: q.z, color: 0xffc93a });
     });
     const s = game.stage();
-    if (s?.grab)
+    if (s?.grab && !s.worth)
       s.grab.forEach((q, i) => {
         if (!game.job!.got.has(i))
           things.push({ x: q.x, y: 0.75, z: q.z, color: 0x4fd6ff });
@@ -1530,6 +1634,15 @@ export function mountHeat(host: HTMLElement) {
               .replace("G hooks it, and G again lets go", "Hook takes it")
           : game.message,
     );
+    const take = game.film.now;
+    if (stageBox.hidden === !!take) {
+      stageBox.hidden = !take;
+      host.classList.toggle("staged", !!take);
+    }
+    if (take) {
+      set(stageBox.querySelector("b")!, take.shot.who);
+      set(stageBox.querySelector("span")!, take.shot.text);
+    }
     const { banner } = game;
     headline.hidden = !banner && !down;
     log.hold(!headline.hidden);
@@ -1568,7 +1681,11 @@ export function mountHeat(host: HTMLElement) {
             courses[race.i].gold) ??
         step?.text ??
         order?.text ??
-        (goal ? "Next job: " + capers[game.progress].name : undefined);
+        (!goal
+          ? undefined
+          : game.progress < capers.length
+            ? "Next job: " + capers[game.progress].name
+            : "Next heist: " + heists[stageOf(game.heists).heist].name);
     goalLine.hidden = !text || !!down;
     if (text) {
       const left = step ? game.job?.left : order?.left,
@@ -1612,9 +1729,11 @@ export function mountHeat(host: HTMLElement) {
       quarter.style.setProperty("--gang", factions[hood.lord].color);
       quarter.dataset.mood = hood.mood;
     }
-    const open = game.shopping();
+    const rows = game.planning(),
+      open = game.shopping() || !!rows;
     if (shop.hidden === open) shop.hidden = !open;
-    if (open) counter();
+    if (rows) board(rows);
+    else if (open) counter();
     else shelf = 0;
     trigger.hidden =
       !(touch && airborne(car)) &&
@@ -1661,6 +1780,7 @@ export function mountHeat(host: HTMLElement) {
       () => [
         ...route.map((q) => ({ ...q, color: "#ffd873", dot: 2.4 })),
         ...spots.map(({ x, z, color }) => ({ x, z, color })),
+        ...(game.invited ? [{ ...table, color: "#9fd0ff" }] : []),
         ...tills.map(({ x, z }) => ({ x, z, color: "#f4e9c8", dot: 3 })),
         ...moorings.map(({ x, z }) => ({ x, z, color: "#8fe3ff", dot: 4 })),
         ...game.rings.shown(car?.kind).map(({ x, z }, i) => ({
@@ -1746,6 +1866,9 @@ export function mountHeat(host: HTMLElement) {
     if (courses.every((c, i) => (game.rings.best[i] ?? 999) <= c.gold))
       log.unlock(50);
     if (game.stats.aces) log.unlock(51);
+    if (game.heists >= 3) log.unlock(52);
+    if (game.stats.ghosts) log.unlock(53);
+    if (game.heists === count) log.unlock(54);
   }
   function hear() {
     if (!sound || !audio) return;
@@ -1882,6 +2005,7 @@ export function mountHeat(host: HTMLElement) {
     fort.dispose();
     quarters.dispose();
     island.dispose();
+    halls.dispose();
     wakes.dispose();
     env.dispose();
     screen.dispose();

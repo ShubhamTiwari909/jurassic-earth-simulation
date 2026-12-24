@@ -515,3 +515,41 @@ test("air and sea: a boat, a plane, a ring and a missile", async ({ page }) => {
   await expect.poll(() => play(page, (g) => g.sky.flares)).toBe(2);
   expect(errors).toEqual([]);
 });
+test("plans a heist, watches the talk and slips into the bank", async ({
+  page,
+}) => {
+  const errors = await open(page, {
+    done: 3,
+    heists: 2,
+    guns: [1],
+    reserve: [0, 60],
+  });
+  // The table shows up once three jobs are done.
+  await play(page, (g) => g.place(-111.5, 111.5));
+  await expect(page.locator("#ride")).toHaveText("E · Start “Harbour Mutual”");
+  const rows = page.locator("#shop button:visible");
+  await expect(rows).toHaveCount(4);
+  await page.keyboard.press("1");
+  await expect(rows.first()).toContainText("Loud");
+  await page.keyboard.press("1");
+  await expect(rows.first()).toContainText("Quiet");
+  await page.keyboard.press("2");
+  await expect(rows.nth(1)).toHaveClass(/picked/);
+  await page.keyboard.press("e");
+  await expect(page.locator("#headline")).toContainText("Tomas is in");
+  await play(page, (g) => g.place(50, -117));
+  const talk = page.locator("#scene");
+  await expect(talk).toBeVisible();
+  const line = await talk.textContent();
+  await page.screenshot({ path: "test-results/heist.png" });
+  await page.keyboard.press("e");
+  await expect(talk).not.toHaveText(line!);
+  await page.keyboard.press("Enter");
+  await expect(talk).toBeHidden();
+  await expect(page.locator("#goal")).toContainText("Slip in through the back");
+  // Somebody inside turns round: the plan is off.
+  await play(page, (g) => g.place(50, -139));
+  await expect.poll(() => play(page, (g) => g.job.loud)).toBe(true);
+  await expect(page.locator("#stars")).toBeVisible();
+  expect(errors).toEqual([]);
+});

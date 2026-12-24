@@ -1,10 +1,16 @@
+import type { Craft } from "./craft";
+import type { Door } from "./plots";
+import type { Scene } from "./scenes";
 import { armoury, helipad, powerBoxes, type Spot } from "./crosstown";
 
 // The story of three friends who take a stolen prototype back from the
 // company that runs the base. Every job is a list of steps.
 export type Wheels = {
   tag: string;
-  kind?: "jeep" | "tank" | "heli";
+  kind?: "jeep" | "tank" | "heli" | "boat";
+  craft?: Craft;
+  van?: boolean;
+  y?: number;
   model?: number;
   x: number;
   z: number;
@@ -12,7 +18,16 @@ export type Wheels = {
   // Drives away from the player.
   flees?: boolean;
 };
-export type Cast = { tag: string; x: number; z: number; role: "crew" | "army" };
+export type Cast = {
+  tag: string;
+  x: number;
+  z: number;
+  role: "crew" | "army";
+  // Further points of a patrol, the height of a deck, and a better vest.
+  to?: Spot;
+  y?: number;
+  elite?: boolean;
+};
 export type Step = {
   text: string;
   // Exactly one of these ends the step.
@@ -41,6 +56,27 @@ export type Step = {
   out?: boolean;
   // Guards notice less while the power is off.
   dark?: boolean;
+  // Holding only counts this close to a spot.
+  near?: Spot;
+  // Nobody with this tag may notice anything, or the plan changes.
+  quiet?: string;
+  // A door that opens once the step is done.
+  door?: Door;
+  // What every thing picked up is worth.
+  worth?: number;
+  // The car with this tag has to stand here, brought under a helicopter.
+  // The height of the deck to stand on.
+  deck?: number;
+  // Only a landing up on the tower counts.
+  high?: boolean;
+  drop?: { tag: string; at: Spot; r: number };
+  // Picked up by somebody with this tag close to it.
+  hook?: string;
+  // Blow something up here.
+  blow?: Spot;
+  // More people arrive while the step lasts: seconds between them.
+  wave?: { tag: string; at: Spot[]; every: number; most: number };
+  scene?: Scene;
 };
 export type Caper = {
   name: string;
@@ -50,7 +86,7 @@ export type Caper = {
   pay: number;
   steps: Step[];
 };
-const workshop = { x: -133, z: 83 };
+export const workshop = { x: -133, z: 83 };
 export const capers: Caper[] = [
   {
     name: "Fresh Paint",
@@ -259,6 +295,7 @@ export const capers: Caper[] = [
       },
       {
         text: "Land on the roof with the green light",
+        high: true,
         bring: { x: 133, z: 133 },
         car: "heli",
         r: 13,
