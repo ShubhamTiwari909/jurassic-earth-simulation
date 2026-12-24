@@ -201,6 +201,7 @@ export const capers: Caper[] = [
         r: 9,
         out: true,
         dark: true,
+        say: "Moss: Lights out! They are blind for a moment. Get away from there!",
       },
       {
         text: "Lose the police",

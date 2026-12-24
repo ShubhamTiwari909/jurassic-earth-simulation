@@ -28,6 +28,8 @@ import { turf as turfWars, type TurfSave } from "./turf";
 import { bed, coast, contacts, sand, sea, shoreline, wet } from "./hoods";
 import { blaze, most } from "./blaze";
 import { brawl, rollTime } from "./brawl";
+import { chase, dazzle, from as since } from "./chase";
+import { fitting, outfits } from "./chase-map";
 import {
   bat,
   drums,
@@ -85,8 +87,18 @@ export type Car = {
   back: number;
   wait: number;
   idle: number;
+  // The side that a burst tyre pulls to.
+  flat?: number;
+  // Part of a roadblock.
+  hold?: boolean;
+  // A van with a special unit.
+  van?: boolean;
+  // Where the searchlight of a helicopter falls.
+  beam?: Spot;
 };
 export type Person = {
+  // Heavier armour and a rifle.
+  elite?: boolean;
   id: number;
   role: Role;
   x: number;
@@ -171,7 +183,12 @@ export type Input = {
   yaw: number;
   pitch: number;
 };
-export type World = { blocks: Block[]; rain: number };
+export type World = {
+  blocks: Block[];
+  rain: number;
+  // From 0 by day to 1 at night.
+  dark?: number;
+};
 export type Save = {
   cash: number;
   done: number;
@@ -187,6 +204,7 @@ export type Save = {
   squad: SquadSave;
   // Silencer, magazines, laser.
   kit: number[];
+  outfit: number;
 };
 // Guns in the order that Q goes through them.
 export { order, stock };
@@ -310,6 +328,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     // The breadcrumbs that a pursuer on foot follows.
     trail: Spot[] = [],
     ringing = 0,
+    night = 0,
+    outfit = outfits[Number(saved?.outfit)] ? Number(saved!.outfit) : 0,
     // How fast the barrels of the minigun turn, up to half a second.
     spin = 0,
     left = false;
@@ -609,7 +629,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     // Stray fire must not take away the machine that a job is about.
     const wanted = job && capers[job.i].steps.some((s) => s.take === c.tag);
     if (c !== car && c.tag && c.kind !== "car" && wanted) return;
-    c.hp -= c.kind === "tank" ? n * 0.55 : n;
+    // The player's own car lasts longer, so that a chase is worth the name.
+    c.hp -=
+      n * (c.kind === "tank" ? 0.55 : c === car && c.kind !== "heli" ? 0.6 : 1);
     if (c.hp <= 0 && c.burning === undefined) {
       c.burning = c.kind === "heli" ? 0.2 : 2.6;
       sound("flare", 0, c);
@@ -694,7 +716,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       bad: true,
     };
     sound("lost");
-    if (job) drop();
+    if (job) {
+      stumble();
+      drop();
+    }
     const text = banner;
     turf.fell();
     banner = text;
@@ -770,7 +795,25 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     for (const q of s.people ?? [])
       person(q.role, q.x, q.z, { tag: q.tag, state: "post", post: [q] });
     if (s.stars) law.raise(s.stars, p.x, p.z);
-    if (s.jam) law.ease(s.jam);
+    if (s.jam) {
+      // Without radio only those close by still know where to look.
+      law.ease(s.jam);
+      law.unseen = patience(s.jam) * 0.4;
+      for (const c of cars.slice())
+        if (c !== car && /police|army/.test(c.driver ?? "") && far(c, p) > 35)
+          remove(cars, c);
+    }
+    // The lights go out: whoever is not close by loses the player.
+    if (s.dark) {
+      ringing = 0;
+      law.ease(1);
+      for (const q of people)
+        if (q.role === "army" && q.state === "fight" && far(q, p) > 12) {
+          q.state = "post";
+          q.post ??= [{ x: q.x, z: q.z }];
+          q.notice = q.aim = 0;
+        }
+    }
     if (s.say) say(s.say, 7);
   }
   function begin() {
@@ -810,7 +853,14 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       bad: true,
     };
     sound("lost");
+    stumble();
     drop();
+  }
+  // Nobody has to stay with a job that does not work out.
+  let tries = 0;
+  function stumble() {
+    if (job?.i === progress && ++tries === 3)
+      say("Tired of this one? The menu lets you skip the job.", 7);
   }
   function advance() {
     const c = capers[job!.i];
@@ -822,6 +872,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     p.cash += c.pay;
     squad.earn(10);
     progress = Math.max(progress, job!.i + 1);
+    tries = 0;
     dirty = true;
     sound("win");
     banner = {
@@ -1036,6 +1087,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       hits = time;
     } else if (hit.car) {
       wound(hit.car, n * 0.5);
+      // Low hits find a tyre now and then.
+      if (hit.at.y < hit.car.y + 0.6 && random() < 0.4) hunters.burst(hit.car);
       fx.push({ type: "spark", at: hit.at, dir });
       sound("ping", gun, hit.at);
       if (hit.car.driver === "police") crime(8);
@@ -1553,16 +1606,16 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     if (visible && q.role !== "crew") seen = true;
     // At one star the police want to talk, not to shoot.
     const armed = q.role !== "police" || law.stars >= 2,
-      reach = q.role === "army" ? 48 : 36;
+      reach = q.role === "army" || q.elite ? 48 : 36;
     const face = Math.atan2(-(p.x - q.x), -(p.z - q.z));
     if (visible && armed && d < reach) {
       q.yaw += turn(q.yaw, face) * Math.min(1, dt * 8);
       q.aim = Math.min(1, q.aim + dt * 2.5);
       if (q.cool <= 0 && q.aim > 0.95) {
-        q.cool =
-          q.role === "army" ? 0.2 + random() * 0.5 : 0.5 + random() * 0.9;
+        const rifle = q.role === "army" || q.elite;
+        q.cool = rifle ? 0.2 + random() * 0.5 : 0.5 + random() * 0.9;
         if (q.role === "crew") q.cool *= turns();
-        fireAt(me, d, q.role === "army" ? 7 : 6, q.role === "army" ? 1 : 0);
+        fireAt(me, d, rifle ? 7 : 6, rifle ? 1 : 0);
       }
       const near = q.role === "army" ? 13 : 9;
       if (d > near + 9) return { go: p, want: 2.6 };
@@ -1618,6 +1671,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     if (car) {
       wound(car, n * 0.8);
       if (car.kind === "tank") return;
+      if (law.stars > 3 && random() < 0.05) hunters.burst(car);
       n *= 0.35;
     }
     harm(n, from);
@@ -1880,6 +1934,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       d = far(c, p),
       v = c.v;
     if (c.kind === "heli") return circle(c, d, dt);
+    // Part of a roadblock: it stays where it is.
+    if (c.hold) return;
     if (c.driver === "gang") return ride(c, dt);
     c.think -= dt;
     const target = flees ? c.path.at(-1) : law.stars && !down ? p : undefined;
@@ -1924,9 +1980,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
             k = Math.cos(c.yaw);
           for (let i = 0; i < c.crew; i++) {
             const m = i % 2 ? 1 : -1;
-            person(c.driver as Role, c.x + k * m * 1.7, c.z - s * m * 1.7, {
-              yaw: c.yaw,
-            });
+            const on = Math.floor(i / 2) * 1.4;
+            person(
+              c.driver as Role,
+              c.x + k * m * 1.7 + s * on,
+              c.z - s * m * 1.7 + k * on,
+              { yaw: c.yaw, ...(c.van ? { elite: true, hp: 150 } : {}) },
+            );
           }
           c.crew = 0;
         }
@@ -1934,19 +1994,22 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       way = undefined;
     }
     if (!flees && !c.crew) way = undefined;
-    const l = way ? far(c, way) : 0;
+    const l = way ? far(c, way) : 0,
+      slot = clear && !flees && way ? hunters.slot(c) : undefined;
     follow(
       c,
-      way,
-      clear
-        ? car
-          ? Math.max(9, Math.abs(car.v.speed) + 9)
-          : 13
-        : l < 34 && c.path.length > 1
-          ? 11
-          : flees
-            ? 17
-            : 17 + law.stars * 2.5,
+      slot?.way ?? way,
+      slot
+        ? slot.limit
+        : clear
+          ? car
+            ? Math.max(9, Math.abs(car.v.speed) + 9)
+            : 13
+          : l < 34 && c.path.length > 1
+            ? 11
+            : flees
+              ? 17
+              : 17 + law.stars * 2.5,
       dt,
     );
     // Officers lean out of the window during a chase.
@@ -2019,7 +2082,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     if (way) {
       const off = turn(c.yaw, Math.atan2(-(way.x - c.x), -(way.z - c.z)));
       steer = clamp(-off * 2.4, -1, 1);
-      const goal = Math.abs(off) > 0.9 ? 6 : Math.min(limit, 32);
+      const goal = Math.abs(off) > 0.9 ? 6 : Math.min(limit, c.flat ? 9 : 32);
       throttle = v.speed < goal ? 1 : 0;
       brake = v.speed > goal + 3;
       // Whoever only pushes something along is stuck as well.
@@ -2073,7 +2136,25 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       turn(c.yaw, Math.atan2(-(p.x - c.x), -(p.z - c.z))) * Math.min(1, dt * 2);
     c.v.pitch = -c.v.speed * 0.008;
     c.v.spin += dt * 34;
-    if (d < 70 && sight(c, chest())) {
+    // At night only its light finds anybody, and the light can be outrun.
+    let lit = true;
+    if (night > 0.35) {
+      const b = (c.beam ??= { x: c.x, z: c.z }),
+        wide = seen ? 0 : 13,
+        to = {
+          x: goal.x + Math.cos(time * 0.9) * wide,
+          z: goal.z + Math.sin(time * 1.3) * wide,
+        },
+        l = far(b, to),
+        step = Math.min(l, (car ? 19 : 5.4) * dt);
+      if (l > 45) Object.assign(b, to);
+      else if (l > 0.01) {
+        b.x += ((to.x - b.x) / l) * step;
+        b.z += ((to.z - b.z) / l) * step;
+      }
+      lit = far(b, p) < (car ? dazzle.car : dazzle.foot);
+    } else c.beam = undefined;
+    if (lit && d < 70 && sight(c, chest())) {
       seen = true;
       c.idle -= dt;
       if (c.idle <= 0 && law.stars >= 4) {
@@ -2184,12 +2265,15 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     if (active >= Math.min(few ? 4 : 6, n + 1) || feet > (few ? 5 : 8)) return;
     const at = roadside(80, 175);
     if (!at) return;
-    const army = n >= 5 && random() < 0.55;
+    const army = n >= 5 && random() < 0.55,
+      van = !army && n >= since.unit && random() < 0.4;
     const c = make({
       kind: army ? "jeep" : "car",
-      model: 8,
+      model: van ? 1 : 8,
+      van,
+      hp: van ? 340 : 220,
       driver: army ? "army" : "police",
-      crew: 2,
+      crew: van ? 4 : 2,
       ...at,
     });
     c.v.speed = 14;
@@ -2276,6 +2360,24 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     owner: (i) => turf.owner[i],
     warring: () => turf.war?.i ?? -1,
   };
+  const hunters = chase({
+    p,
+    law,
+    cars,
+    people,
+    few,
+    random,
+    time: () => time,
+    car: () => car,
+    make,
+    person,
+    taken: (x, z, r) =>
+      blocked(x, z, 0, 0.5) ||
+      cars.some((c) => far(c, { x, z }) < r) ||
+      traffic.some((c) => far(c, { x, z }) < r),
+    say,
+    sound,
+  });
   const ring = brawl({
     p,
     people,
@@ -2444,7 +2546,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       life.anger(c.gang, c, 26);
       c.gang = undefined;
     }
+    // Nobody looks for a car they have not seen.
+    if (law.stars && !seen && law.unseen > 1.5 && c !== lastCar) {
+      law.unseen += patience(law.stars) * 0.45;
+      say("Another car. They are looking for the old one.", 3.5);
+    }
     c.crew = 0;
+    c.hold = c.van = undefined;
     c.driver = undefined;
     c.vx = c.kind === "heli" ? 0 : c.vx;
     car = c;
@@ -2483,7 +2591,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
               return say("That costs " + price + " credits.", 3);
             p.cash -= price;
             c.hp = 260;
-            c.burning = undefined;
+            c.burning = c.flat = undefined;
             c.paint = [
               0xb3122a, 0x2b6fb3, 0x3f8f4f, 0xf2eee4, 0x17191c, 0xe07b1a,
             ][Math.floor(random() * 6)];
@@ -2506,6 +2614,33 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         },
       };
     }
+    const threads = far(p, places.threads) < 3 && p.y < 1,
+      wanted = law.stars > 0;
+    if (threads || (wanted && far(p, places.safe) < 3))
+      return {
+        label: threads ? "New clothes · " + fitting : "Change clothes",
+        run() {
+          if (wanted && (seen || law.unseen < 1.5))
+            return say("Not while they are watching!", 3);
+          const price = threads ? fitting : 0;
+          if (p.cash < price)
+            return say("That costs " + price + " credits.", 3);
+          p.cash -= price;
+          outfit = (outfit + 1) % outfits.length;
+          dirty = true;
+          sound("perk");
+          if (wanted) law.soften(3);
+          say(
+            outfits[outfit].name +
+              (!wanted
+                ? "."
+                : law.stars
+                  ? ". They still look for you, but less."
+                  : ". Nobody recognises you."),
+            4,
+          );
+        },
+      };
     if (ring.mark()) return { label: "Take down", run: () => ring.takedown() };
     const aid = squad.help();
     if (aid) return aid;
@@ -2926,6 +3061,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     get left() {
       return left;
     },
+    hunters,
+    get outfit() {
+      return outfit;
+    },
     get spin() {
       return spin;
     },
@@ -2939,6 +3078,18 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     shopping,
     reload: () => reload(),
     // Give up the current job.
+    get stuck() {
+      return tries >= 3 && progress < capers.length;
+    },
+    // On to the next job, without pay.
+    skip() {
+      if (tries < 3 || progress >= capers.length) return;
+      if (job) drop();
+      progress++;
+      tries = 0;
+      dirty = true;
+      banner = undefined;
+    },
     abandon() {
       if (job) fail("You called it off.");
     },
@@ -2967,6 +3118,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         turf: turf.save(),
         squad: squad.save(),
         kit: [...kit],
+        outfit,
       };
     },
     // Whether something worth saving happened.
@@ -2992,6 +3144,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     blast,
     step(dt: number, input: Input, world: World) {
       time += dt;
+      night = world.dark ?? 0;
       if ((scan -= dt) <= 0) {
         scan = 0.25;
         near = world.blocks.filter(
@@ -3043,8 +3196,15 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
             c,
             c.model,
             c.v,
-            input.forward,
-            input.right,
+            // A burst tyre pulls to one side and takes the speed.
+            c.flat && c.v.speed > 13
+              ? Math.min(0, input.forward)
+              : input.forward,
+            clamp(
+              input.right + (c.flat ?? 0) * Math.min(0.3, c.v.speed * 0.03),
+              -1,
+              1,
+            ),
             false,
             world.rain,
             dt,
@@ -3083,6 +3243,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       motors(dt);
       fly(dt);
       patrol(dt);
+      hunters.step(dt);
+      const badge = hunters.badge();
+      if (badge !== undefined) hunters.take(badge);
       arrest(dt);
       if (law.update(dt, seen, p.x, p.z)) {
         say("They lost you.", 4);

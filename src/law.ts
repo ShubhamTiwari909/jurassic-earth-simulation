@@ -33,6 +33,12 @@ export class Law {
     this.unseen = 0;
     this.last = { x, z };
   }
+  // Fewer stars, for bribes and new clothes. The search goes on for the rest.
+  soften(n: number) {
+    const left = this.stars - n;
+    if (left <= 0) this.clear();
+    else this.heat = steps[left];
+  }
   // At most this many stars.
   ease(stars: number) {
     this.heat = Math.min(this.heat, steps[stars + 1] - 1);

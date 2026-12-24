@@ -2173,6 +2173,7 @@ main [data-chosen] {
   }
 }
 .heat #newRun,
+.heat #skip,
 .heat #abandon {
   margin-right: 10px;
 }

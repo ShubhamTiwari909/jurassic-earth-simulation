@@ -56,6 +56,8 @@ import { signals } from "./signals";
 import { guard, steady, trouble } from "./steady";
 import { survivalAudio } from "./survival-audio";
 import { tyreSmoke } from "./tyre-smoke";
+import { hunt } from "./chase-view";
+import { bribes } from "./chase-map";
 import type { Block } from "./types";
 
 const { sin, cos, min, max, hypot, abs } = Math;
@@ -298,6 +300,7 @@ export function mountHeat(host: HTMLElement) {
     garage = motors(scene),
     litter = debris(scene),
     smoke = tyreSmoke(scene),
+    pursuit = hunt(scene),
     fire = flames(scene, low ? 90 : 200),
     marks = markers(scene);
   // Tracers, blasts and the flash of a shot.
@@ -368,6 +371,7 @@ export function mountHeat(host: HTMLElement) {
     go = get<HTMLButtonElement>("#go"),
     fresh = get("#newRun"),
     abandon = get("#abandon"),
+    pass = get("#skip"),
     record = get("#record"),
     status = get("#vitals"),
     message = get("output"),
@@ -516,6 +520,7 @@ export function mountHeat(host: HTMLElement) {
             ? "Continue"
             : "Enter Crosstown";
     abandon.hidden = !game.job;
+    pass.hidden = !game.stuck;
     fresh.hidden = !saved && !began;
     record.textContent =
       "Jobs " +
@@ -581,6 +586,14 @@ export function mountHeat(host: HTMLElement) {
     { signal },
   );
   get("#menu").addEventListener("click", () => pause(true), { signal });
+  pass.addEventListener(
+    "click",
+    () => {
+      game.skip();
+      mark();
+    },
+    { signal },
+  );
   abandon.addEventListener(
     "click",
     () => {
@@ -852,7 +865,11 @@ export function mountHeat(host: HTMLElement) {
         yaw,
         pitch,
       },
-      { blocks: env.blocks, rain: env.weather.wet },
+      {
+        blocks: env.blocks,
+        rain: env.weather.wet,
+        dark: scene.userData.dark ?? 0,
+      },
     );
     way.x = game.player.x - x;
     way.z = game.player.z - z;
@@ -1069,7 +1086,7 @@ export function mountHeat(host: HTMLElement) {
     if (dt)
       for (const c of game.cars) {
         const hot = c.burning !== undefined && !c.dead,
-          worn = !c.dead && c.hp < 90;
+          worn = !c.dead && c.hp < 115;
         if (!hot && !worn && !(c.dead && c.idle < 25)) continue;
         if (hypot(c.x - camera.position.x, c.z - camera.position.z) > 90)
           continue;
@@ -1259,6 +1276,7 @@ export function mountHeat(host: HTMLElement) {
     // Do not look through the back of the own head.
     if (me.body.userData.close) me.body.visible = false;
     garage.draw(game, clock, dt, low, p.y > 25 ? 260 : low ? 120 : 190);
+    pursuit.draw(game, clock, scene.userData.dark ?? 0);
     drawEffects(dt);
     const goal = game.goal();
     plan(goal);
@@ -1523,6 +1541,12 @@ export function mountHeat(host: HTMLElement) {
         ...game.cars
           .filter((c) => c.driver === "police" || c.driver === "army")
           .map((c) => ({ x: c.x, z: c.z, color: "#5b9dff", dot: 5 })),
+        // Badges that take a star away, while somebody is looking.
+        ...(game.law.stars
+          ? bribes
+              .filter((_, i) => game.hunters.back[i] <= game.time)
+              .map((q) => ({ ...q, color: "#9fd0ff", dot: 4 }))
+          : []),
         ...(goal ? [{ x: goal.x, z: goal.z, color: "#ffcf4a", dot: 7 }] : []),
       ],
       undefined,
@@ -1541,6 +1565,7 @@ export function mountHeat(host: HTMLElement) {
     peak = down ? 0 : max(peak, law.stars);
     if (!law.stars) {
       if (peak >= 3) log.unlock(37);
+      if (peak >= 5) log.unlock(48);
       peak = 0;
     }
     if (game.progress > 0) log.unlock(36);
@@ -1554,6 +1579,7 @@ export function mountHeat(host: HTMLElement) {
     if (game.squad.mates.length === 3) log.unlock(44);
     if (game.stats.silent >= 3) log.unlock(45);
     if (game.stats.chain >= 4) log.unlock(46);
+    if (game.hunters.broken) log.unlock(47);
   }
   function hear() {
     if (!sound || !audio) return;

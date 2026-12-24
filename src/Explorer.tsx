@@ -233,10 +233,22 @@ function Heat() {
               has not noticed you, <b>E</b> takes them down without a sound.
               Sticky bombs wait until you press <b>G</b>.
             </p>
+            <p>
+              From two stars police cars try to box you in. From three they
+              block the road ahead and put spikes in the gap, from four a van
+              brings a special unit. At night only the light of the helicopter
+              finds you. Badges on the map take one star away. Out of sight,
+              another car or other clothes help: Second Skin sells them, and you
+              can change at the safe house. A burst tyre makes a car slow until
+              Quick coat repairs it.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="newRun" hidden>
             Start over
+          </button>
+          <button id="skip" hidden>
+            Skip this job, without pay
           </button>
           <button id="abandon" hidden>
             Give up this job

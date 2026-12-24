@@ -849,3 +849,16 @@ Checks: types, 560 unit tests and the production, offline and Cloudflare builds 
 - Two new achievements bring the total to forty-six. See [fighting](views/fight.jpg).
 
 Checks: types, 571 unit tests, 107 Chromium tests and the production, offline and Cloudflare builds passed. Renders were inspected for every weapon and pose, the roll, flames, the scope, the shop and a simulated phone in both directions. No phone, controller or graphics card was used, and nobody has listened to the new sounds.
+
+### Crosstown Heat G5: smarter police
+
+- **The hunt** (`src/chase.ts`): from two stars cars take places beside and in front of a fleeing car and slow it down. From three, two cars and spikes block a straight road ahead. From four, vans bring four people in heavy armour. See [the hunt](views/hunt.jpg).
+- **At night** a helicopter only finds what its light falls on, and the light moves slower than somebody who runs or drives.
+- **Ways out:** eight badges on the map take a star away and come back after four minutes. Another car, taken unseen, shortens the search. Clothes take three stars away; six outfits are for sale or in the safe house, and are saved.
+- **Damage shows** in three steps: dents, a dark bent front, then smoke. Burst tyres shrink, pull to one side and limit the speed.
+- **The player's car** now takes 40 percent less damage, because a chase in which cars box somebody in would otherwise end too soon.
+- **Jobs.** A bot that drives and shoots without any stealth played three of them on the old and the new version. “Tail Lights” went the same, two wins in eleven or twelve tries. “Getaway” was won in two of five tries before; now it was won once in four, and twice the bot was still driving when its four minutes were over. “Lights Out” was won once in eight tries before and once in eight now, although guards who are not close by lose the player when the lights go out, and the jammed radio shakes off far cars. Because these jobs can stop somebody for good, any job can now be skipped after three failed tries.
+- **Fixed in the city as well:** the wardrobe only coloured the patches of the trousers. It now colours the trousers.
+- Two new achievements bring the total to forty-eight.
+
+Checks: types, 581 unit tests, 108 Chromium tests and the production, offline and Cloudflare builds passed. Renders were inspected for the road block, the van and its team, the searchlight by day and night, damage, badges, every outfit, the clothes shop, and the game and its menu on a simulated phone in both directions. No phone, controller or graphics card was used, and nobody has listened to the new sound of a bursting tyre.

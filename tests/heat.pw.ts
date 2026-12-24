@@ -378,3 +378,55 @@ test("turns the page of the counter, looks through the scope and rolls", async (
     .toBeLessThan(z - 2);
   expect(errors).toEqual([]);
 });
+
+test("a hunt: road block, badge, new clothes and a skipped job", async ({
+  page,
+}) => {
+  const errors = await open(page, { cash: 200 });
+  const stars = page.locator("#stars");
+  await play(page, (g) => {
+    g.place(-188.5, 108);
+    g.law.raise(4, 0, 0);
+    // A block with spikes, a van and the light of a helicopter at night.
+    g.hunters.blocks.push({
+      x: -196,
+      z: 90,
+      vertical: true,
+      w: 5,
+      dir: -1,
+      along: 90,
+      age: 0,
+      passed: false,
+    });
+    g.make({ x: -201, z: 90, model: 8, driver: "police", hold: true, hp: 90 });
+    g.make({ x: -204, z: 104, model: 1, van: true, driver: "police" });
+    g.make({ kind: "heli", driver: "police", crew: 1, x: -180, y: 34, z: 80 });
+    (window as any).heat.clock = 530;
+  });
+  await expect(stars).toHaveAttribute("aria-label", "Wanted level 4 of 5");
+  await page.screenshot({ path: "test-results/hunt.png" });
+  // Keeps everybody away for the rest.
+  await play(page, (g) => {
+    g.people.length = g.cars.length = 0;
+    g.law.clear();
+    g.law.raise(1, 0, 0);
+    g.place(-188.5, 111.5);
+  });
+  await expect(stars).toHaveAttribute("aria-label", "Not wanted");
+  await play(page, (g) => g.place(-67, 84));
+  await expect(page.locator("#ride")).toHaveText("E · New clothes · 60");
+  await page.keyboard.press("e");
+  await expect(page.locator("output")).toContainText("Palm shirt");
+  expect(await play(page, (g) => g.outfit)).toBe(1);
+  await play(page, (g) => {
+    for (let i = 0; i < 3; i++) {
+      g.begin();
+      g.abandon();
+    }
+  });
+  await page.keyboard.press("Escape");
+  await page.locator("#skip").click();
+  await expect(page.locator("#skip")).toBeHidden();
+  await expect(page.locator("#record")).toContainText("Jobs 1 /");
+  expect(errors).toEqual([]);
+});

@@ -1,11 +1,14 @@
 // People and vehicles of Crosstown Heat. Pools follow the lists of the rules.
 import * as T from "three";
-import { helicopter, jeep, tank, type Machine } from "./army";
+import { helicopter, jeep, tank, van, type Machine } from "./army";
 import { model as gunModel, muzzles } from "./arsenal";
 import { model } from "./assets";
 import { rig, type Rig } from "./avatar";
+import { batter } from "./chase-view";
+import { outfits } from "./chase-map";
+import { dresser } from "./outfit";
 import { mesher, satin } from "./bodywork";
-import { wheelRadius } from "./driving";
+import { models as sizes, wheelRadius } from "./driving";
 import type { RoadUser } from "./fleet";
 import { bat, fists, grenade, knife, minigun, sticky, twins } from "./gear";
 import { factions } from "./gangs";
@@ -36,6 +39,8 @@ const uniforms: Record<
   },
   crew: { Purple: 0x5e1c25, White: 0x222226, LightBlue: 0x1a1a1d },
 };
+// Black gear of a special unit.
+const special = { Purple: 0x15181d, White: 0x23282f, LightBlue: 0x101216 };
 const plainly = { police: 0x24386a, army: 0x55603c, crew: 0x5e1c25 };
 // Gangs wear their colours over two different figures.
 const colours = factions.map(({ clothes: [top, extra, legs] }) => ({
@@ -44,6 +49,7 @@ const colours = factions.map(({ clothes: [top, extra, legs] }) => ({
 }));
 function dress(q: Person, name: string): Record<string, number> | undefined {
   if (q.role === "civil") return;
+  if (q.elite) return special;
   if (q.role !== "gang") return uniforms[q.role];
   return colours[q.gang ?? 0][name === "local" ? "local" : "commuter"];
 }
@@ -299,9 +305,10 @@ export function cast(scene: T.Scene, plain: T.Material) {
     },
     muzzle(q: Person, out: T.Vector3) {
       const a = pool.find((a) => a.who === q.id),
-        gun = a?.guns[q.role === "army" ? 1 : 0];
+        rifle = q.role === "army" || q.elite ? 1 : 0,
+        gun = a?.guns[rifle];
       if (!gun?.visible) return false;
-      const [z, y] = muzzles[q.role === "army" ? 1 : 0];
+      const [z, y] = muzzles[rifle];
       out.set(0, y, -z).applyMatrix4(gun.matrixWorld);
       return true;
     },
@@ -363,7 +370,7 @@ export function cast(scene: T.Scene, plain: T.Material) {
           });
           const hat = {
             civil: -1,
-            police: 0,
+            police: q.elite ? 1 : 0,
             army: 1,
             crew: 2,
             gang: 3 + (q.gang ?? 0),
@@ -450,6 +457,8 @@ export function hero(scene: T.Scene, plain: T.Material) {
     move = moves();
   scene.add(body);
   let a: Rig | undefined,
+    cloth: ReturnType<typeof dresser> | undefined,
+    worn = -1,
     closed = false,
     wing: ReturnType<typeof parachute> | undefined,
     face = 0,
@@ -461,6 +470,7 @@ export function hero(scene: T.Scene, plain: T.Material) {
   void model("explorer")
     .then(({ root }) => {
       if (closed) return;
+      cloth = dresser(root);
       a = rig(root);
       body.add(root);
     })
@@ -493,6 +503,8 @@ export function hero(scene: T.Scene, plain: T.Material) {
       firing: boolean,
     ) {
       const p = game.player;
+      if (cloth && worn !== game.outfit)
+        cloth.wear(outfits[(worn = game.outfit)].look);
       body.visible = !!a && !game.car;
       guns.hide();
       kick = max(0, kick - dt * 7);
@@ -626,9 +638,24 @@ export function motors(scene: T.Scene) {
     const own = "kind" in c,
       wreck = own && c.dead,
       paint = wreck ? 0x151311 : own ? c.paint : undefined,
-      rig = borrow(cars, c.model + ":" + (paint ?? ""), () =>
-        build(c.model, paint),
-      ),
+      // Fresh, dented, battered, or nearly gone.
+      worse =
+        !own || c.model === 2 || c.model === 3
+          ? 0
+          : wreck
+            ? 3
+            : c.hp < 60
+              ? 3
+              : c.hp < 115
+                ? 2
+                : c.hp < 175
+                  ? 1
+                  : 0,
+      rig = borrow(cars, [c.model, paint ?? "", worse].join(":"), () => {
+        const rig = build(c.model, paint);
+        if (worse) batter(rig.body, worse, sizes[c.model].w, sizes[c.model].d);
+        return rig;
+      }),
       { root, body, wheels } = rig;
     root.position.set(c.x, own ? c.y : 0, c.z);
     root.rotation.y = own ? c.yaw : (c.yaw ?? heading(c));
@@ -639,12 +666,22 @@ export function motors(scene: T.Scene) {
     );
     rig.jet.visible = mine && !!v?.boosting;
     if (rig.rider) rig.rider.visible = own ? mine || c.crew > 0 : true;
-    const lit = own && c.driver === "police" && c.crew > 0;
+    const lit = own && c.driver === "police" && (c.crew > 0 || c.hold);
     rig.beacons.forEach(
-      (m, i) => (m.visible = lit && (t * 2.6 + i * 0.5) % 1 < 0.5),
+      (m, i) => (m.visible = !!lit && (t * 2.6 + i * 0.5) % 1 < 0.5),
     );
-    body.rotation.set(v?.pitch ?? 0, 0, v?.lean ?? 0);
-    body.position.y = wreck ? -0.09 : 0;
+    // A car with a burst tyre hangs to that side.
+    const flat = (own && c.flat) || 0;
+    body.rotation.set(v?.pitch ?? 0, 0, (v?.lean ?? 0) - flat * 0.035);
+    body.position.y = wreck ? -0.09 : flat ? -0.03 : 0;
+    if (wheels.length === 4)
+      wheels.forEach((w) =>
+        w.scale.setScalar(
+          flat && w.position.z < 0 && Math.sign(w.position.x) === flat
+            ? 0.86
+            : 1,
+        ),
+      );
     const roll = v
       ? v.spin
       : -(((c as RoadUser).vertical ? c.z : c.x) / wheelRadius(c.model));
@@ -652,19 +689,26 @@ export function motors(scene: T.Scene) {
   }
   function machine(c: Car, mine: boolean, t: number, dt: number) {
     const police = c.driver === "police",
-      rig = borrow(army, c.kind + (police ? "p" : ""), () =>
-        c.kind === "tank"
-          ? tank()
-          : c.kind === "jeep"
-            ? jeep()
-            : helicopter(police),
+      rig = borrow(army, (c.van ? "van" : c.kind) + (police ? "p" : ""), () =>
+        c.van
+          ? van()
+          : c.kind === "tank"
+            ? tank()
+            : c.kind === "jeep"
+              ? jeep()
+              : helicopter(police),
       ),
       { root, body, top } = rig;
     root.position.set(c.x, c.y, c.z);
     root.rotation.y = c.yaw;
     body.rotation.set(c.v.pitch, 0, c.v.lean);
     if (c.kind === "tank") top.rotation.y = c.turret - c.yaw;
-    if (c.kind === "jeep") for (const w of rig.wheels) w.rotation.x = c.v.spin;
+    if (c.kind === "jeep" || c.van)
+      for (const w of rig.wheels) w.rotation.x = c.v.spin;
+    if (c.van)
+      top.children.forEach(
+        (m, i) => (m.visible = !c.dead && (t * 2.6 + i * 0.5) % 1 < 0.5),
+      );
     if (c.kind === "heli") {
       const turning = !c.dead && (mine || !!c.driver || c.y > 0.6);
       // The dark patch belongs to the ground, not to the sky.
@@ -696,7 +740,7 @@ export function motors(scene: T.Scene) {
           .slice(0, low ? 16 : 34);
       for (const { c, d } of list) {
         const mine = c === game.car;
-        if ("kind" in c && c.kind !== "car") machine(c, mine, t, dt);
+        if ("kind" in c && (c.kind !== "car" || c.van)) machine(c, mine, t, dt);
         else wheeled(c, d, mine, t);
       }
       for (const pools of [cars, army])
