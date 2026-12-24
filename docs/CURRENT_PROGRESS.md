@@ -878,3 +878,16 @@ Checks: types, 581 unit tests, 108 Chromium tests and the production, offline an
 - Three new achievements bring the total to fifty-one.
 
 Checks: types; 597 unit tests; production, offline and Cloudflare builds; and 108 of 109 Chromium tests. The one failure, the eruption notice in `tests/ember.pw.ts`, passed in all four repeats: a stampede that falls into the same seconds hides that notice, and this phase does not touch Earth. Renders were inspected, including a simulated phone in both directions. A real phone, a controller and a graphics card have not been tried, and nobody has listened to the engines.
+
+### Crosstown Heat G7: heists
+
+- **Three heists** (`src/heists.ts`): the Harbour Mutual bank, the Golden Comet casino and a freighter whose armoured van leaves by helicopter. Each has two preparations, a quiet and a loud plan, and three helpers who each take a share. A repeat pays half.
+- **Two buildings to walk through** (`src/plots.ts`, `src/plot-view.ts`), with doors that swing, a vault that has to be drilled and a door that has to be blown. Rain stops at their roofs. See [the bank](views/crosstown-heist.jpg).
+- **Story scenes** (`src/scenes.ts`) with fixed cameras and subtitles. The world waits meanwhile. **E** or a tap shows the next line, **Enter** or the button skips the rest.
+- **Quiet work:** a guard needs longer to notice somebody during a quiet plan and only sees a takedown within 14 m. A test takes every guard of all three quiet plans unseen. Once anybody notices, the plan turns loud.
+- **Police:** a heist never brings more stars than its plan names.
+- **A simulated player** on foot, with armour, a pistol and an SMG, played only the part from the arrival to the getaway vehicle. Bank and freighter were won in all ten loud and ten quiet tries each; the quiet casino in twelve of twelve, the loud one in six of twelve. It stayed unseen at the bank in seven of ten tries, and never at the casino or on the freighter, because it follows patrols into their turn. A last change to the freighter's quiet rules was followed by eleven wins in twelve. The way there and the escape were not part of this.
+- **Draw calls:** the bank needs 161 to 164 on Low and up to 298 on High, the casino up to 156 and 343.
+- Three new achievements bring the total to fifty-four.
+
+Checks: types, 611 unit tests, 110 Chromium tests and the production, offline and Cloudflare builds passed. Random play through all heists found no broken number. Renders were inspected for both buildings by day and night, every scene, the planning table, and a simulated phone in both directions. No phone, controller or graphics card was used, and nobody has listened to the drill and the alarm.

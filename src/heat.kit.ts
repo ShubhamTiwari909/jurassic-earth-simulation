@@ -1,13 +1,11 @@
 // Shared by the tests of Crosstown Heat: the real blocks and a steady hand.
 import * as T from "three";
 import { create } from "./city";
-import { cleared, props } from "./crosstown";
+import { bare, cleared, extra } from "./crosstown";
 import { heat, type Input } from "./heat";
-import { bare, props as hoodProps } from "./hoods";
-import { pieces } from "./isle";
 import type { Block } from "./types";
 
-export const blocks: Block[] = [...props, ...hoodProps, ...pieces];
+export const blocks: Block[] = [...extra];
 export const lay = () => {
   const city = create(new T.Scene(), cleared, bare);
   for (let x = -550; x <= 650; x += 100)

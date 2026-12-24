@@ -13,7 +13,10 @@ import {
   tills,
   type Spot,
 } from "./crosstown";
-import { capers, type Step } from "./capers";
+import { capers, type Caper, type Step } from "./capers";
+import { brief, count, heists, helpers, share, stageOf, table } from "./heists";
+import { doors, plotAt, type Door } from "./plots";
+import { projector } from "./scenes";
 import { drive, models, motion, obstructed } from "./driving";
 import { advanceFleet, fleet, type RoadUser } from "./fleet";
 import { heading } from "./maneuvers";
@@ -218,6 +221,8 @@ export type Save = {
   outfit: number;
   // Best times of the ring races.
   best: (number | null)[];
+  // Finished parts of the heists.
+  heists: number;
 };
 // Guns in the order that Q goes through them.
 export { order, stock };
@@ -612,7 +617,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         o.state !== "down" &&
         (o.role === q.role || o.role === "police") &&
         o.role !== "civil" &&
-        far(o, q) < 26 &&
+        // A quiet plan picks its moment, and only those close by see it.
+        far(o, q) < (q.tag && hushed() === q.tag ? 14 : 26) &&
         Math.abs(turn(o.yaw, Math.atan2(-(q.x - o.x), -(q.z - o.z)))) < 1.3 &&
         sight(
           { x: o.x, y: o.y + 1.5, z: o.z },
@@ -638,6 +644,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       else if (q.role === "gang") crime(q.hp <= 0 ? 7 : 2, q);
     }
     if (q.role !== "civil" && q.state === "post") q.state = "fight";
+    // Friends of a guard hear a loud blow.
+    if (mine && how !== "silent" && q.role === "crew" && q.tag)
+      for (const o of people)
+        if (o.tag === q.tag && o.state === "post" && far(o, q) < 30)
+          o.state = "fight";
     const share = Math.min(1, n / tough[q.role]);
     if (q.hp > 0) {
       if (q.role === "civil") scare(q);
@@ -674,7 +685,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   function wound(c: Car, n: number) {
     if (c.dead) return;
     // Stray fire must not take away the machine that a job is about.
-    const wanted = job && capers[job.i].steps.some((s) => s.take === c.tag);
+    const wanted = job && job.c.steps.some((s) => s.take === c.tag);
     if (c !== car && c.tag && c.kind !== "car" && wanted) return;
     // The player's own car lasts longer, so that a chase is worth the name.
     c.hp -=
@@ -727,6 +738,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     const shield = !car ? 1 : car.kind === "tank" ? 0.06 : 0.4;
     if (d < r) harm(n * 0.42 * fade(d) * shield, { x, z });
     if (mine) crime(14, { x, z });
+    const s = stage();
+    if (s?.blow && far(s.blow, { x, z }) < (s.r ?? 4)) job!.blown = true;
   }
   // A car of the traffic becomes an ordinary car, with nobody in control.
   function loosen(b: RoadUser) {
@@ -750,14 +763,22 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   }
 
   // --- losing and starting again ---
-  const stats = { out: 0, wrecks: 0, silent: 0, chain: 0, aces: 0 };
+  const stats = {
+    out: 0,
+    wrecks: 0,
+    silent: 0,
+    chain: 0,
+    aces: 0,
+    heists: 0,
+    ghosts: 0,
+  };
   function lose(kind: "out" | "caught") {
     if (down) return;
     down = { left: 3.2, kind };
     banner = {
       title: kind === "out" ? "Knocked out" : "Arrested",
       line: job
-        ? "“" + capers[job.i].name + "” failed. Go back to the marker to retry."
+        ? "“" + job.c.name + "” failed. Go back to the marker to retry."
         : "",
       until: time + 4.5,
       bad: true,
@@ -813,23 +834,43 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     dirty = false,
     job:
       | {
-          i: number;
+          c: Caper;
+          // One of the story, or part of a heist.
+          story: boolean;
+          heist?: number;
           step: number;
           left?: number;
           held: number;
           got: Set<number>;
+          // What is in the bags, whether the guards know, and how many more
+          // of them came.
+          loot: number;
+          loud: boolean;
+          more: number;
+          blown: boolean;
         }
       | undefined;
-  const stage = (): Step | undefined => job && capers[job.i].steps[job.step];
+  const stage = (): Step | undefined => job && job.c.steps[job.step],
+    // A step of a quiet plan that still is one.
+    hushed = () => (job && !job.loud ? stage()?.quiet : undefined);
   const tagged = (tag: string) => cars.find((c) => c.tag === tag && !c.dead);
   function enter() {
     const s = stage()!;
-    job!.held = 0;
+    job!.held = job!.more = 0;
+    job!.blown = false;
     job!.got.clear();
     job!.left = s.limit;
-    for (const w of s.cars ?? [])
+    if (s.scene) film.play(s.scene);
+    for (const w of s.cars ?? []) {
+      // Something else may have parked there.
+      for (const c of cars.slice())
+        if (c !== car && !c.tag && far(c, w) < 4) remove(cars, c);
+      if (tagged(w.tag)) continue;
       make({
         kind: w.kind ?? "car",
+        craft: w.craft,
+        van: w.van,
+        y: w.y ?? (w.kind === "boat" ? sea : 0),
         model: w.model ?? 0,
         x: w.x,
         z: w.z,
@@ -837,10 +878,23 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         tag: w.tag,
         driver: w.flees ? "flees" : undefined,
         crew: w.flees ? 1 : 0,
-        hp: w.flees ? 190 : 260,
+        hp: w.craft
+          ? crafts[w.craft].hp * 1.4
+          : w.van
+            ? 700
+            : w.flees
+              ? 190
+              : 260,
       });
+    }
     for (const q of s.people ?? [])
-      person(q.role, q.x, q.z, { tag: q.tag, state: "post", post: [q] });
+      person(q.role, q.x, q.z, {
+        tag: q.tag,
+        state: "post",
+        post: [q, q.to],
+        y: q.y ?? 0,
+        elite: q.elite,
+      });
     if (s.stars) law.raise(s.stars, p.x, p.z);
     if (s.jam) {
       // Without radio only those close by still know where to look.
@@ -863,9 +917,19 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     }
     if (s.say) say(s.say, 7);
   }
-  function begin() {
-    job = { i: progress, step: 0, held: 0, got: new Set() };
-    const c = capers[job.i];
+  const fresh = (c: Caper, story: boolean, heist?: number) => {
+    job = {
+      c,
+      story,
+      heist,
+      step: 0,
+      held: 0,
+      got: new Set(),
+      loot: 0,
+      loud: false,
+      more: 0,
+      blown: false,
+    };
     banner = {
       title: c.name,
       line: c.from + ": " + c.brief,
@@ -873,21 +937,22 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     };
     sound("call");
     enter();
-  }
+  };
+  const begin = () => fresh(capers[progress], true);
   // Clears what a job brought along.
   function drop() {
     if (!job) return;
-    const { steps } = capers[job.i],
-      tags = steps.flatMap((s) => [
-        ...(s.cars ?? []).map((c) => c.tag),
-        ...(s.people ?? []).map((q) => q.tag),
-      ]);
+    const tags = job.c.steps.flatMap((s) => [
+      ...(s.cars ?? []).map((c) => c.tag),
+      ...(s.people ?? []).map((q) => q.tag),
+    ]);
     job = undefined;
+    film.next(true);
     for (let i = people.length - 1; i >= 0; i--)
       if (tags.includes(people[i].tag ?? "")) people.splice(i, 1);
     for (let i = cars.length - 1; i >= 0; i--)
       if (tags.includes(cars[i].tag ?? "")) {
-        if (cars[i] === car) cars[i].tag = undefined;
+        if (cars[i] === car || cars[i] === car?.load) cars[i].tag = undefined;
         else cars.splice(i, 1);
       }
   }
@@ -906,22 +971,29 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   // Nobody has to stay with a job that does not work out.
   let tries = 0;
   function stumble() {
-    if (job?.i === progress && ++tries === 3)
+    if (job?.story && ++tries === 3)
       say("Tired of this one? The menu lets you skip the job.", 7);
   }
   function advance() {
-    const c = capers[job!.i];
+    const { c, heist } = job!,
+      { door } = c.steps[job!.step];
+    if (door) {
+      opened.add(door);
+      scan = 0;
+      sound("gate", 0, doors[door]);
+    }
     if (++job!.step < c.steps.length) {
       sound("gate");
       enter();
       return;
     }
-    p.cash += c.pay;
-    squad.earn(10);
-    progress = Math.max(progress, job!.i + 1);
-    tries = 0;
     dirty = true;
     sound("win");
+    if (heist !== undefined) return score(heist);
+    p.cash += c.pay;
+    squad.earn(10);
+    progress = Math.min(capers.length, progress + 1);
+    tries = 0;
     banner = {
       title: progress === capers.length ? "The prototype is home" : "Job done",
       line:
@@ -934,7 +1006,134 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       until: time + 7,
     };
     drop();
+    if (progress === invited && !scored)
+      say("Moss: I have a bigger idea. Meet me at the planning table.", 8);
   }
+
+  // --- heists ---
+  // Moss trusts the player with the big ones after three jobs.
+  const invited = 3,
+    opened = new Set<Door>(),
+    film = projector();
+  let scored = clamp(Math.floor(Number(saved?.heists)) || 0, 0, count),
+    // How the next one goes, and which one it is once all are done.
+    plan = { quiet: true, crew: [] as number[] },
+    again = 0;
+  const target = () => (scored < count ? stageOf(scored).heist : again),
+    // The next part at the table, while there is one.
+    part = () => (scored < count ? stageOf(scored).part : 2);
+  function score(i: number) {
+    const h = heists[i],
+      done = scored % 3 === 2 && scored < count,
+      whole = job!.loot || h.loot,
+      final = part() === 2,
+      pay = final
+        ? Math.round(share(whole, plan.crew) * (scored < count ? 1 : 0.5))
+        : job!.c.pay;
+    p.cash += pay;
+    squad.earn(final ? 25 : 8);
+    if (final) {
+      stats.heists++;
+      if (plan.quiet && !job!.loud) stats.ghosts++;
+    }
+    if (scored < count) scored++;
+    banner = {
+      title: final ? h.name + ": done" : "Ready",
+      line:
+        "+" +
+        pay.toLocaleString("en-US") +
+        " credits" +
+        (final && plan.crew.length
+          ? " after the crew’s share"
+          : !final
+            ? " · Back to the planning table."
+            : "") +
+        (done && scored < count
+          ? " · Next: " + heists[stageOf(scored).heist].name
+          : scored === count && done
+            ? " · Nobody ever saw a week like this."
+            : ""),
+      until: time + 8,
+    };
+    drop();
+  }
+  const atTable = () =>
+    !job &&
+    !car &&
+    !down &&
+    !turf.war &&
+    progress >= invited &&
+    p.y < 1 &&
+    far(p, table) < 3.2;
+  // The rows of the plan while somebody stands at the table with it.
+  function planning() {
+    if (!atTable() || part() < 2 || law.stars) return;
+    const h = heists[target()];
+    return [
+      ...(scored < count
+        ? []
+        : [{ name: h.name, note: "Change", on: false, line: h.line }]),
+      {
+        name: plan.quiet ? "Quiet" : "Loud",
+        note: "Change",
+        on: false,
+        line: plan.quiet
+          ? "The back way, from behind, without shots."
+          : "In at the front. More police, more noise.",
+      },
+      ...helpers.map((q, i) => ({
+        name: q.name + " · " + q.role,
+        note: plan.crew.includes(i) ? "In" : Math.round(q.cut * 100) + " %",
+        on: plan.crew.includes(i),
+        line: q.line,
+      })),
+    ];
+  }
+  function choose(i: number) {
+    const rows = planning();
+    if (!rows?.[i]) return;
+    if (scored >= count && i-- === 0) again = (again + 1) % heists.length;
+    else if (i === 0) plan.quiet = !plan.quiet;
+    else {
+      const k = i - 1;
+      plan.crew = plan.crew.includes(k)
+        ? plan.crew.filter((n) => n !== k)
+        : [...plan.crew, k];
+    }
+    sound("gate");
+  }
+  function strike() {
+    const i = target(),
+      h = heists[i],
+      k = part();
+    if (k < 2) return fresh(h.prep[k], false, i);
+    if (plan.crew.includes(2)) {
+      p.armour = 100;
+      for (const g of owned)
+        if (g && weapons[g].mag) reserve[g] += weapons[g].mag;
+    }
+    fresh(
+      {
+        name: h.name,
+        from: "Moss",
+        brief: brief(plan),
+        at: table,
+        pay: 0,
+        steps: h.steps(plan),
+      },
+      false,
+      i,
+    );
+  }
+  // The guards know: from here on it is loud, whatever the plan was.
+  function blown() {
+    if (!job || job.loud) return;
+    job.loud = true;
+    law.raise(3, p.x, p.z);
+    sound("alarm");
+    say("They know! Forget quiet and finish it.", 5);
+  }
+
   // Where the current step sends the player.
   // A fighter gets no light beam, only a dot on the map.
   function goal(): (Spot & { r: number; plain?: boolean }) | undefined {
@@ -943,9 +1142,20 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       const { order } = turf;
       if (order) return order.at && { ...order.at, r: 2.6, plain: !!turf.war };
       const next = capers[progress];
-      return next && { ...next.at, r: 2.6 };
+      return next
+        ? { ...next.at, r: 2.6 }
+        : scored < count
+          ? { ...table, r: 2.6 }
+          : undefined;
     }
     const r = s.r ?? 4;
+    if (s.near) return { ...s.near, r };
+    if (s.blow) return { ...s.blow, r };
+    if (s.hook && car?.tag === s.car) {
+      const c = tagged(s.hook);
+      return c && { x: c.x, z: c.z, r };
+    }
+    if (s.drop) return { ...s.drop.at, r: s.drop.r };
     if (s.go) return { ...s.go, r };
     if (s.car && car?.tag !== s.car) {
       const c = tagged(s.car);
@@ -974,7 +1184,21 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   }
   function work(dt: number) {
     if (!job || down) return;
-    const s = stage()!;
+    const s = stage()!,
+      quiet = hushed();
+    if (
+      quiet &&
+      (law.stars > 1 ||
+        people.some((q) => q.tag === quiet && q.state === "fight"))
+    )
+      blown();
+    // A heist brings as many police as its plan says, not more.
+    if (job.heist !== undefined)
+      law.ease(
+        job.c.steps
+          .slice(0, job.step + 1)
+          .reduce((n, q) => Math.max(n, q.stars ?? 0), job.loud ? 3 : 1),
+      );
     if (job.left !== undefined && (job.left -= dt) <= 0)
       return fail("Time is up.");
     if (s.car && !tagged(s.car) && !(s.car === "tank" || s.car === "heli"))
@@ -984,7 +1208,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     if (s.take && s.take !== "tank" && s.take !== "heli" && !tagged(s.take))
       return fail("The car is a wreck.");
     const mine = !s.car || car?.tag === s.car;
-    if (s.go && mine && far(p, s.go) < (s.r ?? 4)) return advance();
+    if (
+      s.go &&
+      mine &&
+      far(p, s.go) < (s.r ?? 4) &&
+      (s.deck === undefined || Math.abs(p.y - s.deck) < 1)
+    )
+      return advance();
     if (s.out && !inBase(p.x, p.z, -5)) return advance();
     if (s.take && car?.tag === s.take) return advance();
     if (
@@ -994,11 +1224,44 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       far(p, s.bring) < (s.r ?? 4) &&
       Math.abs(car.v.speed) < 2.5 &&
       (car.kind !== "heli" || car.y < ground(p.x, p.z, car.y + 1) + 0.6) &&
-      (car.kind !== "heli" || car.y > 200)
+      (!s.high || car.y > 200)
     )
       return advance();
     if (s.lose && !law.stars) return advance();
-    if (s.hold && mine) {
+    // The goods of a heist must not burn or sink.
+    if (s.hook || s.drop) {
+      const c = tagged(s.hook ?? s.drop!.tag);
+      if (!c) return fail("The van is gone.");
+      if (s.hook && car?.load === c) return advance();
+      if (
+        s.drop &&
+        !c.hung &&
+        far(c, s.drop.at) < s.drop.r &&
+        c.y < ground(c.x, c.z, c.y + 0.3) + 0.3
+      )
+        return advance();
+    }
+    if (s.blow) {
+      if (job.blown) return advance();
+      // There is always one more to try with.
+      if (![sticky, grenade, rocket].some((g) => owned.has(g) && reserve[g])) {
+        if (!shells.length) {
+          owned.add(sticky);
+          reserve[sticky] = 2;
+          p.gun = sticky;
+        }
+      }
+    }
+    const { wave } = s;
+    if (
+      wave &&
+      job.more < wave.most &&
+      job.held > (job.more + 0.4) * wave.every
+    ) {
+      const q = wave.at[job.more++ % wave.at.length];
+      person("crew", q.x, q.z, { tag: wave.tag, elite: job.more % 3 === 0 });
+    }
+    if (s.hold && mine && (!s.near || (!car && far(p, s.near) < (s.r ?? 4)))) {
       job.held += dt;
       if (job.held >= s.hold) return advance();
     }
@@ -1022,7 +1285,16 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         if (job!.got.has(i) || car || far(p, q) > (s.r ?? 2.2)) return;
         job!.got.add(i);
         sound("pickup");
-        say(job!.got.size + " of " + s.grab!.length, 3);
+        job!.loot += s.worth ?? 0;
+        say(
+          job!.got.size +
+            " of " +
+            s.grab!.length +
+            (s.worth
+              ? " · " + job!.loot.toLocaleString("en-US") + " in the bags"
+              : ""),
+          3,
+        );
       });
       if (job.got.size === s.grab.length) advance();
     }
@@ -1112,6 +1384,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     for (const q of people) if (far(q, p) < r) scare(q);
     // Shots inside the base are heard.
     if (r > 12 && inBase(p.x, p.z, -25)) alarm();
+    // So are shots close to people who guard something.
+    if (r > 12)
+      for (const q of people)
+        if (q.role === "crew" && q.state === "post" && far(q, p) < r * 0.7)
+          q.state = "fight";
   }
   function bullet(from: Point, dir: Point, n: number, gun: number) {
     const hit = cast(from, dir, 160, car);
@@ -1416,10 +1693,14 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   }
   // The point a pursuer on foot should walk to.
   function hunt(q: Person): Spot {
-    const from = { x: q.x, y: 1.1, z: q.z };
-    if (sight(from, { ...chest(), y: 1.1 })) return p;
+    const y = q.y + 1.1,
+      from = { x: q.x, y, z: q.z };
+    if (sight(from, { ...chest(), y })) return p;
+    // Guards know their building.
+    const known = q.role === "crew" && field.way(q);
+    if (known) return known;
     for (let i = trail.length - 1; i >= 0; i--)
-      if (sight(from, { ...trail[i], y: 1.1 })) return trail[i];
+      if (sight(from, { ...trail[i], y })) return trail[i];
     return law.last;
   }
   // Ways to the player on foot.
@@ -1608,15 +1889,17 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         (p.crouch && !car ? 0.5 : 1) *
         (stage()?.dark ? 0.6 : 1) *
         (law.stars ? 1.2 : 1),
-      reach = cover ? 7 : ahead ? sharp : p.crouch ? 2.2 : 6.5;
+      reach = cover ? 7 : ahead ? sharp : p.crouch ? 1.5 : 6.5;
     const inside = hostile || inBase(p.x, p.z, 13.5);
     if (
       inside &&
       d < reach &&
       p.y < 40 &&
-      sight({ x: q.x, y: 1.6, z: q.z }, chest())
+      sight({ x: q.x, y: q.y + 1.6, z: q.z }, chest())
     ) {
-      q.notice += dt * (d < 9 ? 3.5 : 1.35);
+      // A quiet plan leaves a moment to step back.
+      q.notice +=
+        dt * (d < 9 ? 3.5 : 1.35) * (hushed() === q.tag && q.tag ? 0.45 : 1);
       q.yaw += turn(q.yaw, away) * Math.min(1, dt * 3);
       if (q.notice > 1) {
         if (hostile) {
@@ -1764,7 +2047,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   // --- cars ---
   // The ground under a car. Far away nobody checks for piers.
   const under = (c: Car) =>
-    c.x < sand && far(c, p) < 100 ? ground(c.x, c.z, c.y + 0.05) : 0;
+    far(c, p) < 100
+      ? c.x < sand
+        ? ground(c.x, c.z, c.y + 0.05)
+        : 0
+      : c.tag && c.y > 0
+        ? c.y
+        : 0;
   // Cars do not float.
   function drown(c: Car) {
     if (c.dead || c.y > sea - 0.55 || bed(c.x, c.z) > sea - 0.55) return;
@@ -2792,6 +3081,20 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         },
       };
     }
+    if (atTable()) {
+      const h = heists[target()],
+        k = part();
+      return {
+        label:
+          k < 2
+            ? "Prepare: “" + h.prep[k].name + "”"
+            : "Start “" + h.name + "”",
+        run() {
+          if (law.stars) return say("Lose the police first.", 3);
+          strike();
+        },
+      };
+    }
     const threads = far(p, places.threads) < 3 && p.y < 1,
       wanted = law.stars > 0;
     if (threads || (wanted && far(p, places.safe) < 3))
@@ -3318,6 +3621,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         kit: [...kit],
         outfit,
         best: courses.map((_, i) => rings.best[i] ?? null),
+        heists: scored,
       };
     },
     // Whether something worth saving happened.
@@ -3341,7 +3645,20 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     begin,
     alarm,
     blast,
+    film,
+    opened,
+    planning,
+    choose,
+    // The heists: finished parts, and whether the table has something.
+    get heists() {
+      return scored;
+    },
+    get invited() {
+      return progress >= invited;
+    },
     step(dt: number, input: Input, world: World) {
+      // The world holds its breath during a scene.
+      if (film.now) return film.step(dt);
       time += dt;
       night = world.dark ?? 0;
       if ((scan -= dt) <= 0) {
@@ -3353,6 +3670,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         );
         const closed = !broken && gateUp <= 0 ? [barrier] : [];
         if (closed.length && far(p, barrier) < 160) near.push(barrier);
+        // Doors shut again behind whoever leaves without a job.
+        const plot = plotAt(p.x, p.z);
+        if (!job && plot < 0) opened.clear();
+        for (const [name, d] of Object.entries(doors))
+          if (!opened.has(name as Door) && far(p, d) < 160) near.push(d);
         // Cars only care about what stands on the ground.
         solid = near.filter((b) => (b.base ?? 0) < 1.85 && tall(b) > 0.2);
       } else if (gateUp > 0 || broken) {

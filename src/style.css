@@ -2110,6 +2110,51 @@ main [data-chosen] {
   pointer-events: none;
   box-shadow: inset 0 0 9vmin #ff2f16b0;
 }
+/* A story scene: two bars, a line of text and nothing else. */
+.heat #scene:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  cursor: pointer;
+  background: linear-gradient(#07090a 0 11%, #0000 11% 83%, #07090a 83%);
+}
+.heat #scene p {
+  margin: 0 0 17vh;
+  max-width: min(760px, 88vw);
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: #0b0f10b8;
+  color: #fff;
+  font-size: clamp(15px, 2.1vmin + 6px, 21px);
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+  translate: 0 calc(-1 * 2vh);
+}
+.heat #scene b {
+  margin-right: 0.6em;
+  color: #ffcf7a;
+}
+.heat #scene button {
+  position: absolute;
+  right: 18px;
+  bottom: 4vh;
+  padding: 8px 18px;
+}
+.heat.staged > :not(canvas, #scene, #main) {
+  visibility: hidden;
+}
+.heat #shop button[hidden] {
+  display: none;
+}
+.heat #shop button.picked {
+  border-color: #8fe9a8;
+  background: #1d3a2adb;
+}
 .heat #scope:not([hidden]) ~ #aim {
   color: #0000;
   text-shadow: none;
@@ -2232,5 +2277,12 @@ main [data-chosen] {
     transform: translateX(-50%);
     grid-template-columns: 1fr 1fr;
     width: min(400px, 74vw);
+  }
+  .heat #shop button {
+    gap: 8px;
+    padding: 6px 10px;
+    font-size: 11.5px;
+    text-align: left;
+    white-space: nowrap;
   }
 }
