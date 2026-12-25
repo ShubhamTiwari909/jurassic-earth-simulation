@@ -1993,7 +1993,8 @@ main [data-chosen] {
 .heat #meters progress {
   width: 116px;
 }
-.heat #crew:not([hidden]) {
+.heat #crew:not([hidden]),
+.heat #dial:not([hidden]) {
   width: auto;
   height: auto;
   margin-top: 3px;
@@ -2241,7 +2242,7 @@ main [data-chosen] {
   }
 }
 /* Phones on their side: the message goes above the crosshair. */
-@media (max-height: 480px) and (any-pointer: coarse) {
+@media (max-height: 480px) {
   .heat output {
     top: 124px;
     bottom: auto;

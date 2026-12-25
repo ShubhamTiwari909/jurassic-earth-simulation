@@ -225,6 +225,24 @@ Written on December 24, 2026. The owner asked for gangs, hoods, weapons, police 
 | G8 Properties and business (built) | Safe houses, garages, a club and other firms with missions and income in game money                    |
 | G9 A living city (built)           | Side jobs, a phone, street events, day and night life and a completion list                            |
 
+## 5e. Fifth round: reasons to come back
+
+Written on December 25, 2026, as a proposal. Nothing here is built yet. The owner asked what else open-world games offer that keeps people playing. Every name, place and story stays original, and everything stays inside Crosstown Heat unless it says otherwise.
+
+| Phase                    | What                                                                                                                                    |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 Skills that grow      | Driving, shooting, stamina, stealth and flying get better by doing them, with small visible perks; the gym trains stamina               |
+| S2 Your car              | Engine, brakes, tyres, armour, paint, neon and plates for every car in a garage of the player, drag races and drift meets to use them   |
+| S3 A real story          | Three chapters with a rival, about twelve new jobs, choices that change the end, medals and a replay list                               |
+| S4 Strangers             | Ten odd characters with two or three short stories each, treasure maps, photo hunts and city legends                                    |
+| S5 Wear the badge        | The other side: patrols, chases with roadblocks of your own, and short cases with clues to find                                         |
+| S6 Beyond the city       | A highway to a small town with hills, a forest, a lake with fishing, dirt tracks and a freight train                                    |
+| S7 The city talks        | Radio news about what the player just did, posters, people who recognise the outfit or the car, and a photo wall at home                |
+| S8 Challenges and replay | A new set of challenges every week that works offline and never punishes a missed one, races against your own ghost, and saved clips    |
+| S9 Two players           | Two controllers on one screen for races, turf wars and free roaming. Playing over the internet needs a server and so a decision on cost |
+
+Suggested order: S1, S2, S3, S4. They use what is already there and give every session something that lasts. S6 is the largest and the riskiest for speed on phones, so it starts with a small test piece.
+
 ## 6. Rules and risks
 
 - **Project rules.** The larger map stays inside Dead Streets, the separate survival mode. Exploration keeps its two worlds and stays free of combat. `docs/MASTER_PLAN.md` needs a short amendment before Z5.

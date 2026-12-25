@@ -15,8 +15,9 @@ export type Wheels = {
   x: number;
   z: number;
   yaw?: number;
-  // Drives away from the player.
+  // Drives away from the player, but only once the player is close by.
   flees?: boolean;
+  waits?: boolean;
 };
 export type Cast = {
   tag: string;
@@ -30,6 +31,8 @@ export type Cast = {
 };
 export type Step = {
   text: string;
+  // Whoever fails later starts again from here.
+  save?: boolean;
   // Exactly one of these ends the step.
   go?: Spot;
   take?: string;
@@ -165,7 +168,11 @@ export const capers: Caper[] = [
         ],
       },
       { text: "Knock out the Rust Street crew", fight: "rust" },
-      { text: "Pick up the flight case", grab: [{ x: -311.5, z: -211.5 }] },
+      {
+        text: "Pick up the flight case",
+        save: true,
+        grab: [{ x: -311.5, z: -211.5 }],
+      },
       {
         text: "Lose the police",
         lose: true,
@@ -185,11 +192,21 @@ export const capers: Caper[] = [
       {
         text: "Stop the courier’s car",
         wreck: "courier",
-        cars: [{ tag: "courier", model: 5, x: 197.7, z: -160, flees: true }],
-        say: "Moss: Green muscle car, heading north. Ram it or shoot it.",
+        cars: [
+          {
+            tag: "courier",
+            model: 5,
+            x: 197.7,
+            z: -160,
+            flees: true,
+            waits: true,
+          },
+        ],
+        say: "Moss: Green muscle car. Get a fast car first, it leaves when it sees you.",
       },
       {
         text: "Lose the police",
+        save: true,
         lose: true,
         stars: 2,
       },
@@ -293,6 +310,7 @@ export const capers: Caper[] = [
       },
       {
         text: "Take the helicopter",
+        save: true,
         take: "heli",
         stars: 5,
         say: "Ruby: The pad is in the south-east corner. Run!",

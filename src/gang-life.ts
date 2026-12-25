@@ -269,8 +269,17 @@ export function gangLife(t: Town, saved?: unknown) {
     }
     if (q.foe && (!alive(q.foe) || !people.includes(q.foe))) q.foe = undefined;
     if (q.state === "post") {
-      const home = q.post?.[0] ?? q;
-      if (far(q, home) > 1.1) return { go: home, want: 1.5 };
+      let home = q.post?.[0] ?? q;
+      // Now and then somebody walks a quarter round the group and back.
+      const part =
+        q.corner === undefined || d < 7
+          ? 0
+          : Math.floor((t.time() + q.id * 7.3) / 11) % 3;
+      if (part === 1) {
+        const c = corners[q.corner!];
+        home = { x: c.x - (home.z - c.z), z: c.z + (home.x - c.x) };
+      }
+      if (far(q, home) > (part ? 0.45 : 1.1)) return { go: home, want: 1.3 };
       const close = d < 7 && Math.abs(p.y - q.y) < 2.5;
       if (close) {
         q.yaw += turn(q.yaw, facing(q, p)) * Math.min(1, dt * 4);

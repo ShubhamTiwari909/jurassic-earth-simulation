@@ -586,8 +586,10 @@ it("lets the courier get away by road instead of through a block", () => {
     g.place(at.x, at.z);
     run(g, 0.2);
     g.action()!.run();
-    const c = g.cars.find((q) => q.tag === "courier")!,
-      near = (n: number) => Math.abs(n - Math.round(n / 100) * 100);
+    const c = g.cars.find((q) => q.tag === "courier")!;
+    // It leaves as soon as somebody comes close.
+    g.place(c.x - 14, c.z);
+    const near = (n: number) => Math.abs(n - Math.round(n / 100) * 100);
     let off = 0,
       moved = 0;
     run(g, 14, {}, () => {

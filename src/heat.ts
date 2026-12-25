@@ -231,6 +231,8 @@ export type World = {
 export type Save = {
   cash: number;
   done: number;
+  // The step of the next job to go on from.
+  step?: number;
   guns: number[];
   reserve: number[];
   armour: number;
@@ -872,6 +874,12 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
 
   // --- jobs ---
   let progress = done,
+    // Where the next job goes on after a failed try or a new visit.
+    kept = capers[done]?.steps[Number(saved?.step)]?.save
+      ? Number(saved!.step)
+      : 0,
+    // Until when E takes the player straight back to a job that went wrong.
+    offer = 0,
     dirty = false,
     job:
       | {
@@ -933,6 +941,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         tag: w.tag,
         driver: w.flees ? "flees" : undefined,
         crew: w.flees ? 1 : 0,
+        hold: w.waits,
         hp: w.craft
           ? crafts[w.craft].hp * 1.4
           : w.van
@@ -992,7 +1001,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       story,
       heist,
       ...more,
-      step: 0,
+      step: story ? kept : 0,
       held: 0,
       got: new Set(),
       loot: 0,
@@ -1002,11 +1011,20 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     };
     banner = {
       title: c.name,
-      line: c.from + ": " + c.brief,
+      line:
+        story && kept
+          ? "Go on: " + c.steps[kept].text
+          : c.from + ": " + c.brief,
       until: time + 6.5,
     };
+    offer = 0;
     sound("call");
     enter();
+    // Friends help whoever has to try again.
+    if (story && tries && p.armour < 50) {
+      p.armour = 50;
+      say(c.from + ": Take this vest. It will go better this time.", 6);
+    }
   };
   const begin = () => fresh(capers[progress], true);
   // Clears what a job brought along.
@@ -1068,7 +1086,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   // Nobody has to stay with a job that does not work out.
   let tries = 0;
   function stumble() {
-    if (job?.story && ++tries === 3)
+    if (!job?.story) return;
+    offer = time + 24;
+    if (++tries === 3)
       say("Tired of this one? The menu lets you skip the job.", 7);
   }
   function advance() {
@@ -1116,6 +1136,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     if (++job!.step < job!.c.steps.length) {
       sound("gate");
       enter();
+      if (job!.story && stage()!.save) {
+        kept = job!.step;
+        dirty = true;
+      }
       return;
     }
     dirty = true;
@@ -1142,7 +1166,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     p.cash += c.pay;
     squad.earn(10);
     progress = Math.min(capers.length, progress + 1);
-    tries = 0;
+    tries = kept = offer = 0;
     banner = {
       title: progress === capers.length ? "The prototype is home" : "Job done",
       line:
@@ -1477,7 +1501,12 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         }
         return advance();
       }
-      if (far(c, p) < 140) job.near = true;
+      if (c.hold && (far(c, p) < (car ? 62 : 16) || c.hp < 185)) {
+        c.hold = undefined;
+        sound("gate", 0, c);
+        say("There it goes!", 3);
+      }
+      if (!c.hold && far(c, p) < 140) job.near = true;
       if (job.near && far(c, p) > 330) return fail("They got away.");
     }
     if (s.fight && !people.some((q) => q.tag === s.fight && q.state !== "down"))
@@ -3653,6 +3682,24 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       (far(p, places.arms) < 5 || far(p, counters.arms) < 3.6)
     );
   }
+  // Straight back to a job that went wrong, without the long way.
+  function onceMore() {
+    const c = capers[progress];
+    if (!c || job || car || down || turf.war || law.stars || time > offer)
+      return;
+    return {
+      label: "Try “" + c.name + "” again",
+      run() {
+        Object.assign(p, { ...c.at, y: 0, vy: 0, canopy: false, swim: false });
+        p.hp = 100;
+        trail = [];
+        scan = 0;
+        field.reset();
+        squad.gather();
+        begin();
+      },
+    };
+  }
   function action(): { label: string; run: () => void } | undefined {
     if (down) return;
     if (car) {
@@ -3851,7 +3898,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         },
       };
     const c = closest();
-    if (!c) return;
+    if (!c) return onceMore();
     const name =
       "kind" in c && c.craft
         ? crafts[c.craft].name
@@ -4229,7 +4276,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       if (tries < 3 || progress >= capers.length) return;
       if (job) drop();
       progress++;
-      tries = 0;
+      tries = kept = offer = 0;
       dirty = true;
       banner = undefined;
     },
@@ -4253,6 +4300,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       return {
         cash: p.cash,
         done: progress,
+        step: kept || undefined,
         guns: [...owned],
         reserve: [...reserve],
         armour: Math.round(p.armour),
