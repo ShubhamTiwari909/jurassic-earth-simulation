@@ -243,6 +243,48 @@ Written on December 25, 2026, as a proposal. On December 29 the owner asked for 
 
 Suggested order: S1, S2, S3, S4. They use what is already there and give every session something that lasts. S6 is the largest and the riskiest for speed on phones, so it starts with a small test piece.
 
+## 5f. Sixth round: deeper, not only bigger
+
+Written on December 29, 2026, as a proposal. The owner asked for T1 to T4 the same day. The city now has a story, gangs, heists, firms, police work, a country and two players. More of the same would add less than before, so this round first makes the game safer and easier to get into, then gives players ways to make their own fun, and only then adds land. Every name, place and story stays original.
+
+| Phase | Size | Where | What | Why |
+| --- | --- | --- | --- | --- |
+| T1 Solid ground | M | All modes | Easy, normal and hard. Look speed, key changes and larger text. One file to back up and restore every save. Installs like an app and starts without a connection. A one-minute speed test with a result to read out | Saves live in one browser only and can be lost. Speed on real phones and graphics cards was never measured. Some jobs are hard, and there is no easier setting |
+| T2 Build your own track | M | Crosstown Heat, Street Racing | Place gates, ramps, boost strips and barrels in the city, drive the result, and share it as a link. Your ghost travels in the link | Players make new content themselves, and a friend can race it without any server |
+| T3 Jailbreak | M | Crosstown Heat | An arrest at four stars or more leads to a small island prison. Four ways out: a tunnel, the laundry van, a riot, or a boat at night. Waiting it out stays possible with one key | Getting caught becomes a story, not only a fee |
+| T4 Storm night | M | Crosstown Heat | A warning on the radio, then a storm: flooded low streets, falling signs, a power cut by district, rescues by boat and helicopter, and dark shops for whoever dares | The whole known city plays differently for ten minutes |
+| T5 Sharper picture | M | All modes | Reflections on wet streets, better smoke and explosions, shadows from the player's headlights, more faces and clothes | The largest visible change for old and new players. Needs the numbers from T1 |
+| T6 Parkour and pastimes | M | Crosstown Heat, Future Civilization | Vault, slide and wall run, a skateboard and a skate park, bowling, basketball and pool, also against Player 2 | Something to do between jobs, and good moments for two |
+| T7 Two players, all the way | L | Crosstown Heat, Dead Streets | Player 2 swims, throws, flies, uses shops and has a map. Six jobs made for two. Dead Streets on one screen | Closes the gaps of S9 and brings two players to the zombie mode |
+| T8 Run the city | M | Crosstown Heat | Smuggling by sea and air, a headquarters that grows, lieutenants with their own ideas, and one last war for the whole city | A goal for those who finished the story and own the districts |
+| T9 Hold the fort | L | Dead Streets | Choose a building, board it up, place traps, lamps and turrets by day, and hold it for seven nights. Rescued people do jobs | A long run with a plan, beside the waves |
+| T10 Wild things | L | Jurassic Earth | Hatch and raise a dinosaur, a raft ride from River bend to Mist gorge, and nights with glowing plants and other animals | The oldest world has had the least new for a long time. No fighting and no levels, as the rules ask |
+| T11 Frostpeak | L | Crosstown Heat | A snow mountain north of the city: a cable car, skis, snowmobiles, avalanches, a village, and a hidden base with a three-part story | New ground with its own way of moving. The largest and the riskiest for phones, so it comes last |
+
+### Order
+
+1. **T1 to T4.** T1 protects what players already have, and its speed test decides how much T5 and T11 may draw. T2 to T4 use the city that is there.
+2. **T5 to T8.** Better picture, more to do with a friend, and a goal for the end of the game.
+3. **T9 to T11.** Large pieces for the other modes, and new land last.
+
+One pull request each, tested and merged before the next begins.
+
+### Notes for building
+
+- **T1:** `src/heat.ts` has about 6,000 lines. Move jobs, cars and people into files of their own first, without a change in behaviour. The backup file covers every `wb-` key; check it on reading, and never overwrite a save without asking.
+- **T2:** a track in a link comes from a stranger. Limit its length, check every number, and show no free text from it. Tracks stay in the address after `#`, which is not sent to the server.
+- **T3:** one key always leaves the prison at once, for the same price as a hospital visit today.
+- **T4:** flashes follow the reduced motion setting, and the storm never destroys anything the player owns.
+- **T7:** two pictures already cost about twice as much to draw. Dead Streets needs a smaller horde for two.
+- **T11:** build a test piece of one slope first and measure it.
+
+### What only the owner can do
+
+- Run the speed test from T1 on a real phone and, if possible, a laptop with a graphics card.
+- Play ten minutes with sound on, since no one has checked the sounds by ear.
+- Try the split screen with a real controller.
+- Decide about playing over the internet. It needs a server with monthly costs, so it is not in any phase above.
+
 ## 6. Rules and risks
 
 - **Project rules.** The larger map stays inside Dead Streets, the separate survival mode. Exploration keeps its two worlds and stays free of combat. `docs/MASTER_PLAN.md` needs a short amendment before Z5.
