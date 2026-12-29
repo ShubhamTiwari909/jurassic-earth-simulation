@@ -1007,4 +1007,4 @@ Checks: types clean, 700 unit tests, offline, Cloudflare and production builds p
 - **Drawing cost**, counted in the running game. Low quality: 187 draw calls and 449,000 triangles in the city centre, 137 and 173,000 in Ember, 168 and 383,000 on the Summit. Medium: 400 and 1,052,000 in the centre, 276 and 302,000 in Ember. So the country costs less than the city. Frame rates on a real phone were not measured.
 - The slowest unit test file was split into three that run side by side, and random play in the country was added.
 
-@@CHECKS
+Checks: types clean, 716 unit tests, offline, Cloudflare and production builds passed. 121 of 122 Chromium tests passed in the full run; the new test of this step stood too far from a car and expected a wrong number of gates, was corrected and then passed on its own. The town, the lake, the train, the farm, the forest, the Summit, night driving and both map pages were looked at in rendered pictures. Not played by a person, and not tried on a phone.
