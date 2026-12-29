@@ -1061,4 +1061,4 @@ Checks: types, 767 of 767 unit tests, the offline and Cloudflare checks and the 
 - **Two mistakes that the tests found before the merge:** a car stopped dead at the foot of an own ramp, because its nose met the solid side of the ramp first. And a ghost from a link could jump up to 2.7 m at the finish.
 - **Street Racing** has a link to the builder. Two achievements. No credits, because a track could be made as easy as one likes.
 
-@@CHECKS
+Checks: types, 776 of 776 unit tests, the offline and Cloudflare checks and the production build passed. The Chromium run passed 129 of 130. The one failure was the new test itself: it clicked the rows of the phone while the game holds the mouse. The test now uses the number keys as a player does, and then passed eight times out of eight; the full run was not repeated after this change to a test. The gates, the ramp, the strip and the link button were looked at in rendered pictures by day, and the start also by night. Links were opened in Chromium only.
