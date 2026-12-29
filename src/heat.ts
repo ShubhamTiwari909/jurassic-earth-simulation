@@ -72,6 +72,19 @@ import { phone as handset } from "./phone";
 import { jumps, lift, ramps, sides, slices } from "./ramps";
 import { rivals } from "./derby";
 import { share as portion, type Line } from "./tally";
+import {
+  best as peak,
+  driving,
+  flying,
+  gym,
+  practice,
+  rest as breather,
+  session,
+  shooting,
+  skills,
+  stamina,
+  stealth,
+} from "./skills";
 import type { Block } from "./types";
 
 export type Kind = "car" | "jeep" | "tank" | "heli" | "plane" | "boat";
@@ -259,6 +272,8 @@ export type Save = {
   jumps: number[];
   helped: number;
   whole: boolean;
+  // Practice in the five skills.
+  skills: number[];
 };
 // Guns in the order that Q goes through them.
 export { order, stock };
@@ -394,6 +409,23 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   };
   const sound = (name: string, gun = 0, at: Spot = p) =>
     fx.push({ type: "sound", name, gun, x: at.x, z: at.z });
+  const skill = practice(saved?.skills, (i, level) => {
+    const { name, perk } = skills[i];
+    dirty = true;
+    sound("level");
+    // The news of a job come first.
+    if (banner && banner.until > time)
+      return say(name + " " + level + ": " + perk, 5);
+    banner = {
+      title:
+        name + " · level " + level + (level === peak ? ", the highest" : ""),
+      line: perk,
+      until: time + 5,
+    };
+  });
+  // Seconds left of a round at the gym, and when the next one may start.
+  let sweat = 0,
+    fit = 0;
 
   // --- the ground, walls and sight ---
   const tall = (b: Block) => (b.base ?? 0) + (b.h ?? 5.1);
@@ -690,6 +722,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         if (o.tag === q.tag && o.state === "post" && far(o, q) < 30)
           o.state = "fight";
     const share = Math.min(1, n / tough[q.role]);
+    if (mine && how === "loud" && q.role !== "civil" && !strikes[p.gun])
+      skill.grow(shooting, share * 3 + (q.hp > 0 ? 0 : 2));
     if (q.hp > 0) {
       if (q.role === "civil") scare(q);
       if (mine && q.role === "gang") life.hurt(q, share);
@@ -700,7 +734,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       life.hurt(q, share);
       turf.struck(q);
     }
-    if (mine && how === "silent") stats.silent++;
+    if (mine && how === "silent") {
+      stats.silent++;
+      skill.grow(stealth, 14);
+    }
     q.age = 0;
     walk(q, vx * 0.12, vz * 0.12);
     sound("thud", 0, q);
@@ -730,7 +767,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     if (c !== car && c.tag && c.kind !== "car" && wanted) return;
     // The player's own car lasts longer, so that a chase is worth the name.
     c.hp -=
-      n * (c.kind === "tank" ? 0.55 : c === car && c.kind !== "heli" ? 0.6 : 1);
+      n *
+      (c.kind === "tank" ? 0.55 : c === car && c.kind !== "heli" ? 0.6 : 1) *
+      (c === car && airborne(c) ? skill.less(flying, 0.08) : 1);
     if (c.hp <= 0 && c.burning === undefined) {
       c.burning = airborne(c) ? 0.2 : 2.6;
       sound("flare", 0, c);
@@ -1770,6 +1809,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         gun.spread *
         (p.aiming ? 0.3 : car ? 1.8 : 1) *
         (id === 2 ? 0.6 : 1) *
+        skill.less(shooting, 0.08) *
         (kit.has(laser) && extras[laser].fits.includes(id) ? 0.55 : 1);
     if (id === flamer) {
       fire.flame(from, { x: d.x / l, y: d.y / l, z: d.z / l });
@@ -1831,7 +1871,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       cool = 0.4;
       return;
     }
-    loading = id === 2 ? 1.5 : weapons[id].load;
+    loading = (id === 2 ? 1.5 : weapons[id].load) * skill.less(shooting, 0.05);
     sound("reload", voice(id));
   }
   function fly(dt: number) {
@@ -2135,7 +2175,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     ) {
       // A quiet plan leaves a moment to step back.
       q.notice +=
-        dt * (d < 9 ? 3.5 : 1.35) * (hushed() === q.tag && q.tag ? 0.45 : 1);
+        dt *
+        (d < 9 ? 3.5 : 1.35) *
+        skill.less(stealth, 0.07) *
+        (hushed() === q.tag && q.tag ? 0.45 : 1);
       q.yaw += turn(q.yaw, away) * Math.min(1, dt * 3);
       if (q.notice > 1) {
         if (hostile) {
@@ -3049,6 +3092,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         pay = won ? c.pay : old === undefined || e.t < old ? 100 : 40;
       if (old === undefined || e.t < old) rings.best[e.i] = +s;
       p.cash += pay;
+      if (c.kind !== "boat") skill.grow(flying, 25);
       dirty = true;
       sound("win");
       banner = {
@@ -3242,6 +3286,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       of: 4,
     },
     { name: "People helped in the street", have: events.count, of: 10 },
+    {
+      name: "Levels of your skills",
+      have: skill.sum,
+      of: skills.length * peak,
+    },
   ];
   // Once, when the last line is done.
   function complete(dt: number) {
@@ -3498,6 +3547,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   }
   const handy = handset({
     p,
+    skill,
     busy: () => busy() || !!car,
     stars: () => law.stars,
     mark: () => mark,
@@ -3806,6 +3856,16 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       };
     const deal = estate.action();
     if (deal) return deal;
+    if (far(p, gym) < 2.6 && !sweat && !law.stars)
+      return {
+        label: "Work out",
+        run() {
+          if (skill.levels[stamina] === peak)
+            return say("You are as fit as it gets.", 3);
+          if (time < fit) return say("Your legs need a short rest.", 3);
+          sweat = session;
+        },
+      };
     if (ring.mark()) return { label: "Take down", run: () => ring.takedown() };
     const aid = squad.help();
     if (aid) return aid;
@@ -3968,7 +4028,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     const l = Math.max(1, Math.hypot(input.forward, input.right)),
       s = Math.sin(p.yaw),
       k = Math.cos(p.yaw),
-      v = input.run ? 3.3 : 2.1,
+      v = (input.run ? 3.3 : 2.1) + skill.levels[stamina] * 0.2,
       f = (input.forward / l) * v * dt,
       r = (input.right / l) * v * dt,
       went = walk(p, r * k - f * s, -r * s - f * k);
@@ -4001,13 +4061,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       v = ring.grab
         ? 0
         : p.crouch
-          ? 1.7
+          ? 1.7 + skill.levels[stealth] * 0.14
           : input.aim || heavy
             ? 2.2
             : ring.swing
               ? 2.8
               : input.run
-                ? 6.4
+                ? 6.4 + skill.levels[stamina] * 0.14
                 : 3.9,
       // A roll starts fast and ends at a run.
       fast = roll ? 10.5 - (roll.age / rollTime) * 5 : 0,
@@ -4051,6 +4111,62 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     p.y = under;
     p.vy = 0;
     p.canopy = false;
+  }
+  // What the player does right now makes them better at it.
+  function exercise(dt: number, input: Input) {
+    if (!car) {
+      if (p.swim) skill.grow(stamina, (p.speed * dt) / 4);
+      else if (p.speed > 5) skill.grow(stamina, (p.speed * dt) / 15);
+      else if (
+        p.crouch &&
+        p.speed > 0.8 &&
+        !law.stars &&
+        people.some(
+          (q) =>
+            (q.role === "army" || q.role === "crew") &&
+            q.state === "post" &&
+            !q.notice &&
+            far(q, p) < 26,
+        )
+      )
+        skill.grow(stealth, (p.speed * dt) / 2);
+      return;
+    }
+    const { v } = car,
+      speed = Math.abs(v.speed);
+    if (airborne(car)) {
+      if (car.y > 6 && speed > 5) skill.grow(flying, (speed * dt) / 100);
+      return;
+    }
+    if (car.kind !== "car" && car.kind !== "jeep") return;
+    if (speed > 6)
+      skill.grow(driving, (speed * dt) / 60 + (v.skid > 0.35 ? dt * 1.2 : 0));
+    if (!v.boosting && !v.cooldown && !input.boost)
+      v.nitro = Math.min(1, v.nitro + dt * 0.02 * skill.levels[driving]);
+  }
+  // A round of squats at the beach. Any step ends it.
+  function train(dt: number, input: Input): Input {
+    if (!sweat) return input;
+    if (
+      input.forward ||
+      input.right ||
+      input.up ||
+      input.fire ||
+      law.stars ||
+      far(p, gym) > 4
+    ) {
+      sweat = 0;
+      return input;
+    }
+    sweat = Math.max(0, sweat - dt);
+    if (!sweat) {
+      fit = time + breather;
+      skill.grow(stamina, 18);
+      dirty = true;
+      sound("perk");
+      say("Good round. Stamina grows.", 3);
+    }
+    return { ...input, down: sweat % 1.4 < 0.7, aim: false };
   }
   function pickUp(dt: number) {
     for (let i = drops.length - 1; i >= 0; i--) {
@@ -4244,6 +4360,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     room,
     ring,
     fire,
+    skill,
     armed,
     // Which hand the next shot of two pistols comes from.
     get left() {
@@ -4318,6 +4435,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         jumps: [...leaps.done],
         helped: events.count,
         whole,
+        skills: skill.save(),
       };
     },
     // Whether something worth saving happened.
@@ -4476,8 +4594,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
             input.boost,
           );
           if (c.v.impact > 6) {
-            wound(c, (c.v.impact - 4) * 3);
-            harm(Math.max(0, c.v.impact - 14) * 0.8, c);
+            const soft = skill.less(driving, 0.08);
+            wound(c, (c.v.impact - 4) * 3 * soft);
+            harm(Math.max(0, c.v.impact - 14) * 0.8 * soft, c);
             sound("thud", 1);
           }
         }
@@ -4489,7 +4608,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         leap(dt);
         if (car) Object.assign(p, { x: c.x, y: c.y, z: c.z });
         p.speed = Math.abs(c.v.speed);
-      } else onFoot(dt, input);
+        if (car) exercise(dt, input);
+      } else {
+        onFoot(dt, train(dt, input));
+        exercise(dt, input);
+      }
       ring.step(dt);
       fire.step(dt);
       spin =
@@ -4530,7 +4653,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       pickUp(dt);
       work(dt);
       // Wounds close up to half by themselves.
-      if (p.calm > 7 && p.hp < 50 && !down) p.hp = Math.min(50, p.hp + dt * 5);
+      const well = 50 + skill.levels[stamina] * 5;
+      if (p.calm > 7 && p.hp < well && !down)
+        p.hp = Math.min(well, p.hp + dt * 5);
     },
   };
   return game;

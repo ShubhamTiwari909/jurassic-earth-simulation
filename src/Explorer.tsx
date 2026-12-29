@@ -287,6 +287,11 @@ function Heat() {
               and your friends bring a vest. Some jobs go on from a checkpoint,
               also after you close the game.
             </p>
+            <p>
+              Five skills grow by doing: driving, shooting, stamina, stealth and
+              flying. Each level helps a little. Your phone shows them, and the
+              gym on Palmera Beach trains stamina.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="newRun" hidden>

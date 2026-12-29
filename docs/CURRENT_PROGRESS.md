@@ -939,3 +939,13 @@ Checks: types, 652 unit tests, 114 Chromium tests and the production, offline an
 Every world and mode was opened to look for graphics errors, the two exploration worlds and Crosstown Heat also in rain, the first two also at night; none was left. Three trips across the city showed no growing memory. A simulated player won “Loud Neighbours” on its second try with both seeds, and “Tail Lights” on its first with the one seed that finished. “Lights Out” and “Heavy Metal” stay hard: it did not finish them.
 
 Checks: types, 662 unit tests, 116 Chromium tests and the production, offline and Cloudflare builds passed. The two shader tests fail on the old code. The long random play is now split over two files, so that both halves can run at once. Renders were inspected for cars with people, the walls, rain, and the radio button at phone size in both directions. No phone, controller or graphics card was used, and nobody has listened to the car radio.
+
+### Crosstown Heat S1: skills that grow
+
+- **Five skills** (`src/skills.ts`) with five levels each: driving, shooting, stamina, stealth and flying. They grow by use, never shrink, and are saved. Older saves start at zero.
+- **Small effects** that nothing depends on: at the highest level crashes and rough flights cost 40 % less, aim spreads 40 % less, a reload takes a quarter less time, a run is 11 % faster, health recovers to 75 instead of 50, and guards need about half as long again to notice somebody.
+- Only opponents count for shooting, never passers-by.
+- **A gym on Palmera Beach** with a bar and two benches. A round of squats takes seven seconds and needs a break afterwards.
+- The phone lists the skills with their progress, the map has a twelfth line, and two new achievements bring the total to sixty-five.
+
+Checks: types clean, 670 unit tests, offline, Cloudflare and production builds. Of 117 Chromium tests 114 passed in the full run; the other three (two counted the lines of the phone, one clicked while the mouse was captured) were corrected and passed in a second run. The gym, the phone page and the level message were looked at in rendered pictures.

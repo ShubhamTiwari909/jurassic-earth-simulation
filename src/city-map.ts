@@ -7,6 +7,7 @@ import { factions } from "./gangs";
 import type { Game } from "./heat";
 import * as hoods from "./hoods";
 import { ramps } from "./ramps";
+import { gym } from "./skills";
 import { share } from "./tally";
 
 type Pin = Spot & { name: string; color: string; dot?: boolean };
@@ -59,6 +60,7 @@ export function cityMap(
           (estate.owned.has(h.id) ? " · yours" : " · for sale: " + h.price),
         color: estate.owned.has(h.id) ? "#8fe9a8" : "#d8c9a4",
       })),
+      { ...gym, name: "Beach gym", color: "#ff9a6b" },
       { ...bays.medic, name: "Ambulance", color: "#ffffff" },
       { ...bays.fire, name: "Fire engine", color: "#ff6a55" },
       { ...bays.patrol, name: "Patrol car", color: "#7fb2ff" },

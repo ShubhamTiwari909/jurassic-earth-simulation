@@ -227,11 +227,11 @@ Written on December 24, 2026. The owner asked for gangs, hoods, weapons, police 
 
 ## 5e. Fifth round: reasons to come back
 
-Written on December 25, 2026, as a proposal. Nothing here is built yet. The owner asked what else open-world games offer that keeps people playing. Every name, place and story stays original, and everything stays inside Crosstown Heat unless it says otherwise.
+Written on December 25, 2026, as a proposal. On December 29 the owner asked for S1 to S4. The owner asked what else open-world games offer that keeps people playing. Every name, place and story stays original, and everything stays inside Crosstown Heat unless it says otherwise.
 
 | Phase                    | What                                                                                                                                    |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| S1 Skills that grow      | Driving, shooting, stamina, stealth and flying get better by doing them, with small visible perks; the gym trains stamina               |
+| S1 Skills (built)        | Driving, shooting, stamina, stealth and flying get better by doing them, with small visible perks; the gym trains stamina               |
 | S2 Your car              | Engine, brakes, tyres, armour, paint, neon and plates for every car in a garage of the player, drag races and drift meets to use them   |
 | S3 A real story          | Three chapters with a rival, about twelve new jobs, choices that change the end, medals and a replay list                               |
 | S4 Strangers             | Ten odd characters with two or three short stories each, treasure maps, photo hunts and city legends                                    |

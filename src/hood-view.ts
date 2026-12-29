@@ -1224,6 +1224,46 @@ export function hoodView(scene: T.Scene, low: boolean) {
         m.rod([x, 0, z], [x, 8.2, z], 0.12, steel, 7);
         m.box(x, 8.2, z, 1.8, 0.2, 0.4, dark);
         light.box(x, 8.06, z, 1.6, 0.08, 0.3, 0xfff1cc);
+      } else if (look === "chinup") {
+        // Posts and two bars of the open-air gym.
+        const y = lo;
+        for (const t of [-1, 0, 1])
+          m.rod(
+            [x, y, z + t * 1.6],
+            [x, y + (t < 0 ? 1.7 : 2.5), z + t * 1.6],
+            0.055,
+            0xd7553a,
+            8,
+          );
+        m.rod([x, y + 2.45, z], [x, y + 2.45, z + 1.6], 0.035, steel, 8);
+        m.rod([x, y + 1.65, z - 1.6], [x, y + 1.65, z], 0.035, steel, 8);
+      } else if (look === "lift") {
+        // A bench under a rack with a loaded bar.
+        const y = lo;
+        m.box(x, y + 0.44, z, 1.5, 0.09, 0.36, 0x2b4a6b);
+        for (const t of [-0.6, 0.6])
+          m.box(x + t, y + 0.2, z, 0.08, 0.4, 0.3, dark);
+        for (const t of [-0.5, 0.5])
+          m.rod(
+            [x + 0.55, y, z + t],
+            [x + 0.55, y + 1.08, z + t],
+            0.035,
+            0xd7553a,
+            8,
+          );
+        m.rod(
+          [x + 0.55, y + 1.1, z - 0.95],
+          [x + 0.55, y + 1.1, z + 0.95],
+          0.018,
+          steel,
+          8,
+        );
+        for (const t of [-0.8, -0.72, 0.72, 0.8])
+          m.add(
+            new T.CylinderGeometry(0.2, 0.2, 0.05, 18).rotateX(PI / 2),
+            t * t > 0.6 ? 0xb93a2f : 0x23282c,
+            [x + 0.55, y + 1.1, z + t],
+          );
       } else if (look === "bench") {
         m.box(x, 0.44, z, w, 0.08, d, 0xa9793f);
         m.box(x + 0.3, 0.75, z, 0.08, 0.5, d, 0xa9793f);

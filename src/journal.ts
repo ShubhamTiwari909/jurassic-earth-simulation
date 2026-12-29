@@ -147,6 +147,8 @@ const achievements = [
   "Ten times airborne",
   "Good neighbour",
   "Crosstown is yours",
+  "Practice pays",
+  "Master of everything",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,

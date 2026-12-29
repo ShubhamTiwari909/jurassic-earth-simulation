@@ -108,7 +108,7 @@ test("the phone of Crosstown Heat works with a controller", async ({
   await expect(page.locator("#vitals")).toBeVisible();
   await press(page, 8);
   const rows = page.locator("#shop button:visible");
-  await expect(rows).toHaveCount(5);
+  await expect(rows).toHaveCount(6);
   await press(page, 13);
   await expect(rows.nth(0)).toHaveClass(/aimed/);
   await press(page, 13);
