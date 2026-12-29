@@ -16,7 +16,7 @@ import {
 import { capers, first, type Caper, type Step } from "./capers";
 import { brief, count, heists, helpers, share, stageOf, table } from "./heists";
 import { doors, plotAt, type Door } from "./plots";
-import { estate as holding, holdings, type EstateSave } from "./estate";
+import { estate as holding, holdings } from "./estate";
 import { curbs, ride as booking } from "./firms";
 import { counters, works } from "./rooms";
 import { projector } from "./scenes";
@@ -41,17 +41,18 @@ import {
   trials,
 } from "./country";
 import { columns } from "./columns";
-import { gossip, type Guise, type Story } from "./gossip";
+import { gossip, type Guise } from "./gossip";
 import { ghosts } from "./ghost";
-import { called, guest, still, type Turn } from "./guest";
-import { outback, type Rural } from "./outback";
+import { called, guest, still } from "./guest";
+import { outback } from "./outback";
+import { leisure, pain, type Level } from "./prefs";
 import { tape } from "./tape";
-import { weekly, type Weeks } from "./weekly";
+import { weekly } from "./weekly";
 import { Bins, Field } from "./field";
 import { gangLife, type Town } from "./gang-life";
 import { named, ours } from "./gangs";
-import { squad as crew, vigour, type SquadSave } from "./squad";
-import { turf as turfWars, type TurfSave } from "./turf";
+import { squad as crew, vigour } from "./squad";
+import { turf as turfWars } from "./turf";
 import { refuge } from "./isle";
 import {
   bed,
@@ -67,9 +68,9 @@ import { blaze, most } from "./blaze";
 import { brawl, rollTime } from "./brawl";
 import { air, airborne } from "./air";
 import { courses, racing } from "./course";
-import { crafts, fly as glide, moorings, sail, type Craft } from "./craft";
+import { crafts, fly as glide, moorings, sail } from "./craft";
 import { chase, dazzle, from as since } from "./chase";
-import { clerk, dash, files, precinct, type Duty } from "./badge";
+import { clerk, dash, files, precinct } from "./badge";
 import { fitting, outfits, uniform } from "./chase-map";
 import {
   bat,
@@ -90,20 +91,13 @@ import {
   twins,
   weapons,
 } from "./gear";
-import {
-  bays as ranks,
-  duties,
-  raced,
-  round,
-  sprints,
-  type Livery,
-} from "./calls";
+import { bays as ranks, duties, raced, round, sprints } from "./calls";
 import { happenings } from "./happenings";
 import { phone as handset } from "./phone";
 import { jumps, lift, ramps, sides, slices } from "./ramps";
 import { rivals } from "./derby";
 import { drags, drifts, meeting, meets, met } from "./meets";
-import { factory, fits, shield, tune, workshop, type Mods } from "./mods";
+import { factory, fits, shield, tune, workshop } from "./mods";
 import {
   ending,
   goes,
@@ -119,7 +113,6 @@ import {
   strangers,
   told,
   treasures,
-  type Told,
 } from "./strangers";
 import { share as portion, type Line } from "./tally";
 import {
@@ -135,233 +128,23 @@ import {
   stamina,
   stealth,
 } from "./skills";
+import type {
+  Role,
+  Car,
+  Person,
+  Drop,
+  Shell,
+  How,
+  Fx,
+  Point,
+  Input,
+  World,
+  Screen,
+  Save,
+} from "./heat-types";
 import type { Block } from "./types";
 
-export type Kind = "car" | "jeep" | "tank" | "heli" | "plane" | "boat";
-export type Role = "civil" | "police" | "army" | "crew" | "gang";
-export type Car = {
-  id: number;
-  kind: Kind;
-  // Index into the drivable models. Jeeps and tanks borrow the SUV's size.
-  model: number;
-  paint?: number;
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  v: ReturnType<typeof motion>;
-  // Speed from a knock, on top of the wheels.
-  vx: number;
-  vy: number;
-  vz: number;
-  hp: number;
-  // Seconds until a burning car blows up.
-  burning?: number;
-  dead: boolean;
-  // Who drives, when it is not the player.
-  driver?: "police" | "army" | "flees" | "gang" | "races" | "errand";
-  gang?: number;
-  // Where a gang car is going. It follows the player as its prey.
-  goal?: Spot;
-  prey?: boolean;
-  crew: number;
-  tag?: string;
-  turret: number;
-  path: Spot[];
-  think: number;
-  stuck: number;
-  back: number;
-  wait: number;
-  idle: number;
-  // The side that a burst tyre pulls to.
-  flat?: number;
-  // Part of a roadblock.
-  hold?: boolean;
-  // A van with a special unit.
-  van?: boolean;
-  // An ambulance or a fire engine.
-  livery?: Livery;
-  // Nose up or down on a ramp and in the air.
-  tilt?: number;
-  // Sideways, on a slope, and how fast the ground under it rises.
-  roll?: number;
-  climb?: number;
-  // Parts from the workshop.
-  mods?: Mods;
-  // Crossings still ahead of a car on an errand, and whether it is there.
-  way?: Spot[];
-  pace?: number;
-  there?: boolean;
-  near?: Spot;
-  // Which plane, boat or heavy helicopter it is.
-  craft?: Craft;
-  // What hangs under it, and whether this hangs somewhere.
-  load?: Car;
-  hung?: boolean;
-  // Where the searchlight of a helicopter falls.
-  beam?: Spot;
-};
-export type Person = {
-  // Heavier armour and a rifle.
-  elite?: boolean;
-  id: number;
-  role: Role;
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  hp: number;
-  speed: number;
-  phase: number;
-  state: "walk" | "flee" | "post" | "fight" | "down";
-  // Seconds in the state, and until the next shot.
-  age: number;
-  cool: number;
-  aim: number;
-  tag?: string;
-  post?: [Spot, Spot?];
-  leg: number;
-  // Walking direction along a street.
-  dir?: Spot;
-  notice: number;
-  // Members of a gang: which one, their corner, seconds of anger at the
-  // player, whom they fight and when they look round again.
-  gang?: number;
-  corner?: number;
-  raid?: boolean;
-  mad?: number;
-  foe?: Person;
-  watch?: number;
-  // One of the player's crew: the name, the seat in the car, and seconds of
-  // being left behind or waiting for the car.
-  mate?: string;
-  seat?: number;
-  lost?: number;
-  wait?: number;
-  // People at work, or waiting for a cab, do not run away.
-  calm?: boolean;
-  act?: "dance" | "lie" | "wave";
-  // The second player, a long gun in their hands, and how high they look.
-  guest?: boolean;
-  long?: boolean;
-  look?: number;
-  // Seconds left of standing and staring at somebody known.
-  awe?: number;
-  goal?: Spot;
-  // Somebody the police want: whether they run, for how long, and where to.
-  runs?: { off?: boolean; t?: number; to?: Spot; last?: Spot; stuck?: number };
-};
-export type Drop = Spot & {
-  y: number;
-  kind: "cash" | "ammo" | "health" | "armour" | "case" | "grab";
-  n: number;
-  age: number;
-};
-export type Shell = {
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  kind: "grenade" | "rocket" | "sticky";
-  fuse: number;
-  mine: boolean;
-  // A sticky bomb that found its place, perhaps on something that moves.
-  stuck?: boolean;
-  on?: { x: number; y?: number; z: number };
-  at?: Point;
-  // What a missile follows, or null once it has lost it.
-  prey?: Car | null;
-};
-// Loud attacks are crimes, a tick is a later part of one, and nobody ever
-// hears of a silent one.
-export type How = "loud" | "tick" | "silent";
-export type Fx =
-  | { type: "sound"; name: string; gun: number; x: number; z: number }
-  | { type: "trace"; from: Point; to: Point; mine: boolean }
-  | { type: "flame"; from: Point; dir: Point }
-  | { type: "water"; from: Point; to: Point }
-  | { type: "spark"; at: Point; dir: Point; block?: Block; soft?: boolean }
-  | { type: "blast"; at: Point; size: number }
-  | { type: "kick"; gun: number }
-  | { type: "hurt"; from: Spot };
-export type Point = { x: number; y: number; z: number };
-export type Input = {
-  forward: number;
-  right: number;
-  // Up and down in the air. On foot, up is the jump and down the crouch.
-  up: boolean;
-  down: boolean;
-  run: boolean;
-  fire: boolean;
-  aim: boolean;
-  boost: boolean;
-  // Dive out of the way, and set off the sticky bombs.
-  roll?: boolean;
-  trigger?: boolean;
-  yaw: number;
-  pitch: number;
-};
-export type World = {
-  blocks: Block[];
-  rain: number;
-  // From 0 by day to 1 at night.
-  dark?: number;
-  // Whether the player hears a car radio.
-  radio?: boolean;
-  // What the second player does.
-  second?: Turn;
-};
-// Screens of the phone, and sheets to read.
-export type Screen = "map" | "camera" | "treasure" | "paper" | "wall";
-export type Save = {
-  rural?: Partial<Rural>;
-  press?: Story[];
-  // Progress on the challenges of the last weeks, and finished sets.
-  weeks?: Weeks;
-  sets?: number;
-  cash: number;
-  done: number;
-  // The step of the next job to go on from.
-  step?: number;
-  guns: number[];
-  reserve: number[];
-  armour: number;
-  cases: number[];
-  // What the four gangs think of the player.
-  standing: number[];
-  // Who owns the four districts, and the money waiting there.
-  turf: TurfSave;
-  // Respect, and who came along.
-  squad: SquadSave;
-  // Silencer, magazines, laser.
-  kit: number[];
-  outfit: number;
-  // Best times of the ring races.
-  best: (number | null)[];
-  // Finished parts of the heists.
-  heists: number;
-  // Homes, garages with their cars, and firms.
-  estate: EstateSave;
-  // Best runs of the three side jobs, races won, jumps made, people helped,
-  // and whether everything was finished once.
-  calls: number[];
-  won: number[];
-  jumps: number[];
-  helped: number;
-  whole: boolean;
-  // Practice in the five skills.
-  skills: number[];
-  // Won drag races, and the best points of each drift meet.
-  drags: number;
-  drifts: number[];
-  // The best medal of every story job, and what the player decided.
-  medals: number[];
-  paths: Paths;
-  // Work for the police: points for the rank, and closed cases.
-  duty: Duty;
-} & Told;
+export type * from "./heat-types";
 // Guns in the order that Q goes through them.
 export { order, stock };
 export const eye = 1.52;
@@ -415,6 +198,7 @@ export function slab(
   return near;
 }
 export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
+  let level: Level = "normal";
   const law = new Law(),
     done = clamp(Math.floor(saved?.done ?? 0) || 0, 0, capers.length);
   const p = {
@@ -766,6 +550,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   // --- harm ---
   function harm(n: number, from: Spot) {
     if (down || p.hp <= 0) return;
+    n *= pain(level);
     const kept = Math.min(p.armour, n * 0.7);
     p.armour -= kept;
     p.hp = Math.max(0, p.hp - (n - kept));
@@ -1104,7 +889,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     job!.held = job!.more = 0;
     job!.blown = false;
     job!.got.clear();
-    job!.left = s.limit;
+    // More time for those who want it.
+    job!.left = s.limit && s.limit * leisure(level);
     job!.heat = s.douse?.map(() => 1);
     if (s.scene) film.play(s.scene);
     if (s.wreck) job!.roads = onBeat() ? station.calls : 0;
@@ -5640,6 +5426,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     reel,
     // The second player.
     friend,
+    leave: () => car && leave(),
+    set level(l: Level) {
+      level = l;
+    },
     // Ghosts beaten in this session.
     get beaten() {
       return beaten;

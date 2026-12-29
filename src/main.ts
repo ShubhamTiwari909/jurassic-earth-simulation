@@ -1,3 +1,4 @@
+import { keyed, prefs } from "./prefs";
 import { Held } from "./held";
 import { nitroControl } from "./nitro";
 import { settings, watch } from "./quality";
@@ -168,8 +169,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     if (photo.active) return photo.look(dx * 0.005, dy * 0.005);
     if (city.open) return city.spin(dx);
     if (!playing || busy || p.vehicle !== undefined) return;
-    p.yaw -= dx * 0.005;
-    p.pitch = clamp(p.pitch - dy * 0.005);
+    turn(dx * 0.005, dy * 0.005);
   };
   const controls = touchControls(
     host.querySelector<HTMLElement>("#walk")!,
@@ -854,7 +854,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     say(
       touch
         ? "Stick up to dive, down to flare, sides to turn"
-        : "W · Dive   S · Flare   A / D · Turn   F · Drop",
+        : keyed("W · Dive   S · Flare   A / D · Turn   F · Drop"),
       6,
     );
   }
@@ -977,7 +977,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     say(
       touch
         ? "Stick up to reel in, down to hang, sides to swing"
-        : "W · Reel in   S · Hang   A / D · Swing   Space · Let go",
+        : keyed("W · Reel in   S · Hang   A / D · Swing   Space · Let go"),
       5,
     );
   }
@@ -1000,7 +1000,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     }
     hookButton.hidden = !target && !line;
     hookButton.textContent =
-      (touch ? "" : "G · ") + (line ? "Let go" : "Grapple");
+      (touch ? "" : keyed("G · ")) + (line ? "Let go" : "Grapple");
   }
   function chooseFloor(n: number) {
     const lift = env?.physics?.interior?.lift;
@@ -1043,12 +1043,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     const stunt = stuntAction();
     stuntButton.hidden = !stunt;
     if (stunt) {
-      const text = (touch ? "" : "F · ") + stunt.label;
+      const text = (touch ? "" : keyed("F · ")) + stunt.label;
       if (stuntButton.textContent !== text) stuntButton.textContent = text;
     }
     scan();
     mountButton.hidden = !labelMount;
-    mountButton.textContent = (touch ? "" : "R · ") + labelMount;
+    mountButton.textContent = (touch ? "" : keyed("R · ")) + labelMount;
     jump.hidden =
       !touch ||
       !playing ||
@@ -1097,7 +1097,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
             : "Brake"
           : "Jump";
     ride.hidden = !action;
-    const label = action ? (touch ? "" : "E · ") + action.label : "";
+    const label = action ? (touch ? "" : keyed("E · ")) + action.label : "";
     if (ride.textContent !== label) ride.textContent = label;
   }
   function hop() {
@@ -1264,6 +1264,12 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
     { signal },
   );
   const clamp = (n: number) => Math.max(-1.48, Math.min(1.48, n));
+  // At the speed that the player likes.
+  function turn(x: number, y: number) {
+    const { look, flip } = prefs();
+    p.yaw -= x * look;
+    p.pitch = clamp(p.pitch - y * look * (flip ? -1 : 1));
+  }
   window.addEventListener(
     "mousemove",
     (e) => {
@@ -1283,8 +1289,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
         p.vehicle === undefined &&
         (document.pointerLockElement || e.buttons === 1)
       ) {
-        p.yaw -= e.movementX * 0.002;
-        p.pitch = clamp(p.pitch - e.movementY * 0.002);
+        turn(e.movementX * 0.002, e.movementY * 0.002);
       }
     },
     { signal },
@@ -1679,7 +1684,7 @@ export function mount(host: HTMLElement, ui: ReturnType<typeof createUI>) {
             ? "Station stop · " + Math.ceil(p.cab.hold) + " s"
             : touch
               ? "Stick to accelerate · Brake to slow"
-              : "W · Power   S / Space · Brake   V · View";
+              : keyed("W · Power   S / Space · Brake   V · View");
       if (wing)
         msg.textContent =
           Math.round(wing.speed * 3.6) + " km/h · " + Math.round(wing.y) + " m";

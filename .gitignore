@@ -10,3 +10,6 @@ out/
 .open-next/
 .wrangler/
 .dev.vars*
+
+# Written by scripts/files.mjs after a build.
+public/offline.json

@@ -1040,3 +1040,15 @@ Checks: types, 741 of 741 unit tests, the offline and Cloudflare checks and the 
 - Playing over the internet is not part of this. It needs a server, and so a decision on cost. One achievement.
 
 Checks: types, 755 of 755 unit tests, the offline and Cloudflare checks and the production build passed. The Chromium run passed 124 of 125. The one failure was the older police patrol test, which only worked when the fleeing car happened to start within 260 m. The test now places that car; it and the new test for two players then passed eight times out of eight. The full Chromium run was not repeated after this change to a test. The split screen was looked at on foot, driving, by night and 135 m apart. The controller in all of this was simulated.
+
+### T1: solid ground, for every mode
+
+- **One settings panel** (`src/Settings.tsx`) in the header of every menu, also with a controller. It holds everything below.
+- **Difficulty** (`src/prefs.ts`): a hit costs 55, 100 or 140 percent, and a job in Crosstown Heat gives 140, 100 or 88 percent of its time. The daily run of Dead Streets ignores it.
+- **Key changes** happen before any mode sees a key, so no mode had to change. Two actions swap keys, so none is ever left without one. A test of 400 random swaps checks this.
+- **Backup** (`src/backup.ts`): all keys of the game in one JSON file. A file is checked for its size, its format and the names in it, and pictures in it may only be pictures. Nothing is replaced without a question, the old saves come back if the browser runs out of room, and otherwise stay at hand until the tab is closed.
+- **Without a connection** (`src/keep.ts`, `public/sw.js`, `scripts/files.mjs`): only after the player asks for it. 6.3 MB. Pages still come from the network first, so a new version always shows.
+- **Speed test** (`src/bench.ts`): a street by day and by night, a square in the rain and a roof, in a game of its own that never touches the save.
+- **A first split of `src/heat.ts`:** its types are in `src/heat-types.ts`. The rules themselves are still one function of about 5,600 lines. Its parts share too many variables to be moved safely in the same step, so that part of the plan is still open.
+
+Checks: types, 767 of 767 unit tests, the offline and Cloudflare checks and the production build passed. All 129 Chromium tests passed in one run. The panel on a phone and a desktop, larger text and the four scenes of the speed test were looked at in rendered pictures. The speed test gave 6 to 9 frames a second here, on a machine without a graphics card, so that number says nothing about a real device. Installing the game and playing without a connection were tried in Chromium only, not on a phone.

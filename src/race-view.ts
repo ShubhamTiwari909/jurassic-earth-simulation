@@ -1,3 +1,4 @@
+import { keyed } from "./prefs";
 import { tyreSmoke } from "./tyre-smoke";
 import * as T from "three";
 import { record, type Setup, type Stage } from "./arcade";
@@ -340,7 +341,7 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
                     Math.round(s.chain) +
                     (flair(s.chain) > 1 ? " ×" + flair(s.chain) : "")
                   : lost > 3
-                    ? "R · Return to the last gate"
+                    ? keyed("R · Return to the last gate")
                     : "",
         };
       }
@@ -375,7 +376,7 @@ export function raceStage({ low, reduced, cue }: Setup): Stage {
                 : s.chain > 15
                   ? "Drift " + Math.round(s.chain)
                   : lost > 3
-                    ? "R · Return to the last gate"
+                    ? keyed("R · Return to the last gate")
                     : s.lap && s.time < 2.5
                       ? "Lap " + clock(s.laps[s.lap - 1])
                       : "",

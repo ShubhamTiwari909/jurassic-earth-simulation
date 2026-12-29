@@ -180,6 +180,19 @@ In Future Civilization, choose **Transit exchange** or **North Terminal** from t
 
 Choose **West rail** for Crosstown, **North rail** for Meridian or **Transit exchange** for the central loop. Board with **E** or the action button. Once aboard, press **R** or tap **Drive train**. Hold **W** or push the stick forward for power. **S** slows the train and **Space** or **Brake** applies stronger braking. **V** or **View** switches between the front and chase cameras. The display shows speed and distance to the next station. Trains follow the tracks and brake automatically for each stop. Allow three seconds at a station before departing. **E** exits at a station. **R** restores passenger mode at any time.
 
+## Settings, backup and playing without a connection
+
+**Settings** is a button at the top of every menu.
+
+- **Difficulty:** easy, normal or hard, for Crosstown Heat, Dead Streets and Dino Survival. It changes how much a hit hurts and how much time jobs in Crosstown Heat give. The daily run is the same for everyone.
+- **View:** the speed of the view, up and down turned around, larger text, and a counter for pictures per second.
+- **Keys:** pick an action, then press the new key. If the key was in use, the two change places. Prompts on the screen show your own keys; the written guides name the standard ones.
+- **Your saves:** one file holds the saves of all modes. Loading a file asks first, and the old saves can be brought back until the tab is closed. The file stays with you.
+- **Without a connection:** keeps the game on the device, about 6 MB, and updates itself. This works on the published site, not in the single HTML file. The menu of the browser can add the game to the home screen.
+- **Speed test:** four scenes in just under a minute, then a result that can be copied, and a suggestion for the quality.
+
+![The settings](docs/views/settings.jpg)
+
 ## Saved visits
 
 Your browser saves the active world, coordinates, viewing direction and clock automatically every 1.5 seconds while playing and on travel, pause, backgrounding or exit. Refresh resumes an active walk. Click the scene to capture the mouse again. A paused visit stays paused. Reopening the site offers Resume. Each world keeps its own save. The arch has a small safety zone where saves move to the path outside the trigger.

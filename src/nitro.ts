@@ -1,3 +1,4 @@
+import { keyed } from "./prefs";
 import type { motion } from "./driving";
 export type Tank = Pick<ReturnType<typeof motion>, "nitro" | "boosting">;
 
@@ -48,7 +49,7 @@ export function nitroControl(
         return;
       }
       const pct = Math.ceil(tank.nitro * 100);
-      const text = (touch ? "" : "N · ") + "Nitro " + pct + "%";
+      const text = (touch ? "" : keyed("N · ")) + "Nitro " + pct + "%";
       if (text !== button.textContent) {
         button.textContent = text;
         button.style.setProperty("--fuel", pct + "%");

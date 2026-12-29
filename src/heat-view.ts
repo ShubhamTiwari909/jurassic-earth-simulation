@@ -1,4 +1,6 @@
 // Crosstown Heat on screen: camera, controls, effects and panels.
+import { keyed, prefs } from "./prefs";
+import { bench } from "./bench";
 import { Held } from "./held";
 import * as T from "three";
 import { material, model as gunModel, spare } from "./arsenal";
@@ -353,6 +355,11 @@ export function mountHeat(host: HTMLElement) {
   try {
     saved = JSON.parse(localStorage.getItem(saveKey) ?? "null") ?? undefined;
   } catch {}
+  const trial =
+    new URLSearchParams(location.search).get("test") === "speed"
+      ? bench(host, renderer.getContext(), graphics.tier)
+      : undefined;
+  if (trial) saved = undefined;
   let game = heat(Math.random, saved, low);
   // Best runs stay, even for somebody who starts from the beginning.
   const haunt = () => {
@@ -592,9 +599,10 @@ export function mountHeat(host: HTMLElement) {
       return;
     }
     if (paused || chart.open || sheet.open) return;
-    const rate = (0.0029 * camera.fov) / 66;
+    const { look, flip } = prefs(),
+      rate = (0.0029 * look * camera.fov) / 66;
     yaw -= x * rate;
-    pitch = T.MathUtils.clamp(pitch - y * rate, -1.25, 1.1);
+    pitch = T.MathUtils.clamp(pitch - y * rate * (flip ? -1 : 1), -1.25, 1.1);
     still = 0;
   }
   // What a photo can prove. Legends move a little, so they count as larger.
@@ -830,7 +838,8 @@ export function mountHeat(host: HTMLElement) {
   }
   function store() {
     // A replay shows the past. Only the present is worth saving.
-    if (replay.open) return;
+    // The speed test plays a game of its own.
+    if (replay.open || trial) return;
     try {
       localStorage.setItem(saveKey, JSON.stringify(game.save()));
       if (game.shade.changed)
@@ -989,7 +998,7 @@ export function mountHeat(host: HTMLElement) {
   const use = () => game.action()?.run(),
     ring = () => game.phone.toggle();
   get("#phone").addEventListener("click", ring, { signal });
-  if (!touch) get("#phone").textContent = "T · Phone";
+  if (!touch) get("#phone").textContent = keyed("T · Phone");
   action.addEventListener("click", use, { signal });
   dial.addEventListener("click", tune, { signal });
   crew.addEventListener("click", () => game.squad.command(), { signal });
@@ -1247,11 +1256,15 @@ export function mountHeat(host: HTMLElement) {
     camera.getWorldDirection(dir);
     game.aimAt(camera.position, dir);
     const { x, z } = game.player;
+    game.level = prefs().level;
+    const auto = trial?.steer(dt);
+    if (auto) yaw = auto.yaw;
     game.step(
       dt,
       {
         forward: unit(
-          axis("KeyW", "KeyS") +
+          (auto?.forward ?? 0) +
+            axis("KeyW", "KeyS") +
             (car ? axis("ArrowUp", "ArrowDown") : 0) +
             stick.movement.forward,
         ),
@@ -2128,7 +2141,7 @@ export function mountHeat(host: HTMLElement) {
     crew.hidden = !mates.length;
     set(
       crew,
-      (touch ? "Crew " + mates.length : "X · Crew") +
+      (touch ? "Crew " + mates.length : keyed("X · Crew")) +
         " · " +
         orders[game.squad.order],
     );
@@ -2142,7 +2155,7 @@ export function mountHeat(host: HTMLElement) {
     }
     set(
       dial,
-      (touch ? "" : "B · ") +
+      (touch ? "" : keyed("B · ")) +
         "Radio: " +
         (sound && station < tunes.length ? tunes[station].name : "off"),
     );
@@ -2278,7 +2291,7 @@ export function mountHeat(host: HTMLElement) {
     const swift = !touch && car && abs(car.v.speed) > 3,
       act = swift ? undefined : game.action();
     action.hidden = !act;
-    if (act) set(action, (touch ? "" : "E · ") + act.label);
+    if (act) set(action, (touch ? "" : keyed("E · ")) + act.label);
     // Whose streets these are, and what they think.
     const { hood } = game;
     quarter.hidden = !hood || !!down;
@@ -2622,9 +2635,31 @@ export function mountHeat(host: HTMLElement) {
       if (unit) audio.from("siren", Math.round(clock / 0.62), ...unit.heard);
     }
   }
+  // One picture of the speed test.
+  function test(ms: number) {
+    if (trial!.done) return pause(true);
+    if (trial!.fresh) {
+      const s = trial!.scene;
+      game.film.next(true);
+      game.leave();
+      clock = s.clock;
+      game.place(s.x, s.z, "y" in s ? s.y : undefined);
+      if ("drive" in s) {
+        game.make({ x: s.x, z: s.z - 3.2, model: 0 });
+        setTimeout(use, 300);
+      }
+      pitch = "y" in s ? -0.2 : -0.08;
+    }
+    // The roof may still be loading, so nobody falls off it.
+    const at = trial!.scene;
+    if ("y" in at)
+      Object.assign(game.player, { x: at.x, z: at.z, y: at.y, vy: 0 });
+    trial!.tick(ms, env.pending > 0);
+  }
   let shown = 0;
   function frame(now: number) {
-    const dt = min(0.12, (now - last) / 1000);
+    const past = now - last,
+      dt = min(0.12, past / 1000);
     last = now;
     if (!ready) {
       env.stream(game.player.x, game.player.z, low, true);
@@ -2633,6 +2668,7 @@ export function mountHeat(host: HTMLElement) {
         me.turn(yaw);
         mark();
         dirty = true;
+        if (trial) pause(false);
       } else if (now - shown > 700) dirty = true;
     }
     if (held() && !paused) {
@@ -2670,6 +2706,7 @@ export function mountHeat(host: HTMLElement) {
       draw(0);
       return;
     }
+    if (trial) test(past);
     pair.listen(pads.id);
     rest = min(0.12, rest + dt);
     while (rest >= 1 / 60) {
@@ -2682,7 +2719,7 @@ export function mountHeat(host: HTMLElement) {
     if (budget.sample(dt)) resize();
     const goal = draw(dt);
     panels(goal, dt);
-    medals();
+    if (!trial) medals();
     hear();
     if (game.changed()) store();
   }

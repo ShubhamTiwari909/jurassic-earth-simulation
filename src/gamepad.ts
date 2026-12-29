@@ -92,24 +92,27 @@ export function gamepad(
     if (steering) stick.forward = stick.right = 0;
     steering = false;
   }
+  // A panel in front of the menu takes over.
+  const root = () =>
+    document.querySelector<HTMLElement>("[data-modal]") ?? menu;
   // Buttons of the open menu that a player can reach, in reading order.
   const stops = () =>
-    [...menu.querySelectorAll<HTMLElement>("button, summary")].filter(
+    [...root().querySelectorAll<HTMLElement>("button, summary")].filter(
       (e) => !(e as HTMLButtonElement).disabled && e.getClientRects().length,
     );
   function focus(e?: HTMLElement) {
-    menu.querySelector("[data-chosen]")?.removeAttribute("data-chosen");
+    root().querySelector("[data-chosen]")?.removeAttribute("data-chosen");
     e?.setAttribute("data-chosen", "");
     e?.scrollIntoView({ block: "nearest" });
   }
   const chosen = () => {
-    const e = menu.querySelector<HTMLElement>("[data-chosen]");
+    const e = root().querySelector<HTMLElement>("[data-chosen]");
     return e?.getClientRects().length ? e : undefined;
   };
   // The closest button in the pushed direction. Sideways distance counts more.
   function move(x: number, y: number) {
     const list = stops(),
-      from = chosen() ?? menu.querySelector<HTMLElement>("#go");
+      from = chosen() ?? root().querySelector<HTMLElement>("#go") ?? list[0];
     if (!from || !chosen()) return focus(from ?? list[0]);
     const a = from.getBoundingClientRect(),
       at = [a.x + a.width / 2, a.y + a.height / 2];
@@ -158,8 +161,11 @@ export function gamepad(
         if (rise) move(0, rise);
         else move(side, 0);
       }
-      if (hit(0)) (chosen() ?? menu.querySelector<HTMLElement>("#go"))?.click();
-      if (hit(9)) menu.querySelector<HTMLElement>("#go")?.click();
+      if (hit(0))
+        (chosen() ?? root().querySelector<HTMLElement>("#go, .done"))?.click();
+      if (hit(1)) root().querySelector<HTMLElement>(".done")?.click();
+      if (hit(9) && root() === menu)
+        menu.querySelector<HTMLElement>("#go")?.click();
       pressed = down;
       return;
     }

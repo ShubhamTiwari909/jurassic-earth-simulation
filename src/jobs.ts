@@ -1,3 +1,4 @@
+import { cap, keyed } from "./prefs";
 import * as T from "three";
 import { destinations } from "./downtown";
 import { jobsKey, separate } from "./saves";
@@ -400,7 +401,7 @@ export function jobs(host: HTMLElement, touch = false) {
       text =
         p.vehicle === undefined
           ? "Take a car along. " +
-            (touch ? "Tap Drive" : "Press E") +
+            (touch ? "Tap Drive" : "Press " + cap("E")) +
             " next to one."
           : "Drive into Canal Parking and stop in the lit frame.",
       extra = "";
@@ -522,7 +523,7 @@ export function jobs(host: HTMLElement, touch = false) {
               " cr · You have " +
               a.cash +
               " cr. " +
-              (touch ? "Tap Jobs" : "Press J") +
+              (touch ? "Tap Jobs" : "Press " + cap("J")) +
               " for another.",
             9,
           );
@@ -538,7 +539,7 @@ export function jobs(host: HTMLElement, touch = false) {
         now?.x === shift.goal.x &&
         now.distance < 45;
       light.show(scene, now, performance.now() / 1000, waits);
-      const title = (touch ? "" : "J · ") + "Jobs";
+      const title = (touch ? "" : keyed("J · ")) + "Jobs";
       if (toggle.textContent !== title) toggle.textContent = title;
     },
     dispose() {
