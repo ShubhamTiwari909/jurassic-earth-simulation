@@ -32,7 +32,7 @@ export type Cast = {
   tag: string;
   x: number;
   z: number;
-  role: "crew" | "army";
+  role: "crew" | "army" | "civil";
   // Further points of a patrol, the height of a deck, and a better vest.
   to?: Spot;
   y?: number;
@@ -109,6 +109,20 @@ export type Step = {
     ask: string;
     options: { name: string; line: string; pay?: number }[];
   };
+  // Things to look at closely, one after the other.
+  clues?: (Spot & { text: string })[];
+  // Who was it? A wrong answer costs a part of the pay.
+  accuse?: {
+    ask: string;
+    right: number;
+    options: { name: string; line: string }[];
+  };
+  // Somebody with this tag runs away on foot and has to be caught.
+  cuff?: string;
+  // The driver of the stopped car runs on with this tag.
+  bails?: string;
+  // Stay close behind the car with this tag until it stops.
+  pull?: string;
   // Only happens after this choice.
   when?: [id: string, option: number];
   // Trouble on the player’s own ground. Nobody calls the police.

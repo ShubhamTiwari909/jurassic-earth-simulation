@@ -79,4 +79,17 @@ export const outfits = [
       boots: 0x5a3a22,
     },
   },
+  // Only from the desk of the police station.
+  {
+    name: "Uniform",
+    look: {
+      ...look,
+      jacket: 0x23385c,
+      trim: 0xd9b23c,
+      legs: 0x1a2437,
+      boots: 0x101216,
+      hat: 1,
+    },
+  },
 ];
+export const uniform = outfits.length - 1;

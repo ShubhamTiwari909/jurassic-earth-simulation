@@ -6,6 +6,8 @@ export const starsOf = (heat: number) =>
 export const patience = (stars: number) => 7 + stars * 5;
 export class Law {
   heat = 0;
+  // Searches end sooner for somebody with friends at the station.
+  short = 1;
   // Seconds since anybody in uniform saw the player.
   unseen = 0;
   // Where the search goes on.
@@ -56,7 +58,7 @@ export class Law {
       return false;
     }
     this.unseen += dt;
-    if (this.unseen < patience(this.stars)) return false;
+    if (this.unseen < patience(this.stars) * this.short) return false;
     this.clear();
     return true;
   }

@@ -157,6 +157,8 @@ const achievements = [
   "A good listener",
   "Ambrose was right",
   "I have proof",
+  "Case closed",
+  "Captain of Crosstown",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,

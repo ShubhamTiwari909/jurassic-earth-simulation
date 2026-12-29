@@ -70,6 +70,7 @@ import { plotView } from "./plot-view";
 import { holdings } from "./estate";
 import { music, tunes } from "./music";
 import { drags, drifts } from "./meets";
+import { clerk, desk, files, ranks as grades } from "./badge";
 import { legendary } from "./legends-view";
 import { framed, photoMode } from "./photo";
 import { cast as known } from "./story";
@@ -543,7 +544,7 @@ export function mountHeat(host: HTMLElement) {
       ...famous.map((q, id) => ({ ...q, id, range: 190 })),
       ...legends.map((q, i) => ({ ...q, id: 100 + i, range: 190 })),
     ],
-    roles = [...known, ...strangers.map((s) => s.name)];
+    roles = [...known, ...strangers.map((s) => s.name), clerk];
   // Two screens of the phone hold the game: the map and the camera.
   const chart = cityMap(host, signal, () => screenOff()),
     photo = photoMode(
@@ -645,7 +646,7 @@ export function mountHeat(host: HTMLElement) {
           if (down) browse(browsing ? 1 : 0);
           browsing = true;
         },
-        14: () => (listening() ? "KeyB" : "KeyG"),
+        14: () => (listening() && !game.roads ? "KeyB" : "KeyG"),
         15: () => void (closer = !closer),
       },
     },
@@ -1658,7 +1659,11 @@ export function mountHeat(host: HTMLElement) {
         id: 900000 + roles.indexOf(q.who) * 3,
       }));
     // Odd people wait at their corners.
-    const lonely = strangers.flatMap((s, i) =>
+    const lonely = [
+      ...strangers,
+      // At the desk of the police station, a step behind it.
+      { name: clerk, at: { x: desk.x - 1.3, z: desk.z } },
+    ].flatMap((s, i) =>
       hypot(s.at.x - p.x, s.at.z - p.z) > 70 ||
       take?.cast?.some((q) => q.who === s.name)
         ? []
@@ -1707,6 +1712,7 @@ export function mountHeat(host: HTMLElement) {
             ...(goal && !goal.plain ? [{ ...goal, color: "#ffcf4a" }] : []),
             ...spots.map((q) => ({ ...q, r: 1.7 })),
             ...(game.invited ? [{ ...table, r: 1.7, color: "#9fd0ff" }] : []),
+            ...(game.job ? [] : [{ ...desk, r: 1.4, color: "#6fa8ff" }]),
             ...holdings
               .filter(({ at }) => hypot(at.x - p.x, at.z - p.z) < 70)
               .map((h) => ({ ...h.at, r: 1.4, color: tint(h.id) })),
@@ -1753,6 +1759,10 @@ export function mountHeat(host: HTMLElement) {
         if (!game.job!.got.has(i))
           things.push({ x: q.x, y: 0.75, z: q.z, color: 0x4fd6ff });
       });
+    s?.clues?.forEach((q, i) => {
+      if (!game.job!.got.has(i))
+        things.push({ x: q.x, y: 0.4, z: q.z, color: 0x6fa8ff });
+    });
     loot.forEach((m, i) => {
       const q = things[i];
       m.visible = !!q;
@@ -2009,7 +2019,7 @@ export function mountHeat(host: HTMLElement) {
     const rows = game.planning(),
       open = game.shopping() || !!rows;
     if (shop.hidden === open) shop.hidden = !open;
-    const question = rows && game.stage()?.choose;
+    const question = rows && (game.stage()?.choose ?? game.stage()?.accuse);
     shop.classList.toggle("ask", !!question);
     if (question) shop.dataset.ask = question.ask;
     shop.classList.toggle("phone", game.phone.open && !question);
@@ -2025,12 +2035,15 @@ export function mountHeat(host: HTMLElement) {
     );
     trigger.hidden =
       !(touch && airborne(car)) &&
+      !(touch && game.roads) &&
       !game.shells.some((s) => s.kind === "sticky" && s.stuck);
     if (touch)
       set(
         trigger,
         !airborne(car)
-          ? "Set off"
+          ? game.roads
+            ? "Close road"
+            : "Set off"
           : car!.craft === "cargo" && !(game.sky.threat < 200)
             ? car!.load
               ? "Let go"
@@ -2168,6 +2181,8 @@ export function mountHeat(host: HTMLElement) {
     if (game.progress >= first) log.unlock(40);
     if (game.progress === capers.length) log.unlock(69);
     if (game.medals.filter((n) => n === 3).length >= 10) log.unlock(70);
+    if (game.station.closed.size === files.length) log.unlock(74);
+    if (game.station.rank === grades.length - 1) log.unlock(75);
     if (game.odd.count === told) log.unlock(71);
     if (game.odd.dug === treasures.length) log.unlock(72);
     if (game.odd.proof.size === legends.length) log.unlock(73);

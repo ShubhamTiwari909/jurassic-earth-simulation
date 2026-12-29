@@ -2,6 +2,7 @@
 // races against three others.
 import type { Caper, Step } from "./capers";
 import { places, roadPath, type Spot } from "./crosstown";
+import { beats, call } from "./badge";
 import { curbs } from "./firms";
 
 export type Livery = "medic" | "fire";
@@ -39,7 +40,7 @@ export const duties = [
     id: "patrol",
     name: "Patrol calls",
     title: "On patrol",
-    line: "Stop the reported car by ramming it or shooting at it.",
+    line: "Cars, thieves and speeders. G closes the road ahead of a car.",
     at: bays.patrol,
     unit: ["arrest", "arrests"],
   },
@@ -122,25 +123,7 @@ export function round(
       ],
     };
   }
-  return {
-    pay: 130 + Math.min(n, 8) * 20,
-    steps: [
-      {
-        text: "Stop the reported car",
-        wreck: "suspect",
-        limit: 130,
-        cars: [
-          {
-            tag: "suspect",
-            model: [0, 1, 5, 6][Math.floor(random() * 4)],
-            x: q.x - 11.3,
-            z: q.z,
-            flees: true,
-          },
-        ],
-      },
-    ],
-  };
+  return call(beats[n % beats.length], q, from, l, random, n);
 }
 
 // --- street races ---
