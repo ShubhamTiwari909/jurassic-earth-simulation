@@ -2317,6 +2317,45 @@ main [data-chosen] {
   display: block;
   color: #cff3bd;
 }
+/* The last seconds again. */
+#replay:not([hidden]) {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 12px;
+  border-radius: 18px;
+  background: #0d1517d9;
+  color: #eef4ee;
+  font-size: 13px;
+}
+#replay span {
+  min-width: 72px;
+}
+#replay progress {
+  width: clamp(40px, 14vw, 150px);
+  height: 6px;
+  accent-color: var(--gold);
+}
+#replay button {
+  width: auto;
+  height: auto;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#replay button:disabled {
+  opacity: 0.5;
+}
+.heat:has(#replay:not([hidden])) #walk {
+  display: none;
+}
 /* The paper, and the photo wall. */
 #sheet:not([hidden]) {
   position: fixed;
@@ -2497,7 +2536,8 @@ main [data-chosen] {
 .heat #shop button.aimed {
   outline: 2px solid #ffcf4a;
 }
-.heat.held > :not(canvas):not(#photo):not(#cityMap):not(#sheet):not(#walk) {
+.heat.held
+  > :not(canvas):not(#photo):not(#cityMap):not(#sheet):not(#replay):not(#walk) {
   visibility: hidden;
 }
 #cityMap:not([hidden]) {

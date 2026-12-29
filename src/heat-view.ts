@@ -64,6 +64,8 @@ import { trails } from "./craft-view";
 import * as country from "./country";
 import { countryView } from "./country-view";
 import { album, sheets } from "./album";
+import { clips } from "./clips";
+import { ghostView } from "./ghost-view";
 import { paper, type Story } from "./gossip";
 import { gossipView } from "./gossip-view";
 import { outfits } from "./chase-map";
@@ -351,6 +353,13 @@ export function mountHeat(host: HTMLElement) {
     saved = JSON.parse(localStorage.getItem(saveKey) ?? "null") ?? undefined;
   } catch {}
   let game = heat(Math.random, saved, low);
+  // Best runs stay, even for somebody who starts from the beginning.
+  const haunt = () => {
+    try {
+      game.shade.load(JSON.parse(localStorage.getItem("wb-ghosts") ?? "null"));
+    } catch {}
+  };
+  haunt();
   const env = runtime("city", true, {
       cleared,
       bare,
@@ -378,6 +387,7 @@ export function mountHeat(host: HTMLElement) {
     outside = countryView(scene, low),
     photos = album(),
     posters = gossipView(scene, low, photos),
+    rival = ghostView(scene),
     halls = plotView(scene),
     rooms = roomsView(scene),
     streets = streetView(scene, low),
@@ -618,10 +628,39 @@ export function mountHeat(host: HTMLElement) {
         return copy;
       },
       () => screenOff(),
-      (picture) => photos.add(picture, caption()),
+      (picture) => {
+        photos.add(picture, caption());
+        game.week.add("photo");
+      },
+      () => rewind(),
     ),
+    replay = clips(host, canvas, {
+      close: () => rewind(false),
+      again() {
+        game.reel.again();
+        reeled = 0;
+      },
+      saved: () => log.unlock(84),
+    }),
     sheet = sheets(host, signal, photos, () => screenOff()),
     held = () => photo.active || chart.open || sheet.open;
+  // The last seconds again. The city waits, and goes on where it stopped.
+  let reeled = 0;
+  function rewind(on = true) {
+    if (on === replay.open) return;
+    if (on && !game.reel.start()) {
+      photo.status.textContent = "Play for a moment first.";
+      return;
+    }
+    reeled = 0;
+    photo.hide(on);
+    if (on) replay.show();
+    else {
+      replay.hide();
+      game.reel.stop();
+    }
+    canvas.style.filter = "";
+  }
   // What a picture shows, or at least where it was taken.
   let proof = "";
   function caption() {
@@ -659,6 +698,7 @@ export function mountHeat(host: HTMLElement) {
   }
   function screenOff(resume = true) {
     if (!held()) return;
+    rewind(false);
     chart.hide();
     sheet.hide();
     photo.close();
@@ -746,8 +786,12 @@ export function mountHeat(host: HTMLElement) {
     dirty = true;
   }
   function store() {
+    // A replay shows the past. Only the present is worth saving.
+    if (replay.open) return;
     try {
       localStorage.setItem(saveKey, JSON.stringify(game.save()));
+      if (game.shade.changed)
+        localStorage.setItem("wb-ghosts", JSON.stringify(game.shade.save()));
     } catch {}
   }
   window.addEventListener("pagehide", () => began && store(), { signal });
@@ -879,6 +923,7 @@ export function mountHeat(host: HTMLElement) {
       saved = undefined;
       began = false;
       game = heat(Math.random, undefined, low);
+      haunt();
       Object.assign(was, { x: game.player.x, z: game.player.z });
       yaw = 0;
       pitch = -0.08;
@@ -1024,7 +1069,8 @@ export function mountHeat(host: HTMLElement) {
       if (held()) {
         if (/^(Escape|KeyT|KeyM)$/.test(e.code)) {
           e.preventDefault();
-          screenOff();
+          if (replay.open) rewind(false);
+          else screenOff();
         } else if (photo.active) keys.add(e.code);
         return;
       }
@@ -1643,7 +1689,22 @@ export function mountHeat(host: HTMLElement) {
     const take = game.film.now;
     if (take) direct();
     else film(dt, snap);
-    if (photo.active) {
+    if (replay.open) {
+      const c = game.car,
+        near = env.blocks.filter(
+          (b) => abs(b.x - p.x) < b.w / 2 + 48 && abs(b.z - p.z) < b.d / 2 + 48,
+        );
+      replay.aim(
+        camera,
+        reeled,
+        game.reel.part,
+        { x: p.x, y: p.y, z: p.z, yaw: c?.yaw ?? p.yaw, speed: abs(p.speed) },
+        !!c,
+        (a, b) => clear(a, b, near),
+      );
+      scope.hidden = true;
+      me.body.userData.close = false;
+    } else if (photo.active) {
       camera.position.set(photo.x, photo.y, photo.z);
       camera.rotation.set(photo.pitch, photo.yaw, 0, "YXZ");
       camera.fov = photo.fov;
@@ -1689,6 +1750,7 @@ export function mountHeat(host: HTMLElement) {
           ? []
           : game.rings.shown(car?.kind),
     );
+    rival.update(game.shade, p);
     posters.update(
       camera.position,
       {
@@ -2385,6 +2447,8 @@ export function mountHeat(host: HTMLElement) {
     if (game.talk.press.length >= 5) log.unlock(79);
     if (game.talk.slipped) log.unlock(80);
     if (game.talk.rank === 3) log.unlock(81);
+    if (game.beaten) log.unlock(82);
+    if (game.week.sets) log.unlock(83);
     if (game.odd.count === told) log.unlock(71);
     if (game.odd.dug === treasures.length) log.unlock(72);
     if (game.odd.proof.size === legends.length) log.unlock(73);
@@ -2502,6 +2566,17 @@ export function mountHeat(host: HTMLElement) {
     if (held() && !paused) {
       if (!photo.active) return;
       const p = game.player;
+      if (replay.open) {
+        // A slow device shows all of it, only slower.
+        const step = min(dt, 0.05);
+        if (!game.reel.play(step)) {
+          replay.ended();
+          game.reel.again();
+          reeled = 0;
+        } else reeled += step;
+        draw(step);
+        return;
+      }
       photo.move(
         dt,
         unit(axis("KeyW", "KeyS") + stick.movement.forward),
@@ -2593,6 +2668,8 @@ export function mountHeat(host: HTMLElement) {
     island.dispose();
     outside.dispose();
     posters.dispose();
+    rival.dispose();
+    replay.dispose();
     hush();
     halls.dispose();
     rooms.dispose();

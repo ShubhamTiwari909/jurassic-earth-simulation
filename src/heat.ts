@@ -42,7 +42,10 @@ import {
 } from "./country";
 import { columns } from "./columns";
 import { gossip, type Guise, type Story } from "./gossip";
+import { ghosts } from "./ghost";
 import { outback, type Rural } from "./outback";
+import { tape } from "./tape";
+import { weekly, type Weeks } from "./weekly";
 import { Bins, Field } from "./field";
 import { gangLife, type Town } from "./gang-life";
 import { named, ours } from "./gangs";
@@ -308,6 +311,9 @@ export type Screen = "map" | "camera" | "treasure" | "paper" | "wall";
 export type Save = {
   rural?: Partial<Rural>;
   press?: Story[];
+  // Progress on the challenges of the last weeks, and finished sets.
+  weeks?: Weeks;
+  sets?: number;
   cash: number;
   done: number;
   // The step of the next job to go on from.
@@ -1325,6 +1331,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       p.cash += pay;
       shift.sum += pay;
       tallied(shift.n, shift.duty);
+      week.add("call");
       if (shift.duty === 2) station.earn(1);
       sound("pickup");
       say(
@@ -1347,6 +1354,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     while (stage() && !goes(stage()!, paths));
     if (stage()) {
       sound("gate");
+      if (job!.race !== undefined) split();
       enter();
       if (stage()!.save && job!.story) {
         kept = job!.step;
@@ -1356,6 +1364,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     }
     dirty = true;
     sound("win");
+    if (job!.race === undefined && !job!.favour) week.add("job");
     if (heist !== undefined) return score(heist);
     if (job!.race !== undefined) return finish(job!.race);
     if (job!.stranger !== undefined) {
@@ -1786,6 +1795,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       job.out = car ? 0 : (job.out ?? 0) + dt;
       if (job.out > 12) return fail("You left the race.");
       if (derby.step(dt)) return fail("Everybody else went home.");
+      if (!derby.red && !shade.id && car) shade.start("race" + job.race, car);
     }
     if (
       s.model !== undefined &&
@@ -3587,10 +3597,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     const c = courses[e.i],
       s = e.t.toFixed(1);
     if (e.type === "start") {
+      shade.start("ring" + e.i, car!);
       say(c.name + ": " + c.gold + " seconds for the prize. Go!", 4);
       sound("gate");
-    } else if (e.type === "ring") sound("level");
-    else if (e.type === "lost") say(c.name + " called off.", 3);
+    } else if (e.type === "ring") {
+      sound("level");
+      split();
+    } else if (e.type === "lost") say(c.name + " called off.", 3);
     else {
       const old = rings.best[e.i],
         won = e.t <= c.gold && !(old !== undefined && old <= c.gold),
@@ -3598,6 +3611,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       if (old === undefined || e.t < old) rings.best[e.i] = +s;
       p.cash += pay;
       if (c.kind !== "boat") skill.grow(flying, 25);
+      week.add("ring");
       dirty = true;
       sound("win");
       banner = {
@@ -3609,7 +3623,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           (won ? " · Prize won" : "") +
           " · Best: " +
           rings.best[e.i] +
-          " s",
+          " s" +
+          settle(),
         until: time + 6,
       };
     }
@@ -4104,7 +4119,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     Object.assign(p, { x: car!.x, z: car!.z });
   }
   function finish(i: number) {
-    const s = sprints[i],
+    const time0 = shade.time.toFixed(1) + " s",
+      than = settle(),
+      s = sprints[i],
       place = derby.ahead + 1,
       first = !won.has(i);
     if (place === 1) {
@@ -4112,16 +4129,17 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       const pay = first ? s.pay : Math.round(s.pay / 2);
       p.cash += pay;
       won.add(i);
+      week.add("race");
       squad.earn(first ? 6 : 2);
       banner = {
         title: s.name + ": won",
-        line: "+" + pay + " credits" + (first ? "" : " · Again"),
+        line: time0 + " · +" + pay + " credits" + than,
         until: time + 7,
       };
     } else
       banner = {
         title: s.name + ": " + ["", "", "second", "third", "last"][place],
-        line: "Only the first one is paid. Come back for another try.",
+        line: time0 + " · Only the first one is paid" + than,
         until: time + 6,
         bad: true,
       };
@@ -4207,6 +4225,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     if (!hit) return;
     sound("land", 0, c);
     const m = Math.round(hit.far);
+    week.add("far", m);
+    if (hit.made) week.add("jump");
     if (hit.fresh) {
       const n = leaps.done.size,
         all = n === ramps.length;
@@ -4359,9 +4379,103 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       make: (o) => make(o),
       drop: (c) => remove(cars, c),
       follow: (c, way, limit, dt) => follow(c, way, limit, dt),
+      lap(what, i) {
+        if (what === "start") shade.start("trial" + i, car!);
+        else if (what === "gate") split();
+        else if (what === "lost") shade.stop();
+        else {
+          week.add("trial");
+          return settle();
+        }
+        return "";
+      },
+      landed(cm) {
+        week.add("fish");
+        week.add("big", cm);
+      },
     },
     saved?.rural,
   );
+  // --- this week, ghosts and the replay ---
+  const week = weekly(
+      {
+        now: () => new Date(),
+        pay(n) {
+          p.cash += n;
+        },
+        say,
+        banner(title, line) {
+          // Two pieces of news at once: the first one stays.
+          if (banner && time < banner.until && banner.until - time > 4)
+            say(title + ": " + line, 6);
+          else banner = { title, line, until: time + 6 };
+        },
+        sound,
+      },
+      saved ?? undefined,
+    ),
+    shade = ghosts(),
+    reel = tape<Person, Car>({
+      p,
+      people,
+      cars,
+      car: () => car,
+      seat: (c) => void (car = c),
+    });
+  let aided = events.count,
+    beaten = 0;
+  // How far ahead of the ghost at a gate.
+  function split() {
+    const d = shade.gate();
+    if (d !== undefined && shade.on)
+      say(
+        Math.abs(d).toFixed(1) +
+          (d >= 0 ? " s ahead of your ghost" : " s behind your ghost"),
+        1.8,
+      );
+  }
+  function settle() {
+    shade.gate();
+    const r = shade.finish();
+    if (!r) return "";
+    if (r.gain === undefined)
+      return " · Your ghost drives with you from now on";
+    if (r.gain <= 0)
+      return " · " + (-r.gain).toFixed(1) + " s behind your ghost";
+    beaten++;
+    week.add("ghost");
+    return " · " + r.gain.toFixed(1) + " s faster than your ghost";
+  }
+  function tracks(dt: number) {
+    const c = car;
+    if (
+      (shade.id?.startsWith("race") && job?.race === undefined) ||
+      (shade.id?.startsWith("ring") && !rings.run)
+    )
+      shade.stop();
+    shade.step(dt, {
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      yaw: c?.yaw ?? p.yaw,
+      tilt: (c?.tilt ?? 0) + (c?.v.pitch ?? 0),
+      roll: (c?.roll ?? 0) + (c?.v.lean ?? 0),
+    });
+    // What the week asks for.
+    week.step(dt);
+    const way = Math.abs(p.speed) * dt;
+    if (!c) week.add(p.swim ? "swim" : "run", way);
+    else if (airborne(c))
+      week.add("fly", c.y > ground(c.x, c.z, c.y) + 3 ? way : 0);
+    else if (c.kind === "boat") week.add("sail", way);
+    else {
+      week.add("drive", way);
+      week.add("speed", Math.round(p.speed * 3.6));
+    }
+    if (events.count > aided) week.add("help", events.count - aided);
+    aided = events.count;
+    if (!film.now) reel.record(dt);
+  }
   // What the paper, the radio and passers-by say.
   let robbed = "";
   const rows = () => ({
@@ -4514,6 +4628,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   const handy = handset({
     p,
     odd,
+    week,
+    shade,
     story: {
       get done() {
         return progress;
@@ -5375,6 +5491,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     hunters,
     sky,
     rings,
+    week,
+    shade,
+    reel,
+    // Ghosts beaten in this session.
+    get beaten() {
+      return beaten;
+    },
     get outfit() {
       return outfit;
     },
@@ -5451,6 +5574,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         ...station.save(),
         ...land.save(),
         ...talk.save(),
+        ...week.save(),
       };
     },
     // Whether something worth saving happened.
@@ -5466,6 +5590,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         station.changed,
         land.changed,
         talk.changed,
+        week.changed,
         dirty,
       ].some(Boolean);
       dirty = false;
@@ -5697,6 +5822,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       arrest(dt);
       if (law.update(dt, seen, p.x, p.z)) {
         say(talk.lost(), 5);
+        week.add("escape");
         sound("level");
       }
       talk.step(dt, !!world.radio, land.peak, () => portion(tally()));
@@ -5705,6 +5831,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           remove(cars, c);
       pickUp(dt);
       work(dt);
+      tracks(dt);
       // Wounds close up to half by themselves.
       const well = 50 + skill.levels[stamina] * 5;
       if (p.calm > 7 && p.hp < well && !down)

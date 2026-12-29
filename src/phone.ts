@@ -6,6 +6,8 @@ import { capers } from "./capers";
 import { best, type practice, skills } from "./skills";
 import { chapters, medals, par } from "./story";
 import { told } from "./strangers";
+import type { Ghosts } from "./ghost";
+import type { weekly } from "./weekly";
 
 export type Row = {
   name: string;
@@ -33,6 +35,9 @@ type World = {
   screen: (name: "map" | "camera") => void;
   // The page about odd people, treasure, sights and legends.
   odd: { count: number; rows: (back: Row) => Row[] };
+  // The challenges of the week, and the best runs of the races.
+  week: ReturnType<typeof weekly>;
+  shade: Ghosts;
   say: (text: string, seconds?: number) => void;
   sound: (name: string) => void;
 };
@@ -45,6 +50,8 @@ export function phone(t: World) {
     | "main"
     | "people"
     | "work"
+    | "races"
+    | "week"
     | "skills"
     | "story"
     | "odd"
@@ -202,24 +209,52 @@ export function phone(t: World) {
           }),
           back,
         ];
-      if (page === "work")
+      if (page === "week")
+        return t.week.rows(row("Back", "", "", () => (page = "work")));
+      if (page === "races")
         return [
-          ...duties.map((d) =>
-            row(d.name, Math.round(far(d.at, p)) + " m", d.line, () => {
-              shut();
-              t.aim(d.at, d.name);
-            }),
-          ),
-          ...sprints.map((s) =>
-            row(
+          ...sprints.map((s, i) => {
+            const best = t.shade.best.get("race" + i);
+            return row(
               s.name,
-              "Race · " + Math.round(far(s.at, p)) + " m",
+              Math.round(far(s.at, p)) +
+                " m" +
+                (best ? " · best " + best.time.toFixed(1) + " s" : ""),
               s.line,
               () => {
                 shut();
                 t.aim(s.at, s.name);
               },
-            ),
+            );
+          }),
+          row(
+            "Your ghost",
+            t.shade.on ? "Drives along" : "Stays away",
+            "Your best run, next to you in every race against the clock.",
+            () => (t.shade.on = !t.shade.on),
+            t.shade.on,
+          ),
+          row("Back", "", "", () => (page = "work")),
+        ];
+      if (page === "work")
+        return [
+          row(
+            "This week",
+            t.week.note,
+            "Five challenges, new every Monday.",
+            () => (page = "week"),
+          ),
+          row(
+            "Street races",
+            "Three, and your ghost",
+            "Against three others, and against yourself.",
+            () => (page = "races"),
+          ),
+          ...duties.map((d) =>
+            row(d.name, Math.round(far(d.at, p)) + " m", d.line, () => {
+              shut();
+              t.aim(d.at, d.name);
+            }),
           ),
           row(
             "Police desk",
@@ -247,7 +282,12 @@ export function phone(t: World) {
           t.screen("camera");
         }),
         row("Call somebody", "4 people", "", () => (page = "people")),
-        row("Work", "Calls and races", "", () => (page = "work")),
+        row(
+          "Work",
+          "This week: " + t.week.note,
+          "Challenges, races and calls.",
+          () => (page = "work"),
+        ),
         row(
           "Skills",
           "Level " + t.skill.sum + " of " + skills.length * best,
