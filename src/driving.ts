@@ -266,6 +266,8 @@ export function drive(
   hand = false,
   boost = false,
   autopilot = false,
+  // Better parts, as factors.
+  tune = { push: 1, top: 1, stop: 1, hold: 1 },
 ) {
   if (dt <= 0) return;
   v.impact = 0;
@@ -273,7 +275,7 @@ export function drive(
     bike = i === 2 || i === 3;
   const u = v.speed,
     a = Math.abs(u),
-    grip = 9.81 * ((bike ? 1.04 : 0.95) - 0.32 * rain);
+    grip = 9.81 * ((bike ? 1.04 : 0.95) - 0.32 * rain) * tune.hold;
   // Player steering keeps a reserve of lateral grip even under heavy braking.
   // Bus and AI controllers use the original physical tyre limits.
   const arcade = !autopilot && i !== 4;
@@ -324,11 +326,13 @@ export function drive(
   v.load = braking ? 0 : Math.min(1, Math.abs(throttle));
   const force = braking
     ? 0
-    : Math.min(car.thrust, car.power / Math.max(1, a)) * clamp(throttle, 1);
+    : Math.min(car.thrust, car.power / Math.max(1, a)) *
+      tune.push *
+      clamp(throttle, 1);
   const drag =
     resistance / car.mass +
     (braking
-      ? grip * (arcade ? 1.68 : 0.94)
+      ? grip * (arcade ? 1.68 : 0.94) * tune.stop
       : powered
         ? grip * 0.57
         : hand
@@ -336,7 +340,8 @@ export function drive(
           : 0);
   const power = clamp(force / car.mass, grip) + (v.boosting ? 10 : 0);
   // Bleed excess speed off gradually as the jet cuts out.
-  const limit = v.boosting ? car.top * 1.28 : Math.max(car.top, u - 5 * dt);
+  const top = car.top * tune.top,
+    limit = v.boosting ? top * 1.28 : Math.max(top, u - 5 * dt);
   let speed = clamp(u + power * dt, limit);
   speed = Math.max(
     -8,

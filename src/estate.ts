@@ -5,6 +5,7 @@ import type { Spot } from "./crosstown";
 import { models } from "./driving";
 import { firms, ride } from "./firms";
 import type { Car, Person } from "./heat";
+import { tidy, type Mods } from "./mods";
 import { club, counters, villa, works } from "./rooms";
 
 type Id = "loft" | "flat" | "villa" | "lockup" | "cabs" | "yard" | "club";
@@ -89,7 +90,7 @@ export const bays: { at: Spot; of: Id }[] = [
 const worth = [160, 100, 90, 70, 0, 150, 240, 50, 200];
 const wanted = 4,
   bonus = 600;
-type Kept = { model: number; paint?: number };
+type Kept = { model: number; paint?: number; mods?: Mods };
 export type EstateSave = {
   owned: string[];
   // Finished jobs and money of each firm.
@@ -148,6 +149,7 @@ export function estate(t: World, saved?: Partial<EstateSave>) {
         ? {
             model: c.model,
             paint: Number.isInteger(c.paint) ? c.paint : undefined,
+            mods: tidy(c.mods),
           }
         : undefined;
     }),
@@ -373,7 +375,7 @@ export function estate(t: World, saved?: Partial<EstateSave>) {
         } else if (d > 240 && c !== t.car()) {
           t.gone(c);
           live[i] = undefined;
-        } else if (c.paint !== kept[i]!.paint) kept[i]!.paint = c.paint;
+        } else Object.assign(kept[i]!, { paint: c.paint, mods: c.mods });
         return;
       }
       if (kept[i]) {
@@ -392,7 +394,7 @@ export function estate(t: World, saved?: Partial<EstateSave>) {
       );
       if (!one) return;
       live[i] = one;
-      kept[i] = { model: one.model, paint: one.paint };
+      kept[i] = { model: one.model, paint: one.paint, mods: one.mods };
       changed = true;
       t.sound("gate", 0, at);
       t.say("Parked. The " + models[one.model].name + " stays here.", 4);
@@ -465,6 +467,9 @@ export function estate(t: World, saved?: Partial<EstateSave>) {
     done,
     till,
     kept,
+    // Whether a spot lies in a garage of the player.
+    inside: (q: Spot) =>
+      bays.some(({ at, of }) => owned.has(of) && far(at, q) < 2.8),
     rows,
     action,
     wear: () => {

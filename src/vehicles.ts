@@ -250,7 +250,7 @@ function clearance(
   );
 }
 // Light on the road below a car, stronger towards the middle.
-function underglow(model: number, color: number) {
+export function underglow(model: number, color: number) {
   const { w, d } = models[model],
     mesh = new T.Mesh(
       new T.PlaneGeometry(w + 2.1, d + 1.7).rotateX(-Math.PI / 2),

@@ -6,6 +6,7 @@ import { holdings } from "./estate";
 import { factions } from "./gangs";
 import type { Game } from "./heat";
 import * as hoods from "./hoods";
+import { drags, drifts } from "./meets";
 import { ramps } from "./ramps";
 import { gym } from "./skills";
 import { share } from "./tally";
@@ -67,6 +68,16 @@ export function cityMap(
       ...sprints.map((s, i) => ({
         ...s.at,
         name: "Race: " + s.name + (g.won.has(i) ? " · won" : ""),
+        color: "#ff9de0",
+      })),
+      {
+        ...drags[0].at,
+        name: "Drag strip · " + g.dragged + " of " + drags.length + " beaten",
+        color: "#ff9de0",
+      },
+      ...drifts.map((m, i) => ({
+        ...m.at,
+        name: m.name + (g.slides[i] ? " · best: " + g.slides[i] : ""),
         color: "#ff9de0",
       })),
       // Only jumps that somebody already made: the others are a secret.
