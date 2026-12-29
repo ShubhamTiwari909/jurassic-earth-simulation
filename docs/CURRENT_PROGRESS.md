@@ -972,3 +972,14 @@ Checks: types clean, 678 unit tests, 118 Chromium tests, offline, Cloudflare and
 - A computer player finished five of the jobs with fighting and driving. "Cold Room" beat it three times in a row and was made easier. The times for gold are calculated from the distance, not measured with people.
 
 Checks: types clean, 685 unit tests, offline, Cloudflare and production builds. Of 119 Chromium tests 118 passed in the full run; the other one still expected eight jobs in the menu, was corrected and passed in a second run. A test plays all twelve jobs with either answer to every question and from every checkpoint. The fire, the pursuit, the race, the decision and the phone pages were looked at in rendered pictures.
+
+### Crosstown Heat S4: strangers
+
+- **Ten odd people with twenty-three stories** (`src/strangers.ts`): lilac rings, a short scene, then a small job. They use the steps of the story jobs, among them following, photographing and racing.
+- **Six treasure maps in a row.** The phone shows a map drawn as old paper, without names and with a cross that is not in the middle, and a clue. Whoever stands there digs for three seconds. Every find holds the next map; the last one is on Gull Island.
+- **Ten sights for the phone camera.** A sight counts when it is in the picture, near enough and not hidden behind a wall close to the camera. The page gives a hint for the next one.
+- **Five legends** (`src/legends-view.ts`) that only appear at night, in the rain or on dry days, and fade when somebody comes within 14 metres. A photo proves them.
+- Four more lines on the list of the map, seventeen in all, and three achievements, seventy-three in all. The phone has eight lines now, which is as many as fit.
+- Old saves start with no stories told. Whoever already had a hundred percent keeps it.
+
+Checks: types clean, 692 unit tests, 120 Chromium tests, offline, Cloudflare and production builds. A test plays all twenty-three stories and digs up all six treasures. The phone page, the old maps and all five legends were looked at in rendered pictures. Not played by a person.

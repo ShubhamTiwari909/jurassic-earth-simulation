@@ -70,14 +70,22 @@ import { plotView } from "./plot-view";
 import { holdings } from "./estate";
 import { music, tunes } from "./music";
 import { drags, drifts } from "./meets";
-import { cast as roles } from "./story";
+import { legendary } from "./legends-view";
+import { framed, photoMode } from "./photo";
+import { cast as known } from "./story";
+import {
+  legends,
+  sights as famous,
+  strangers,
+  told,
+  treasures,
+} from "./strangers";
 import { tuned } from "./mods";
 import { gym } from "./skills";
 import { club } from "./rooms";
 import { roomsView } from "./rooms-view";
 import { bays as ranks, sprints } from "./calls";
 import { cityMap } from "./city-map";
-import { photoMode } from "./photo";
 import { streetView } from "./street-view";
 import { plots, within } from "./plots";
 import type { Block } from "./types";
@@ -340,6 +348,7 @@ export function mountHeat(host: HTMLElement) {
     lights = signals(scene, (x, z) => x < hoods.coast || inBase(x, z, 1)),
     plain = material(false),
     folk = cast(scene, plain),
+    tales = legendary(scene),
     me = hero(scene, plain),
     garage = motors(scene),
     litter = debris(scene),
@@ -529,6 +538,12 @@ export function mountHeat(host: HTMLElement) {
     pitch = T.MathUtils.clamp(pitch - y * rate, -1.25, 1.1);
     still = 0;
   }
+  // What a photo can prove. Legends move a little, so they count as larger.
+  const worthy = [
+      ...famous.map((q, id) => ({ ...q, id, range: 190 })),
+      ...legends.map((q, i) => ({ ...q, id: 100 + i, range: 190 })),
+    ],
+    roles = [...known, ...strangers.map((s) => s.name)];
   // Two screens of the phone hold the game: the map and the camera.
   const chart = cityMap(host, signal, () => screenOff()),
     photo = photoMode(
@@ -543,7 +558,12 @@ export function mountHeat(host: HTMLElement) {
         copy.width = canvas.width;
         copy.height = canvas.height;
         copy.getContext("2d")!.drawImage(canvas, 0, 0);
-        photo.status.textContent = "Photo saved";
+        // Sights and legends in the picture.
+        const news = game.odd.snapped(
+          framed(camera, worthy, () => -99),
+          camera.position,
+        );
+        photo.status.textContent = news || "Photo saved";
         renderer.setPixelRatio(ratio);
         renderer.setSize(innerWidth, innerHeight);
         return copy;
@@ -551,12 +571,12 @@ export function mountHeat(host: HTMLElement) {
       () => screenOff(),
     ),
     held = () => photo.active || chart.open;
-  function screenOn(name: "map" | "camera") {
+  function screenOn(name: "map" | "camera" | "treasure") {
     keys.clear();
     stick.reset();
     aiming = lifting = sinking = false;
     host.classList.add("held");
-    if (name === "map") chart.show(game);
+    if (name !== "camera") chart.show(game, name === "treasure");
     else photo.open(canvas, camera);
     if (document.pointerLockElement === canvas) document.exitPointerLock();
     audio?.pause(true);
@@ -1637,6 +1657,23 @@ export function mountHeat(host: HTMLElement) {
         ...q,
         id: 900000 + roles.indexOf(q.who) * 3,
       }));
+    // Odd people wait at their corners.
+    const lonely = strangers.flatMap((s, i) =>
+      hypot(s.at.x - p.x, s.at.z - p.z) > 70 ||
+      take?.cast?.some((q) => q.who === s.name)
+        ? []
+        : [
+            {
+              ...friend,
+              ...s.at,
+              yaw:
+                hypot(s.at.x - p.x, s.at.z - p.z) < 9
+                  ? Math.atan2(s.at.x - p.x, s.at.z - p.z)
+                  : Math.PI,
+              id: 900000 + (known.length + i) * 3,
+            },
+          ],
+    );
     // Passengers are only seen when they lean out to shoot.
     const seen = game.people.flatMap((q) =>
       q.seat === undefined
@@ -1646,7 +1683,7 @@ export function mountHeat(host: HTMLElement) {
           : [],
     );
     folk.draw(
-      [...seen, ...players, ...(host ? [host] : [])],
+      [...seen, ...players, ...(host ? [host] : []), ...lonely],
       take ? camera.position : { x: p.x, y: p.y, z: p.z },
       clock,
       dt,
@@ -1656,6 +1693,7 @@ export function mountHeat(host: HTMLElement) {
     me.draw(game, clock, dt, way, firing());
     // Do not look through the back of the own head.
     if (me.body.userData.close) me.body.visible = false;
+    tales.draw(game.odd.about(), p, clock, dt);
     garage.draw(game, clock, dt, low, p.y > 25 ? 260 : low ? 120 : 190);
     pursuit.draw(game, clock, scene.userData.dark ?? 0);
     drawEffects(dt);
@@ -1680,6 +1718,11 @@ export function mountHeat(host: HTMLElement) {
                   r: 4,
                   color: "#ff9de0",
                 }))),
+            ...(game.job
+              ? []
+              : strangers
+                  .filter((s, i) => game.odd.met[i] < s.stories.length)
+                  .map((s) => ({ ...s.at, r: 1.5, color: "#c9a0ff" }))),
             ...hoods.contacts.map((q, i) => ({
               ...q,
               r: 1.6,
@@ -2029,6 +2072,9 @@ export function mountHeat(host: HTMLElement) {
         ...holdings.map((h) => ({ ...h.at, color: tint(h.id), dot: 5 })),
         ...tills.map(({ x, z }) => ({ x, z, color: "#f4e9c8", dot: 3 })),
         ...moorings.map(({ x, z }) => ({ x, z, color: "#8fe3ff", dot: 4 })),
+        ...strangers
+          .filter((s, i) => game.odd.met[i] < s.stories.length)
+          .map((s) => ({ ...s.at, color: "#c9a0ff", dot: 5 })),
         ...[...sprints, drags[0], ...drifts].map((s) => ({
           ...s.at,
           color: "#ff9de0",
@@ -2122,6 +2168,9 @@ export function mountHeat(host: HTMLElement) {
     if (game.progress >= first) log.unlock(40);
     if (game.progress === capers.length) log.unlock(69);
     if (game.medals.filter((n) => n === 3).length >= 10) log.unlock(70);
+    if (game.odd.count === told) log.unlock(71);
+    if (game.odd.dug === treasures.length) log.unlock(72);
+    if (game.odd.proof.size === legends.length) log.unlock(73);
     if (gangs.some((_, i) => game.life.standing.mood(i) === "friendly"))
       log.unlock(41);
     if (game.turf.mine) log.unlock(42);

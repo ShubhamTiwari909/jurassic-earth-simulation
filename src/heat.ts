@@ -81,6 +81,14 @@ import {
   par,
   type Paths,
 } from "./story";
+import {
+  company,
+  legends,
+  sights,
+  told,
+  treasures,
+  type Told,
+} from "./strangers";
 import { share as portion, type Line } from "./tally";
 import {
   best as peak,
@@ -297,7 +305,7 @@ export type Save = {
   // The best medal of every story job, and what the player decided.
   medals: number[];
   paths: Paths;
-};
+} & Told;
 // Guns in the order that Q goes through them.
 export { order, stock };
 export const eye = 1.52;
@@ -976,6 +984,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           // A drag race or a drift meet.
           meet?: number;
           favour?: boolean;
+          // A story of this odd person.
+          stranger?: number;
           // Seconds away from the wheel during a race.
           out?: number;
           // How hot each fire still is.
@@ -1100,7 +1110,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     more: Partial<
       Pick<
         NonNullable<typeof job>,
-        "firm" | "shift" | "race" | "meet" | "favour" | "replay"
+        "firm" | "shift" | "race" | "meet" | "favour" | "replay" | "stranger"
       >
     > = {},
   ) => {
@@ -1264,6 +1274,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     sound("win");
     if (heist !== undefined) return score(heist);
     if (job!.race !== undefined) return finish(job!.race);
+    if (job!.stranger !== undefined) {
+      odd.finish(job!.stranger);
+      squad.earn(3);
+      return drop();
+    }
     if (job!.favour) {
       p.cash += c.pay;
       squad.earn(2);
@@ -1570,7 +1585,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       const c = tagged((s.trail ?? s.beat)!),
         d = c ? far(c, p) : 0;
       if (!c) return fail("The car is a wreck.");
-      if (s.beat && c.there) return fail("Kestrel was there first.");
+      if (s.beat && c.there)
+        return fail(
+          (s.beat === "kestrel" ? "Kestrel was" : "The other car was") +
+            " there first.",
+        );
       if (s.trail) {
         if (c.there) return advance();
         job.close = d < 15 ? job.close! + dt : Math.max(0, job.close! - dt);
@@ -3443,7 +3462,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   let mark: Spot | undefined,
     whole = !!saved?.whole,
     counting = 1,
-    screen: "map" | "camera" | undefined;
+    screen: "map" | "camera" | "treasure" | undefined;
   const busy = () => !!job || !!down || !!turf.war;
   const derby = rivals({
     cars,
@@ -3456,6 +3475,28 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     sound,
     say,
   });
+  const odd = company(
+    {
+      p,
+      busy: () => busy() || law.stars > 0 || !!film.now,
+      car: () => car,
+      dark: () => night,
+      rain: () => damp,
+      sight,
+      begin: (c, i) => fresh(c, false, undefined, { stranger: i }),
+      aim: (at, name) => handy.lead(at, name),
+      screen: () => {
+        handy.toggle(false);
+        screen = "treasure";
+      },
+      say,
+      sound,
+      shout(title, line) {
+        banner = { title, line, until: time + 7 };
+      },
+    },
+    saved ?? undefined,
+  );
   const events = happenings(
     {
       p,
@@ -3509,6 +3550,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       of: meets.length,
     },
     { name: "People helped in the street", have: events.count, of: 10 },
+    { name: "Stories of strangers", have: odd.count, of: told },
+    { name: "Treasures", have: odd.dug, of: treasures.length },
+    { name: "Sights on a photo", have: odd.seen.size, of: sights.length },
+    { name: "Legends proved", have: odd.proof.size, of: legends.length },
     {
       name: "Levels of your skills",
       have: skill.sum,
@@ -3881,6 +3926,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   }
   const handy = handset({
     p,
+    odd,
     story: {
       get done() {
         return progress;
@@ -4255,7 +4301,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         },
       };
     }
-    const join = squad.recruit() ?? events.action();
+    const join = squad.recruit() ?? events.action() ?? odd.action();
     if (join) return join;
     if (inside && !law.stars)
       return {
@@ -4797,6 +4843,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         drifts: [...slides],
         medals: Array.from({ length: progress }, (_, i) => medals[i] ?? 1),
         paths: { ...paths },
+        ...odd.save(),
       };
     },
     // Whether something worth saving happened.
@@ -4808,6 +4855,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         estate.changed,
         events.changed,
         tuner.changed,
+        odd.changed,
         dirty,
       ].some(Boolean);
       dirty = false;
@@ -4844,6 +4892,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     slides,
     leaps,
     street: events,
+    odd,
     calls,
     won,
     tally,
@@ -5006,6 +5055,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       squad.step(dt);
       estate.step(dt);
       events.step(dt);
+      odd.step(dt);
       if (mark && far(mark, p) < 12) mark = undefined;
       complete(dt);
       crowd(dt);

@@ -32,7 +32,7 @@ it("tells players where they left off", () => {
     "Won 2 events",
     "Best 88.0 s",
     "",
-    "Jobs 3 of 8",
+    "Jobs 3 of 20",
   ]);
   expect(doors.map(({ key }) => note(key, store({}))).join("")).toBe("");
 });

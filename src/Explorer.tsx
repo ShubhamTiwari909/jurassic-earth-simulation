@@ -302,6 +302,11 @@ function Heat() {
               Every job gives a medal for its time, and your phone starts any of
               them again under Story.
             </p>
+            <p>
+              Ten odd people wait at lilac rings with short stories. Under
+              Strangers your phone also has an old treasure map, hints for ten
+              sights to photograph, and five legends that need proof.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="newRun" hidden>

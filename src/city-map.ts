@@ -9,11 +9,13 @@ import * as hoods from "./hoods";
 import { drags, drifts } from "./meets";
 import { ramps } from "./ramps";
 import { gym } from "./skills";
+import { isle, strip } from "./isle";
+import { strangers, treasures } from "./strangers";
 import { share } from "./tally";
 
 type Pin = Spot & { name: string; color: string; dot?: boolean };
 // What the picture shows, in metres.
-const view = { x0: -760, z0: -720, w: 1480, h: 1440 };
+const whole = { x0: -760, z0: -720, w: 1480, h: 1440 };
 export function cityMap(
   host: HTMLElement,
   signal: AbortSignal,
@@ -39,7 +41,10 @@ export function cityMap(
   host.append(box);
   let game: Game | undefined,
     pins: Pin[] = [],
-    zoom = 1;
+    zoom = 1,
+    view = whole,
+    // An old map of one small place, drawn by hand, with a cross.
+    buried: (typeof treasures)[number] | undefined;
   const at = (q: Spot) => [
     ((q.x - view.x0) / view.w) * sheet.width,
     ((q.z - view.z0) / view.h) * sheet.height,
@@ -75,6 +80,18 @@ export function cityMap(
         name: "Drag strip · " + g.dragged + " of " + drags.length + " beaten",
         color: "#ff9de0",
       },
+      // Whoever was never met has no name yet.
+      ...strangers.map((s, i) => ({
+        ...s.at,
+        name:
+          (g.odd.met[i] ? s.name + ", who " + s.line : "Somebody odd") +
+          " · " +
+          g.odd.met[i] +
+          " of " +
+          s.stories.length,
+        color: "#c9a0ff",
+        dot: g.odd.met[i] === s.stories.length,
+      })),
       ...drifts.map((m, i) => ({
         ...m.at,
         name: m.name + (g.slides[i] ? " · best: " + g.slides[i] : ""),
@@ -152,6 +169,30 @@ export function cityMap(
       }
     }
     c.stroke();
+    // Gull Island only shows on the last old map.
+    if (buried) {
+      c.fillStyle = "#c9b98c";
+      c.beginPath();
+      c.ellipse(
+        ...(at(isle) as [number, number]),
+        (isle.w / 2) * k,
+        (isle.d / 2) * k,
+        0,
+        0,
+        7,
+      );
+      c.fill();
+      c.fillStyle = "#8a9296";
+      area(
+        strip.x - strip.w / 2,
+        strip.z - strip.d / 2,
+        strip.x + strip.w / 2,
+        strip.z + strip.d / 2,
+      );
+      c.fillStyle = "#6b5a3c";
+      area(hoods.wheel.x - 90, hoods.wheel.z - 6, -622, hoods.wheel.z + 6);
+      return cross(c, w, h);
+    }
     const px = zoom,
       text = (s: string, x: number, y: number, size: number, tone: string) => {
         c.font = `700 ${size * px}px system-ui, sans-serif`;
@@ -222,6 +263,57 @@ export function cityMap(
     c.stroke();
     c.restore();
   }
+  function cross(c: CanvasRenderingContext2D, w: number, h: number) {
+    // Old paper: brown ink instead of colours, darker edges, folds.
+    const old = c.getImageData(0, 0, w, h),
+      { data } = old;
+    for (let i = 0; i < data.length; i += 4) {
+      const l = (data[i] * 0.3 + data[i + 1] * 0.55 + data[i + 2] * 0.15) / 255,
+        x = ((i / 4) % w) / w - 0.5,
+        y = Math.floor(i / 4 / w) / h - 0.5,
+        v = 1 - Math.min(0.45, (x * x + y * y) * 0.9),
+        // Streets are drawn dark, the ground is the paper.
+        ink =
+          l > 0.45 && l < 0.62
+            ? 0.5
+            : // Water is hatched.
+              data[i + 2] > data[i] * 2
+              ? Math.floor(i / 4 / w / zoom) % 7 < 2
+                ? 0.6
+                : 0.7
+              : 0.84 + l * 0.2;
+      data[i] = 236 * ink * v;
+      data[i + 1] = 206 * ink * v;
+      data[i + 2] = 150 * ink * v;
+    }
+    c.putImageData(old, 0, 0);
+    c.strokeStyle = "#7a5a3440";
+    c.lineWidth = 2 * zoom;
+    c.beginPath();
+    for (const f of [1 / 3, 2 / 3]) {
+      c.moveTo(w * f, 0);
+      c.lineTo(w * f, h);
+      c.moveTo(0, h * f);
+      c.lineTo(w, h * f);
+    }
+    c.stroke();
+    const [x, y] = at(buried!),
+      r = 11 * zoom;
+    c.strokeStyle = "#a3231b";
+    c.lineWidth = 5 * zoom;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(x - r, y - r);
+    c.lineTo(x + r, y + r);
+    c.moveTo(x + r, y - r);
+    c.lineTo(x - r, y + r);
+    c.stroke();
+    c.fillStyle = "#5a3c1c";
+    c.textAlign = "center";
+    c.font = `700 ${20 * zoom}px Georgia, serif`;
+    c.fillText("N", w - 26 * zoom, 30 * zoom);
+    c.fillText("↑", w - 26 * zoom, 52 * zoom);
+  }
   function tell(text: string) {
     name.textContent = text;
   }
@@ -241,6 +333,7 @@ export function cityMap(
   sheet.addEventListener(
     "pointermove",
     (e) => {
+      if (buried) return;
       const { pin } = near(e);
       if (pin) tell(pin.name);
     },
@@ -249,7 +342,7 @@ export function cityMap(
   sheet.addEventListener(
     "click",
     (e) => {
-      if (!game) return;
+      if (!game || buried) return;
       const { q, pin, reach } = near(e as PointerEvent),
         old = game.mark;
       if (old && Math.hypot(old.x - q.x, old.z - q.z) < reach) {
@@ -285,11 +378,27 @@ export function cityMap(
     get open() {
       return !box.hidden;
     },
-    show(g: Game) {
+    show(g: Game, old = false) {
       game = g;
+      buried = old ? treasures[g.odd.dug] : undefined;
+      // The cross is not in the middle, that would be too easy.
+      view = buried
+        ? {
+            x0: buried.x - 130 - 35 * Math.sin(g.odd.dug * 2 + 1),
+            z0: buried.z - 126 - 35 * Math.cos(g.odd.dug * 3),
+            w: 260,
+            h: 253,
+          }
+        : whole;
+      sheet.setAttribute(
+        "aria-label",
+        buried ? "An old treasure map" : "City map. Tap to set a mark.",
+      );
       pins = collect(g);
-      const lines = g.tally();
-      title.textContent = "Crosstown · " + share(lines) + " % done";
+      const lines = buried ? [] : g.tally();
+      title.textContent = buried
+        ? "Treasure map " + (g.odd.dug + 1) + " of " + treasures.length
+        : "Crosstown · " + share(lines) + " % done";
       list.replaceChildren(
         ...lines.map((l) => {
           const li = document.createElement("li"),
@@ -302,7 +411,11 @@ export function cityMap(
           return li;
         }),
       );
-      tell("Tap a place to set a mark. Tap the mark to remove it.");
+      tell(
+        buried
+          ? "“" + buried.clue + "” Go there, stand on the cross and dig."
+          : "Tap a place to set a mark. Tap the mark to remove it.",
+      );
       box.hidden = false;
       size();
       exit.focus({ preventScroll: true });

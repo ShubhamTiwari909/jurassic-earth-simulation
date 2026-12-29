@@ -4,6 +4,7 @@ import type { Spot } from "./crosstown";
 import { capers } from "./capers";
 import { best, type practice, skills } from "./skills";
 import { chapters, medals, par } from "./story";
+import { told } from "./strangers";
 
 export type Row = {
   name: string;
@@ -29,6 +30,8 @@ type World = {
   crew: () => number;
   gather: () => void;
   screen: (name: "map" | "camera") => void;
+  // The page about odd people, treasure, sights and legends.
+  odd: { count: number; rows: (back: Row) => Row[] };
   say: (text: string, seconds?: number) => void;
   sound: (name: string) => void;
 };
@@ -38,7 +41,14 @@ export const fees = { cab: 40, car: 60, calm: 300 };
 export function phone(t: World) {
   const { p } = t;
   let page:
-    "main" | "people" | "work" | "skills" | "story" | number | undefined;
+    | "main"
+    | "people"
+    | "work"
+    | "skills"
+    | "story"
+    | "odd"
+    | number
+    | undefined;
   const pay = (n: number) => {
     if (p.cash < n) {
       t.say("That costs " + n + " credits.", 3);
@@ -64,6 +74,11 @@ export function phone(t: World) {
   return {
     get open() {
       return page !== undefined;
+    },
+    // Closes, and marks the way to somebody.
+    lead(at: Spot, name: string) {
+      shut();
+      t.aim(at, name);
     },
     toggle(on = page === undefined) {
       page = on ? "main" : undefined;
@@ -165,6 +180,7 @@ export function phone(t: World) {
           row("Back", "", "", () => (page = "story")),
         ];
       }
+      if (page === "odd") return t.odd.rows(back);
       if (page === "skills")
         return [
           ...skills.map((s, i) => {
@@ -233,6 +249,12 @@ export function phone(t: World) {
           t.story.done + " of " + capers.length,
           "Every job so far, its medal, and another try.",
           () => (page = "story"),
+        ),
+        row(
+          "Strangers",
+          t.odd.count + " of " + told,
+          "Odd people, a treasure map, sights and legends.",
+          () => (page = "odd"),
         ),
         row("Put it away", "", "", shut),
       ];

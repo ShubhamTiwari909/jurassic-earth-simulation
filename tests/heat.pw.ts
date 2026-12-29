@@ -112,7 +112,7 @@ test("buys a gun, shoots and keeps both after a reload", async ({ page }) => {
   ).toEqual([true, 300, 2]);
   await page.goto("/?quality=low");
   await expect(page.locator('#worlds [data-mode="heat"] em')).toHaveText(
-    "Jobs 2 of 8",
+    "Jobs 2 of 20",
   );
   expect(errors).toEqual([]);
 });
@@ -605,7 +605,7 @@ test("sets a mark on the phone map, takes a photo and calls a cab", async ({
     map = page.locator("#cityMap");
   await play(page, (g) => g.place(-188.5, 40));
   await page.keyboard.press("t");
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(8);
   await page.keyboard.press("1");
   await expect(map).toBeVisible();
   // The city waits while the map is open.
@@ -777,5 +777,46 @@ test("asks for a decision in the story and plays a job once more", async ({
   await page.keyboard.press("1");
   await expect(rows).toHaveCount(0);
   expect(await play(page, (g) => [g.job!.replay, g.progress])).toEqual([0, 15]);
+  expect(errors).toEqual([]);
+});
+
+test("meets a stranger, opens the old map and photographs a sight", async ({
+  page,
+}) => {
+  const errors = await open(page, { cash: 0 });
+  await play(page, (g) => g.place(-211.5, 290.2));
+  await expect(page.locator("#ride")).toHaveText(/Talk to Quill/);
+  await page.keyboard.press("e");
+  await expect(page.locator("#scene")).toContainText("I count the parrots");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#goal")).toContainText("five green feathers");
+  await play(page, (g) => g.abandon());
+  const rows = page.locator("#shop button:visible"),
+    map = page.locator("#cityMap");
+  await page.keyboard.press("t");
+  await page.keyboard.press("7");
+  await expect(rows).toHaveCount(5);
+  await page.keyboard.press("2");
+  await expect(map.locator("h2")).toHaveText("Treasure map 1 of 6");
+  await expect(map.locator("li")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(map).toBeHidden();
+  // The photo looks where the player looks.
+  await play(page, (g) => g.place(-133, 96));
+  await page.evaluate(() =>
+    (
+      window as unknown as { heat: { view(y: number, p: number): void } }
+    ).heat.view(0, 0),
+  );
+  await page.waitForTimeout(900);
+  await page.keyboard.press("t");
+  await page.keyboard.press("2");
+  await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("#photo").getByRole("button", { name: "Take photo" }).click(),
+  ]);
+  await expect(page.locator("#photo [role=status]")).toHaveText(
+    "Quick coat · +150",
+  );
   expect(errors).toEqual([]);
 });
