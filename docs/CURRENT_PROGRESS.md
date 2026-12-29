@@ -971,4 +971,4 @@ Checks: types clean, 678 unit tests, 118 Chromium tests, offline, Cloudflare and
 - Two achievements, seventy in all.
 - A computer player finished five of the jobs with fighting and driving. "Cold Room" beat it three times in a row and was made easier. The times for gold are calculated from the distance, not measured with people.
 
-@@CHECKS
+Checks: types clean, 685 unit tests, offline, Cloudflare and production builds. Of 119 Chromium tests 118 passed in the full run; the other one still expected eight jobs in the menu, was corrected and passed in a second run. A test plays all twelve jobs with either answer to every question and from every checkpoint. The fire, the pursuit, the race, the decision and the phone pages were looked at in rendered pictures.

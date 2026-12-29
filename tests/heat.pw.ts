@@ -104,7 +104,7 @@ test("buys a gun, shoots and keeps both after a reload", async ({ page }) => {
     .toBeLessThan(28);
   await page.keyboard.up("f");
   await page.keyboard.press("Escape");
-  await expect(page.locator("#record")).toContainText("Jobs 2 / 8");
+  await expect(page.locator("#record")).toContainText("Jobs 2 / 20");
   await page.reload();
   await expect(page.locator("#go")).toHaveText("Continue", { timeout: 60000 });
   expect(
