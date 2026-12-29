@@ -887,7 +887,7 @@ test("drives out to the country, fishes, races and climbs the summit", async ({
   await page.keyboard.press("e");
   await expect(page.locator("#ride")).toHaveText(/Once Around the Lake/);
   await page.keyboard.press("e");
-  await expect(page.locator("#goal")).toContainText("gate 1 of 18");
+  await expect(page.locator("#goal")).toContainText("gate 1 of 11");
   await page.reload();
   await expect(page.locator("#go")).toBeEnabled({ timeout: 60000 });
   await page.locator("#go").click();
