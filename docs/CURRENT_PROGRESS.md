@@ -982,4 +982,4 @@ Checks: types clean, 685 unit tests, offline, Cloudflare and production builds. 
 - Four more lines on the list of the map, seventeen in all, and three achievements, seventy-three in all. The phone has eight lines now, which is as many as fit.
 - Old saves start with no stories told. Whoever already had a hundred percent keeps it.
 
-@@CHECKS
+Checks: types clean, 692 unit tests, 120 Chromium tests, offline, Cloudflare and production builds. A test plays all twenty-three stories and digs up all six treasures. The phone page, the old maps and all five legends were looked at in rendered pictures. Not played by a person.
