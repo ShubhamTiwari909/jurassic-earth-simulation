@@ -1029,4 +1029,4 @@ Checks: types clean, 728 unit tests, offline, Cloudflare and production builds p
 - **Clips** are filmed from the canvas while the replay runs, as MP4 or WebM, whichever the browser can write. They are downloaded and never uploaded.
 - The Work page of the phone has the week and the races on pages of their own. Three achievements.
 
-@@CHECKS
+Checks: types, 741 of 741 unit tests, the offline and Cloudflare checks and the production build passed. All 124 Chromium tests passed in one run. The week page, the replay from three cameras and the ghost by day and by night were looked at in rendered pictures. Clips were saved in Chromium only, and nothing was tried on a real phone.
