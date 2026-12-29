@@ -7,6 +7,7 @@ import { best, type practice, skills } from "./skills";
 import { chapters, medals, par } from "./story";
 import { told } from "./strangers";
 import type { Ghosts } from "./ghost";
+import type { Road } from "./track";
 import type { weekly } from "./weekly";
 
 export type Row = {
@@ -38,6 +39,8 @@ type World = {
   // The challenges of the week, and the best runs of the races.
   week: ReturnType<typeof weekly>;
   shade: Ghosts;
+  // Tracks that the player builds.
+  road: Pick<Road, "rows" | "list" | "run" | "own">;
   say: (text: string, seconds?: number) => void;
   sound: (name: string) => void;
 };
@@ -52,6 +55,7 @@ export function phone(t: World) {
     | "work"
     | "races"
     | "week"
+    | "tracks"
     | "skills"
     | "story"
     | "odd"
@@ -88,8 +92,9 @@ export function phone(t: World) {
       shut();
       t.aim(at, name);
     },
-    toggle(on = page === undefined) {
-      page = on ? "main" : undefined;
+    // Opens at once where a track is built or driven.
+    toggle(on = page === undefined, at?: "tracks") {
+      page = on ? (at ?? (t.road.run ? "tracks" : "main")) : undefined;
       if (on) t.sound("loaded");
     },
     rows(): Row[] | undefined {
@@ -211,6 +216,11 @@ export function phone(t: World) {
         ];
       if (page === "week")
         return t.week.rows(row("Back", "", "", () => (page = "work")));
+      if (page === "tracks")
+        return t.road.rows(
+          row("Back", "", "", () => (page = "races")),
+          shut,
+        );
       if (page === "races")
         return [
           ...sprints.map((s, i) => {
@@ -233,6 +243,15 @@ export function phone(t: World) {
             "Your best run, next to you in every race against the clock.",
             () => (t.shade.on = !t.shade.on),
             t.shade.on,
+          ),
+          row(
+            "Your own tracks",
+            t.road.own.length ? t.road.own.length + " built" : "Build one",
+            "Gates, ramps, boost strips and barrels, and a link for friends.",
+            () => {
+              t.road.list();
+              page = "tracks";
+            },
           ),
           row("Back", "", "", () => (page = "work")),
         ];

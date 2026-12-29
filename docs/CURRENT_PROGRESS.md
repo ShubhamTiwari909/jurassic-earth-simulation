@@ -1052,3 +1052,12 @@ Checks: types, 755 of 755 unit tests, the offline and Cloudflare checks and the 
 - **A first split of `src/heat.ts`:** its types are in `src/heat-types.ts`. The rules themselves are still one function of about 5,600 lines. Its parts share too many variables to be moved safely in the same step, so that part of the plan is still open.
 
 Checks: types, 767 of 767 unit tests, the offline and Cloudflare checks and the production build passed. All 129 Chromium tests passed in one run. The panel on a phone and a desktop, larger text and the four scenes of the speed test were looked at in rendered pictures. The speed test gave 6 to 9 frames a second here, on a machine without a graphics card, so that number says nothing about a real device. Installing the game and playing without a connection were tried in Chromium only, not on a phone.
+
+### T2: build your own track
+
+- **Building** (`src/track.ts`): the phone has a page with gates, ramps, boost strips and barrels. Each goes in front of the player, the way they look, with a yellow arrow that shows the place. One way, or one to five laps. Up to 30 gates, 12 ramps, 16 strips and 20 rows of barrels, and five tracks in the save under `wb-tracks`.
+- **Driving:** three seconds, then the clock runs. The next gate is green on the road and on the map, the one after it blue. **R** goes back to the last gate. Without a car the game lends one. The best run of each track drives along as a ghost.
+- **Links:** the track and the ghost are packed into the part of the address after `#`, which browsers do not send to a server. A short track takes under 80 characters, one with a ghost of half a minute under 1,500, and 12,000 is the limit. Every number of a link is checked, there is no text in it, and a test feeds the reader 2,500 damaged links with a correct check sum.
+- **Street Racing** has a link to the builder. Two achievements. No credits, because a track could be made as easy as one likes.
+
+@@CHECKS

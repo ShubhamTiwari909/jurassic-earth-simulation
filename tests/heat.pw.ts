@@ -1092,3 +1092,59 @@ test("lets a second player join, drive and leave again", async ({ page }) => {
   expect(await play(page, (g) => !!g.friend.body)).toBe(false);
   expect(errors).toEqual([]);
 });
+test("builds a track, shares it as a link, and drives it from there", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const errors = await open(page, { cash: 0 });
+  const press = async (name: string) =>
+    page.locator("#shop button", { hasText: name }).first().click();
+  await page.keyboard.press("t");
+  await press("Work");
+  await press("Street races");
+  await press("Your own tracks");
+  await press("New track");
+  await play(page, (g) => g.place(-98, 340));
+  await press("Gate");
+  await play(page, (g) => g.place(-98, 300));
+  await press("Ramp");
+  await play(page, (g) => g.place(-98, 260));
+  await press("Gate");
+  await expect(
+    page.locator("#shop button", { hasText: "Gate" }).first(),
+  ).toContainText("2 of 30");
+  await press("Ready");
+  await press("Share it");
+  await expect(page.locator("output")).toContainText("The link is copied");
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toMatch(/\/\?world=heat#track=[\w-]{20,60}$/);
+  // The own list stays over a reload.
+  await page.keyboard.press("Escape");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("wb-tracks")))
+    .toContain(link.split("#track=")[1]);
+  // Somebody else opens it.
+  const other = await context.newPage();
+  await other.goto(link.replace("?", "?quality=low&"));
+  await expect(other.locator("#go")).toBeEnabled({ timeout: 60000 });
+  await expect(other.locator("#invited")).toContainText("2 gates");
+  await other.locator("#invited").click();
+  await expect(other.locator("#goal")).toContainText("Get ready");
+  await expect(other.locator("#goal")).toContainText("gate 1 of 1", {
+    timeout: 60000,
+  });
+  await play(other, (g) => {
+    g.car.v.speed = 14;
+  });
+  await other.keyboard.down("w");
+  await expect(other.locator("#headline")).toContainText("Track from a link", {
+    timeout: 90000,
+  });
+  await other.keyboard.up("w");
+  await other.goto("about:blank");
+  await other.goto("/?quality=low&world=heat#track=broken");
+  await expect(other.locator("#invited")).toBeDisabled();
+  await expect(other.locator("#invited")).toContainText("damaged");
+  expect(errors).toEqual([]);
+});
