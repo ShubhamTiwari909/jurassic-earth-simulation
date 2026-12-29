@@ -62,8 +62,17 @@ const second = {
   Grey: 0x27323f,
   Brown: 0x26211d,
 };
+const inmate = {
+  Purple: 0xd9682a,
+  White: 0xe07a38,
+  LightBlue: 0xc95a20,
+  Orange: 0xd9682a,
+  Grey: 0xc95a20,
+  Brown: 0x26211d,
+};
 function dress(q: Person, name: string): Record<string, number> | undefined {
-  if (q.role === "civil") return;
+  // Orange, for those who live on Cormorant Rock.
+  if (q.role === "civil") return q.tag === "rock" ? inmate : undefined;
   if (q.guest) return second;
   if (q.elite) return special;
   if (q.role !== "gang") return uniforms[q.role];

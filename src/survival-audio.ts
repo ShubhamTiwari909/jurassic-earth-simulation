@@ -212,6 +212,14 @@ export function survivalAudio() {
       } else if (event === "zap") {
         sound(5200, 900, 0.16, 0.32, true);
         sound(1700, 240, 0.12, 0.14);
+      } else if (event === "notice") {
+        sound(520, 780, 0.16, 0.24);
+        setTimeout(() => sound(780, 760, 0.22, 0.22), 150);
+      } else if (event === "alarm") {
+        for (const i of [0, 1, 2])
+          setTimeout(() => sound(960, 700, 0.3, 0.26), i * 340);
+      } else if (event === "step") {
+        sound(900, 260, 0.12, 0.2, true);
       } else if (event === "wind") {
         sound(80, 340, 0.9, 0.5);
         sound(420, 1500, 0.8, 0.24, true);

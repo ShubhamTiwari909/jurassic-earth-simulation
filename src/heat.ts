@@ -46,6 +46,8 @@ import { ghosts } from "./ghost";
 import { called, guest, still } from "./guest";
 import { outback } from "./outback";
 import { leisure, pain, type Level } from "./prefs";
+import { jail as prison, ways } from "./jail";
+import { close as atRock, gateBlock } from "./rock";
 import { tape } from "./tape";
 import { road as routes } from "./track";
 import { weekly } from "./weekly";
@@ -267,7 +269,14 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     note = { text: "", until: 0 },
     banner:
       { title: string; line: string; until: number; bad?: boolean } | undefined,
-    down: { left: number; kind: "out" | "caught" } | undefined,
+    down:
+      | {
+          left: number;
+          kind: "out" | "caught";
+          stars: number;
+          served?: boolean;
+        }
+      | undefined,
     // The breadcrumbs that a pursuer on foot follows.
     trail: Spot[] = [],
     ringing = 0,
@@ -561,7 +570,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   }
   function crime(points: number, at: Spot = p) {
     // The police stay out of a war, and nobody calls them to the own yard.
-    if (turf.war || stage()?.own) return;
+    if (turf.war || stage()?.own || jail.on) return;
     // Colleagues forgive bumps and stray shots at cars, not hurt people.
     if (onBeat() && points < 9) return;
     law.crime(points, at.x, at.z);
@@ -593,6 +602,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   ) {
     // Nobody hits the own crew, and a car shelters whoever sits in it.
     if (q.state === "down" || q.seat !== undefined || (mine && q.mate)) return;
+    if (q.tag === "rock" && jail.on) {
+      if (mine) jail.struck(q);
+      return;
+    }
     q.hp -= n;
     if (how === "silent" && witness(q)) how = "loud";
     if (mine && how !== "silent" && (how === "loud" || q.hp <= 0)) {
@@ -745,7 +758,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   };
   function lose(kind: "out" | "caught") {
     if (down) return;
-    down = { left: 3.2, kind };
+    down = { left: 3.2, kind, stars: law.stars };
     banner = {
       title: kind === "out" ? "Knocked out" : "Arrested",
       line: !job
@@ -766,9 +779,18 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     banner = text;
   }
   function revive() {
-    const kind = down!.kind,
-      spot = kind === "out" ? places.hospital : places.station,
-      fee = Math.min(kind === "out" ? 250 : 400, Math.floor(p.cash * 0.2));
+    const { kind, stars, served } = down!,
+      // With four stars it is the island. Two players are never sent there.
+      sent = kind === "caught" && stars > 3 && !friend.body;
+    if (jail.on) unpack();
+    jail.end();
+    const spot = kind === "out" ? places.hospital : places.station,
+      fee = sent
+        ? 0
+        : Math.min(
+            kind === "out" || served ? 250 : 400,
+            Math.floor(p.cash * 0.2),
+          );
     down = undefined;
     car = undefined;
     p.cash -= fee;
@@ -784,8 +806,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       swim: false,
     });
     station.leave();
-    if (kind === "caught") talk.caught();
-    if (kind === "caught") reserve.forEach((n, i) => (reserve[i] = n >> 1));
+    if (kind === "caught" && !served) talk.caught();
+    if (kind === "caught" && !sent && !served)
+      reserve.forEach((n, i) => (reserve[i] = n >> 1));
     law.clear();
     ringing = caught = 0;
     trail = [];
@@ -798,11 +821,81 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       if (cars[i].driver === "police" || cars[i].driver === "army")
         cars.splice(i, 1);
     life.forgive();
-    squad.gather();
     scan = 0;
+    dirty = true;
+    if (sent) {
+      stash = { guns: [...owned], gun: p.gun };
+      owned.clear();
+      owned.add(fists);
+      p.gun = fists;
+      loading = undefined;
+      return jail.enter();
+    }
+    squad.gather();
     say(spot.name + (fee ? " · They kept " + fee + " credits" : ""), 6);
     dirty = true;
   }
+
+  // --- the prison ---
+  let stash: { guns: number[]; gun: number } | undefined;
+  // Moss looks after whatever the player had.
+  function unpack() {
+    if (!stash) return;
+    owned.clear();
+    for (const g of stash.guns) owned.add(g);
+    p.gun = stash.gun;
+    stash = undefined;
+  }
+  const jail = prison({
+    p,
+    dark: () => night > 0.5,
+    sight,
+    people,
+    person: (role, x, z, o) => person(role, x, z, o),
+    walk,
+    put(to) {
+      Object.assign(p, { ...to, y: 0, vy: 0, swim: false, canopy: false });
+      scan = 0;
+      trail = [];
+      field.reset();
+    },
+    free(way, to) {
+      const first = way !== undefined && !broke.has(way);
+      unpack();
+      dirty = true;
+      if (way === undefined) {
+        // The rest of the time, for the price of a night in hospital.
+        down = { left: 0, kind: "caught", stars: 0, served: true };
+        return revive();
+      }
+      broke.add(way);
+      if (to) {
+        Object.assign(p, { ...to, y: soil(to), vy: 0, swim: false });
+        scan = 0;
+        trail = [];
+        field.reset();
+      }
+      squad.gather();
+      if (first) p.cash += 750;
+      // The alarm of a riot is heard on the coast as well.
+      if (way === 2) law.raise(2, p.x, p.z);
+      sound("victory");
+      banner = {
+        title: "Out! " + ways[way].name,
+        line:
+          broke.size +
+          " of 4 ways" +
+          (first ? " · +750 credits" : "") +
+          " · Moss kept your things",
+        until: time + 7,
+      };
+    },
+    say,
+    sound: (name, at) => sound(name, 0, at),
+  });
+  const broke = new Set<number>(
+    (saved?.breaks ?? []).filter((i) => ways[i] !== undefined),
+  );
 
   // --- jobs ---
   const paths: Paths = {};
@@ -1378,6 +1471,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   function goal(): (Spot & { r: number; plain?: boolean }) | undefined {
     const s = stage();
     if (!s) {
+      if (jail.on) return jail.goal;
       const gate = road.next();
       if (gate) return { x: gate.x, z: gate.z, r: 5.5 };
       if (land.goal) return land.goal;
@@ -2234,7 +2328,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     const quick = car && car.kind !== "heli" ? Math.abs(car.v.speed) : 0;
     // A shot can end a job, which takes several people away at once.
     for (const q of people.slice()) {
-      if (!people.includes(q) || q.guest) continue;
+      if (!people.includes(q) || q.guest || (jail.on && q.tag === "rock"))
+        continue;
       const d = far(q, p);
       q.age += dt;
       q.cool -= dt;
@@ -3557,7 +3652,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     whole = !!saved?.whole,
     counting = 1,
     screen: Screen | undefined;
-  const busy = () => !!job || !!down || !!turf.war;
+  const busy = () => !!job || !!down || !!turf.war || jail.on;
   // Whether the player works for the police right now.
   const onBeat = () => job?.shift?.duty === 2 || job?.file !== undefined;
   const station = precinct(
@@ -4836,6 +4931,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   }
   function action(): { label: string; run: () => void } | undefined {
     if (down) return;
+    if (jail.on && !car) {
+      const act = jail.action();
+      if (act) return act;
+    }
     if (car) {
       const line = grid(),
         show = stand();
@@ -5512,6 +5611,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     // At the wheel on a track of one's own, R goes back to the last gate.
     reload: () => void ((car && road.back()) || reload()),
     road,
+    jail,
+    broke,
     tell: say,
     // Give up the current job.
     get stuck() {
@@ -5548,7 +5649,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         cash: p.cash,
         done: progress,
         step: kept || undefined,
-        guns: [...owned],
+        // Whoever is in prison wakes up at home, with everything.
+        guns: stash?.guns ?? [...owned],
+        breaks: [...broke],
         reserve: [...reserve],
         armour: Math.round(p.armour),
         cases: [...found],
@@ -5679,6 +5782,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         );
         const closed = !broken && gateUp <= 0 ? [barrier] : [];
         if (closed.length && far(p, barrier) < 160) near.push(barrier);
+        if (atRock(p.x, p.z) && !(jail.on && jail.open())) near.push(gateBlock);
         // Doors shut again behind whoever leaves without a job.
         const plot = plotAt(p.x, p.z);
         if (!job && plot !== 0 && plot !== 1) opened.clear();
@@ -5823,6 +5927,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       sky.step(dt);
       circuit(dt);
       road.step(dt);
+      jail.step(dt);
       hunters.step(dt);
       const badge = hunters.badge();
       if (badge !== undefined) hunters.take(badge);

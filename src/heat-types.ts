@@ -235,6 +235,8 @@ export type Save = {
   // Won drag races, and the best points of each drift meet.
   drags: number;
   drifts: number[];
+  // Ways out of the prison that worked.
+  breaks?: number[];
   // The best medal of every story job, and what the player decided.
   medals: number[];
   paths: Paths;

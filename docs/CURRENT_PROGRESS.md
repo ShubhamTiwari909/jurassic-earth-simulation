@@ -1062,3 +1062,13 @@ Checks: types, 767 of 767 unit tests, the offline and Cloudflare checks and the 
 - **Street Racing** has a link to the builder. Two achievements. No credits, because a track could be made as easy as one likes.
 
 Checks: types, 776 of 776 unit tests, the offline and Cloudflare checks and the production build passed. The Chromium run passed 129 of 130. The one failure was the new test itself: it clicked the rows of the phone while the game holds the mouse. The test now uses the number keys as a player does, and then passed eight times out of eight; the full run was not repeated after this change to a test. The gates, the ramp, the strip and the link button were looked at in rendered pictures by day, and the start also by night. Links were opened in Chromium only.
+
+### T3: jailbreak
+
+- **Cormorant Rock** (`src/rock.ts`, `src/rock-view.ts`): an island of 150 by 124 m in the sea south-west of the city, with eight cells, a yard, a laundry, two towers and a pier. The island is always there and can be visited by boat.
+- **Who goes there:** whoever is arrested with four stars or more. The arrest itself costs nothing then, and guns and rounds are kept. **H** ends it at any time for the price of a hospital visit (a fifth of the cash, 250 at most).
+- **Four ways out** (`src/jail.ts`): a spoon and a tunnel, a bag and the laundry van, a riot of three people who agree, and a rope and a boat at night. The bunk moves the clock to the night. Being seen leads back to the cell and nowhere else.
+- **Wardens** see up to 17 m ahead, 9 m when the player crouches, and walls hide. At night two lights wander over the yard, and only the own cell is safe.
+- Every way pays 750 credits once. Two achievements.
+
+Checks: types, 788 of 788 unit tests, the offline and Cloudflare checks, the production build and 131 of 131 Chromium tests passed. The yard, a cell, the laundry, the van, the rope, the boat at night and the whole island were looked at in rendered pictures. The tests found one mistake: the boat lay too far from the pier to step across. Nothing was tried on a real phone, and nobody has listened to the new sounds.
