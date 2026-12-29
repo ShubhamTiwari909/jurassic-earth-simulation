@@ -58,6 +58,8 @@ type Host = {
   person: (x: number, z: number, extra: Partial<Person>) => Person;
   walk: (q: Person, dx: number, dz: number) => number;
   ground: (x: number, z: number, y: number) => number;
+  // Whether somebody is in deep water. Only the first player swims.
+  sunk: (q: Spot & { y: number }) => boolean;
   // A free place next to a car.
   beside: (c: Car) => { x: number; y: number; z: number };
   // Whoever sits in a car has to go. The city takes note.
@@ -402,8 +404,11 @@ export function guest(t: Host) {
         sit(on, q.seat!);
         q.yaw = q.aim > 0.05 ? input.yaw : on.yaw;
       } else {
-        // In deep water it does not go on by itself.
         foot(dt, input);
+        if (t.sunk(q)) {
+          join();
+          tell("Fished out of the water");
+        }
       }
       if (input.fire) fire(input);
       // Two people on one screen stay in one part of the city.

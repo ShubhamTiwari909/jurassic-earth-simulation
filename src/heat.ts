@@ -4508,6 +4508,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     walk,
     ground,
     beside,
+    sunk: (q) => wet(q.x, q.z) && q.y < sea - 0.3,
     evict,
     close(q) {
       const c = closest(q);

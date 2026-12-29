@@ -143,6 +143,14 @@ describe("two players", () => {
     act(g, 4);
     expect(far(q, g.player)).toBeLessThan(6);
   });
+  it("is fished out of the river", () => {
+    const g = street(),
+      q = g.friend.body!;
+    Object.assign(q, { x: -700, z: 60, y: -3 });
+    act(g, 1);
+    expect(far(q, g.player)).toBeLessThan(6);
+    expect(g.friend.text).toMatch(/Fished/);
+  });
   it("starts beside the others in a race, and may win it for both", () => {
     const s = sprints[0],
       g = start({ cash: 5000 });
