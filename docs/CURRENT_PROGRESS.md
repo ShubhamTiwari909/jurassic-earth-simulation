@@ -948,4 +948,4 @@ Checks: types, 662 unit tests, 116 Chromium tests and the production, offline an
 - **A gym on Palmera Beach** with a bar and two benches. A round of squats takes seven seconds and needs a break afterwards.
 - The phone lists the skills with their progress, the map has a twelfth line, and two new achievements bring the total to sixty-five.
 
-@@CHECKS
+Checks: types clean, 670 unit tests, offline, Cloudflare and production builds. Of 117 Chromium tests 114 passed in the full run; the other three (two counted the lines of the phone, one clicked while the mouse was captured) were corrected and passed in a second run. The gym, the phone page and the level message were looked at in rendered pictures.
