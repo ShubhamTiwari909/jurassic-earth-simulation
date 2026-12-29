@@ -703,3 +703,18 @@ test("goes on from a checkpoint, and plays the car radio", async ({ page }) => {
   await expect(dial).toHaveText("B · Radio: Neon Coast");
   expect(errors).toEqual([]);
 });
+
+test("shows the skills on the phone and celebrates a level", async ({
+  page,
+}) => {
+  const errors = await open(page, { skills: [29.9, 0, 0, 0, 0] });
+  await page.keyboard.press("t");
+  await page.locator("#shop button", { hasText: "Skills" }).click();
+  await expect(page.locator("#shop")).toContainText("Level 0 · 99 %");
+  await page.keyboard.press("t");
+  await play(page, (g) => g.skill.grow(0, 1));
+  await expect(page.locator("#headline")).toContainText("Driving · level 1");
+  await play(page, (g) => g.place(-632, 40));
+  await expect(page.locator("#ride")).toHaveText("E · Work out");
+  expect(errors).toEqual([]);
+});

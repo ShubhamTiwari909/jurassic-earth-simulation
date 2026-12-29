@@ -4,6 +4,7 @@
 import type { Spot } from "./crosstown";
 import { isleBed, near } from "./isle";
 import type { Lamp } from "./night";
+import { gym } from "./skills";
 import type { Block } from "./types";
 
 export type Side = "n" | "s" | "e" | "w";
@@ -337,7 +338,8 @@ function beach() {
     if (
       Math.abs(z - 150) < 14 ||
       Math.abs(z - 108) < 9 ||
-      Math.abs(z - 192) < 7
+      Math.abs(z - 192) < 7 ||
+      Math.hypot(x - gym.x, z - gym.z) < 9
     )
       continue;
     trim(i % 3 ? "parasol" : "towel", x, z, {
@@ -352,6 +354,11 @@ function beach() {
         yaw: 1.57,
       });
   }
+  // An open-air gym in the sand: a bar, a frame and a bench with weights.
+  const sandy = bed(gym.x, gym.z);
+  put("chinup", gym.x - 3.4, gym.z, 0.24, 3.4, 2.5, { base: sandy });
+  put("lift", gym.x + 2.4, gym.z - 3.2, 1.5, 2, 1.15, { base: sandy });
+  put("lift", gym.x + 2.4, gym.z + 3.2, 1.5, 2, 1.15, { base: sandy });
   // Breakwaters close the bay on both sides.
   for (const z of [-5, 305]) put("rocks", -668, z, 60, 9, 7, { base: deep });
   // The pier. Its planks lie level with the street.

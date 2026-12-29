@@ -1,6 +1,7 @@
 // The phone: map, camera, people to call, and work nearby.
 import { duties, sprints } from "./calls";
 import type { Spot } from "./crosstown";
+import { best, type practice, skills } from "./skills";
 
 export type Row = {
   name: string;
@@ -11,6 +12,7 @@ export type Row = {
 };
 type World = {
   p: Spot & { cash: number };
+  skill: ReturnType<typeof practice>;
   // Nobody comes while a job, a war or the police keep the player busy.
   busy: () => boolean;
   stars: () => number;
@@ -31,7 +33,7 @@ export const fees = { cab: 40, car: 60, calm: 300 };
 
 export function phone(t: World) {
   const { p } = t;
-  let page: "main" | "people" | "work" | undefined;
+  let page: "main" | "people" | "work" | "skills" | undefined;
   const pay = (n: number) => {
     if (p.cash < n) {
       t.say("That costs " + n + " credits.", 3);
@@ -118,6 +120,26 @@ export function phone(t: World) {
           back,
         ];
       }
+      if (page === "skills")
+        return [
+          ...skills.map((s, i) => {
+            const l = t.skill.levels[i];
+            return row(
+              s.name,
+              l === best
+                ? "Level " + l + " · full"
+                : "Level " +
+                    l +
+                    " · " +
+                    Math.floor(t.skill.part(i) * 100) +
+                    " %",
+              s.how + " " + s.perk,
+              () => t.say(s.how + " " + s.perk, 6),
+              l === best,
+            );
+          }),
+          back,
+        ];
       if (page === "work")
         return [
           ...duties.map((d) =>
@@ -155,6 +177,12 @@ export function phone(t: World) {
         }),
         row("Call somebody", "4 people", "", () => (page = "people")),
         row("Work", "Calls and races", "", () => (page = "work")),
+        row(
+          "Skills",
+          "Level " + t.skill.sum + " of " + skills.length * best,
+          "Five things that get better the more you do them.",
+          () => (page = "skills"),
+        ),
         row("Put it away", "", "", shut),
       ];
     },

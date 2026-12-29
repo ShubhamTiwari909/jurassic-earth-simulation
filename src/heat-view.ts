@@ -69,6 +69,7 @@ import { count, heists, stageOf, table } from "./heists";
 import { plotView } from "./plot-view";
 import { holdings } from "./estate";
 import { music, tunes } from "./music";
+import { gym } from "./skills";
 import { club } from "./rooms";
 import { roomsView } from "./rooms-view";
 import { bays as ranks, sprints } from "./calls";
@@ -111,6 +112,7 @@ const spots = [
   ...Object.values(places),
   refuge,
   { ...armoury, name: "Armoury", color: "#c9d27a" },
+  { ...gym, name: "Beach gym", color: "#ff9a6b" },
 ];
 // The radar shows the sea, the base and whose streets are whose.
 const water = { fill: "#1d5563", line: "#1d5563" },
@@ -2112,6 +2114,8 @@ export function mountHeat(host: HTMLElement) {
     if (game.leaps.done.size === 10) log.unlock(61);
     if (game.street.count >= 10) log.unlock(62);
     if (game.finished) log.unlock(63);
+    if (game.skill.levels.some((l) => l >= 3)) log.unlock(64);
+    if (game.skill.levels.every((l) => l === 5)) log.unlock(65);
   }
   function hear() {
     if (!sound || !audio) return;
