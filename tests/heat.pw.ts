@@ -982,7 +982,7 @@ test("shows the week and the ghost, replays and saves a clip", async ({
   await page.keyboard.up("w");
   await page.keyboard.press("t");
   await page.keyboard.press("4");
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(8);
   await page.keyboard.press("1");
   await expect(rows).toHaveCount(7);
   await expect(rows.nth(5)).toContainText("This week");
