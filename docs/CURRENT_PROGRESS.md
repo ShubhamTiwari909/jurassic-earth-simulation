@@ -960,3 +960,15 @@ Checks: types clean, 670 unit tests, offline, Cloudflare and production builds. 
 - A rival only drives straight on: it does not react to a car in its lane.
 
 Checks: types clean, 678 unit tests, 118 Chromium tests, offline, Cloudflare and production builds. Neon, plates, the workshop list and the start line were looked at in rendered pictures. Not tried by a person at the wheel.
+
+### Crosstown Heat S3: a real story
+
+- **Twelve new jobs in three chapters** (`src/story.ts`), after the eight that were there: a fire at the workshop, a clerk to follow, a race, an auction at sea, a ledger full of names, a siege, listening vans, a van stolen by air and a last evening at the docks. The rival is Kestrel, the one behind it all is Vane. Saves that had finished the old story go on with job nine.
+- **Three decisions** with a panel of their own. The first decides how many people attack the safe house, the second how many police follow later, all three together the last scene and the closing line.
+- **New kinds of steps:** follow a car without coming too close or losing it, take a picture by aiming, and race a car that drives itself along the streets. In the simulation Kestrel needs 75 seconds for the course of about 1,300 metres.
+- **Medals and replays:** gold, silver and bronze by time, listed on the phone under Story by chapter. A finished job can be played again from there for a quarter of the pay. Jobs finished before this version count as bronze, skipped ones have no medal, and a job that goes on from a checkpoint gives bronze.
+- **Found on the way and corrected:** the "empty lot" where the freighter heist parks its helicopter was inside the wall of a shed. It is a really empty lot now.
+- Two achievements, seventy in all.
+- A computer player finished five of the jobs with fighting and driving. "Cold Room" beat it three times in a row and was made easier. The times for gold are calculated from the distance, not measured with people.
+
+Checks: types clean, 685 unit tests, offline, Cloudflare and production builds. Of 119 Chromium tests 118 passed in the full run; the other one still expected eight jobs in the menu, was corrected and passed in a second run. A test plays all twelve jobs with either answer to every question and from every checkpoint. The fire, the pursuit, the race, the decision and the phone pages were looked at in rendered pictures.

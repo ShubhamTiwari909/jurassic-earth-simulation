@@ -233,7 +233,7 @@ Written on December 25, 2026, as a proposal. On December 29 the owner asked for 
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
 | S1 Skills (built)        | Driving, shooting, stamina, stealth and flying get better by doing them, with small visible perks; the gym trains stamina               |
 | S2 Your car (built)      | Engine, brakes, tyres, armour, paint, neon and plates for every car in a garage of the player, drag races and drift meets to use them   |
-| S3 A real story          | Three chapters with a rival, about twelve new jobs, choices that change the end, medals and a replay list                               |
+| S3 A real story (built)  | Three chapters with a rival, about twelve new jobs, choices that change the end, medals and a replay list                               |
 | S4 Strangers             | Ten odd characters with two or three short stories each, treasure maps, photo hunts and city legends                                    |
 | S5 Wear the badge        | The other side: patrols, chases with roadblocks of your own, and short cases with clues to find                                         |
 | S6 Beyond the city       | A highway to a small town with hills, a forest, a lake with fishing, dirt tracks and a freight train                                    |

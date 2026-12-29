@@ -1,7 +1,9 @@
 // The phone: map, camera, people to call, and work nearby.
 import { duties, sprints } from "./calls";
 import type { Spot } from "./crosstown";
+import { capers } from "./capers";
 import { best, type practice, skills } from "./skills";
+import { chapters, medals, par } from "./story";
 
 export type Row = {
   name: string;
@@ -13,6 +15,8 @@ export type Row = {
 type World = {
   p: Spot & { cash: number };
   skill: ReturnType<typeof practice>;
+  // The jobs of the story, their medals, and playing one of them again.
+  story: { done: number; medals: number[]; play: (i: number) => void };
   // Nobody comes while a job, a war or the police keep the player busy.
   busy: () => boolean;
   stars: () => number;
@@ -33,7 +37,8 @@ export const fees = { cab: 40, car: 60, calm: 300 };
 
 export function phone(t: World) {
   const { p } = t;
-  let page: "main" | "people" | "work" | "skills" | undefined;
+  let page:
+    "main" | "people" | "work" | "skills" | "story" | number | undefined;
   const pay = (n: number) => {
     if (p.cash < n) {
       t.say("That costs " + n + " credits.", 3);
@@ -58,14 +63,14 @@ export function phone(t: World) {
   ): Row => ({ name, note, on, line, run });
   return {
     get open() {
-      return !!page;
+      return page !== undefined;
     },
-    toggle(on = !page) {
+    toggle(on = page === undefined) {
       page = on ? "main" : undefined;
       if (on) t.sound("loaded");
     },
     rows(): Row[] | undefined {
-      if (!page) return;
+      if (page === undefined) return;
       const back = row("Back", "", "", () => (page = "main"));
       if (page === "people") {
         const mark = t.mark(),
@@ -118,6 +123,46 @@ export function phone(t: World) {
             },
           ),
           back,
+        ];
+      }
+      if (page === "story")
+        return [
+          ...chapters.map((c, i) => {
+            const n = Math.max(0, Math.min(4, t.story.done - i * 4));
+            return row(
+              c.name,
+              n ? n + " of 4" : "Later",
+              c.line,
+              () => {
+                if (n) page = i;
+              },
+              n === 4,
+            );
+          }),
+          back,
+        ];
+      if (typeof page === "number") {
+        const from = page * 4;
+        return [
+          ...capers.slice(from, from + 4).map((c, i) =>
+            from + i < t.story.done
+              ? row(
+                  c.name,
+                  (medals[t.story.medals[from + i] ?? 1] || "Skipped") +
+                    " · gold: " +
+                    Math.floor(par(c) / 60) +
+                    ":" +
+                    String(par(c) % 60).padStart(2, "0"),
+                  "Play it again for a quarter of the pay.",
+                  () => {
+                    shut();
+                    t.story.play(from + i);
+                  },
+                  t.story.medals[from + i] === 3,
+                )
+              : row("Not yet", "", "", () => {}),
+          ),
+          row("Back", "", "", () => (page = "story")),
         ];
       }
       if (page === "skills")
@@ -182,6 +227,12 @@ export function phone(t: World) {
           "Level " + t.skill.sum + " of " + skills.length * best,
           "Five things that get better the more you do them.",
           () => (page = "skills"),
+        ),
+        row(
+          "Story",
+          t.story.done + " of " + capers.length,
+          "Every job so far, its medal, and another try.",
+          () => (page = "story"),
         ),
         row("Put it away", "", "", shut),
       ];

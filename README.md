@@ -83,7 +83,7 @@ Open the map with **M** or **☰** after entering the world. Tap the on-screen a
 - Roofs are not safe. Zombies queue up ladders and stairs, and Pouncers and bosses scale the walls. Press **E** at the top of a yellow ladder with zombies on it to kick it away, or **B** to block a doorway or stairwell. Zombies that fall a long way end up crawling or dead.
 - The north-up minimap marks enemies red, weapons green, supplies gold, cars with blue icons and defenses white. Gray car icons need fuel or repairs. In exploration, look for gold landmarks, the green companion and blue traffic.
 - **Controllers** with the standard layout work in every world and mode. Connect one and press a button, and the menu lists what each button does. The [first page](docs/views/front-door.jpg) has a picture card for each world and mode.
-- The pause menu tracks sixty-eight achievements across all modes. Dead Streets saves a living run to local browser storage every three seconds and on pause or page exit. Death ends the run. Achievements survive death and new runs. In-flight projectiles, short effects and vehicle velocity reset on resume.
+- The pause menu tracks seventy achievements across all modes. Dead Streets saves a living run to local browser storage every three seconds and on pause or page exit. Death ends the run. Achievements survive death and new runs. In-flight projectiles, short effects and vehicle velocity reset on resume.
 
 The infected are people now: they shamble, limp, drag a leg and run on recorded human movement. Learn their shapes. A **Warden** is broad and wears riot armour, a **Hazmat** wears a torn yellow suit, a **Siren** has long black hair and a raw glowing throat, a **Pouncer** is thin with long arms, and a **Blister** has a swollen belly with glowing sores.
 
@@ -112,7 +112,7 @@ Open the menu in either world and pick a mode. Each has its own records in this 
 | [Eruption Escape](docs/views/mode-escape.jpg) `?world=escape` | Ride a raptor, a runner or a Stegosaurus from the rim of Ember Peak to safety ahead of the lava. | **W** sprints, **A/D** steer, **S** slows, **Space** or **Jump** jumps, **R** looks back. |
 | [Dino Survival](docs/views/mode-hunt.jpg) `?world=hunt` | Raptor waves in a jungle clearing, using the Dead Streets weapons, walls and traps. There are no vehicles. | Same as Dead Streets. |
 | Dead Streets `?world=zombie` | Zombie waves in a ruined district. | See the survival guide above. |
-| [Crosstown Heat](docs/views/heat.jpg) `?world=heat` | Eight jobs, a police force with five wanted stars and a guarded military base downtown. | See the guide below. |
+| [Crosstown Heat](docs/views/heat.jpg) `?world=heat` | A story of twenty jobs in five chapters, a police force with five wanted stars and a guarded military base downtown. | See the guide below. |
 
 ### Crosstown Heat guide
 
@@ -140,6 +140,8 @@ Open the menu in either world and pick a mode. Each has its own records in this 
 - **On the street:** every minute or two something happens nearby: a thief runs off with a bag, somebody needs a hand or a lift, a crate spills credits, a car rolls away without its driver, or a party starts. A green dot shows where.
 - **A hundred percent:** the map lists thirteen kinds of things to do. Finish them all for 20,000 credits and a golden Zephyr.
 - **Your car:** drive into Quick coat, or a garage of yours, and stop: a list offers engine, brakes, tyres and armour in three steps each, seven colours, neon and number plates. A car keeps its parts when you park it in one of your garages. ([Neon at night](docs/views/crosstown-neon.jpg))
+- **The story** goes on after the prototype with three more chapters about Kestrel, who used to drive with Vega. Follow a car without being noticed, take a picture by aiming at people for a moment, fly a van off an island. Three times you [decide](docs/views/crosstown-choice.jpg), and it changes later jobs and the end. ([The fire](docs/views/crosstown-story.jpg))
+- **Medals:** every story job gives bronze, silver or gold for its time. Phone, then Story, lists them with the time for gold and starts any finished job again for a quarter of the pay. You may decide differently there.
 - **Drag races and drift meets:** the drag strip starts at a pink ring south-west of the safe house: three opponents, no nitro, and wheels spin if you hold the gas before green. Three drift meets give a minute to slide for points: long chains multiply, walls break them. All are pink dots on the map. ([The strip](docs/views/crosstown-drag.jpg))
 - **Skills:** driving, shooting, stamina, stealth and flying each have five levels and grow by doing them. Every level helps a little: softer crashes and faster nitro, steadier aim, quicker legs and more recovery, guards who notice you later, tougher aircraft. The phone shows them. At the gym on Palmera Beach **E** starts a round of squats. ([The gym](docs/views/crosstown-skills.jpg))
 - **Shops to walk into:** the square east of the start has guns, clothes and noodles, which heal.

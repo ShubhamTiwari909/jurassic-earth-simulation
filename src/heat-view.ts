@@ -3,7 +3,7 @@ import { Held } from "./held";
 import * as T from "three";
 import { material, model as gunModel, spare } from "./arsenal";
 import { baseView, lamps } from "./base-view";
-import { capers } from "./capers";
+import { capers, first } from "./capers";
 import { touchControls } from "./controls";
 import {
   armoury,
@@ -70,6 +70,7 @@ import { plotView } from "./plot-view";
 import { holdings } from "./estate";
 import { music, tunes } from "./music";
 import { drags, drifts } from "./meets";
+import { cast as roles } from "./story";
 import { tuned } from "./mods";
 import { gym } from "./skills";
 import { club } from "./rooms";
@@ -887,7 +888,13 @@ export function mountHeat(host: HTMLElement) {
       b.hidden = !q;
       if (!q) return;
       set(name, (touch ? "" : i + 1 + " · ") + q.name);
-      set(note, q.note);
+      // A decision says what it means.
+      set(
+        note,
+        shop.classList.contains("ask")
+          ? q.line + (q.note ? " " + q.note + " credits." : "")
+          : q.note,
+      );
       b.title = q.line;
       b.classList.toggle("picked", q.on);
       b.classList.remove("dear");
@@ -1608,7 +1615,7 @@ export function mountHeat(host: HTMLElement) {
     const next = game.job ? undefined : capers[game.progress],
       host = next && {
         ...friend,
-        id: 900000 + ["Vega", "Moss", "Ruby"].indexOf(next.from) * 3,
+        id: 900000 + roles.indexOf(next.from) * 3,
         x: next.at.x + 1.5,
         z: next.at.z,
         yaw: Math.atan2(next.at.x + 1.5 - p.x, next.at.z - p.z),
@@ -1628,7 +1635,7 @@ export function mountHeat(host: HTMLElement) {
       ].map((q) => ({
         ...friend,
         ...q,
-        id: 900000 + ["Vega", "Moss", "Ruby"].indexOf(q.who) * 3,
+        id: 900000 + roles.indexOf(q.who) * 3,
       }));
     // Passengers are only seen when they lean out to shoot.
     const seen = game.people.flatMap((q) =>
@@ -1913,7 +1920,15 @@ export function mountHeat(host: HTMLElement) {
         text +
           (d === undefined ? "" : " · " + Math.round(d) + " m") +
           (left === undefined ? "" : " · " + Math.ceil(left) + " s left") +
-          (held === undefined ? "" : " · hold " + Math.ceil(held) + " s"),
+          (held === undefined ? "" : " · hold " + Math.ceil(held) + " s") +
+          (!step?.trail || !d
+            ? ""
+            : d < 24
+              ? " · too close"
+              : d > 110
+                ? " · losing them"
+                : " · good distance") +
+          (step?.snap && game.job!.held ? " · hold still" : ""),
       );
       const arrow = goalLine.querySelector("i")!;
       const to = race ? courses[race.i].gates[race.next] : goal;
@@ -1951,7 +1966,10 @@ export function mountHeat(host: HTMLElement) {
     const rows = game.planning(),
       open = game.shopping() || !!rows;
     if (shop.hidden === open) shop.hidden = !open;
-    shop.classList.toggle("phone", game.phone.open);
+    const question = rows && game.stage()?.choose;
+    shop.classList.toggle("ask", !!question);
+    if (question) shop.dataset.ask = question.ask;
+    shop.classList.toggle("phone", game.phone.open && !question);
     if (!open) {
       browsing = false;
       cursor = 0;
@@ -2101,7 +2119,9 @@ export function mountHeat(host: HTMLElement) {
     if (game.progress > 0) log.unlock(36);
     if (car?.kind === "tank" && !inBase(car.x, car.z)) log.unlock(38);
     if (game.found.size === cases.length) log.unlock(39);
-    if (game.progress === capers.length) log.unlock(40);
+    if (game.progress >= first) log.unlock(40);
+    if (game.progress === capers.length) log.unlock(69);
+    if (game.medals.filter((n) => n === 3).length >= 10) log.unlock(70);
     if (gangs.some((_, i) => game.life.standing.mood(i) === "friendly"))
       log.unlock(41);
     if (game.turf.mine) log.unlock(42);
