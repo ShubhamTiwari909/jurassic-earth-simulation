@@ -245,7 +245,7 @@ Suggested order: S1, S2, S3, S4. They use what is already there and give every s
 
 ## 5f. Sixth round: deeper, not only bigger
 
-Written on December 29, 2026, as a proposal. Nothing here has been started. The city now has a story, gangs, heists, firms, police work, a country and two players. More of the same would add less than before, so this round first makes the game safer and easier to get into, then gives players ways to make their own fun, and only then adds land. Every name, place and story stays original.
+Written on December 29, 2026, as a proposal. The owner asked for T1 to T4 the same day. The city now has a story, gangs, heists, firms, police work, a country and two players. More of the same would add less than before, so this round first makes the game safer and easier to get into, then gives players ways to make their own fun, and only then adds land. Every name, place and story stays original.
 
 | Phase | Size | Where | What | Why |
 | --- | --- | --- | --- | --- |
