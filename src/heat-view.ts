@@ -100,6 +100,7 @@ import { roomsView } from "./rooms-view";
 import { bays as ranks, sprints } from "./calls";
 import { cityMap } from "./city-map";
 import { streetView } from "./street-view";
+import { trackView } from "./track-view";
 import { plots, within } from "./plots";
 import type { Block } from "./types";
 
@@ -366,7 +367,26 @@ export function mountHeat(host: HTMLElement) {
     try {
       game.shade.load(JSON.parse(localStorage.getItem("wb-ghosts") ?? "null"));
     } catch {}
+    try {
+      game.road.load(JSON.parse(localStorage.getItem("wb-tracks") ?? "null"));
+    } catch {}
+    game.road.send = (code) => void forward(code);
   };
+  // A link to a track. The part after the # never leaves the browser.
+  async function forward(code: string) {
+    const url =
+      location.origin + location.pathname + "?world=heat#track=" + code;
+    try {
+      if (touch && navigator.share) await navigator.share({ url });
+      else {
+        await navigator.clipboard.writeText(url);
+        game.tell("The link is copied. Paste it wherever you like.", 5);
+      }
+    } catch (e) {
+      if ((e as Error).name !== "AbortError")
+        prompt("Copy this link to the track:", url);
+    }
+  }
   haunt();
   const env = runtime("city", true, {
       cleared,
@@ -396,6 +416,7 @@ export function mountHeat(host: HTMLElement) {
     photos = album(),
     posters = gossipView(scene, low, photos),
     rival = ghostView(scene),
+    built = trackView(scene),
     halls = plotView(scene),
     rooms = roomsView(scene),
     streets = streetView(scene, low),
@@ -793,6 +814,33 @@ export function mountHeat(host: HTMLElement) {
       invite();
     },
   });
+  // Somebody sent a track, or wants to build one.
+  const drive = get<HTMLButtonElement>("#invited"),
+    sent = location.hash.match(/^#track=([\w-]*)$/)?.[1];
+  let wanted = location.hash === "#tracks";
+  if (sent !== undefined) {
+    const q = game.road.invite(sent);
+    drive.hidden = false;
+    drive.disabled = !q;
+    drive.textContent = q
+      ? "Drive the track from the link · " +
+        q.gates +
+        " gates · " +
+        (q.metres / 1000).toFixed(1) +
+        " km" +
+        (q.time ? " · to beat: " + q.time.toFixed(1) + " s" : "")
+      : "The track in this link is damaged";
+    drive.addEventListener(
+      "click",
+      () => {
+        if (!ready) return;
+        pause(false);
+        while (game.film.now) game.film.next(true);
+        game.road.go();
+      },
+      { signal },
+    );
+  }
   const both = get("#together");
   function invite() {
     both.textContent = pair.on
@@ -842,6 +890,8 @@ export function mountHeat(host: HTMLElement) {
     if (replay.open || trial) return;
     try {
       localStorage.setItem(saveKey, JSON.stringify(game.save()));
+      if (game.road.changed)
+        localStorage.setItem("wb-tracks", JSON.stringify(game.road.save()));
       if (game.shade.changed)
         localStorage.setItem("wb-ghosts", JSON.stringify(game.shade.save()));
     } catch {}
@@ -897,8 +947,13 @@ export function mountHeat(host: HTMLElement) {
     if (value) hush();
     if (value || !sound) band?.level(0);
     paused = value;
-    if (!paused) began = true;
-    else if (began) store();
+    if (!paused) {
+      began = true;
+      if (wanted && !game.film.now) {
+        wanted = false;
+        game.phone.toggle(true, "tracks");
+      }
+    } else if (began) store();
     keys.clear();
     nitro.show();
     aiming = lifting = sinking = false;
@@ -1812,6 +1867,7 @@ export function mountHeat(host: HTMLElement) {
           : game.rings.shown(car?.kind),
     );
     rival.update(game.shade, p);
+    built.update(game.road, p);
     posters.update(
       camera.position,
       {
@@ -2231,6 +2287,7 @@ export function mountHeat(host: HTMLElement) {
       order = step ? undefined : game.turf.order,
       race = game.rings.run,
       text =
+        game.road.text ??
         game.land.text ??
         (race &&
           courses[race.i].name +
@@ -2258,7 +2315,7 @@ export function mountHeat(host: HTMLElement) {
       const left = step ? game.job?.left : order?.left,
         held = step?.hold ? step.hold - game.job!.held : undefined,
         d =
-          goal && !race && !game.land.line
+          goal && !race && !game.road.run && !game.land.line
             ? hypot(goal.x - p.x, goal.z - p.z)
             : undefined;
       set(
@@ -2422,6 +2479,14 @@ export function mountHeat(host: HTMLElement) {
                 .map((w) => ({ x: w.x, z: w.z, color: "#c8452f", dot: 5 })),
             ]
           : []),
+        ...(game.road.plan?.pieces ?? [])
+          .filter((q) => !q.k)
+          .map((q) => ({
+            x: q.x,
+            z: q.z,
+            color: q === game.road.next() ? "#3ddc84" : "#e9f6ff",
+            dot: q === game.road.next() ? 6 : 3,
+          })),
         ...game.rings.shown(car?.kind).map(({ x, z }, i) => ({
           x,
           z,
@@ -2533,6 +2598,8 @@ export function mountHeat(host: HTMLElement) {
     if (game.talk.slipped) log.unlock(80);
     if (game.talk.rank === 3) log.unlock(81);
     if (game.beaten) log.unlock(82);
+    if (game.road.stats.built) log.unlock(86);
+    if (game.road.stats.passed) log.unlock(87);
     if (game.week.sets) log.unlock(83);
     if (game.odd.count === told) log.unlock(71);
     if (game.odd.dug === treasures.length) log.unlock(72);

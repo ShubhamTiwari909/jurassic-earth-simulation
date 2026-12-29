@@ -120,6 +120,12 @@ export function ghosts() {
       for (const [id, q] of Object.entries(v?.runs ?? {}))
         if (valid(q)) best.set(id, q);
     },
+    // Takes the run of somebody else, or forgets one.
+    lend(id: string, run?: Track) {
+      if (run) best.set(id, run);
+      else best.delete(id);
+      changed = true;
+    },
     save: () => ({ on, runs: Object.fromEntries(best) }),
     start(id: string, body: Track["body"]) {
       const track = best.get(id);

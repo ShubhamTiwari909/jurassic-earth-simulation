@@ -127,6 +127,11 @@ function Arcade({ mode }: { mode: ModeKey }) {
               Back to exploration
             </button>
             <div id="choices" />
+            {mode === "race" && (
+              <a className="build" href="?world=heat#tracks">
+                Build your own track in Crosstown Heat
+              </a>
+            )}
           </div>
         </section>
       </main>
@@ -349,8 +354,15 @@ function Heat() {
               changes the gun, and the triggers aim and fire, or drive. You
               share the purse and the stars.
             </p>
+            <p>
+              Build your own track: phone, Work, Street races, Your own tracks.
+              Drive to a place, open the phone and put down a gate, a ramp, a
+              boost strip or barrels. <b>R</b> goes back to the last gate. Share
+              it, and the link holds the track and your ghost.
+            </p>
             <p className="pads" hidden />
           </details>
+          <button id="invited" hidden />
           <button id="together" disabled>
             Player 2: connect a controller first
           </button>

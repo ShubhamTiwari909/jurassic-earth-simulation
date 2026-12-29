@@ -6,10 +6,11 @@ import { mesher } from "./bodywork";
 import { sprints } from "./calls";
 import type { Spot } from "./crosstown";
 import { picture } from "./hood-view";
-import { high, long, ramps, wide } from "./ramps";
+import * as big from "./ramps";
+import { ramps } from "./ramps";
 
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
-function ramp() {
+export function ramp(long = big.long, wide = big.wide, high = big.high) {
   const g = new T.Group(),
     m = mesher(),
     side = new T.Shape([

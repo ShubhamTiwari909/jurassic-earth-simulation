@@ -47,6 +47,7 @@ import { called, guest, still } from "./guest";
 import { outback } from "./outback";
 import { leisure, pain, type Level } from "./prefs";
 import { tape } from "./tape";
+import { road as routes } from "./track";
 import { weekly } from "./weekly";
 import { Bins, Field } from "./field";
 import { gangLife, type Town } from "./gang-life";
@@ -1377,6 +1378,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   function goal(): (Spot & { r: number; plain?: boolean }) | undefined {
     const s = stage();
     if (!s) {
+      const gate = road.next();
+      if (gate) return { x: gate.x, z: gate.z, r: 5.5 };
       if (land.goal) return land.goal;
       if (mark && !turf.war) return { ...mark, r: 5 };
       const { order } = turf;
@@ -2528,11 +2531,12 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
 
   // --- cars ---
   // The ground under a car. Far away nobody checks for piers.
+  const rise = (x: number, z: number) => lift(x, z) || road.lift(x, z);
   const under = (c: Car) =>
     far(c, p) < 100
       ? c.x < sand || c.x > edge
-        ? lift(c.x, c.z) || ground(c.x, c.z, c.y + 0.05)
-        : lift(c.x, c.z)
+        ? rise(c.x, c.z) || ground(c.x, c.z, c.y + 0.05)
+        : rise(c.x, c.z)
       : c.x > edge
         ? hill(c.x, c.z)
         : c.tag && c.y > 0
@@ -2562,7 +2566,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       Math.abs(b.x - c.x) < b.w / 2 + r && Math.abs(b.z - c.z) < b.d / 2 + r;
     // Whoever is on a ramp already does not run into it.
     return c.y < 0.25
-      ? [...solid.filter(close), ...sides.filter(close)]
+      ? [
+          ...solid.filter(close),
+          ...sides.filter(close),
+          ...road.sides(c).filter(close),
+        ]
       : solid.filter(close);
   };
   function bump(c: Car) {
@@ -4017,7 +4025,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     const hit = leaps.step(on ? c : undefined);
     if (!c) return;
     // The nose follows the slope and the flight.
-    const up = lift(c.x, c.z) > 0.02 && c.y > 0.02,
+    const up = rise(c.x, c.z) > 0.02 && c.y > 0.02,
       goal = !on
         ? 0
         : leaps.air
@@ -4239,7 +4247,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         1.8,
       );
   }
-  function settle() {
+  function settle(counts = true) {
     shade.gate();
     const r = shade.finish();
     if (!r) return "";
@@ -4247,15 +4255,18 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       return " · Your ghost drives with you from now on";
     if (r.gain <= 0)
       return " · " + (-r.gain).toFixed(1) + " s behind your ghost";
-    beaten++;
-    week.add("ghost");
+    if (counts) {
+      beaten++;
+      week.add("ghost");
+    }
     return " · " + r.gain.toFixed(1) + " s faster than your ghost";
   }
   function tracks(dt: number) {
     const c = car;
     if (
       (shade.id?.startsWith("race") && job?.race === undefined) ||
-      (shade.id?.startsWith("ring") && !rings.run)
+      (shade.id?.startsWith("ring") && !rings.run) ||
+      (shade.id?.startsWith("track") && !road.run)
     )
       shade.stop();
     shade.step(dt, {
@@ -4527,8 +4538,58 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       }
     });
   }
+  // --- tracks that the player builds ---
+  const road = routes({
+    p,
+    car: () => car,
+    place(at) {
+      const { x, z, yaw } = at,
+        c =
+          car && !airborne(car) && car.kind !== "boat" && car.kind !== "tank"
+            ? car
+            : undefined;
+      if (car && !c) leave(true);
+      // Nobody stands in the way.
+      for (const o of cars.slice())
+        if (o !== c && o !== friend.car && far(o, at) < 7) remove(cars, o);
+      traffic = traffic.filter((o) => far(o, at) > 25);
+      const mine = c ?? make({ x, z, model: 6, hp: 260 });
+      Object.assign(mine, { x, z, y: soil(at), yaw, vx: 0, vy: 0, vz: 0 });
+      mine.v = Object.assign(motion(), { nitro: mine.v.nitro });
+      mine.hp = Math.max(mine.hp, 200);
+      mine.burning = undefined;
+      car = mine;
+      Object.assign(p, { x, z, y: mine.y, vy: 0, swim: false, crouch: false });
+      scan = 0;
+      trail = [];
+      field.reset();
+    },
+    free: (at, r) =>
+      at.x > sand + 6 &&
+      at.x < edge - 6 &&
+      Math.abs(soil(at)) < 0.2 &&
+      !inBase(at.x, at.z) &&
+      !solid.some(
+        (b) =>
+          Math.abs(b.x - at.x) < b.w / 2 + r &&
+          Math.abs(b.z - at.z) < b.d / 2 + r,
+      ),
+    quiet: () => !busy() && !law.stars && !film.now && !land.run,
+    start: (id, c) => shade.start(id, c as Car),
+    stop: () => shade.stop(),
+    gate: split,
+    finish: () => settle(false),
+    best: (id) => shade.best.get(id),
+    lend: (id, run) => shade.lend(id, run),
+    say,
+    banner(title, line) {
+      banner = { title, line, until: time + 7 };
+    },
+    sound,
+  });
   const handy = handset({
     p,
+    road,
     odd,
     week,
     shade,
@@ -5287,7 +5348,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     }
     // The streets stay clear for a race.
     if (
-      (derby.now || meet.now || stage()?.trail || stage()?.beat) &&
+      (road.run || derby.now || meet.now || stage()?.trail || stage()?.beat) &&
       traffic.length
     )
       traffic = [];
@@ -5448,7 +5509,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       return hit.open ? undefined : hit.at;
     },
     shopping,
-    reload: () => reload(),
+    // At the wheel on a track of one's own, R goes back to the last gate.
+    reload: () => void ((car && road.back()) || reload()),
+    road,
+    tell: say,
     // Give up the current job.
     get stuck() {
       return tries >= 3 && progress < capers.length;
@@ -5627,6 +5691,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         });
         // Feet walk up a ramp like up a stair. Cars have their own slope.
         for (const b of slices) if (far(p, b) < 160) near.push(b);
+        for (const b of road.stairs) if (far(p, b) < 160) near.push(b);
         // The wagons move by themselves in between.
         if (inland(p.x, p.z)) near.push(...land.train);
       } else if (gateUp > 0 || broken) {
@@ -5757,6 +5822,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       patrol(dt);
       sky.step(dt);
       circuit(dt);
+      road.step(dt);
       hunters.step(dt);
       const badge = hunters.badge();
       if (badge !== undefined) hunters.take(badge);
