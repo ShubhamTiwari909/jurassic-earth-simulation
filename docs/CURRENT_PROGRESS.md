@@ -959,4 +959,4 @@ Checks: types clean, 670 unit tests, offline, Cloudflare and production builds. 
 - A thirteenth line on the map's list and three achievements, sixty-eight in all.
 - A rival only drives straight on: it does not react to a car in its lane.
 
-@@CHECKS
+Checks: types clean, 678 unit tests, 118 Chromium tests, offline, Cloudflare and production builds. Neon, plates, the workshop list and the start line were looked at in rendered pictures. Not tried by a person at the wheel.
