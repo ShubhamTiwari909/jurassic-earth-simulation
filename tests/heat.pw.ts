@@ -880,7 +880,7 @@ test("drives out to the country, fishes, races and climbs the summit", async ({
   // A timed run needs a car at its start.
   await play(page, (g) => {
     g.land.reset();
-    g.place(1690, 5);
+    g.place(1690, 3);
     g.make({ x: 1690, z: 0, yaw: -1.57, model: 0 });
   });
   await expect(page.locator("#ride")).toHaveText(/Take the/);
