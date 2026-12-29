@@ -853,6 +853,11 @@ test("solves a case at the police desk and closes a road on patrol", async ({
   await expect(rows.first()).toContainText("Patrol calls");
   await page.keyboard.press("1");
   await expect.poll(() => play(page, (g) => g.roads)).toBe(1);
+  // They start anywhere in the city. A road closes up to 260 m away.
+  await play(page, (g) => {
+    const c = g.cars.find((c: any) => c.tag === "suspect");
+    Object.assign(c, { x: g.player.x, z: g.player.z - 60 });
+  });
   await page.keyboard.press("g");
   await expect.poll(() => play(page, (g) => g.roads)).toBe(0);
   expect(errors).toEqual([]);
@@ -1016,5 +1021,74 @@ test("shows the week and the ghost, replays and saves a clip", async ({
   );
   await page.keyboard.press("Escape");
   await expect(page.locator("#photo")).toBeHidden();
+  expect(errors).toEqual([]);
+});
+test("lets a second player join, drive and leave again", async ({ page }) => {
+  // One controller: the first player keeps the keyboard.
+  await page.addInitScript(() => {
+    const pad = {
+      index: 0,
+      connected: true,
+      mapping: "standard",
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+    };
+    (window as any).pad = pad;
+    navigator.getGamepads = () => [pad] as any;
+  });
+  const errors = await open(page, { cash: 100 }),
+    pair = page.locator("#second"),
+    hold = (n: number, value: number) =>
+      page.evaluate(
+        ([i, v]) =>
+          void ((window as any).pad.buttons[i] = { pressed: !!v, value: v }),
+        [n, value],
+      );
+  await play(page, (g) => g.place(-100, 150));
+  await expect(pair).toBeHidden();
+  await page.keyboard.press("Escape");
+  await page.locator("#together").click();
+  await expect(page.locator("#together")).toContainText("leave");
+  await page.locator("#go").click();
+  await expect(pair).toBeVisible();
+  await expect(page.locator("#outbreak")).toHaveClass(/duo/);
+  await expect(pair).toContainText("Pistol");
+  // The stick moves the second player only.
+  const spots = () =>
+      play(page, (g) => [
+        [g.player.x, g.player.z],
+        [g.friend.body.x, g.friend.body.z],
+      ]),
+    [one, two] = await spots();
+  await page.evaluate(() => void ((window as any).pad.axes = [0, -1, 0, 0]));
+  await expect
+    .poll(async () => {
+      const [, now] = await spots();
+      return Math.hypot(now[0] - two[0], now[1] - two[1]);
+    })
+    .toBeGreaterThan(3);
+  await page.evaluate(() => void ((window as any).pad.axes = [0, 0, 0, 0]));
+  expect((await spots())[0]).toEqual(one);
+  await play(page, (g) => {
+    const q = g.friend.body;
+    g.make({ x: q.x - 2.4, z: q.z, model: 0 });
+  });
+  await expect(pair.locator(".do")).toContainText("Take the wheel");
+  await hold(2, 1);
+  await expect(pair.locator(".do")).toContainText("Get out");
+  await hold(2, 0);
+  await hold(7, 1);
+  await expect
+    .poll(() => play(page, (g) => g.friend.car.v.speed), { timeout: 20000 })
+    .toBeGreaterThan(3);
+  await hold(7, 0);
+  await page.screenshot({ path: "test-results/duo.png" });
+  await page.keyboard.press("Escape");
+  await expect(pair).toBeHidden();
+  await page.locator("#together").click();
+  await page.locator("#go").click();
+  await expect(page.locator("#outbreak")).not.toHaveClass(/duo/);
+  await expect(pair).toBeHidden();
+  expect(await play(page, (g) => !!g.friend.body)).toBe(false);
   expect(errors).toEqual([]);
 });

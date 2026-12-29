@@ -106,7 +106,8 @@ export function display(
   const keep =
     new URLSearchParams(location.search).has("fixedQuality") ||
     new URLSearchParams(location.search).get("quality") === "high";
-  let tired = false;
+  let tired = false,
+    cut = false;
   renderer.info.autoReset = false;
   const size = new T.Vector2(),
     current = new T.Vector2();
@@ -188,7 +189,20 @@ export function display(
       low: boolean,
       scale: number,
       water?: Water,
+      // A part of the canvas, in CSS pixels from the lower left corner.
+      part?: { x: number; y: number; w: number; h: number },
     ) {
+      renderer.setScissorTest(!!part);
+      // The whole canvas again.
+      if (cut && !part) {
+        renderer.getSize(size);
+        renderer.setViewport(0, 0, size.x, size.y);
+      }
+      cut = !!part;
+      if (part) {
+        renderer.setViewport(part.x, part.y, part.w, part.h);
+        renderer.setScissor(part.x, part.y, part.w, part.h);
+      }
       if (!keep) tired = scale <= 0.75 || (tired && scale < 1);
       const effects = profile().effects && !low && !tired;
       const volume = scene.userData.cloudVolume;
@@ -206,6 +220,10 @@ export function display(
       if (volume) volume.value = profile().tier === "ultra";
       kit ??= build();
       renderer.getDrawingBufferSize(size);
+      if (part) {
+        const k = renderer.getPixelRatio();
+        size.set(Math.floor(part.w * k), Math.floor(part.h * k));
+      }
       const { x: w, y: h } = size;
       if (!current.equals(size)) {
         current.copy(size);

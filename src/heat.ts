@@ -43,6 +43,7 @@ import {
 import { columns } from "./columns";
 import { gossip, type Guise, type Story } from "./gossip";
 import { ghosts } from "./ghost";
+import { called, guest, still, type Turn } from "./guest";
 import { outback, type Rural } from "./outback";
 import { tape } from "./tape";
 import { weekly, type Weeks } from "./weekly";
@@ -240,6 +241,10 @@ export type Person = {
   // People at work, or waiting for a cab, do not run away.
   calm?: boolean;
   act?: "dance" | "lie" | "wave";
+  // The second player, a long gun in their hands, and how high they look.
+  guest?: boolean;
+  long?: boolean;
+  look?: number;
   // Seconds left of standing and staring at somebody known.
   awe?: number;
   goal?: Spot;
@@ -305,6 +310,8 @@ export type World = {
   dark?: number;
   // Whether the player hears a car radio.
   radio?: boolean;
+  // What the second player does.
+  second?: Turn;
 };
 // Screens of the phone, and sheets to read.
 export type Screen = "map" | "camera" | "treasure" | "paper" | "wall";
@@ -834,7 +841,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     q.age = 0;
     walk(q, vx * 0.12, vz * 0.12);
     sound("thud", 0, q);
-    if (q.role === "civil") return;
+    if (q.role === "civil" || q.guest) return;
     if (mine) stats.out++;
     if (random() < 0.8)
       drops.push({
@@ -861,7 +868,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     // The player's own car lasts longer, so that a chase is worth the name.
     c.hp -=
       n *
-      (c.kind === "tank" ? 0.55 : c === car && c.kind !== "heli" ? 0.6 : 1) *
+      (c.kind === "tank"
+        ? 0.55
+        : (c === car && c.kind !== "heli") || c === friend.car
+          ? 0.6
+          : 1) *
       (c === car && airborne(c) ? skill.less(flying, 0.08) : 1) *
       shield(c.mods);
     if (c.hp <= 0 && c.burning === undefined) {
@@ -2031,8 +2042,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   });
   // Where the player's shots go. The view sets it from the crosshair.
   let sightLine: { from: Point; dir: Point } | undefined;
-  function hush(r: number) {
-    for (const q of people) if (far(q, p) < r) scare(q);
+  function hush(r: number, at: Spot = p) {
+    for (const q of people) if (far(q, at) < r) scare(q, at);
     // Shots inside the base are heard.
     if (r > 12 && inBase(p.x, p.z, -25)) alarm();
     // So are shots close to people who guard something.
@@ -2041,8 +2052,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         if (q.role === "crew" && q.state === "post" && far(q, p) < r * 0.7)
           q.state = "fight";
   }
-  function bullet(from: Point, dir: Point, n: number, gun: number) {
-    const hit = cast(from, dir, 160, car);
+  function bullet(from: Point, dir: Point, n: number, gun: number, self = car) {
+    const hit = cast(from, dir, 160, self);
     fx.push({ type: "trace", from, to: hit.at, mine: true });
     if (hit.body) {
       const high = hit.at.y - hit.body.y > 1.5,
@@ -2434,7 +2445,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     const quick = car && car.kind !== "heli" ? Math.abs(car.v.speed) : 0;
     // A shot can end a job, which takes several people away at once.
     for (const q of people.slice()) {
-      if (!people.includes(q)) continue;
+      if (!people.includes(q) || q.guest) continue;
       const d = far(q, p);
       q.age += dt;
       q.cool -= dt;
@@ -2608,10 +2619,14 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     }
     const me = { x: q.x, y: q.y + 1.4, z: q.z },
       visible = d < 75 && sight(me, chest());
-    // A crew also shoots at whoever comes along with the player.
+    // A crew also shoots at whoever comes along with the player. The police
+    // and the army only know the second player.
     const other =
-      q.role === "crew" &&
-      squad.mates.find(
+      (q.role === "crew" || law.stars > 1) &&
+      [
+        ...(q.role === "crew" ? squad.mates : []),
+        ...(friend.body ? [friend.body] : []),
+      ].find(
         (o) =>
           o.seat === undefined &&
           o.state !== "down" &&
@@ -2753,6 +2768,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       say("The car is gone. Swim to the shore.", 4);
     }
   }
+  // A car that one of the two players drives.
+  const either = (c: Car | undefined) => !!c && (c === car || c === friend.car);
   // Buildings and other things that stop a car, without cars.
   const around = (c: Car, r = 9) => {
     const close = (b: Block) =>
@@ -2807,13 +2824,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         if (rel > 5) {
           // One hard ram should not cost a third of the player's car.
           // Racers bump all the time and only fear bullets.
-          if (o.driver !== "races") wound(o, rel * (o === car ? 2.2 : 4.4));
+          if (o.driver !== "races") wound(o, rel * (either(o) ? 2.2 : 4.4));
           if (c.driver !== "races") wound(c, rel * 1.8);
-          if (c === car && o.driver === "police") crime(6);
+          if (either(c) && o.driver === "police") crime(6);
         }
         if (o === car && rel > 7) harm(rel * 0.35, c);
       }
-      if (rel > 3 && (c === car || o === car)) {
+      if (rel > 3 && (either(c) || either(o))) {
         sound("thud", 1, o);
         fx.push({
           type: "spark",
@@ -2826,7 +2843,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     for (const q of people) {
       if (q.state === "down" || !level(q.y) || gapTo(c, q.x, q.z) > 0.25)
         continue;
-      if (c === car) knock(q, v * 11, true, s * v, k * v);
+      if (either(c)) knock(q, v * 11, true, s * v, k * v);
       else if (q.role === "civil" && v > 5)
         knock(q, v * 8, false, s * v, k * v);
     }
@@ -3331,7 +3348,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         continue;
       }
       slide(c, dt);
-      if (c === car || c.hung) continue;
+      if (either(c) || c.hung) continue;
       // Drivers in the country are moved over there.
       if (c.tag === "rural" && c.driver) continue;
       if (c.driver) pilot(c, dt);
@@ -4115,7 +4132,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       return say("The stake is " + s.stake + " credits.", 3);
     p.cash -= s.stake;
     fresh(raced(s), false, undefined, { race: i });
-    derby.start(i, car!);
+    derby.start(i, car!, friend.car);
     Object.assign(p, { x: car!.x, z: car!.z });
   }
   function finish(i: number) {
@@ -4123,8 +4140,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       than = settle(),
       s = sprints[i],
       place = derby.ahead + 1,
+      // The two of them share a purse, so either one may win it.
+      theirs = derby.friend?.place === 1,
       first = !won.has(i);
-    if (place === 1) {
+    if (place === 1 || theirs) {
       // Later wins pay less, and always more than the stake.
       const pay = first ? s.pay : Math.round(s.pay / 2);
       p.cash += pay;
@@ -4132,7 +4151,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       week.add("race");
       squad.earn(first ? 6 : 2);
       banner = {
-        title: s.name + ": won",
+        title: s.name + (theirs ? ": " + called + " wins" : ": won"),
         line: time0 + " · +" + pay + " credits" + than,
         until: time + 7,
       };
@@ -4143,7 +4162,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         until: time + 6,
         bad: true,
       };
-    sound(place === 1 ? "win" : "lost");
+    sound(place === 1 || theirs ? "win" : "lost");
     drop();
   }
   // Water from the fire engine.
@@ -4476,6 +4495,103 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     aided = events.count;
     if (!film.now) reel.record(dt);
   }
+  // --- the second player ---
+  const friend = guest({
+    p,
+    people,
+    cars,
+    car: () => car,
+    riders: () =>
+      squad.mates.filter((q) => q.seat !== undefined).length + +friend.riding,
+    owned: (g) => owned.has(g),
+    person: (x, z, extra) => person("gang", x, z, extra),
+    walk,
+    ground,
+    beside,
+    sunk: (q) => wet(q.x, q.z) && q.y < sea - 0.3,
+    evict,
+    close(q) {
+      const c = closest(q);
+      if (!c) return;
+      return "kind" in c
+        ? { car: c, kind: c.kind, take: () => c }
+        : { kind: "car" as const, take: () => loosen(c) };
+    },
+    wheel(c, input, dt) {
+      const stood = { x: c.x, z: c.z, yaw: c.yaw };
+      drive(
+        c,
+        c.model,
+        c.v,
+        c.flat && c.v.speed > 13 ? Math.min(0, input.forward) : input.forward,
+        clamp(input.right, -1, 1),
+        false,
+        damp,
+        dt,
+        around(c),
+        false,
+        input.up,
+        input.boost,
+        false,
+        tune(c.mods),
+      );
+      if (c.v.impact > 6) {
+        wound(c, (c.v.impact - 4) * 3);
+        sound("thud", 1, c);
+      }
+      if (derby.red) {
+        c.v.speed = c.vx = c.vz = 0;
+        Object.assign(c, stood);
+      }
+      bump(c);
+    },
+    size,
+    shoot(from, line, id, wide, self) {
+      const gun = weapons[id],
+        to = cast(line.from, line.dir, 180, self).at,
+        d = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z },
+        l = Math.hypot(d.x, d.y, d.z) || 1,
+        off = gun.spread * wide * (id === 2 ? 0.6 : 1);
+      for (let i = 0; i < gun.pellets; i++) {
+        const dir = {
+            x: d.x / l + (random() - 0.5) * 2 * off,
+            y: d.y / l + (random() - 0.5) * 2 * off,
+            z: d.z / l + (random() - 0.5) * 2 * off,
+          },
+          k = Math.hypot(dir.x, dir.y, dir.z);
+        bullet(
+          from,
+          { x: dir.x / k, y: dir.y / k, z: dir.z / k },
+          gun.damage,
+          id,
+          self,
+        );
+      }
+      sound("shot", voice(id), from);
+      hush(38, from);
+      if (
+        !turf.war &&
+        !onBeat() &&
+        people.some(
+          (q) => q.role !== "crew" && q.role !== "gang" && far(q, from) < 60,
+        )
+      )
+        law.noise(from.x, from.z);
+    },
+    behind() {
+      const gap = car ? 13 : 2.2;
+      for (let i = trail.length - 2; i >= 0; i--) {
+        const a = trail[i],
+          b = trail[i + 1];
+        if (far(a, p) > gap)
+          return { ...a, yaw: Math.atan2(-(b.x - a.x), -(b.z - a.z)) };
+      }
+    },
+    airborne: (c) => airborne(c),
+    racing: () => !!derby.now,
+    say,
+    sound,
+  });
   // What the paper, the radio and passers-by say.
   let robbed = "";
   const rows = () => ({
@@ -4730,22 +4846,28 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     p.speed = 0;
   }
   // The car or person that E reaches.
-  function closest() {
-    if (up() > 1 && !cars.some((c) => airborne(c) && Math.abs(c.y - p.y) < 1.5))
+  function closest(at: Spot & { y: number } = p) {
+    if (
+      at === p &&
+      up() > 1 &&
+      !cars.some((c) => airborne(c) && Math.abs(c.y - p.y) < 1.5)
+    )
       return;
     let best: Car | RoadUser | undefined,
       range = 3;
     for (const c of [...cars, ...traffic]) {
+      // Nobody throws the other one out of the car.
+      if (c === friend.car) continue;
       if (
         ("dead" in c &&
           (c.dead ||
             c.hung ||
-            Math.abs(c.y - p.y) > (c.kind === "boat" ? 2.3 : 1.6))) ||
-        Math.abs(c.x - p.x) > 9 ||
-        Math.abs(c.z - p.z) > 9
+            Math.abs(c.y - at.y) > (c.kind === "boat" ? 2.3 : 1.6))) ||
+        Math.abs(c.x - at.x) > 9 ||
+        Math.abs(c.z - at.z) > 9
       )
         continue;
-      const d = gapTo(c, p.x, p.z);
+      const d = gapTo(c, at.x, at.z);
       if (d < range) {
         range = d;
         best = c;
@@ -4753,10 +4875,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     }
     return best;
   }
-  function board(target: Car | RoadUser) {
-    const wild = !("kind" in target);
-    const c = wild ? loosen(target) : target,
-      owner = c.crew;
+  // Whoever sits in a car gets out, and does not like it.
+  function evict(c: Car) {
+    const owner = c.crew;
     if (owner) {
       crime(c.driver === "police" ? 24 : 8);
       const s = Math.sin(c.yaw),
@@ -4784,6 +4905,29 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       life.anger(c.gang, c, 26);
       c.gang = undefined;
     }
+  }
+  // A free place next to a car.
+  function beside(c: Car) {
+    const { w, d } = size(c),
+      s = Math.sin(c.yaw),
+      k = Math.cos(c.yaw);
+    for (const [a, b] of [
+      [-1, 0],
+      [1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const x = c.x + a * k * (w / 2 + 0.75) + b * s * (d / 2 + 0.8),
+        z = c.z - a * s * (w / 2 + 0.75) + b * k * (d / 2 + 0.8);
+      if (!blocked(x, z, c.y) && !(wet(x, z) && ground(x, z, c.y) < sea))
+        return { x, y: ground(x, z, c.y + 0.3), z };
+    }
+    return { x: c.x, y: c.y, z: c.z };
+  }
+  function board(target: Car | RoadUser) {
+    const wild = !("kind" in target);
+    const c = wild ? loosen(target) : target;
+    evict(c);
     // Nobody looks for a car they have not seen.
     if (law.stars && !seen && law.unseen > 1.5 && c !== lastCar) {
       law.unseen += patience(law.stars) * 0.45;
@@ -4978,7 +5122,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         },
       };
     if (ring.mark()) return { label: "Take down", run: () => ring.takedown() };
-    const aid = squad.help();
+    const aid = squad.help() ?? friend.help();
     if (aid) return aid;
     const hood = contacts.findIndex((q) => far(p, q) < 2.6 && p.y < 1),
       gang = hood < 0 ? -1 : turf.owner[hood];
@@ -5494,6 +5638,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     week,
     shade,
     reel,
+    // The second player.
+    friend,
     // Ghosts beaten in this session.
     get beaten() {
       return beaten;
@@ -5669,10 +5815,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       damp = world.rain;
       if ((scan -= dt) <= 0) {
         scan = 0.25;
+        const other = friend.body ?? p;
         near = world.blocks.filter(
           (b) =>
-            Math.abs(b.x - p.x) < b.w / 2 + 125 &&
-            Math.abs(b.z - p.z) < b.d / 2 + 125,
+            (Math.abs(b.x - p.x) < b.w / 2 + 125 &&
+              Math.abs(b.z - p.z) < b.d / 2 + 125) ||
+            (Math.abs(b.x - other.x) < b.w / 2 + 60 &&
+              Math.abs(b.z - other.z) < b.d / 2 + 60),
         );
         const closed = !broken && gateUp <= 0 ? [barrier] : [];
         if (closed.length && far(p, barrier) < 160) near.push(barrier);
@@ -5703,6 +5852,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       ringing = Math.max(0, ringing - dt);
       p.calm += dt;
       if (down) {
+        friend.step(dt, world.second ?? still);
         if ((down.left -= dt) <= 0) revive();
         crowd(dt);
         motors(dt);
@@ -5783,6 +5933,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         onFoot(dt, train(dt, input));
         exercise(dt, input);
       }
+      friend.step(dt, world.second ?? still);
       ring.step(dt);
       fire.step(dt);
       spin =

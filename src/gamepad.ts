@@ -70,6 +70,8 @@ export function gamepad(
   layout: Layout,
   stick: { forward: number; right: number },
   look: (dx: number, dy: number) => void = () => {},
+  // The controller of somebody else.
+  other: () => number | undefined = () => undefined,
 ) {
   const held = new Map<number, string>();
   let pressed: boolean[] = [],
@@ -131,9 +133,17 @@ export function gamepad(
     frame = requestAnimationFrame(poll);
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    const pads = [...(navigator.getGamepads?.() ?? [])],
-      pad = pads.find((p) => p?.index === id) ?? pads.find((p) => p?.connected);
-    if (!pad) return;
+    const not = other(),
+      pads = [...(navigator.getGamepads?.() ?? [])].filter(
+        (p) => p?.connected && p.index !== not,
+      ),
+      pad = pads.find((p) => p?.index === id) ?? pads[0];
+    if (!pad) {
+      id = -1;
+      if (held.size || steering || pressed.length) release();
+      pressed = [];
+      return;
+    }
     id = pad.index;
     const down = pad.buttons.map((b) => b.pressed || b.value > 0.45),
       hit = (n: number) => down[n] && !pressed[n];
@@ -224,6 +234,9 @@ export function gamepad(
   // A page reload keeps the controller without a new event.
   if ([...(navigator.getGamepads?.() ?? [])].some((p) => p?.connected)) wake();
   return {
+    get id() {
+      return id;
+    },
     // Short shake, where the browser and the controller support it.
     rumble(strength: number, ms = 160) {
       if (id < 0) return;

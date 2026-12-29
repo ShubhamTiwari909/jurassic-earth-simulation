@@ -20,6 +20,7 @@ import {
 } from "./crosstown";
 import { debris } from "./debris";
 import { display } from "./display";
+import { duo } from "./duo";
 import { gamepad, layouts } from "./gamepad";
 import { factions, gangs } from "./gangs";
 import { names, orders, vigour } from "./squad";
@@ -767,7 +768,49 @@ export function mountHeat(host: HTMLElement) {
     },
     stick.movement,
     look,
+    () => pair.pad,
   );
+  // Whether the screen shows two pictures, one above the other.
+  let split = false;
+  const pair = duo({
+    host,
+    game: () => game,
+    blocks: () => env.blocks,
+    clear,
+    floor: (x, z) => (x > country.edge ? country.hill(x, z) : -9),
+    first: () => pads.id,
+    pause: () => paused || pause(true),
+    changed() {
+      if (pair.on) log.unlock(85);
+      invite();
+    },
+  });
+  const both = get("#together");
+  function invite() {
+    both.textContent = pair.on
+      ? "Player 2: leave the game"
+      : pair.ready
+        ? "Player 2: join with a controller"
+        : "Player 2: connect a controller first";
+    (both as HTMLButtonElement).disabled = !pair.on && !pair.ready;
+  }
+  both.onclick = () => {
+    if (pair.on) pair.stop();
+    else pair.start();
+    dirty = true;
+  };
+  for (const e of ["gamepadconnected", "gamepaddisconnected"])
+    window.addEventListener(e, invite, { signal });
+  invite();
+  // One picture or two. Scenes, photos and replays fill the screen.
+  function divide() {
+    const two =
+      pair.on && !!game.friend.body && !game.film.now && !photo.active;
+    if (two === split) return;
+    split = two;
+    host.classList.toggle("duo", split);
+    resize();
+  }
   watch(signal, (next) => {
     graphics = next;
     low = next.low;
@@ -781,7 +824,7 @@ export function mountHeat(host: HTMLElement) {
       budget.ratio(graphics, touch, innerWidth, innerHeight, devicePixelRatio),
     );
     renderer.setSize(innerWidth, innerHeight);
-    camera.aspect = innerWidth / innerHeight;
+    camera.aspect = innerWidth / (split ? innerHeight / 2 : innerHeight);
     camera.updateProjectionMatrix();
     dirty = true;
   }
@@ -1236,6 +1279,7 @@ export function mountHeat(host: HTMLElement) {
         rain: env.weather.wet,
         dark: scene.userData.dark ?? 0,
         radio: sound && listening() && station < tunes.length,
+        second: pair.read(dt),
       },
     );
     speak();
@@ -1622,12 +1666,14 @@ export function mountHeat(host: HTMLElement) {
         ? closer
           ? 9
           : 21
-        : zoom
-          ? 50
-          : 66 +
-            (reduced || car?.kind === "heli"
-              ? 0
-              : min(car?.kind === "plane" ? 12 : 16, speed * 0.3));
+        : (zoom
+            ? 50
+            : 66 +
+              (reduced || car?.kind === "heli"
+                ? 0
+                : min(car?.kind === "plane" ? 12 : 16, speed * 0.3))) *
+          // Half a screen is very wide.
+          (split ? 0.74 : 1);
     if (abs(fov - camera.fov) > 0.05) {
       camera.fov += (fov - camera.fov) * blend(9);
       camera.updateProjectionMatrix();
@@ -1685,7 +1731,9 @@ export function mountHeat(host: HTMLElement) {
     if (fainted && !game.down) me.turn((yaw = p.z < 0 ? 0 : Math.PI));
     fainted = !!game.down;
     Object.assign(was, { x: p.x, z: p.z });
-    env.stream(p.x, p.z, low);
+    divide();
+    env.stream(p.x, p.z, low, false, game.friend.body);
+    if (split) pair.film(dt, camera.aspect);
     const take = game.film.now;
     if (take) direct();
     else film(dt, snap);
@@ -1721,7 +1769,7 @@ export function mountHeat(host: HTMLElement) {
           !c.dead &&
           !airborne(c) &&
           c.kind !== "boat" &&
-          (c === car || c.driver) &&
+          (c === car || c === game.friend.car || c.driver) &&
           hypot(c.x - p.x, c.z - p.z) < 90,
       )
       .slice(0, 8)
@@ -1884,6 +1932,7 @@ export function mountHeat(host: HTMLElement) {
       dt,
       low,
       beat,
+      take ? undefined : game.friend.body,
     );
     me.draw(game, clock, dt, way, firing());
     // Do not look through the back of the own head.
@@ -1971,7 +2020,29 @@ export function mountHeat(host: HTMLElement) {
       m.material.color.setHex(q.color);
       m.material.emissive.setHex(q.color);
     });
-    screen.render(scene, camera, low, budget.scale);
+    if (!split) screen.render(scene, camera, low, budget.scale);
+    else {
+      const w = innerWidth,
+        h = Math.floor(innerHeight / 2),
+        { shadowMap } = renderer;
+      screen.render(scene, camera, low, budget.scale, undefined, {
+        x: 0,
+        y: innerHeight - h,
+        w,
+        h,
+      });
+      // The other one sees a player who is too close for their own camera.
+      if (me.body.userData.close && !car) me.body.visible = true;
+      shadowMap.autoUpdate = false;
+      screen.render(scene, pair.camera, low, budget.scale, undefined, {
+        x: 0,
+        y: 0,
+        w,
+        h,
+      });
+      shadowMap.autoUpdate = true;
+    }
+    pair.show(split && !paused);
     return goal;
   }
   const set = (e: HTMLElement, text: string) => {
@@ -2419,7 +2490,8 @@ export function mountHeat(host: HTMLElement) {
       shown = ahead3.z < 1 && abs(ahead3.x) < 1 && abs(ahead3.y) < 1;
       if (shown) {
         lockBox.style.left = ((ahead3.x + 1) * 50).toFixed(2) + "%";
-        lockBox.style.top = ((1 - ahead3.y) * 50).toFixed(2) + "%";
+        lockBox.style.top =
+          ((1 - ahead3.y) * (split ? 25 : 50)).toFixed(2) + "%";
       }
     }
     lockBox.hidden = !shown;
@@ -2598,6 +2670,7 @@ export function mountHeat(host: HTMLElement) {
       draw(0);
       return;
     }
+    pair.listen(pads.id);
     rest = min(0.12, rest + dt);
     while (rest >= 1 / 60) {
       update(1 / 60);
@@ -2632,6 +2705,7 @@ export function mountHeat(host: HTMLElement) {
       get game() {
         return game;
       },
+      pair,
       view(y: number, p = pitch) {
         yaw = y;
         pitch = p;

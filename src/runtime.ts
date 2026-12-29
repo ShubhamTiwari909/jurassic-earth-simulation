@@ -122,20 +122,44 @@ export function runtime(
     pending: { key: string; x: number; z: number; near: boolean }[] = [];
   let idle: number | undefined,
     streamMs = 0;
-  function stream(x: number, z: number, low = false, background = false) {
+  function stream(
+    x: number,
+    z: number,
+    low = false,
+    background = false,
+    // Where a second player is.
+    also?: { x: number; z: number },
+  ) {
     const start = performance.now();
     // Low draws centers within 185 m. A third ring starts at 250 m.
     const radius = low ? 2 : 3;
     const i = cell(id, x),
       j = cell(id, z, "z"),
-      address = [i, j, radius].join();
+      i2 = also ? cell(id, also.x) : i,
+      j2 = also ? cell(id, also.z, "z") : j,
+      reach = (a: number, b: number) =>
+        Math.min(
+          Math.max(Math.abs(a - i), Math.abs(b - j)),
+          Math.max(Math.abs(a - i2), Math.abs(b - j2)),
+        ),
+      gap = (q: { x: number; z: number }) =>
+        Math.min(
+          Math.hypot(q.x - x, q.z - z),
+          also ? Math.hypot(q.x - also.x, q.z - also.z) : Infinity,
+        ),
+      address = [i, j, i2, j2, radius].join();
     let dirty = false;
     if (address !== last) {
       last = address;
       const want = new Set<string>();
       pending = [];
-      for (let a = i - radius; a <= i + radius; a++)
-        for (let b = j - radius; b <= j + radius; b++) {
+      for (let a = Math.min(i, i2) - radius; a <= Math.max(i, i2) + radius; a++)
+        for (
+          let b = Math.min(j, j2) - radius;
+          b <= Math.max(j, j2) + radius;
+          b++
+        ) {
+          if (reach(a, b) > radius) continue;
           const X = a * 100 + 50,
             Z = b * 100 + 50;
           if (
@@ -143,7 +167,7 @@ export function runtime(
             Math.abs(Z) > worlds[id].extent.z
           )
             continue;
-          const near = Math.max(Math.abs(a - i), Math.abs(b - j)) <= 1,
+          const near = reach(a, b) <= 1,
             key = [a, b].join();
           want.add(key);
           if (loaded.get(key)?.near !== near)
@@ -155,9 +179,7 @@ export function runtime(
           dirty ||= chunk.near;
           loaded.delete(k);
         }
-      pending.sort(
-        (a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z),
-      );
+      pending.sort((a, b) => gap(a) - gap(b));
     }
     // Collision-critical tiles always have priority. Idle work reads the current queue.
     while (pending.length) {
@@ -170,7 +192,7 @@ export function runtime(
           idle = requestIdleCallback(
             () => {
               idle = undefined;
-              if (address === last) stream(x, z, low, true);
+              if (address === last) stream(x, z, low, true, also);
             },
             { timeout: 100 },
           );
@@ -184,11 +206,7 @@ export function runtime(
       if (previous) retire(previous.tiles);
       dirty ||= t.near || !!previous?.near;
       loaded.set(t.key, { ...t, tiles });
-      if (
-        !pending.length ||
-        Math.hypot(pending[0].x - x, pending[0].z - z) >= 115
-      )
-        break;
+      if (!pending.length || gap(pending[0]) >= 115) break;
     }
     streamMs = performance.now() - start;
     if (dirty) {
