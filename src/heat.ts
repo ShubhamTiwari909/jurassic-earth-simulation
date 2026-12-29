@@ -2569,7 +2569,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       ? [
           ...solid.filter(close),
           ...sides.filter(close),
-          ...road.sides.filter(close),
+          ...road.sides(c).filter(close),
         ]
       : solid.filter(close);
   };

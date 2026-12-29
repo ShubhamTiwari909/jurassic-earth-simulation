@@ -107,7 +107,19 @@ export function encode(plan: Plan, ghost?: Run): string {
   if (ghost && ghost.time < longest && ghost.body.kind === "car") {
     const all = unpack(ghost.path),
       list = all.filter((_, i) => i % 2 === 0);
-    if (all.length % 2 === 0) list.push(all.at(-1)!);
+    if (all.length % 2 === 0) {
+      // One step further on, so that the last pose lies in the middle again.
+      const [a, b] = all.slice(-2),
+        on = (k: "x" | "y" | "z" | "yaw", most: number) =>
+          Math.max(-most, Math.min(most, 2 * b[k] - a[k]));
+      list.push({
+        ...b,
+        x: on("x", wall),
+        y: on("y", 59),
+        z: on("z", wall),
+        yaw: on("yaw", 1999),
+      });
+    }
     w.byte(1);
     w.byte(ghost.body.model);
     w.pair(Math.round(ghost.time * 100));
@@ -583,9 +595,19 @@ export function road(t: World) {
           }),
         );
     },
-    get sides() {
+    // What a vehicle runs into. Whoever comes straight up the slope does not,
+    // however long the vehicle is.
+    sides(c: Spot & { yaw: number }) {
       return (plan?.pieces ?? [])
-        .filter((q) => q.k === 1)
+        .filter((q) => {
+          if (q.k !== 1) return false;
+          const { side, on } = local(q, c);
+          return !(
+            on < 0 &&
+            Math.abs(side) < ramp.wide / 2 &&
+            Math.cos(c.yaw - angle(q)) > 0.85
+          );
+        })
         .map((q) => block(q, -0.4, ramp.long / 2, ramp.high));
     },
     get text() {

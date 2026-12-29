@@ -1058,6 +1058,7 @@ Checks: types, 767 of 767 unit tests, the offline and Cloudflare checks and the 
 - **Building** (`src/track.ts`): the phone has a page with gates, ramps, boost strips and barrels. Each goes in front of the player, the way they look, with a yellow arrow that shows the place. One way, or one to five laps. Up to 30 gates, 12 ramps, 16 strips and 20 rows of barrels, and five tracks in the save under `wb-tracks`.
 - **Driving:** three seconds, then the clock runs. The next gate is green on the road and on the map, the one after it blue. **R** goes back to the last gate. Without a car the game lends one. The best run of each track drives along as a ghost.
 - **Links:** the track and the ghost are packed into the part of the address after `#`, which browsers do not send to a server. A short track takes under 80 characters, one with a ghost of half a minute under 1,500, and 12,000 is the limit. Every number of a link is checked, there is no text in it, and a test feeds the reader 2,500 damaged links with a correct check sum.
+- **Two mistakes that the tests found before the merge:** a car stopped dead at the foot of an own ramp, because its nose met the solid side of the ramp first. And a ghost from a link could jump up to 2.7 m at the finish.
 - **Street Racing** has a link to the builder. Two achievements. No credits, because a track could be made as easy as one likes.
 
 @@CHECKS

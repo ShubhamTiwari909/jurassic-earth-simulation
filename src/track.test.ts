@@ -203,6 +203,38 @@ describe("a track of one's own", () => {
     again.road.load(["nonsense", 5, null]);
     expect(again.road.own).toEqual([]);
   });
+  it("has ramps that no car stops at", () => {
+    for (const model of [0, 1, 2, 3, 4, 5, 6, 7, 8])
+      for (const speed of [9, 20, 34]) {
+        const g = start();
+        g.road.load([encode(street)]);
+        g.phone.toggle(true, "tracks");
+        press(g, "Track 1");
+        press(g, "Drive it");
+        run(g, 3.2);
+        Object.assign(g.car!, { model, z: 305 });
+        g.car!.v.speed = speed;
+        let slow = speed;
+        run(g, 3, { forward: 1 }, () => {
+          slow = Math.min(slow, g.car!.v.speed);
+          return g.car!.z < 283;
+        });
+        expect(slow, model + " at " + speed).toBeGreaterThan(speed * 0.8);
+        expect(g.car!.y, model + " at " + speed).toBeGreaterThan(1);
+      }
+  }, 60000);
+  it("has ramps that stop whoever comes from the wrong end", () => {
+    const g = start();
+    g.road.load([encode(street)]);
+    g.phone.toggle(true, "tracks");
+    press(g, "Track 1");
+    press(g, "Drive it");
+    run(g, 3.2);
+    Object.assign(g.car!, { z: 272, yaw: Math.PI });
+    g.car!.v.speed = 12;
+    run(g, 1.5, { forward: 1 });
+    expect(g.car!.z).toBeLessThan(286);
+  });
   it("is driven against the clock, and once more against the ghost", () => {
     const g = start();
     g.road.load([encode(street)]);
