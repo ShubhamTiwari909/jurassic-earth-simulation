@@ -1082,4 +1082,4 @@ Checks: types, 788 of 788 unit tests, the offline and Cloudflare checks, the pro
 - **Dark shops** have no alarm. A watchman walks past with a torch, and only the watchman can call the police.
 - Nothing of the player's is ever damaged. Flashes, the flicker of lamps and the swinging follow the reduced motion setting. Two achievements.
 
-@@CHECKS
+Checks: types, 802 of 802 unit tests, the offline and Cloudflare checks and the production build passed. The Chromium run passed 131 of 132. The one failure was an older test that counted seven rows on the Work page, which now has eight; with the new number it passed eight times out of eight, and the full run was not repeated after this change to a test. The flood, the dark quarters, a raft, both roofs, the falling sign, a fuse box and the watchman were looked at in rendered pictures. They showed two mistakes that the tests had missed: the water was invisible, and people on roofs stood inside the drawn roof. Nothing was tried on a real phone, and nobody has listened to the storm.
