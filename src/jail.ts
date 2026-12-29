@@ -57,6 +57,41 @@ const others: [number, number, number, Person["act"]?][] = [
 ];
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+// Whether somebody on watch has the player in view.
+export const sees = (
+  q: Person,
+  p: Spot & { y: number; crouch: boolean },
+  sight: (a: Spot & { y: number }, b: Spot & { y: number }) => boolean,
+  reach: number,
+) =>
+  far(q, p) < reach &&
+  Math.abs(wrap(q.yaw - Math.atan2(-(p.x - q.x), -(p.z - q.z)))) < 1.1 &&
+  sight(
+    { x: q.x, y: q.y + 1.6, z: q.z },
+    { x: p.x, y: p.y + (p.crouch ? 0.7 : 1.3), z: p.z },
+  );
+// Walks towards a place, or up and down between the two of a post.
+export function stroll(
+  q: Person,
+  walk: (q: Person, dx: number, dz: number) => number,
+  dt: number,
+  pace: number,
+  to?: Spot,
+) {
+  q.speed = 0;
+  const goal = to ?? q.post![q.leg % 2]!;
+  if (far(q, goal) < (to ? 1.3 : 0.8)) {
+    if (to) q.phase += dt * 6;
+    else q.leg++;
+    return;
+  }
+  const yaw = Math.atan2(-(goal.x - q.x), -(goal.z - q.z));
+  q.yaw += wrap(yaw - q.yaw) * Math.min(1, dt * 5);
+  const moved = walk(q, -Math.sin(yaw) * pace * dt, -Math.cos(yaw) * pace * dt);
+  q.speed = moved / dt;
+  q.phase += moved * 2.2;
+  if (moved < pace * dt * 0.3 && !to) q.leg++;
+}
 // The van comes, waits and leaves again.
 const round = 80,
   waits = [8, 46];
@@ -135,18 +170,7 @@ export function jail(t: World) {
   const watcher = () =>
     riot > 0
       ? undefined
-      : wardens.find((q) => {
-          const d = far(q, p);
-          return (
-            d < (p.crouch ? 9 : 17) &&
-            Math.abs(wrap(q.yaw - Math.atan2(-(p.x - q.x), -(p.z - q.z)))) <
-              1.1 &&
-            t.sight(
-              { x: q.x, y: q.y + 1.6, z: q.z },
-              { x: p.x, y: p.y + (p.crouch ? 0.7 : 1.3), z: p.z },
-            )
-          );
-        });
+      : wardens.find((q) => sees(q, p, t.sight, p.crouch ? 9 : 17));
   function clear() {
     const mine = new Set([...wardens, ...friends, ...rest]);
     for (let i = t.people.length - 1; i >= 0; i--)
@@ -429,25 +453,8 @@ export function jail(t: World) {
           q.age += dt;
           return;
         }
-        const foe = riot > 0 ? [...friends, ...rest][i * 2 + 1] : undefined,
-          to = foe ?? q.post![q.leg % 2]!,
-          d = far(q, to);
-        if (d < (foe ? 1.3 : 0.8)) {
-          if (!foe) q.leg++;
-          else q.phase += dt * 6;
-          return;
-        }
-        const want = foe ? 3.4 : dark ? 1 : 1.25,
-          yaw = Math.atan2(-(to.x - q.x), -(to.z - q.z));
-        q.yaw += wrap(yaw - q.yaw) * Math.min(1, dt * 5);
-        const moved = t.walk(
-          q,
-          -Math.sin(yaw) * want * dt,
-          -Math.cos(yaw) * want * dt,
-        );
-        q.speed = moved / dt;
-        q.phase += moved * 2.2;
-        if (moved < want * dt * 0.3 && !foe) q.leg++;
+        const foe = riot > 0 ? [...friends, ...rest][i * 2 + 1] : undefined;
+        stroll(q, t.walk, dt, foe ? 3.4 : dark ? 1 : 1.25, foe);
       });
       for (const [i, q] of [...friends, ...rest].entries()) {
         q.act =
