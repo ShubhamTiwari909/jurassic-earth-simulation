@@ -1019,4 +1019,4 @@ Checks: types clean, 716 unit tests, offline, Cloudflare and production builds p
 - **A photo wall** at every home with the last eight pictures of the phone camera, small copies in this browser, and six real frames in Villa Ondine. Clothes can be changed at home at any time.
 - Three achievements, and dots for the columns on the map.
 
-@@CHECKS
+Checks: types clean, 728 unit tests, offline, Cloudflare and production builds passed. 122 of 123 Chromium tests passed in the full run; the new test of this step expected the wrong caption under a photo, was corrected and then passed on its own. The columns by day and night, the paper, the photo wall, the frames in the villa and the news line were looked at in rendered pictures. The voice and the sounds were not heard, and nobody has played it yet.
