@@ -33,6 +33,7 @@ import {
   type Person,
   type Point,
   type Save,
+  type Screen,
 } from "./heat";
 import { cast, hero, motors } from "./heat-cast";
 import { journal, type Zone } from "./journal";
@@ -62,6 +63,10 @@ import { crafts, moorings } from "./craft";
 import { trails } from "./craft-view";
 import * as country from "./country";
 import { countryView } from "./country-view";
+import { album, sheets } from "./album";
+import { paper, type Story } from "./gossip";
+import { gossipView } from "./gossip-view";
+import { outfits } from "./chase-map";
 import { isleView } from "./isle-view";
 import { isle, refuge, strip } from "./isle";
 import { tyreSmoke } from "./tyre-smoke";
@@ -160,6 +165,10 @@ const water = { fill: "#1d5563", line: "#1d5563" },
       fill: factions[owner[i]].color + "30",
       line: factions[owner[i]].color + "a0",
     }));
+// The jackets on a description. The first one is the plain green of a traveller.
+const tones = outfits.map(({ look }) =>
+  look.jacket < 0 ? 0x4c6b3c : look.jacket,
+);
 const flatland = { x: 0, z: 0 },
   soilAt = (q: Spot) => (q.x > country.edge ? country.hill(q.x, q.z) : 0);
 function markers(scene: T.Scene) {
@@ -367,6 +376,8 @@ export function mountHeat(host: HTMLElement) {
     pursuit = hunt(scene),
     island = isleView(scene, low),
     outside = countryView(scene, low),
+    photos = album(),
+    posters = gossipView(scene, low, photos),
     halls = plotView(scene),
     rooms = roomsView(scene),
     streets = streetView(scene, low),
@@ -472,7 +483,32 @@ export function mountHeat(host: HTMLElement) {
   // The club plays its own music, which the walls dampen.
   let band: ReturnType<typeof music> | undefined;
   // The car radio. One past the last station is silence.
-  const dial = get("#dial");
+  const dial = get("#dial"),
+    wire = get("#wire");
+  // The browser reads the news out loud where it has a voice of its own.
+  // Voices from the network are left alone.
+  let onAir: Story | undefined;
+  const hush = () => {
+    onAir = undefined;
+    window.speechSynthesis?.cancel();
+  };
+  function speak() {
+    const { air } = game.talk;
+    if (air === onAir) return;
+    if (!air) return hush();
+    onAir = air;
+    audio?.play("call", 0);
+    const voice = window.speechSynthesis
+      ?.getVoices()
+      .find((v) => v.localService && v.lang.startsWith("en"));
+    if (!voice) return;
+    const words = new SpeechSynthesisUtterance(air.line);
+    words.voice = voice;
+    words.lang = voice.lang;
+    words.rate = 1.08;
+    words.volume = 0.8;
+    window.speechSynthesis.speak(words);
+  }
   let station = 0;
   try {
     const n = Number(localStorage.getItem("wb-radio"));
@@ -544,7 +580,7 @@ export function mountHeat(host: HTMLElement) {
       photo.look(x * 0.003, y * 0.003);
       return;
     }
-    if (paused || chart.open) return;
+    if (paused || chart.open || sheet.open) return;
     const rate = (0.0029 * camera.fov) / 66;
     yaw -= x * rate;
     pitch = T.MathUtils.clamp(pitch - y * rate, -1.25, 1.1);
@@ -575,20 +611,47 @@ export function mountHeat(host: HTMLElement) {
           framed(camera, worthy, () => -99),
           camera.position,
         );
-        photo.status.textContent = news || "Photo saved";
+        photo.status.textContent = news || "Photo saved · It hangs at home";
+        proof = news;
         renderer.setPixelRatio(ratio);
         renderer.setSize(innerWidth, innerHeight);
         return copy;
       },
       () => screenOff(),
+      (picture) => photos.add(picture, caption()),
     ),
-    held = () => photo.active || chart.open;
-  function screenOn(name: "map" | "camera" | "treasure") {
+    sheet = sheets(host, signal, photos, () => screenOff()),
+    held = () => photo.active || chart.open || sheet.open;
+  // What a picture shows, or at least where it was taken.
+  let proof = "";
+  function caption() {
+    if (proof) return proof.split(/[:·.]/)[0].trim();
+    const { x, z } = game.player,
+      hood = hoods.districts.find(
+        (d) => x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1,
+      );
+    return x > country.edge
+      ? hypot(x - country.lake.x, z - country.lake.z) < 210
+        ? "Lake Ember"
+        : z < -350
+          ? "The forest"
+          : hypot(x - country.spots.summit.x, z - country.spots.summit.z) < 60
+            ? "The Summit"
+            : "Near Ember"
+      : inBase(x, z)
+        ? "Behind the fence"
+        : x < hoods.sand
+          ? "By the sea"
+          : (hood?.name ?? "Downtown");
+  }
+  function screenOn(name: Screen) {
+    hush();
     keys.clear();
     stick.reset();
     aiming = lifting = sinking = false;
     host.classList.add("held");
-    if (name !== "camera") chart.show(game, name === "treasure");
+    if (name === "paper" || name === "wall") sheet.show(game, name);
+    else if (name !== "camera") chart.show(game, name === "treasure");
     else photo.open(canvas, camera);
     if (document.pointerLockElement === canvas) document.exitPointerLock();
     audio?.pause(true);
@@ -597,6 +660,7 @@ export function mountHeat(host: HTMLElement) {
   function screenOff(resume = true) {
     if (!held()) return;
     chart.hide();
+    sheet.hide();
     photo.close();
     host.classList.remove("held");
     camera.fov = 66;
@@ -734,6 +798,7 @@ export function mountHeat(host: HTMLElement) {
       }
     }
     audio?.pause(value || !sound);
+    if (value) hush();
     if (value || !sound) band?.level(0);
     paused = value;
     if (!paused) began = true;
@@ -1124,8 +1189,10 @@ export function mountHeat(host: HTMLElement) {
         blocks: env.blocks,
         rain: env.weather.wet,
         dark: scene.userData.dark ?? 0,
+        radio: sound && listening() && station < tunes.length,
       },
     );
+    speak();
     way.x = game.player.x - x;
     way.z = game.player.z - z;
     clock += dt;
@@ -1622,6 +1689,15 @@ export function mountHeat(host: HTMLElement) {
           ? []
           : game.rings.shown(car?.kind),
     );
+    posters.update(
+      camera.position,
+      {
+        talk: game.talk,
+        jacket: game.talk.wanted ? tones[game.talk.wanted.clothes] : 0x4c6b3c,
+        owned: game.estate.owned,
+      },
+      dark,
+    );
     outside.update(
       camera.position,
       clock,
@@ -1925,6 +2001,12 @@ export function mountHeat(host: HTMLElement) {
     );
     crew.title = respect + " respect";
     dial.hidden = !listening();
+    const { air } = game.talk;
+    wire.hidden = !air;
+    if (air) {
+      set(wire.querySelector("b")!, paper);
+      set(wire.querySelector("span")!, air.line);
+    }
     set(
       dial,
       (touch ? "" : "B · ") +
@@ -2300,6 +2382,9 @@ export function mountHeat(host: HTMLElement) {
     if (game.land.peak) log.unlock(76);
     if (game.land.medals === country.trials.length) log.unlock(77);
     if (game.land.count === country.fishes.length - 1) log.unlock(78);
+    if (game.talk.press.length >= 5) log.unlock(79);
+    if (game.talk.slipped) log.unlock(80);
+    if (game.talk.rank === 3) log.unlock(81);
     if (game.odd.count === told) log.unlock(71);
     if (game.odd.dug === treasures.length) log.unlock(72);
     if (game.odd.proof.size === legends.length) log.unlock(73);
@@ -2388,7 +2473,8 @@ export function mountHeat(host: HTMLElement) {
       if ((radio || blue > 0 || near > 0) && band.tune !== track)
         band.start(radio ? station : 0);
       // A speaker in the street sounds clearer than a wall with a club.
-      if (radio) band.level(0.3);
+      // The music steps back for the news.
+      if (radio) band.level(game.talk.air ? 0.07 : 0.3);
       else band.level(max(blue, near), inside || near > blue ? 0 : 0.72);
     }
     if (clock > wail) {
@@ -2506,6 +2592,8 @@ export function mountHeat(host: HTMLElement) {
     quarters.dispose();
     island.dispose();
     outside.dispose();
+    posters.dispose();
+    hush();
     halls.dispose();
     rooms.dispose();
     chart.dispose();

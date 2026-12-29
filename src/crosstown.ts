@@ -1,6 +1,7 @@
 // The map of Crosstown Heat: the downtown streets with a military base cut
 // into them. North is towards negative z. One unit is a metre.
 import * as country from "./country";
+import { stands } from "./columns";
 import * as hoods from "./hoods";
 import { pieces } from "./isle";
 import { fits, plotAt } from "./plots";
@@ -300,6 +301,7 @@ export const extra: Block[] = [
   ...pieces,
   ...fits,
   ...country.solid,
+  ...stands,
 ];
 // The two ways through the fence, from the road to the yard.
 const doors = {

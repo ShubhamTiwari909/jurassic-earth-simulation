@@ -319,6 +319,12 @@ function Heat() {
               drive the timed runs at the orange rings, jump on the freight
               train, or climb the Summit. The map has a page for the country.
             </p>
+            <p>
+              The radio, and the round columns on the pavement, tell what you
+              did last. After a big chase they also describe you: change your
+              clothes, or the car, before a patrol car finds you. Pictures of
+              your phone hang at home.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="newRun" hidden>
@@ -358,6 +364,10 @@ function Heat() {
       <div id="meters" hidden>
         <button id="crew" hidden />
         <button id="dial" hidden />
+        <p id="wire" hidden>
+          <b />
+          <span />
+        </p>
       </div>
       <div id="stars" role="img" hidden>
         <b />

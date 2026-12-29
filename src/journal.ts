@@ -162,6 +162,9 @@ const achievements = [
   "Top of the world",
   "Country driver",
   "Patient angler",
+  "Front page",
+  "Somebody else",
+  "The city knows you",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,

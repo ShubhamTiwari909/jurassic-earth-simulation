@@ -419,7 +419,7 @@ export function cast(scene: T.Scene, plain: T.Material) {
         }
         animate(q.phase, q.speed, 0, lie > 0.05, t + q.id, down ? 0.2 : 0);
         // One arm up, for a cab or anybody else with a seat.
-        if (q.act === "wave" && !down) {
+        if ((q.act === "wave" || (q.awe ?? 0) > 0) && !down) {
           animate.set("UpperArmL", 0, 0, -2.5 + 0.28 * Math.sin(t * 7 + q.id));
           animate.set("LowerArmL", 0, 0, -0.3 + 0.35 * Math.sin(t * 7 + 1));
         }

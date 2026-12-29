@@ -37,8 +37,11 @@ import {
   roadside as shoulder,
   parked as idle,
   spots as rural,
+  fishes,
   trials,
 } from "./country";
+import { columns } from "./columns";
+import { gossip, type Guise, type Story } from "./gossip";
 import { outback, type Rural } from "./outback";
 import { Bins, Field } from "./field";
 import { gangLife, type Town } from "./gang-life";
@@ -46,7 +49,16 @@ import { named, ours } from "./gangs";
 import { squad as crew, vigour, type SquadSave } from "./squad";
 import { turf as turfWars, type TurfSave } from "./turf";
 import { refuge } from "./isle";
-import { bed, coast, contacts, sand, sea, shoreline, wet } from "./hoods";
+import {
+  bed,
+  coast,
+  contacts,
+  districts,
+  sand,
+  sea,
+  shoreline,
+  wet,
+} from "./hoods";
 import { blaze, most } from "./blaze";
 import { brawl, rollTime } from "./brawl";
 import { air, airborne } from "./air";
@@ -100,6 +112,7 @@ import {
   company,
   legends,
   sights,
+  strangers,
   told,
   treasures,
   type Told,
@@ -224,6 +237,8 @@ export type Person = {
   // People at work, or waiting for a cab, do not run away.
   calm?: boolean;
   act?: "dance" | "lie" | "wave";
+  // Seconds left of standing and staring at somebody known.
+  awe?: number;
   goal?: Spot;
   // Somebody the police want: whether they run, for how long, and where to.
   runs?: { off?: boolean; t?: number; to?: Spot; last?: Spot; stuck?: number };
@@ -285,9 +300,14 @@ export type World = {
   rain: number;
   // From 0 by day to 1 at night.
   dark?: number;
+  // Whether the player hears a car radio.
+  radio?: boolean;
 };
+// Screens of the phone, and sheets to read.
+export type Screen = "map" | "camera" | "treasure" | "paper" | "wall";
 export type Save = {
   rural?: Partial<Rural>;
+  press?: Story[];
   cash: number;
   done: number;
   // The step of the next job to go on from.
@@ -961,6 +981,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       swim: false,
     });
     station.leave();
+    if (kind === "caught") talk.caught();
     if (kind === "caught") reserve.forEach((n, i) => (reserve[i] = n >> 1));
     law.clear();
     ringing = caught = 0;
@@ -1438,6 +1459,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     squad.earn(final ? 25 : 8);
     if (final) {
       stats.heists++;
+      robbed = h.name;
       if (plan.quiet && !job!.loud) stats.ghosts++;
     }
     if (scored < count) scored++;
@@ -2444,6 +2466,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
             q.yaw = Math.atan2(-k * m, s * m);
             continue;
           }
+        }
+        if ((q.awe ?? 0) > 0 && q.state === "walk") {
+          q.awe! -= dt;
+          q.speed = 0;
+          q.yaw +=
+            turn(q.yaw, Math.atan2(q.x - p.x, q.z - p.z)) * Math.min(1, dt * 6);
+          continue;
         }
         if (q.runs) ({ go, want } = dash(q, p, dt, random));
         else if (q.state === "flee") {
@@ -3701,7 +3730,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   let mark: Spot | undefined,
     whole = !!saved?.whole,
     counting = 1,
-    screen: "map" | "camera" | "treasure" | undefined;
+    screen: Screen | undefined;
   const busy = () => !!job || !!down || !!turf.war;
   // Whether the player works for the police right now.
   const onBeat = () => job?.shift?.duty === 2 || job?.file !== undefined;
@@ -3932,8 +3961,39 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     );
   }
   // The desk of a firm, or the radio of a vehicle that stands still.
+  // What there is to do at home.
+  function indoors() {
+    if (car || busy() || law.stars || !estate.wear()) return;
+    return [
+      {
+        name: "Photo wall",
+        note: "Your pictures",
+        on: false,
+        line: "The last pictures of your phone hang here.",
+        run: () => void (screen = "wall"),
+      },
+      {
+        name: "The paper",
+        note: talk.press.length ? talk.press[0].head : "Nothing new",
+        on: false,
+        line: "What they write about you.",
+        run: () => void (screen = "paper"),
+      },
+      {
+        name: "Clothes",
+        note: outfits[outfit].name,
+        on: false,
+        line: "Something else to wear, free of charge.",
+        run() {
+          outfit = (outfit + 1) % uniform;
+          dirty = true;
+          sound("perk");
+        },
+      },
+    ];
+  }
   function desk() {
-    const own = estate.rows() ?? station.rows();
+    const own = estate.rows() ?? station.rows() ?? indoors();
     if (own) return own;
     const i = duty();
     if (i === -1 || busy() || Math.abs(car!.v.speed) > 1.5) return;
@@ -4302,6 +4362,138 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     },
     saved?.rural,
   );
+  // What the paper, the radio and passers-by say.
+  let robbed = "";
+  const rows = () => ({
+    met: [...odd.met],
+    ring: courses.map((c, i) => +((rings.best[i] ?? 1e9) <= c.gold)),
+    run: [...land.runs],
+    fish: [...land.fish],
+  });
+  const latest = (line: string): string => {
+    const newest = (q: Iterable<number>) => [...q].at(-1) ?? 0,
+      // Which number of a row grew since the last look.
+      grown = (k: keyof typeof before) => {
+        const now = rows()[k],
+          i = now.findIndex((n, j) => n > before[k][j]);
+        before = { ...before, [k]: now };
+        return Math.max(0, i);
+      };
+    switch (line) {
+      case "Heists":
+        return robbed;
+      case "Districts":
+        return (
+          districts.find(
+            (d) => p.x > d.x0 && p.x < d.x1 && p.z > d.z0 && p.z < d.z1,
+          ) ?? districts[0]
+        ).name;
+      case "Homes, garage and firms":
+        return holdings.find((h) => h.id === [...estate.owned].at(-1))!.name;
+      case "Jobs for your firms":
+        return "a small firm by the works yard";
+      case "Street races":
+        return "“" + sprints[newest(won)].name + "”";
+      case "Ring races with a prize":
+        return "“" + courses[grown("ring")].name + "”";
+      case "Stories of strangers":
+        return strangers[grown("met")].name;
+      case "Cases closed":
+        return files[newest(station.closed)].name;
+      case "Sights on a photo":
+        return sights[newest(odd.seen)].name.replace(/^The /, "the ");
+      case "Legends proved":
+        return legends[newest(odd.proof)].name.replace(/^The /, "the ");
+      case "Timed runs outside the city":
+        return trials[grown("run")].name;
+      case "Kinds of fish":
+        return "A " + fishes[grown("fish")].name.toLowerCase();
+    }
+    return "";
+  };
+  const guise = (): Guise => {
+    const c = car;
+    return {
+      clothes: outfit,
+      outfit: outfits[outfit].name,
+      car:
+        c &&
+        (c.kind === "car"
+          ? models[c.model].name
+          : c.kind === "tank"
+            ? "tank"
+            : c.kind === "jeep"
+              ? "jeep"
+              : c.kind === "boat"
+                ? "boat"
+                : "aircraft"),
+      paint: c?.paint,
+      special: !c
+        ? undefined
+        : airborne(c) || c.kind === "boat"
+          ? "sky"
+          : c.kind === "tank"
+            ? "tank"
+            : c.livery || (c.kind === "car" && c.model === 8)
+              ? "service"
+              : c.paint === 0xe8b526
+                ? "gold"
+                : c.mods?.glow !== undefined
+                  ? "neon"
+                  : undefined,
+    };
+  };
+  let before = rows();
+  const talk = gossip(
+    {
+      p,
+      people: () => people,
+      lines: tally,
+      latest,
+      guise,
+      stars: () => law.stars,
+      officers: () => [
+        ...people.filter((q) => q.role === "police" && q.state !== "down"),
+        ...cars.filter((c) => c.tag === "lookout" && !c.dead && c.crew),
+      ],
+      clear: (a, b) =>
+        sight(
+          { x: a.x, y: soil(a) + 1.5, z: a.z },
+          { x: b.x, y: soil(b) + 1.5, z: b.z },
+        ),
+      busy: () =>
+        time < note.until || !!film.now || (!!banner && time < banner.until),
+      say,
+      raise() {
+        law.raise(1, p.x, p.z);
+        for (const c of cars)
+          if (c.tag === "lookout")
+            Object.assign(c, { tag: undefined, driver: "police", path: [] });
+      },
+      tolls: () => ({ heists: stats.heists, ghosts: stats.ghosts }),
+      // It drives past the player and on.
+      search() {
+        if (busy() || inland(p.x, p.z) || p.y > 3 || p.x < coast) return;
+        const at = roadside(80, 130);
+        if (!at) return;
+        const c = make({
+            model: 8,
+            driver: "errand",
+            tag: "lookout",
+            crew: 2,
+            ...at,
+          }),
+          past = {
+            x: clamp(p.x + (p.x - at.x) * 1.4, coast, 700),
+            z: clamp(p.z + (p.z - at.z) * 1.4, -700, 700),
+          };
+        c.path = [...roadPath(ahead(c), p), ...roadPath(p, past)];
+        c.pace = 11;
+        if (!c.path.length) remove(cars, c);
+      },
+    },
+    saved ?? undefined,
+  );
   // What stands about in the country.
   const outside: (Car | undefined)[] = [];
   function stable() {
@@ -4614,7 +4806,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       wanted = law.stars > 0,
       // The safe house and every home of the player.
       inside = far(p, places.safe) < 3 || estate.wear();
-    if (threads || (wanted && inside))
+    if (threads || ((wanted || talk.wanted) && inside))
       return {
         label: threads ? "New clothes · " + fitting : "Change clothes",
         run() {
@@ -4639,6 +4831,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
             4,
           );
         },
+      };
+    if (columns.some((q) => far(q, p) < 2) && up() < 1 && !law.stars)
+      return {
+        label: "Read the paper",
+        run: () => void (screen = "paper"),
       };
     if (!job && far(p, counters.noodles) < 2.8 && p.hp < 100)
       return {
@@ -5253,6 +5450,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         ...odd.save(),
         ...station.save(),
         ...land.save(),
+        ...talk.save(),
       };
     },
     // Whether something worth saving happened.
@@ -5267,6 +5465,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         odd.changed,
         station.changed,
         land.changed,
+        talk.changed,
         dirty,
       ].some(Boolean);
       dirty = false;
@@ -5306,6 +5505,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     odd,
     station,
     land,
+    talk,
+    guise,
     // Roads that can still be closed in this chase.
     get roads() {
       return stage()?.wreck && car ? (job!.roads ?? 0) : 0;
@@ -5495,9 +5696,13 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       if (badge !== undefined) hunters.take(badge);
       arrest(dt);
       if (law.update(dt, seen, p.x, p.z)) {
-        say("They lost you.", 4);
+        say(talk.lost(), 5);
         sound("level");
       }
+      talk.step(dt, !!world.radio, land.peak, () => portion(tally()));
+      for (const c of cars.slice())
+        if (c.tag === "lookout" && c !== car && (c.there || far(c, p) > 210))
+          remove(cars, c);
       pickUp(dt);
       work(dt);
       // Wounds close up to half by themselves.
