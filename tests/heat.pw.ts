@@ -952,7 +952,8 @@ test("reads the paper, hears the news and hangs up a photo", async ({
   await expect(rows).toHaveCount(3, { timeout: 15000 });
   await page.keyboard.press("1");
   await expect(sheet.locator("figure")).toHaveCount(1);
-  await expect(sheet.locator("figcaption")).toHaveText("Downtown");
+  // A sight in the picture gives it its name.
+  await expect(sheet.locator("figcaption")).toHaveText("Quick coat");
   await page.reload();
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem("wb-wall")!)),
