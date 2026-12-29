@@ -76,6 +76,8 @@ import { isleView } from "./isle-view";
 import { ways } from "./jail";
 import { rock } from "./rock";
 import { rockView } from "./rock-view";
+import { stormView } from "./storm-view";
+import { partAt } from "./storm";
 import { isle, refuge, strip } from "./isle";
 import { tyreSmoke } from "./tyre-smoke";
 import { hunt } from "./chase-view";
@@ -424,6 +426,7 @@ export function mountHeat(host: HTMLElement) {
     pursuit = hunt(scene),
     island = isleView(scene, low),
     gaol = rockView(scene, low),
+    gale = stormView(scene, low),
     outside = countryView(scene, low),
     photos = album(),
     posters = gossipView(scene, low, photos),
@@ -1376,7 +1379,7 @@ export function mountHeat(host: HTMLElement) {
     way.z = game.player.z - z;
     clock += dt;
     // Somebody sleeps until it is dark.
-    if (game.jail.night) clock = 530;
+    if (game.jail.night || game.storm.evening) clock = 530;
     const c = game.car;
     smoke.step(
       dt,
@@ -1872,7 +1875,16 @@ export function mountHeat(host: HTMLElement) {
         ...(x > country.edge ? { y, tilt } : {}),
       }));
     scene.userData.floor = country.hill(p.x, p.z);
+    env.weathers(game.storm.weather(clock));
+    env.unplug(game.storm.mask, (x, z) => !game.storm.lit(partAt(x, z)));
     env.update(clock, p.x, p.z, low, undefined, undefined, 0, reduced, p.y);
+    gale.update(
+      game.storm,
+      clock,
+      scene.userData.dark ?? 0,
+      reduced ? 0 : env.weather.flash,
+      reduced,
+    );
     // No rain falls below the roofs of the bank and the casino.
     if (rainfall && camera.position.y < 8)
       rainfall.visible &&= within(camera.position.x, camera.position.z) < 0;
@@ -2334,6 +2346,7 @@ export function mountHeat(host: HTMLElement) {
           ? "Place " + game.derby.place(game.job!.step) + " of 4 · " + step.text
           : (game.meet.text() ?? step?.text)) ??
         order?.text ??
+        game.storm.text ??
         (!goal
           ? undefined
           : game.mark
@@ -2512,6 +2525,7 @@ export function mountHeat(host: HTMLElement) {
                 .map((w) => ({ x: w.x, z: w.z, color: "#c8452f", dot: 5 })),
             ]
           : []),
+        ...game.storm.pins.map((q) => ({ ...q, dot: 5 })),
         ...game.jail.pins.map((q) => ({ ...q, color: "#ffb13d", dot: 5 })),
         ...(game.road.plan?.pieces ?? [])
           .filter((q) => !q.k)
@@ -2634,6 +2648,8 @@ export function mountHeat(host: HTMLElement) {
     if (game.beaten) log.unlock(82);
     if (game.road.stats.built) log.unlock(86);
     if (game.road.stats.passed) log.unlock(87);
+    if (game.storm.stats.saved >= 6) log.unlock(90);
+    if (game.storm.repaired === 4) log.unlock(91);
     if (game.broke.size) log.unlock(88);
     if (game.broke.size === ways.length) log.unlock(89);
     if (game.week.sets) log.unlock(83);
@@ -2673,6 +2689,11 @@ export function mountHeat(host: HTMLElement) {
   }
   function hear() {
     if (!sound || !audio) return;
+    if (game.storm.stage !== "none") {
+      const { rain, gust, thunder, pan } = env.weather;
+      audio.shower(rain, game.storm.power * gust);
+      audio.storm(Math.floor(clock / 9) * 16, thunder, pan);
+    } else audio.shower(0, 0);
     const { car } = game;
     audio.rev(
       car && !airborne(car) && !car.dead
@@ -2881,6 +2902,7 @@ export function mountHeat(host: HTMLElement) {
     quarters.dispose();
     island.dispose();
     gaol.dispose();
+    gale.dispose();
     outside.dispose();
     posters.dispose();
     rival.dispose();

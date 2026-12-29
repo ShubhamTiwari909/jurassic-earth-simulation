@@ -98,6 +98,7 @@ export function survivalAudio() {
   let next = 0,
     lastThunder = -1;
   // A steady engine or rumble whose pitch and level follow the player.
+  let hiss: { body: BiquadFilterNode; level: GainNode } | undefined;
   let drone: { voice: OscillatorNode; level: GainNode } | undefined;
   return {
     rev: powertrain(ctx, limit),
@@ -116,6 +117,25 @@ export function survivalAudio() {
       }
       drone.voice.frequency.setTargetAtTime(hz, ctx.currentTime, 0.06);
       drone.level.gain.setTargetAtTime(level, ctx.currentTime, 0.1);
+    },
+    // Steady rain and wind. Nothing is made before the first drop.
+    shower(rain: number, wind: number) {
+      if (!hiss) {
+        if (!rain && !wind) return;
+        const source = ctx.createBufferSource(),
+          body = ctx.createBiquadFilter(),
+          gain = ctx.createGain();
+        source.buffer = noise;
+        source.loop = true;
+        body.type = "lowpass";
+        gain.gain.value = 0;
+        source.connect(body).connect(gain).connect(mix);
+        source.start();
+        hiss = { body, level: gain };
+      }
+      const now = ctx.currentTime;
+      hiss.body.frequency.setTargetAtTime(700 + 2600 * rain, now, 0.8);
+      hiss.level.gain.setTargetAtTime(0.05 * rain + 0.05 * wind, now, 0.5);
     },
     storm(time: number, thunder: number, pan: number) {
       const slot = Math.floor(time / 16);
@@ -220,6 +240,13 @@ export function survivalAudio() {
           setTimeout(() => sound(960, 700, 0.3, 0.26), i * 340);
       } else if (event === "step") {
         sound(900, 260, 0.12, 0.2, true);
+      } else if (event === "creak") {
+        sound(310, 190, 0.7, 0.3);
+        setTimeout(() => sound(270, 420, 0.5, 0.22), 420);
+      } else if (event === "radio") {
+        sound(1800, 1500, 0.35, 0.16, true);
+        for (const i of [0, 1, 2])
+          setTimeout(() => sound(740, 740, 0.12, 0.2), 250 + i * 190);
       } else if (event === "wind") {
         sound(80, 340, 0.9, 0.5);
         sound(420, 1500, 0.8, 0.24, true);

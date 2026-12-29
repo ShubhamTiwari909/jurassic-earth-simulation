@@ -7,6 +7,7 @@ import { best, type practice, skills } from "./skills";
 import { chapters, medals, par } from "./story";
 import { told } from "./strangers";
 import type { Ghosts } from "./ghost";
+import type { Storm } from "./storm";
 import type { Road } from "./track";
 import type { weekly } from "./weekly";
 
@@ -41,6 +42,8 @@ type World = {
   shade: Ghosts;
   // Tracks that the player builds.
   road: Pick<Road, "rows" | "list" | "run" | "own">;
+  // A storm that the player asks for.
+  storm: Pick<Storm, "stage" | "invite" | "stats">;
   say: (text: string, seconds?: number) => void;
   sound: (name: string) => void;
 };
@@ -282,6 +285,21 @@ export function phone(t: World) {
             () => {
               shut();
               t.aim(desk, "The police desk");
+            },
+          ),
+          row(
+            "Storm watch",
+            t.storm.stage === "none"
+              ? t.storm.stats.saved + " people helped"
+              : "It is out there",
+            "Four minutes of storm tonight. The city needs hands.",
+            () => {
+              if (t.storm.stage !== "none")
+                return t.say("Look out of the window.", 3);
+              if (t.busy())
+                return t.say("Not now. Finish what you are doing.", 3);
+              shut();
+              t.storm.invite();
             },
           ),
           back,

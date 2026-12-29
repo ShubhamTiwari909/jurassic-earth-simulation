@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mains } from "./mains";
 
 // Both tower profiles use the same material. At a side vertex the unit cylinder
 // has radius 0.5 and a unit box has radius sqrt(0.5). Round the bay count so
@@ -50,7 +51,9 @@ vec3 roomLight(vec2 st, vec3 ray, float seed, float day) {
   blind*=.69+.31*smoothstep(.02,.16,fract(st.y*19.));
   float occupied=smoothstep(.49,.57,fract(seed*9.7));
   vec3 lamp=mix(vec3(1.,.60,.30),vec3(.62,.88,1.),step(.74,seed));
-  return lamp*(brightness+strip*1.9)*occupied*mix(.81,.19,day)*(1.-.62*blind)
+  // No light in a quarter without power.
+  float power=facadePosition.z<0.?(facadePosition.x<0.?mains.x:mains.y):(facadePosition.x<0.?mains.z:mains.w);
+  return lamp*power*(brightness+strip*1.9)*occupied*mix(.81,.19,day)*(1.-.62*blind)
          +vec3(.045,.084,.114)*day*(brightness+blind);
 }
 
@@ -128,12 +131,14 @@ export function facade(): T.MeshStandardMaterial {
   material.userData.clock = clock;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.facadeClock = clock;
+    shader.uniforms.mains = mains;
     shader.vertexShader =
       varyings +
       "uniform float facadeClock;\n" +
       shader.vertexShader.replace("#include <begin_vertex>", layout);
     shader.fragmentShader =
       varyings +
+      "uniform vec4 mains;\n" +
       functions +
       shader.fragmentShader.replace("#include <color_fragment>", glazing);
   };

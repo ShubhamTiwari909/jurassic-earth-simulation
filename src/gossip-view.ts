@@ -1,5 +1,6 @@
 // Advertising columns with the news of the day, and the frames in the villa.
 import * as T from "three";
+import { wire } from "./mains";
 import { type Album, sketch } from "./album";
 import { columns } from "./columns";
 import { paper, type gossip, type Story } from "./gossip";
@@ -55,13 +56,16 @@ export function gossipView(scene: T.Scene, low: boolean, photos: Album) {
   map.colorSpace = T.SRGBColorSpace;
   map.wrapS = T.RepeatWrapping;
   map.anisotropy = 8;
-  const pasted = new T.MeshStandardMaterial({
-      map,
-      roughness: 0.92,
-      emissive: 0xffffff,
-      emissiveMap: map,
-      emissiveIntensity: 0,
-    }),
+  const pasted = wire(
+      new T.MeshStandardMaterial({
+        map,
+        roughness: 0.92,
+        emissive: 0xffffff,
+        emissiveMap: map,
+        emissiveIntensity: 0,
+      }),
+      "emissive",
+    ),
     drum = new T.CylinderGeometry(0.72, 0.72, 2.3, low ? 18 : 32, 1, true),
     drums = new T.InstancedMesh(drum, pasted, columns.length),
     frame = mesher(),

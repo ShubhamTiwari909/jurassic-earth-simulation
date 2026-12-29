@@ -12,6 +12,7 @@ import { frond, palmStem } from "./botany";
 import { ashlar, pier, valance } from "./masonry";
 import { facade } from "./facade";
 import * as T from "three";
+import { wire } from "./mains";
 import { mirrored, mirrorCode } from "./mirror";
 import type { Block, Tile, World } from "./types";
 import { ramps } from "./sports";
@@ -124,7 +125,7 @@ export function create(
     roughness: 0.17,
   });
   const leaf = frond();
-  const glow = new T.MeshBasicMaterial();
+  const glow = wire(new T.MeshBasicMaterial(), "color");
   // Still pools in the conservatory. Ripples bend the mirrored planting.
   const pond = new T.MeshStandardMaterial({ roughness: 0.08, metalness: 0.1 }),
     ripple = { value: 0 };

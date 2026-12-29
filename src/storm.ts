@@ -369,7 +369,7 @@ export function storm(t: World, rows: Spot[], saved?: unknown) {
         if (cut[i] || time < q.at) return;
         cut[i] = true;
         lit[i] = false;
-        t.sound("click");
+        t.sound("gate");
         t.say(q.name + " has no power. A fuse box shows as a yellow dot.", 5);
       });
       if (fixing) {

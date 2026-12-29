@@ -1,5 +1,6 @@
 // The gang districts and the sea west of the city, drawn for Crosstown Heat.
 import * as T from "three";
+import { wire } from "./mains";
 import { glow, mesher, satin } from "./bodywork";
 import { frond, palmStem } from "./botany";
 import { bladeGeometry } from "./city";
@@ -183,14 +184,17 @@ function windows(
         true,
       ),
     );
-  return new T.MeshStandardMaterial({
-    map: both[0],
-    emissiveMap: both[1],
-    emissive: 0xffffff,
-    emissiveIntensity: 0,
-    vertexColors: true,
-    roughness: 0.88,
-  });
+  return wire(
+    new T.MeshStandardMaterial({
+      map: both[0],
+      emissiveMap: both[1],
+      emissive: 0xffffff,
+      emissiveIntensity: 0,
+      vertexColors: true,
+      roughness: 0.88,
+    }),
+    "emissive",
+  );
 }
 const lamplight = ["#ffcf86", "", "#ffe3ae", ""];
 function materials() {
@@ -610,7 +614,7 @@ export function hoodView(scene: T.Scene, low: boolean) {
   scene.add(root);
   const skins = materials(),
     body = satin(),
-    shine = glow(),
+    shine = wire(glow(), "color"),
     time = { value: 0 };
   const groups = districts.map((d, i) => {
     const group = new T.Group(),
@@ -1714,7 +1718,7 @@ export function hoodView(scene: T.Scene, low: boolean) {
         });
       }),
       paint = new T.MeshBasicMaterial({ map });
-    neon.push(paint);
+    neon.push(wire(paint, "color"));
     groups[i].add(new T.Mesh(plates(names, rows), paint));
   });
   const grow = palms(),
