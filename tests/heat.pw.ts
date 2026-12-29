@@ -1212,10 +1212,18 @@ test("calls a storm on the phone, changes a fuse and helps somebody", async ({
   page,
 }) => {
   const errors = await open(page, { cash: 100 });
+  // The mouse looks around, so the rows are chosen by their number.
+  const press = async (name: string) => {
+    const row = page.locator("#shop button", { hasText: name }).first();
+    await page.keyboard.press((await row.textContent())!.trim()[0]);
+  };
   await page.keyboard.press("t");
-  await page.locator("#shop button", { hasText: "Work" }).click();
+  await press("Work");
+  await expect(
+    page.locator("#shop button", { hasText: "Storm watch" }),
+  ).toBeVisible();
   await expect(page.locator("#shop button")).toHaveCount(8);
-  await page.locator("#shop button", { hasText: "Storm watch" }).click();
+  await press("Storm watch");
   await expect(page.locator("#goal")).toContainText("Storm warning");
   // It gets dark for it.
   expect(await page.evaluate(() => (window as any).heat.clock)).toBeGreaterThan(
