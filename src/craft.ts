@@ -105,7 +105,7 @@ export const moorings: (Spot & { craft: Craft; yaw: number; y?: number })[] = [
   { craft: "ski", x: -1211, z: -124.6, yaw: -Math.PI / 2 },
   // At the prison: the boat of the wardens, and one that nobody misses.
   { craft: "speeder", ...at(108, 14.6), yaw: -Math.PI / 2 },
-  { craft: "ski", ...at(-8, -98), yaw: Math.PI / 2 },
+  { craft: "ski", ...at(-11.2, -90), yaw: 0 },
   { craft: "prop", x: strip.x + 24, z: -112, yaw: Math.PI / 2 },
   { craft: "prop", x: -1392, z: -175, yaw: Math.PI / 2 },
   { craft: "cargo", x: -1418, z: -30, yaw: Math.PI / 2 },

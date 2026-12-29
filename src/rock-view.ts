@@ -198,16 +198,25 @@ export function rockView(scene: T.Scene, low: boolean) {
         [PI / 2, 0, 0],
       );
     } else if (look === "pier") {
-      for (let i = 0; i < w / 0.8; i++)
-        m.box(x - w / 2 + 0.4 + i * 0.8, -0.06, z, 0.72, 0.12, d, 0x756a58);
-      for (let i = 0; i <= 6; i++)
-        for (const s of [-1, 1])
-          m.rod(
-            [x - w / 2 + (i * w) / 6, -5, z + s * (d / 2 - 0.2)],
-            [x - w / 2 + (i * w) / 6, 0.8, z + s * (d / 2 - 0.2)],
-            0.15,
-            0x4f4639,
-          );
+      // Planks across, posts along both sides.
+      const l = along ? w : d,
+        half = (along ? d : w) / 2 - 0.2;
+      for (let u = 0.4 - l / 2; u < l / 2; u += 0.8)
+        m.box(
+          along ? x + u : x,
+          -0.06,
+          along ? z : z + u,
+          along ? 0.72 : w,
+          0.12,
+          along ? d : 0.72,
+          0x756a58,
+        );
+      for (let u = -l / 2; u <= l / 2 + 0.1; u += l / 6)
+        for (const s of [-half, half]) {
+          const a = along ? x + u : x + s,
+            b = along ? z + s : z + u;
+          m.rod([a, -5, b], [a, 0.8, b], 0.15, 0x4f4639);
+        }
     }
   }
   for (const b of boulders)

@@ -259,7 +259,7 @@ export function jail(t: World) {
     },
     get goal(): (Spot & { r: number }) | undefined {
       if (!on || plan === undefined) return;
-      if (out === 0) return { ...at(-8, -98), r: 4 };
+      if (out === 0) return { ...at(-11.2, -90), r: 4 };
       if (out === 2) return { ...at(108, 14.6), r: 4 };
       if (out === 3) return { ...spots.boat, r: 5 };
       if (out !== undefined) return;
@@ -283,7 +283,7 @@ export function jail(t: World) {
     },
     get text() {
       if (!on) return;
-      if (out === 0) return "Swim to the jet ski, and away";
+      if (out === 0) return "The jet ski at the old jetty, and away";
       if (out === 2) return "Take the wardens' boat";
       if (out === 3) return "Swim to the boat with the lamp off";
       if (out === 1) return "Out through the gate. Find a boat";
@@ -360,7 +360,10 @@ export function jail(t: World) {
                 out = 0;
                 t.put(spots.hole);
                 t.sound("splash");
-                t.say("Fresh air. A jet ski is tied up north of here.", 6);
+                t.say(
+                  "Fresh air. A jet ski lies at the old jetty north of here.",
+                  6,
+                );
               },
             };
       if (far(p, spots.bunk) < 1.5 && !t.dark())

@@ -89,6 +89,8 @@ for (let i = 0; i < 3; i++)
   put("stand", -8, 30 + i * 1.1, 14, 1.1, 0.45 * (i + 1));
 put("hoop", 30, -21, 0.3, 0.3, 3.4);
 put("pier", 90, gateway.z, 44, 5, 0.5, -0.5);
+// A narrow one in the north that the wardens forgot.
+put("pier", -8, -76, 3, 36, 0.5, -0.5);
 // Big stones on the shore.
 export const boulders = Array.from({ length: 46 }, (_, i) => {
   const a = i * 2.399,
