@@ -325,6 +325,12 @@ function Heat() {
               clothes, or the car, before a patrol car finds you. Pictures of
               your phone hang at home.
             </p>
+            <p>
+              On the phone, Work has five challenges a week. Races keep your
+              best run as a ghost that drives beside you. The camera of the
+              phone can also show the last seconds again and save them as a
+              clip.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="newRun" hidden>
