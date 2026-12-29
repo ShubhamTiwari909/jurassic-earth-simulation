@@ -1008,3 +1008,15 @@ Checks: types clean, 700 unit tests, offline, Cloudflare and production builds p
 - The slowest unit test file was split into three that run side by side, and random play in the country was added.
 
 Checks: types clean, 716 unit tests, offline, Cloudflare and production builds passed. 121 of 122 Chromium tests passed in the full run; the new test of this step stood too far from a car and expected a wrong number of gates, was corrected and then passed on its own. The town, the lake, the train, the farm, the forest, the Summit, night driving and both map pages were looked at in rendered pictures. Not played by a person, and not tried on a phone.
+
+### Crosstown Heat S7: the city talks
+
+- **News about the player** (`src/gossip.ts`). It compares the list of the map every second and writes a story about whatever grew: one for each of the twenty story jobs, others for heists, races, homes, cases, photos, fish and more. Five stories are saved.
+- **Three ways to read it:** the car radio reads each story once and lowers the music, thirteen advertising columns show it as four posters, and **E** at a column or a row at home opens the paper.
+- **A voice:** where the browser has an English voice on the device itself, it reads the news. Voices that work over the network are not used.
+- **People recognise the player**, more often the more is done. They stop, turn, wave and say something about clothes, neon, a service car, a tank or the golden Zephyr.
+- **A description after a chase** of three stars or more lasts 150 seconds. A patrol car drives past to look; other clothes, another car or paint end it. It costs nothing but another star, and it is not saved.
+- **A photo wall** at every home with the last eight pictures of the phone camera, small copies in this browser, and six real frames in Villa Ondine. Clothes can be changed at home at any time.
+- Three achievements, and dots for the columns on the map.
+
+Checks: types clean, 728 unit tests, offline, Cloudflare and production builds passed. 122 of 123 Chromium tests passed in the full run; the new test of this step expected the wrong caption under a photo, was corrected and then passed on its own. The columns by day and night, the paper, the photo wall, the frames in the villa and the news line were looked at in rendered pictures. The voice and the sounds were not heard, and nobody has played it yet.

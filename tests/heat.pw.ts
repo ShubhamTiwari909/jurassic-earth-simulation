@@ -903,3 +903,60 @@ test("drives out to the country, fishes, races and climbs the summit", async ({
   expect(await play(page, (g) => g.land.peak)).toBe(true);
   expect(errors).toEqual([]);
 });
+test("reads the paper, hears the news and hangs up a photo", async ({
+  page,
+}) => {
+  const errors = await open(page, {
+    cash: 100,
+    estate: { owned: ["loft"], home: "loft" },
+  });
+  const sheet = page.locator("#sheet"),
+    rows = page.locator("#shop button:visible");
+  await play(page, (g) => {
+    g.talk.print({
+      head: "Goose elected",
+      line: "It won by a mile.",
+      tone: "good",
+    });
+    g.place(-89.8, 125.6);
+  });
+  await expect(page.locator("#ride")).toHaveText(/Read the paper/);
+  await page.keyboard.press("e");
+  await expect(sheet.locator("h3")).toHaveText("Goose elected");
+  await page.screenshot({ path: "test-results/paper.png" });
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(page.locator("main")).toBeHidden();
+  // The same story on the radio of a car.
+  await play(page, (g) => {
+    g.place(-100, 150);
+    g.make({ x: -103, z: 150, model: 0 });
+  });
+  await expect(page.locator("#ride")).toHaveText(/Take the/);
+  await page.keyboard.press("e");
+  await expect(page.locator("#wire")).toContainText("It won by a mile", {
+    timeout: 20000,
+  });
+  // A photo hangs at home at once.
+  await page.keyboard.press("t");
+  await page.keyboard.press("2");
+  await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("#photo").getByRole("button", { name: "Take photo" }).click(),
+  ]);
+  await page.keyboard.press("Escape");
+  await play(page, (g) => {
+    g.action()?.run();
+    g.place(-488.5, -188.5);
+  });
+  await expect(rows).toHaveCount(3, { timeout: 15000 });
+  await page.keyboard.press("1");
+  await expect(sheet.locator("figure")).toHaveCount(1);
+  // A sight in the picture gives it its name.
+  await expect(sheet.locator("figcaption")).toHaveText("Quick coat");
+  await page.reload();
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem("wb-wall")!)),
+  ).toHaveLength(1);
+  expect(errors).toEqual([]);
+});

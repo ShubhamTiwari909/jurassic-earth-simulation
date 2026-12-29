@@ -1,6 +1,7 @@
 // The map on the phone: the whole city, a mark to drive to, and a list of
 // everything there is to do.
 import { bays, sprints } from "./calls";
+import { columns } from "./columns";
 import { fence, places, type Spot } from "./crosstown";
 import { holdings } from "./estate";
 import { factions } from "./gangs";
@@ -88,6 +89,13 @@ export function cityMap(
         color: "#7fd8ff",
       },
       { x: 1257, z: 120, name: "Ember Halt: freight train", color: "#d8c9a4" },
+      ...columns.map(({ x, z }) => ({
+        x,
+        z,
+        name: "The paper",
+        color: "#ece6d4",
+        dot: true,
+      })),
       { ...gym, name: "Beach gym", color: "#ff9a6b" },
       { ...bays.medic, name: "Ambulance", color: "#ffffff" },
       { ...bays.fire, name: "Fire engine", color: "#ff6a55" },

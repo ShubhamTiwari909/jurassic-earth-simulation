@@ -109,6 +109,8 @@ export function photoMode(
   host: HTMLElement,
   shoot: () => HTMLCanvasElement,
   close: () => void,
+  // Whoever wants a copy of the finished picture.
+  keep?: (picture: HTMLCanvasElement) => void,
 ) {
   const panel = document.createElement("div");
   panel.id = "photo";
@@ -159,6 +161,7 @@ export function photoMode(
       develop(image.data, filters[filter].effects);
       ctx.putImageData(image, 0, 0);
     }
+    keep?.(copy);
     copy.toBlob(
       (blob) => {
         if (!blob) return;
