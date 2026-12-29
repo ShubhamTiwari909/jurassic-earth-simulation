@@ -173,6 +173,8 @@ const achievements = [
   "Beat the link",
   "Over the wall",
   "Four ways out",
+  "All hands",
+  "Let there be light",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,

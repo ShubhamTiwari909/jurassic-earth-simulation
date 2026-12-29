@@ -982,7 +982,7 @@ test("shows the week and the ghost, replays and saves a clip", async ({
   await page.keyboard.up("w");
   await page.keyboard.press("t");
   await page.keyboard.press("4");
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(8);
   await page.keyboard.press("1");
   await expect(rows).toHaveCount(7);
   await expect(rows.nth(5)).toContainText("This week");
@@ -1205,5 +1205,48 @@ test("ends in prison after four stars, and leaves by van or with one key", async
   });
   await page.keyboard.press("e");
   await expect(page.locator("#headline")).toContainText("Out! Clean sheets");
+  expect(errors).toEqual([]);
+});
+
+test("calls a storm on the phone, changes a fuse and helps somebody", async ({
+  page,
+}) => {
+  const errors = await open(page, { cash: 100 });
+  // The mouse looks around, so the rows are chosen by their number.
+  const press = async (name: string) => {
+    const row = page.locator("#shop button", { hasText: name }).first();
+    await page.keyboard.press((await row.textContent())!.trim()[0]);
+  };
+  await page.keyboard.press("t");
+  await press("Work");
+  await expect(
+    page.locator("#shop button", { hasText: "Storm watch" }),
+  ).toBeVisible();
+  await expect(page.locator("#shop button")).toHaveCount(8);
+  await press("Storm watch");
+  await expect(page.locator("#goal")).toContainText("Storm warning");
+  // It gets dark for it.
+  expect(await page.evaluate(() => (window as any).heat.clock)).toBeGreaterThan(
+    500,
+  );
+  // The minutes until somewhere in the middle of it.
+  await play(page, (g) => {
+    while (g.storm.stage !== "on" || g.storm.time < 40) {
+      g.player.hp = 100;
+      g.storm.step(0.05);
+    }
+    g.place(211.5, 112.9);
+  });
+  await expect(page.locator("#goal")).toContainText("1 of 4 parts dark");
+  await expect(page.locator("#ride")).toContainText("Change the fuses");
+  await page.keyboard.press("e");
+  await expect(page.locator("#goal")).toContainText("0 of 4 parts dark", {
+    timeout: 60000,
+  });
+  await play(page, (g) => g.place(-93.4, 62));
+  await expect(page.locator("#ride")).toContainText("Help them out");
+  await page.keyboard.press("e");
+  await expect(page.locator("#goal")).toContainText("5 wait for help");
+  expect(await play(page, (g) => g.player.cash)).toBe(400);
   expect(errors).toEqual([]);
 });

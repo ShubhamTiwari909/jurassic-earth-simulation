@@ -237,6 +237,8 @@ export type Save = {
   drifts: number[];
   // Ways out of the prison that worked.
   breaks?: number[];
+  // People and quarters helped on storm nights.
+  storm?: { saved: number; fixed: number };
   // The best medal of every story job, and what the player decided.
   medals: number[];
   paths: Paths;

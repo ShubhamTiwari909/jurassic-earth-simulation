@@ -14,6 +14,7 @@ import { create as transit } from "./transit";
 import { ground } from "./ground";
 import { sky } from "./sky";
 import { height, river } from "./geo";
+import type { forecast } from "./weather";
 import { nightLights, type Beam, type Lamp } from "./night";
 import type { Water } from "./display";
 import { cell, worlds, safe, type Pose } from "./navigation";
@@ -120,6 +121,21 @@ export function runtime(
   let blocks = fixed,
     last = "",
     pending: { key: string; x: number; z: number; near: boolean }[] = [];
+  let gale: ReturnType<typeof forecast> | undefined,
+    cut: {
+      key: number;
+      dead?: (x: number, z: number) => boolean;
+      from?: Lamp[];
+      list: Lamp[];
+    } = { key: 0, list: [] };
+  const shining = () => {
+    if (!cut.key) return lamps;
+    if (cut.from !== lamps) {
+      cut.from = lamps;
+      cut.list = lamps.filter((q) => !cut.dead!(q.x, q.z));
+    }
+    return cut.list;
+  };
   let idle: number | undefined,
     streamMs = 0;
   function stream(
@@ -314,6 +330,15 @@ export function runtime(
         }
       throw Error("No clear landing");
     },
+    // Weather that a mode makes itself, or that of the calendar.
+    weathers(w?: ReturnType<typeof forecast>) {
+      gale = w;
+    },
+    // Lamps without power. The key changes whenever the answer does.
+    unplug(key: number, dead: (x: number, z: number) => boolean) {
+      if (key === cut.key) return;
+      cut = { key, dead, from: undefined, list: [] };
+    },
     update(
       t: number,
       x: number,
@@ -338,13 +363,20 @@ export function runtime(
       wild?.update(t, x, z);
       motors?.update(x, z, t);
       ao?.update(blocks);
-      air.update(t, x, z, low, reduced);
+      air.update(
+        t,
+        x,
+        z,
+        low,
+        reduced,
+        gale && { weather: gale, clock: t, blood: 0 },
+      );
       const dark = 1 - air.day;
       night?.update(
         dark,
         x,
         z,
-        lamps,
+        shining(),
         headlights ?? (dark > 0.02 ? motors?.beams(x, z) : undefined) ?? [],
         low,
       );

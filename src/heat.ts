@@ -48,6 +48,7 @@ import { outback } from "./outback";
 import { leisure, pain, type Level } from "./prefs";
 import { jail as prison, ways } from "./jail";
 import { close as atRock, gateBlock } from "./rock";
+import { storm as tempest } from "./storm";
 import { tape } from "./tape";
 import { road as routes } from "./track";
 import { weekly } from "./weekly";
@@ -602,6 +603,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   ) {
     // Nobody hits the own crew, and a car shelters whoever sits in it.
     if (q.state === "down" || q.seat !== undefined || (mine && q.mate)) return;
+    // Whoever waits for help in a storm is spared, except by name of the law.
+    if (q.tag === "storm" && q !== gale.watchman) return;
     if (q.tag === "rock" && jail.on) {
       if (mine) jail.struck(q);
       return;
@@ -895,6 +898,36 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   });
   const broke = new Set<number>(
     (saved?.breaks ?? []).filter((i) => ways[i] !== undefined),
+  );
+
+  // --- storm nights ---
+  const gale = tempest(
+    {
+      p,
+      random,
+      car: () => car,
+      dark: () => night > 0.5,
+      busy: () => busy() || law.stars > 0 || !!film.now || p.x > edge - 60,
+      sight,
+      people,
+      person: (role, x, z, o) => person(role, x, z, o),
+      walk,
+      free: (x, z) => !blocked(x, z, 0, 0.5),
+      inside: () => plotAt(p.x, p.z) >= 0,
+      harm,
+      crime,
+      pay(n) {
+        p.cash += n;
+        dirty = true;
+      },
+      say,
+      shout(title, line) {
+        banner = { title, line, until: time + 7 };
+      },
+      sound: (name, at) => sound(name, 0, at),
+    },
+    tills,
+    saved?.storm,
   );
 
   // --- jobs ---
@@ -2328,7 +2361,12 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     const quick = car && car.kind !== "heli" ? Math.abs(car.v.speed) : 0;
     // A shot can end a job, which takes several people away at once.
     for (const q of people.slice()) {
-      if (!people.includes(q) || q.guest || (jail.on && q.tag === "rock"))
+      if (
+        !people.includes(q) ||
+        q.guest ||
+        (jail.on && q.tag === "rock") ||
+        q.tag === "storm"
+      )
         continue;
       const d = far(q, p);
       q.age += dt;
@@ -2781,6 +2819,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       (c.roll ?? 0) + ((fly ? 0 : Math.atan(side)) - (c.roll ?? 0)) * ease;
     if (fly || Math.abs(c.v.speed) < 0.5) return;
     c.v.speed -= clamp(up, -0.9, 0.9) * 7.5 * dt;
+    // So does water in the street, the more of it the faster.
+    const deep = c.y < 0.6 ? gale.under(c.x, c.z) : 0;
+    if (deep) c.v.speed *= Math.exp(-dt * deep * Math.abs(c.v.speed) * 0.16);
     // Grass and mud take speed, less from an off-roader or a bike.
     if (c === car && Math.abs(c.v.speed) > 9 && shoulder(c.x, c.z, 12) > 1.5)
       c.v.speed *= Math.exp(
@@ -4684,6 +4725,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   });
   const handy = handset({
     p,
+    storm: gale,
     road,
     odd,
     week,
@@ -4931,6 +4973,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   }
   function action(): { label: string; run: () => void } | undefined {
     if (down) return;
+    const rescue = gale.action();
+    if (rescue) return rescue;
     if (jail.on && !car) {
       const act = jail.action();
       if (act) return act;
@@ -5152,9 +5196,15 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     const till = tills.findIndex((q, i) => shut[i] <= time && far(p, q) < 3);
     if (till >= 0 && !robbing)
       return {
-        label: "Rob the " + tills[till].name,
+        label:
+          (gale.dark(tills[till].x, tills[till].z)
+            ? "Empty the dark "
+            : "Rob the ") + tills[till].name,
         run() {
           robbing = { i: till, left: 5 };
+          // No alarm without power. Only the watchman can see it.
+          if (gale.taking(tills[till]))
+            return say("No alarm in the dark. Mind the torch outside.", 5);
           say("Stay by the door until the bag is full.", 5);
           crime(16);
         },
@@ -5271,10 +5321,12 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
               : input.run
                 ? 6.4 + skill.levels[stamina] * 0.14
                 : 3.9,
+      // Water in the street.
+      wade = p.y < 0.5 ? 1 - gale.under(p.x, p.z) * 0.9 : 1,
       // A roll starts fast and ends at a run.
       fast = roll ? 10.5 - (roll.age / rollTime) * 5 : 0,
-      dx = roll ? roll.x * fast * dt : ((r * k - f * s) / l) * v * dt,
-      dz = roll ? roll.z * fast * dt : ((-r * s - f * k) / l) * v * dt,
+      dx = roll ? roll.x * fast * dt : ((r * k - f * s) / l) * v * wade * dt,
+      dz = roll ? roll.z * fast * dt : ((-r * s - f * k) / l) * v * wade * dt,
       went = walk(p, dx, dz);
     p.speed += (went / Math.max(dt, 1e-3) - p.speed) * Math.min(1, dt * 12);
     p.phase += p.speed * dt * (p.speed > 2.4 ? 2.3 : 3.1);
@@ -5398,6 +5450,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     });
     if (robbing) {
       const q = tills[robbing.i];
+      gale.taking(q);
       if (far(q, p) > 6 || car) {
         robbing = undefined;
         say("You left without the money.", 3);
@@ -5405,10 +5458,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         const n = 180 + Math.floor(random() * 220);
         p.cash += n;
         shut[robbing.i] = time + 240;
-        crime(12);
+        const quiet = gale.dark(q.x, q.z);
+        if (!quiet) crime(12);
         robbing = undefined;
         sound("spree", 1);
-        say("+" + n + " credits. Now run!", 4);
+        say("+" + n + " credits." + (quiet ? "" : " Now run!"), 4);
       }
     }
   }
@@ -5613,6 +5667,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     road,
     jail,
     broke,
+    storm: gale,
     tell: say,
     // Give up the current job.
     get stuck() {
@@ -5652,6 +5707,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         // Whoever is in prison wakes up at home, with everything.
         guns: stash?.guns ?? [...owned],
         breaks: [...broke],
+        storm: gale.save(),
         reserve: [...reserve],
         armour: Math.round(p.armour),
         cases: [...found],
@@ -5928,6 +5984,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       circuit(dt);
       road.step(dt);
       jail.step(dt);
+      gale.step(dt);
       hunters.step(dt);
       const badge = hunters.badge();
       if (badge !== undefined) hunters.take(badge);

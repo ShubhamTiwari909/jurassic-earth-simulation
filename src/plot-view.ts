@@ -1,6 +1,7 @@
 // The bank, the casino and the planning table drawn: walls with their rooms,
 // doors that open during a heist, the drill and the bags.
 import * as T from "three";
+import { wire } from "./mains";
 import { glow, mesher, satin } from "./bodywork";
 import { picture, sheets, spray } from "./hood-view";
 import { bank, doors, fits, plots, type Door, type Fit } from "./plots";
@@ -203,7 +204,7 @@ export function plotView(scene: T.Scene) {
   const root = new T.Group();
   scene.add(root);
   const lamps = { value: 0.3 },
-    shine = glow(),
+    shine = wire(glow(), "color"),
     screens = new T.MeshBasicMaterial({ map: reels() }),
     signs: T.MeshBasicMaterial[] = [];
   const groups = plots.slice(0, 2).map((q, i) => {
@@ -775,7 +776,7 @@ export function plotView(scene: T.Scene) {
       board.position.set(50, 9.7, -128.6);
       box(50, 9.7, -129, 19, 2.6, 0.7, 0xd0c5ae);
     }
-    signs.push(name);
+    signs.push(wire(name, "color"));
     group.add(board);
     const wrap = (map: T.Texture, roughness: number) =>
       lit({ map, roughness }, room, lamps, high);
