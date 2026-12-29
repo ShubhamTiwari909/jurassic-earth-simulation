@@ -20,7 +20,9 @@ import { carried, moves, muzzle } from "./heat-arms";
 import type { Car, Game, Person, Role } from "./heat";
 import { heading } from "./maneuvers";
 import { parachute } from "./sports-view";
-import { build } from "./vehicles";
+import { build, underglow } from "./vehicles";
+import { plates } from "./mods";
+import { glows } from "./tuning";
 
 const { PI, sin, cos, min, max } = Math;
 const ease = (t: number) => {
@@ -630,6 +632,40 @@ export function hero(scene: T.Scene, plain: T.Material) {
     },
   };
 }
+// A number plate of one's own, at the tail and at the nose.
+const pressed = new Map<number, T.Material>();
+function nameplate(model: number, plate: number) {
+  let paint = pressed.get(plate);
+  if (!paint) {
+    const c = document.createElement("canvas"),
+      q = c.getContext("2d")!;
+    [c.width, c.height] = [256, 72];
+    q.fillStyle = "#f3f0df";
+    q.fillRect(0, 0, 256, 72);
+    q.strokeStyle = q.fillStyle = "#1d3f6e";
+    q.lineWidth = 6;
+    q.strokeRect(5, 5, 246, 62);
+    q.font = "800 46px system-ui, sans-serif";
+    q.textAlign = "center";
+    q.fillText(plates[plate], 128, 53, 226);
+    const map = new T.CanvasTexture(c);
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 4;
+    pressed.set(
+      plate,
+      (paint = new T.MeshStandardMaterial({ map, roughness: 0.55 })),
+    );
+  }
+  const root = new T.Group();
+  for (const end of [1, -1]) {
+    const m = new T.Mesh(sign, paint);
+    m.position.set(0, end > 0 ? 0.56 : 0.4, end * (sizes[model].d / 2 + 0.02));
+    if (end < 0) m.rotation.y = PI;
+    root.add(m);
+  }
+  return root;
+}
+const sign = new T.PlaneGeometry(0.56, 0.158);
 export function motors(scene: T.Scene) {
   type Built = ReturnType<typeof build>;
   const cars = new Map<string, { rig: Built; used: boolean }[]>(),
@@ -672,8 +708,13 @@ export function motors(scene: T.Scene) {
                 : c.hp < 175
                   ? 1
                   : 0,
-      rig = borrow(cars, [c.model, paint ?? "", worse].join(":"), () => {
+      glow = (own && !wreck && c.mods?.glow) || 0,
+      plate = (own && !wreck && c.mods?.plate) || 0,
+      key = [c.model, paint ?? "", worse, glow, plate].join(":"),
+      rig = borrow(cars, key, () => {
         const rig = build(c.model, paint);
+        if (glow) rig.root.add(underglow(c.model, glows[glow].color));
+        if (plate) rig.body.add(nameplate(c.model, plate));
         if (worse) batter(rig.body, worse, sizes[c.model].w, sizes[c.model].d);
         return rig;
       }),

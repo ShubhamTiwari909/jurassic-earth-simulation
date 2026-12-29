@@ -718,3 +718,30 @@ test("shows the skills on the phone and celebrates a level", async ({
   await expect(page.locator("#ride")).toHaveText("E · Work out");
   expect(errors).toEqual([]);
 });
+
+test("tunes a car at Quick coat and races it on the strip", async ({
+  page,
+}) => {
+  const errors = await open(page, { cash: 3000 });
+  await play(page, (g) => {
+    g.cars.length = 0;
+    g.place(-133, 61.2);
+    g.make({ x: -133, z: 64.4, model: 0 });
+  });
+  await page.keyboard.press("e");
+  const rows = page.locator("#shop button:visible");
+  await expect(rows.first()).toContainText("Engine");
+  await page.keyboard.press("1");
+  await expect(rows.first()).toContainText("1 of 3");
+  await page.keyboard.press("6");
+  await expect(rows.nth(1)).toContainText("Cyan glow");
+  await page.keyboard.press("2");
+  await expect(rows.nth(1)).toContainText("On the car");
+  await page.waitForTimeout(300);
+  await play(page, (g) => g.place(-195, 205));
+  await expect(page.locator("#ride")).toHaveText(/Drag: Pilar’s cousin · 50/);
+  await page.keyboard.press("e");
+  await expect(page.locator("#goal")).toContainText("Pilar’s cousin");
+  expect(await play(page, (g) => g.player.cash)).toBe(3000 - 400 - 300 - 50);
+  expect(errors).toEqual([]);
+});

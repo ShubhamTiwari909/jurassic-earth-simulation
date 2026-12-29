@@ -949,3 +949,14 @@ Checks: types, 662 unit tests, 116 Chromium tests and the production, offline an
 - The phone lists the skills with their progress, the map has a twelfth line, and two new achievements bring the total to sixty-five.
 
 Checks: types clean, 670 unit tests, offline, Cloudflare and production builds. Of 117 Chromium tests 114 passed in the full run; the other three (two counted the lines of the phone, one clicked while the mouse was captured) were corrected and passed in a second run. The gym, the phone page and the level message were looked at in rendered pictures.
+
+### Crosstown Heat S2: your car
+
+- **A workshop** (`src/mods.ts`) for every ordinary car, at Quick coat and in the player's own garages: stop, and a list offers engine, brakes, tyres and armour in three steps, seven colours, neon and six number plates. Cars parked in a garage keep all of it, also in the save. Motorcycles take parts but keep their looks. Buses, vans and service vehicles take nothing.
+- **How parts work:** `drive()` in `src/driving.ts` takes four factors, and without them it behaves exactly as before. Measured on an empty road over 402 metres: Solstice GT 12.6 s stock and 11.0 s with everything, Zephyr 11.0 s and 9.6 s.
+- **Drag races** (`src/meets.ts`): three opponents in turn on one straight street. No nitro, no traffic, and gas before green makes the wheels spin for almost a second. In simulated races a stock sports car beats the first, one step of parts the second, and only a fully built Zephyr the third.
+- **Drift meets:** three places, one minute, points for sliding. A chain counts up to five times and breaks at a wall, and circles on one spot stop counting after two rounds. A simulated driver who only slides through corners gets about 650 points, one who swings from side to side about 13,000; the goals are 1,500, 3,500 and 7,000.
+- A thirteenth line on the map's list and three achievements, sixty-eight in all.
+- A rival only drives straight on: it does not react to a car in its lane.
+
+@@CHECKS

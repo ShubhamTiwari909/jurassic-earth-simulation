@@ -292,6 +292,11 @@ function Heat() {
               flying. Each level helps a little. Your phone shows them, and the
               gym on Palmera Beach trains stamina.
             </p>
+            <p>
+              Stop your car at Quick coat or in your own garage for better
+              parts, paint, neon and plates. Pink dots on the map are street
+              races, the drag strip and drift meets.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="newRun" hidden>

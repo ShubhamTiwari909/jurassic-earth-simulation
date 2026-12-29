@@ -69,6 +69,8 @@ import { count, heists, stageOf, table } from "./heists";
 import { plotView } from "./plot-view";
 import { holdings } from "./estate";
 import { music, tunes } from "./music";
+import { drags, drifts } from "./meets";
+import { tuned } from "./mods";
 import { gym } from "./skills";
 import { club } from "./rooms";
 import { roomsView } from "./rooms-view";
@@ -1666,7 +1668,11 @@ export function mountHeat(host: HTMLElement) {
             ...tills.map((q) => ({ x: q.x, z: q.z, r: 1.4, color: "#f4e9c8" })),
             ...(game.job
               ? []
-              : sprints.map((s) => ({ ...s.at, r: 4, color: "#ff9de0" }))),
+              : [...sprints, drags[0], ...drifts].map((s) => ({
+                  ...s.at,
+                  r: 4,
+                  color: "#ff9de0",
+                }))),
             ...hoods.contacts.map((q, i) => ({
               ...q,
               r: 1.6,
@@ -1888,7 +1894,7 @@ export function mountHeat(host: HTMLElement) {
             courses[race.i].gold) ??
         (step && game.derby.now
           ? "Place " + game.derby.place(game.job!.step) + " of 4 · " + step.text
-          : step?.text) ??
+          : (game.meet.text() ?? step?.text)) ??
         order?.text ??
         (!goal
           ? undefined
@@ -2005,14 +2011,21 @@ export function mountHeat(host: HTMLElement) {
         ...holdings.map((h) => ({ ...h.at, color: tint(h.id), dot: 5 })),
         ...tills.map(({ x, z }) => ({ x, z, color: "#f4e9c8", dot: 3 })),
         ...moorings.map(({ x, z }) => ({ x, z, color: "#8fe3ff", dot: 4 })),
-        ...sprints.map((s) => ({ ...s.at, color: "#ff9de0", dot: 5 })),
+        ...[...sprints, drags[0], ...drifts].map((s) => ({
+          ...s.at,
+          color: "#ff9de0",
+          dot: 5,
+        })),
         { ...ranks.medic, color: "#ffffff", dot: 4 },
         { ...ranks.fire, color: "#ff6a55", dot: 4 },
         { ...ranks.patrol, color: "#7fb2ff", dot: 4 },
         ...(game.street.now && game.street.now.kind !== "spill"
           ? [{ ...game.street.now.at, color: "#8fe9a8", dot: 6 }]
           : []),
-        ...(game.derby.now?.list ?? []).map(({ car: c }) => ({
+        ...(
+          game.derby.now?.list ??
+          (game.meet.now?.rival ? [{ car: game.meet.now.rival }] : [])
+        ).map(({ car: c }) => ({
           x: c.x,
           z: c.z,
           color: "#ff9de0",
@@ -2116,6 +2129,9 @@ export function mountHeat(host: HTMLElement) {
     if (game.finished) log.unlock(63);
     if (game.skill.levels.some((l) => l >= 3)) log.unlock(64);
     if (game.skill.levels.every((l) => l === 5)) log.unlock(65);
+    if (car && tuned(car.mods)) log.unlock(66);
+    if (game.dragged === drags.length) log.unlock(67);
+    if (drifts.every((m, i) => game.slides[i] >= m.points!)) log.unlock(68);
   }
   function hear() {
     if (!sound || !audio) return;
