@@ -27,12 +27,8 @@ const street = (save = {}) => {
   return g;
 };
 // A free car next to somebody.
-const park = (g: Game, q: { x: number; z: number }, dx = 2.6) => {
-  const c = g.cars.find((c) => c.kind === "car" && !c.crew && !c.dead)!;
-  Object.assign(c, { x: q.x + dx, y: 0, z: q.z, yaw: 0, vx: 0, vz: 0 });
-  c.v.speed = 0;
-  return c;
-};
+const park = (g: Game, q: { x: number; z: number }, dx = 2.6) =>
+  g.make({ x: q.x + dx, z: q.z, model: 0 });
 const pad = (buttons: Record<number, number>, axes = [0, 0, 0, 0]) => ({
   axes,
   buttons: Array.from({ length: 17 }, (_, i) => ({
@@ -64,6 +60,11 @@ describe("two players", () => {
     expect(q.y).toBeGreaterThan(0.4);
     act(g, 2);
     expect(q.y).toBeLessThan(0.3);
+  });
+  it("starts beside the first player, not inside", () => {
+    const g = street();
+    expect(far(g.friend.body!, g.player)).toBeGreaterThan(0.6);
+    expect(far(g.friend.body!, g.player)).toBeLessThan(4);
   });
   it("is no member of the crew and takes no orders", () => {
     const g = street();
@@ -158,20 +159,19 @@ describe("two players", () => {
     act(g, 0.3);
     g.friend.start();
     const q = g.friend.body!,
-      [mine, theirs] = g.cars.filter((c) => c.kind === "car" && !c.crew);
-    Object.assign(mine, { x: s.at.x + 1.9, z: s.at.z, y: 0 });
+      mine = park(g, s.at, 1.9),
+      theirs = park(g, s.at, 11);
     act(g, 0.05);
     Object.assign(g.player, { x: s.at.x, z: s.at.z });
     act(g, 0.05);
     g.action()!.run();
-    expect(g.car).toBeDefined();
+    expect(g.car).toBe(mine);
     Object.assign(g.car!, { x: s.at.x, z: s.at.z });
     q.seat = undefined;
     Object.assign(q, { x: s.at.x + 9, z: s.at.z, y: 0 });
-    Object.assign(theirs, { x: s.at.x + 11, z: s.at.z, y: 0 });
     act(g, 0.05);
     press(g, "use");
-    expect(g.friend.car).toBeDefined();
+    expect(g.friend.car).toBe(theirs);
     const cash = g.player.cash;
     expect(g.action()?.label).toMatch(/^Race: /);
     g.action()!.run();

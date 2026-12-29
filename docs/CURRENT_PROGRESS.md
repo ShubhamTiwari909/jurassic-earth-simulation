@@ -1030,3 +1030,13 @@ Checks: types clean, 728 unit tests, offline, Cloudflare and production builds p
 - The Work page of the phone has the week and the races on pages of their own. Three achievements.
 
 Checks: types, 741 of 741 unit tests, the offline and Cloudflare checks and the production build passed. All 124 Chromium tests passed in one run. The week page, the replay from three cameras and the ghost by day and by night were looked at in rendered pictures. Clips were saved in Chromium only, and nothing was tried on a real phone.
+
+### Crosstown Heat S9: two players on one screen
+
+- **Joining:** with one controller Player 1 keeps the keyboard and mouse, and the menu has a Player 2 button. With two controllers Player 2 presses Start. Leaving works the same way and leaves nothing behind. A loose cable pauses the game.
+- **Player 2** (`src/guest.ts`) walks, jumps, aims, takes and drives cars, rides along with Player 1, and uses the short and long guns that Player 1 owns, with endless rounds. Crews, gangs, police and soldiers shoot back. Player 1 helps them up, or they get up after 14 seconds. More than 185 m apart, or in deep water, they are brought back.
+- **Shared:** purse, guns, stars, and the prize of a street race, whichever of the two wins it. Player 2 has a place on the starting grid. The save holds nothing about them.
+- **The screen** (`src/duo.ts`) is split into two pictures with a camera each. Scenes, photos and replays use all of it. Buildings with collisions load around both players.
+- Playing over the internet is not part of this. It needs a server, and so a decision on cost. One achievement.
+
+@@CHECKS

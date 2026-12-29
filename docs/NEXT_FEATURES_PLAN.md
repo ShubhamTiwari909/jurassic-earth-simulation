@@ -239,7 +239,7 @@ Written on December 25, 2026, as a proposal. On December 29 the owner asked for 
 | S6 Beyond the city (built)| A highway to a small town with hills, a forest, a lake with fishing, dirt tracks and a freight train                                    |
 | S7 The city talks (built) | Radio news about what the player just did, posters, people who recognise the outfit or the car, and a photo wall at home                |
 | S8 Challenges and replay (built) | A new set of challenges every week that works offline and never punishes a missed one, races against your own ghost, and saved clips    |
-| S9 Two players            | Two controllers on one screen for races, turf wars and free roaming. Playing over the internet needs a server and so a decision on cost |
+| S9 Two players (built)    | Two controllers on one screen for races, turf wars and free roaming. Playing over the internet needs a server and so a decision on cost |
 
 Suggested order: S1, S2, S3, S4. They use what is already there and give every session something that lasts. S6 is the largest and the riskiest for speed on phones, so it starts with a small test piece.
 

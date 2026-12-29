@@ -142,6 +142,12 @@ export function guest(t: Host) {
     const side = at ?? p;
     Object.assign(q, { x: side.x, y: p.y, z: side.z });
     q.y = t.ground(q.x, q.z, p.y + 0.5);
+    // Beside them, if they have not moved yet.
+    if (!at) {
+      const k = Math.cos(p.yaw) * 1.5,
+        s = Math.sin(p.yaw) * 1.5;
+      if (t.walk(q, k, -s) < 1) t.walk(q, -k, s);
+    }
     vy = 0;
     tell("Back with Player 1");
   }
