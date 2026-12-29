@@ -366,6 +366,12 @@ function Heat() {
               out. <b>H</b> or the button on the left serves the rest at once.
               Your guns wait for you either way.
             </p>
+            <p>
+              Every third night a storm comes, or tonight if you choose Storm
+              watch on the phone, under Work. Orange dots wait for help: on
+              foot, by boat, or by helicopter. Yellow dots are fuse boxes that
+              bring the light back. It never damages anything you own.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="invited" hidden />

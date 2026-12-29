@@ -1072,3 +1072,14 @@ Checks: types, 776 of 776 unit tests, the offline and Cloudflare checks and the 
 - Every way pays 750 credits once. Two achievements.
 
 Checks: types, 788 of 788 unit tests, the offline and Cloudflare checks, the production build and 131 of 131 Chromium tests passed. The yard, a cell, the laundry, the van, the rope, the boat at night and the whole island were looked at in rendered pictures. The tests found one mistake: the boat lay too far from the pier to step across. Nothing was tried on a real phone, and nobody has listened to the new sounds.
+
+### T4: storm night
+
+- **When** (`src/storm.ts`): on every third night, never during a job, a chase or time in prison, and at any time from the phone. 35 seconds of warning on the radio, then four minutes.
+- **What it does** (`src/storm-view.ts`): rain, wind and lightning take over the sky; nine low streets fill with up to 42 cm of water that slows cars and walkers; signs come loose above people on foot, with a creak and a ring on the ground 1.7 seconds before they land.
+- **Power cuts** (`src/mains.ts`): four quarters go dark one after the other: windows, signs, street lamps. A fuse box in each brings the light back.
+- **Six people wait for help:** two in the street, two on rafts, two on roofs. Rescued people from the sea and the roofs go to the hospital or the harbour. 150 or 250 credits each, 150 for each fuse box.
+- **Dark shops** have no alarm. A watchman walks past with a torch, and only the watchman can call the police.
+- Nothing of the player's is ever damaged. Flashes, the flicker of lamps and the swinging follow the reduced motion setting. Two achievements.
+
+@@CHECKS
