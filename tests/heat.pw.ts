@@ -857,3 +857,49 @@ test("solves a case at the police desk and closes a road on patrol", async ({
   await expect.poll(() => play(page, (g) => g.roads)).toBe(0);
   expect(errors).toEqual([]);
 });
+test("drives out to the country, fishes, races and climbs the summit", async ({
+  page,
+}) => {
+  const errors = await open(page, { cash: 200 });
+  const map = page.locator("#cityMap");
+  await play(page, (g) => g.place(1470, -176, -0.2));
+  await expect(page.locator("#ride")).toHaveText(/Cast a line/);
+  await page.keyboard.press("e");
+  await expect(page.locator("#goal")).toContainText("Wait for a bite");
+  await expect(page.locator("#ride")).toHaveText(/Wait for a bite/);
+  // The map opens on the page where the player is.
+  await page.keyboard.press("t");
+  await page.keyboard.press("1");
+  await expect(map.locator(".swap")).toHaveText("Show the city");
+  await expect(map.locator("ul")).toContainText("Kinds of fish");
+  await page.screenshot({ path: "test-results/country-map.png" });
+  await map.locator(".swap").click();
+  await expect(map.locator(".swap")).toHaveText("Show the country");
+  await page.keyboard.press("Escape");
+  await expect(map).toBeHidden();
+  // A timed run needs a car at its start.
+  await play(page, (g) => {
+    g.land.reset();
+    g.place(1690, 5);
+    g.make({ x: 1690, z: 0, yaw: -1.57, model: 0 });
+  });
+  await expect(page.locator("#ride")).toHaveText(/Take the/);
+  await page.keyboard.press("e");
+  await expect(page.locator("#ride")).toHaveText(/Once Around the Lake/);
+  await page.keyboard.press("e");
+  await expect(page.locator("#goal")).toContainText("gate 1 of 18");
+  await page.reload();
+  await expect(page.locator("#go")).toBeEnabled({ timeout: 60000 });
+  await page.locator("#go").click();
+  await play(page, (g) => g.place(1950, 330));
+  await expect(page.locator("#headline")).toContainText("The Summit");
+  await expect
+    .poll(() => play(page, (g) => [g.land.peak, g.player.y > 40]))
+    .toEqual([true, true]);
+  // What was found is still there after a reload.
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await expect(page.locator("#go")).toBeEnabled({ timeout: 60000 });
+  expect(await play(page, (g) => g.land.peak)).toBe(true);
+  expect(errors).toEqual([]);
+});

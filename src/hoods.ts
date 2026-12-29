@@ -1,6 +1,7 @@
 // The home districts of the four gangs and the western shore of Crosstown
 // Heat. They replace the towers of some city blocks, only inside this mode.
 // Gang and district share their number. North is towards negative z.
+import { edge, hill as rise } from "./country";
 import type { Spot } from "./crosstown";
 import { isleBed, near } from "./isle";
 import type { Lamp } from "./night";
@@ -34,7 +35,7 @@ export const coast = -600,
   sand = -622;
 const deep = -6;
 export function bed(x: number, z: number) {
-  if (x >= sand) return 0;
+  if (x >= sand) return x > edge ? rise(x, z) : 0;
   if (near(x, z)) return Math.max(deep, isleBed(x, z));
   if (z >= 0 && z <= 300) return Math.max(deep, (x - sand) * 0.032);
   return x >= (z > -400 && z < -100 ? dock : quay) ? 0 : deep;

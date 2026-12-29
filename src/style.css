@@ -2432,6 +2432,16 @@ main [data-chosen] {
   color: #171410;
   font-weight: 700;
 }
+#cityMap section .swap {
+  position: static;
+  margin-bottom: 10px;
+  border-color: #8fb7c4;
+  background: none;
+  color: #cfe6ee;
+}
+#cityMap section .swap[hidden] {
+  display: none;
+}
 @media (orientation: portrait) {
   #cityMap:not([hidden]) {
     flex-direction: column;

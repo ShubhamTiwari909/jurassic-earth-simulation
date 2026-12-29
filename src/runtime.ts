@@ -28,6 +28,8 @@ export function runtime(
     cleared: (x: number, z: number) => boolean;
     // Cells that keep only their roads.
     bare?: (x: number, z: number) => boolean;
+    // Where the elevated railway stops.
+    away?: (x: number, z: number) => boolean;
     blocks: Block[];
     lamps: Lamp[];
     // Where the flat ground is cut away, in shader terms of `at`.
@@ -54,7 +56,7 @@ export function runtime(
       : [
           city(scene, own?.cleared, own?.bare),
           ...(quiet ? [] : [transit(scene, physics)]),
-          regional(scene),
+          regional(scene, own?.away),
         ]),
   ];
   const water = layers.flatMap((l) => ("water" in l && l.water) || []);

@@ -373,7 +373,16 @@ export function sky(
     }
     // Keep nearby terrain inside the shadow volume in the highlands.
     const unit = 70 / shadow.mapSize.x;
-    snapShadow(sun.target.position.set(x, height(id, x, z), z), dir, unit);
+    snapShadow(
+      sun.target.position.set(
+        x,
+        // A mode with hills of its own says how high they are.
+        height(id, x, z) + (scene.userData.floor ?? 0),
+        z,
+      ),
+      dir,
+      unit,
+    );
     scene.userData.sunDirection = dir;
     scene.userData.sunStrength = beam * day * (1 - storm);
     shadow.normalBias = 0.018 + 0.024 * (1 - Math.abs(dir.y));

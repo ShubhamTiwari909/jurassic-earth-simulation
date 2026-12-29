@@ -1,5 +1,6 @@
 // The map of Crosstown Heat: the downtown streets with a military base cut
 // into them. North is towards negative z. One unit is a metre.
+import * as country from "./country";
 import * as hoods from "./hoods";
 import { pieces } from "./isle";
 import { fits, plotAt } from "./plots";
@@ -200,10 +201,29 @@ export function open(ax: number, az: number, bx: number, bz: number) {
   const x = (ax + bx) / 2,
     z = (az + bz) / 2;
   if (Math.hypot(x, z) < 60) return false;
-  return x >= hoods.coast && !inBase(x, z, 1);
+  return x >= hoods.coast && !inBase(x, z, 1) && !country.cleared(x, z);
 }
 // Junctions on the way between two spots, without the first one passed.
 export function roadPath(from: Spot, to: Spot, reach = 12): Spot[] {
+  const a = country.inland(from.x, from.z),
+    b = country.inland(to.x, to.z);
+  if (!a && !b) return streets(from, to, reach);
+  if (a && b) return country.trail(from, to).way;
+  // One of two roads leads out of the city.
+  const [home, out] = a ? [to, from] : [from, to],
+    legs = country.gates.map((gate) => {
+      const { way, long } = country.trail(gate, out);
+      return {
+        gate,
+        way,
+        long: long + Math.abs(gate.x - home.x) + Math.abs(gate.z - home.z),
+      };
+    }),
+    best = legs.reduce((m, n) => (n.long < m.long ? n : m)),
+    way = [...streets(home, best.gate, Math.max(reach, 24)), ...best.way];
+  return a ? way.reverse() : way;
+}
+function streets(from: Spot, to: Spot, reach: number): Spot[] {
   const cell = (n: number) => Math.round(n / step),
     snap = (p: Spot) => {
       let best = { x: cell(p.x), z: cell(p.z) },
@@ -216,6 +236,7 @@ export function roadPath(from: Spot, to: Spot, reach = 12): Spot[] {
           if (
             (x || z) &&
             x * step >= hoods.coast &&
+            !country.cleared(x * step, z * step) &&
             !inBase(x * step, z * step, 1) &&
             d < near
           ) {
@@ -268,12 +289,18 @@ export function roadPath(from: Spot, to: Spot, reach = 12): Spot[] {
 // What this mode takes out of the city: the base and everything west of the
 // coast road.
 export const cleared = (x: number, z: number) =>
-  inBase(x, z) || hoods.cleared(x);
+  inBase(x, z) || hoods.cleared(x) || country.cleared(x, z);
 // Blocks without towers: the districts and the plots of walk-in buildings.
 export const bare = (x: number, z: number) =>
   hoods.bare(x, z) || plotAt(x, z) >= 0;
 // Everything solid that this mode adds to the city.
-export const extra: Block[] = [...props, ...hoods.props, ...pieces, ...fits];
+export const extra: Block[] = [
+  ...props,
+  ...hoods.props,
+  ...pieces,
+  ...fits,
+  ...country.solid,
+];
 // The two ways through the fence, from the road to the yard.
 const doors = {
   gate: [

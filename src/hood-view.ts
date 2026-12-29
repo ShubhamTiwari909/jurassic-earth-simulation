@@ -489,12 +489,19 @@ function plates(list: Mural[], rows?: number) {
   return g;
 }
 // The open sea: moving swell, foam along the sand and at the walls.
-function water(time: { value: number }, fine: boolean) {
+export function water(
+  time: { value: number },
+  fine: boolean,
+  // Still water without a shore of its own.
+  lake = false,
+) {
   const m = new T.MeshStandardMaterial({
     color: 0x17505c,
     roughness: 0.14,
     metalness: 0.1,
   });
+  // Otherwise the lake and the sea would share one program.
+  m.customProgramCacheKey = () => "water" + lake + fine;
   m.onBeforeCompile = (s) => {
     s.uniforms.time = time;
     s.vertexShader = s.vertexShader
@@ -517,17 +524,20 @@ ${fine ? "h+=.25*wave(p*1.6+vec2(-.9,-.7)*time);" : ""}return h;}`,
       )
       .replace(
         "#include <normal_fragment_maps>",
-        `vec2 at=spot.xz;float away=length(spot-cameraPosition),h=swell(at),rough=1.1/(1.+away*.012);
+        `vec2 at=spot.xz;float away=length(spot-cameraPosition),h=swell(at),rough=${lake ? "0.34" : "1.1"}/(1.+away*.012);
 vec3 tilt=vec3(h-swell(at+vec2(.4,0)),0.,h-swell(at+vec2(0,.4)));
 normal=normalize((viewMatrix*vec4(normalize(vec3(tilt.x*rough,1.,tilt.z*rough)),0.)).xyz);`,
       )
       .replace(
         "#include <opaque_fragment>",
-        `float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+        `float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),${lake ? "5." : "3."});
 #ifdef USE_FOG
-outgoingLight=mix(outgoingLight,fogColor*.86,clamp(rim,0.,1.)*.72);
+outgoingLight=mix(outgoingLight,fogColor*.86,clamp(rim,0.,1.)*${lake ? ".42" : ".72"});
 #endif
-float bay=step(0.,at.y)*step(at.y,300.);
+${
+  lake
+    ? ""
+    : `float bay=step(0.,at.y)*step(at.y,300.);
 float shallow=mix(9.,(${(sand + sea / 0.032).toFixed(1)}-at.x),bay);
 float reef=isle(at)-${(-sea / slope).toFixed(1)};
 if(reef<60.){shallow=reef;bay=1.;}
@@ -537,7 +547,8 @@ float berth=step(-400.,at.y)*step(at.y,-100.);
 foam=max(foam,(1.-bay)*smoothstep(1.6,.1,mix(${quay.toFixed(1)},${dock.toFixed(1)},berth)-at.x+(h-.8)*1.6));
 foam=max(foam,.5*smoothstep(1.32,1.6,h)/(1.+away*.01));
 outgoingLight=mix(outgoingLight,mix(outgoingLight,vec3(.06,.42,.42),.55),bay*smoothstep(34.,2.,shallow));
-outgoingLight=mix(outgoingLight,vec3(.9,.95,.93)*(.1+.9*dot(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse,vec3(4.))),clamp(foam,0.,1.)*.75);
+outgoingLight=mix(outgoingLight,vec3(.9,.95,.93)*(.1+.9*dot(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse,vec3(4.))),clamp(foam,0.,1.)*.75);`
+}
 #include <opaque_fragment>`,
       );
   };

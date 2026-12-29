@@ -60,6 +60,8 @@ import { airborne } from "./air";
 import { courses } from "./course";
 import { crafts, moorings } from "./craft";
 import { trails } from "./craft-view";
+import * as country from "./country";
+import { countryView } from "./country-view";
 import { isleView } from "./isle-view";
 import { isle, refuge, strip } from "./isle";
 import { tyreSmoke } from "./tyre-smoke";
@@ -158,6 +160,8 @@ const water = { fill: "#1d5563", line: "#1d5563" },
       fill: factions[owner[i]].color + "30",
       line: factions[owner[i]].color + "a0",
     }));
+const flatland = { x: 0, z: 0 },
+  soilAt = (q: Spot) => (q.x > country.edge ? country.hill(q.x, q.z) : 0);
 function markers(scene: T.Scene) {
   const flat = new T.RingGeometry(0.82, 1, 44).rotateX(-Math.PI / 2),
     rings = Array.from({ length: 12 }, () => {
@@ -279,14 +283,16 @@ void main(){float a=.2*power*pow(1.-up,1.7)*(.82+.18*sin(up*40.-t*5.));gl_FragCo
         const q = list[i];
         m.visible = !!q;
         if (!q) return;
-        m.position.set(q.x, 0.06, q.z);
+        const l = q.x > country.edge ? country.lean(q.x, q.z, q.r) : flatland;
+        m.position.set(q.x, soilAt(q) + 0.06, q.z);
+        m.rotation.set(Math.atan(l.z), 0, -Math.atan(l.x));
         m.scale.setScalar(q.r * (1 + 0.04 * sin(t * 3 + i)));
         m.material.color.set(q.color);
       });
       column.visible = !!goal;
       if (goal) {
         const d = hypot(goal.x - p.x, goal.z - p.z);
-        column.position.set(goal.x, 0, goal.z);
+        column.position.set(goal.x, soilAt(goal), goal.z);
         // Taller and wider from afar, so that it shows over the roofs.
         column.scale.set(
           min(goal.r, 2.4) * (0.6 + d / 200),
@@ -339,14 +345,18 @@ export function mountHeat(host: HTMLElement) {
   const env = runtime("city", true, {
       cleared,
       bare,
+      away: country.cleared,
       blocks: extra,
-      lamps: [...lamps, ...hoods.lamps],
-      pit: hoods.pit,
+      lamps: [...lamps, ...hoods.lamps, ...country.lamps],
+      pit: hoods.pit + "||" + country.pit,
     }),
     { scene } = env;
   const fort = baseView(scene),
     quarters = hoodView(scene, low),
-    lights = signals(scene, (x, z) => x < hoods.coast || inBase(x, z, 1)),
+    lights = signals(
+      scene,
+      (x, z) => x < hoods.coast || inBase(x, z, 1) || country.cleared(x, z),
+    ),
     plain = material(false),
     folk = cast(scene, plain),
     tales = legendary(scene),
@@ -356,6 +366,7 @@ export function mountHeat(host: HTMLElement) {
     smoke = tyreSmoke(scene),
     pursuit = hunt(scene),
     island = isleView(scene, low),
+    outside = countryView(scene, low),
     halls = plotView(scene),
     rooms = roomsView(scene),
     streets = streetView(scene, low),
@@ -1145,6 +1156,8 @@ export function mountHeat(host: HTMLElement) {
         if (d < 4 || (e.name === "blast" && d < 45)) audio.play(e.name, e.gun);
         else if (e.name === "shot")
           audio.from("gunfire", e.gun, ...place(e.x, e.z, 110));
+        else if (e.name === "horn")
+          audio.from("horn", 0, ...place(e.x, e.z, 420));
         else if (e.name === "blast")
           audio.from("boom", 0, ...place(e.x, e.z, 260));
         else if (d < 40) audio.play(e.name, e.gun);
@@ -1221,7 +1234,10 @@ export function mountHeat(host: HTMLElement) {
             false,
             1,
           );
-        else if (at.y < 0.1)
+        else if (
+          at.y < 0.1 ||
+          (at.x > country.edge && at.y < country.hill(at.x, at.z) + 0.15)
+        )
           litter.hit({ x: at.x, y: at.y, z: at.z, dx: d.x, dy: d.y, dz: d.z });
         else litter.spark(at.x, at.y, at.z, d.x, d.y, d.z);
       } else if (e.type === "blast") {
@@ -1368,7 +1384,11 @@ export function mountHeat(host: HTMLElement) {
           );
         else litter.burn(c.x - s, c.y + 0.9, c.z - k, hot ? 1 : 0.8, 0.8);
       }
-    litter.tick(dt, (_x, _z, y) => (y > 254 ? 260 : 0), canvas.height * 0.75);
+    litter.tick(
+      dt,
+      (x, z, y) => (y > 254 ? 260 : x > country.edge ? country.hill(x, z) : 0),
+      canvas.height * 0.75,
+    );
   }
   // Nearest wall between two points, as a share of the way.
   function clear(from: Point, to: Point, near: Block[]) {
@@ -1463,6 +1483,12 @@ export function mountHeat(host: HTMLElement) {
       pivot.y + (eye.y - pivot.y) * k,
       pivot.z + (eye.z - pivot.z) * k,
     );
+    // Never inside a hill.
+    if (camera.position.x > country.edge)
+      camera.position.y = max(
+        camera.position.y,
+        country.hill(camera.position.x, camera.position.z) + 0.45,
+      );
     shake = max(0, shake - dt * 1.8);
     if (shake && !reduced) {
       const j = shake * shake * 0.28;
@@ -1571,7 +1597,14 @@ export function mountHeat(host: HTMLElement) {
           hypot(c.x - p.x, c.z - p.z) < 90,
       )
       .slice(0, 8)
-      .map(({ x, z, yaw }) => ({ x, z, yaw, d: 13 }));
+      .map(({ x, y, z, yaw, tilt }) => ({
+        x,
+        z,
+        yaw,
+        d: 13,
+        ...(x > country.edge ? { y, tilt } : {}),
+      }));
+    scene.userData.floor = country.hill(p.x, p.z);
     env.update(clock, p.x, p.z, low, undefined, undefined, 0, reduced, p.y);
     // No rain falls below the roofs of the bank and the casino.
     if (rainfall && camera.position.y < 8)
@@ -1583,7 +1616,26 @@ export function mountHeat(host: HTMLElement) {
       camera.position,
       clock,
       dark,
-      game.job || game.law.stars ? [] : game.rings.shown(car?.kind),
+      game.land.run
+        ? game.land.gates()
+        : game.job || game.law.stars
+          ? []
+          : game.rings.shown(car?.kind),
+    );
+    outside.update(
+      camera.position,
+      clock,
+      dark,
+      game.land.train,
+      game.land.boxes().map((b) => b.full),
+      (z) => country.closing(z, game.land.clock),
+      dt,
+      game.land.line && {
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        pull: { wait: 0, bite: 1, reel: 0.6 }[game.land.line.at],
+      },
     );
     wakes.draw(game.cars, clock, scene.userData.dark ?? 0);
     const now = game.stage();
@@ -1711,6 +1763,15 @@ export function mountHeat(host: HTMLElement) {
         : [
             ...(goal && !goal.plain ? [{ ...goal, color: "#ffcf4a" }] : []),
             ...spots.map((q) => ({ ...q, r: 1.7 })),
+            ...(game.job || game.land.run
+              ? []
+              : country.trials.map((q) => ({
+                  ...q.at,
+                  r: 4,
+                  color: "#ffb13d",
+                }))),
+            { ...country.spots.diner, r: 1.4 },
+            { ...country.spots.garage, r: 2.4 },
             ...(game.invited ? [{ ...table, r: 1.7, color: "#9fd0ff" }] : []),
             ...(game.job ? [] : [{ ...desk, r: 1.4, color: "#6fa8ff" }]),
             ...holdings
@@ -1942,6 +2003,7 @@ export function mountHeat(host: HTMLElement) {
       order = step ? undefined : game.turf.order,
       race = game.rings.run,
       text =
+        game.land.text ??
         (race &&
           courses[race.i].name +
             " · ring " +
@@ -1967,7 +2029,10 @@ export function mountHeat(host: HTMLElement) {
     if (text) {
       const left = step ? game.job?.left : order?.left,
         held = step?.hold ? step.hold - game.job!.held : undefined,
-        d = goal && !race ? hypot(goal.x - p.x, goal.z - p.z) : undefined;
+        d =
+          goal && !race && !game.land.line
+            ? hypot(goal.x - p.x, goal.z - p.z)
+            : undefined;
       set(
         goalLine.querySelector("span")!,
         text +
@@ -2108,6 +2173,27 @@ export function mountHeat(host: HTMLElement) {
           color: "#ff9de0",
           dot: 5,
         })),
+        ...(p.x > country.edge - 200
+          ? [
+              ...country.trials.map((q) => ({
+                ...q.at,
+                color: "#ffb13d",
+                dot: 5,
+              })),
+              { ...country.spots.diner, dot: 5 },
+              { ...country.spots.garage, dot: 5 },
+              { ...country.spots.jetty, dot: 5 },
+              ...game.land.gates().map((q, i) => ({
+                x: q.x,
+                z: q.z,
+                color: i ? "#6fd6ff" : "#ffc93a",
+                dot: 6,
+              })),
+              ...game.land.train
+                .filter((w) => w.z > -1e4)
+                .map((w) => ({ x: w.x, z: w.z, color: "#c8452f", dot: 5 })),
+            ]
+          : []),
         ...game.rings.shown(car?.kind).map(({ x, z }, i) => ({
           x,
           z,
@@ -2149,7 +2235,35 @@ export function mountHeat(host: HTMLElement) {
           p.z > z.z0 - 150 &&
           p.z < z.z1 + 150,
       ),
+      p.x > country.edge - 150 && abs(p.z) < 1150 ? terrain : undefined,
     );
+  }
+  // The country on the small map: roads, rails and the lake.
+  function terrain(c: CanvasRenderingContext2D) {
+    const { land, lake, rail } = country;
+    c.fillStyle = "#1c3322";
+    c.fillRect(808, land.z0, land.x1 - 808, land.z1 - land.z0);
+    c.fillStyle = "#2f6377";
+    c.beginPath();
+    c.ellipse(lake.x, lake.z, lake.a, lake.b, 0, 0, 7);
+    c.fill();
+    const { x, z } = game.player;
+    for (const r of country.roads) {
+      c.strokeStyle = r.dirt ? "#7d6747" : "#5f6d6d";
+      c.lineWidth = r.dirt ? 9 : 14;
+      c.beginPath();
+      let on = false;
+      for (const q of r.at) {
+        const near = abs(q.x - x) < 170 && abs(q.z - z) < 170;
+        if (near && on) c.lineTo(q.x, q.z);
+        else if (near) c.moveTo(q.x, q.z);
+        on = near;
+      }
+      c.stroke();
+    }
+    c.fillStyle = "#0d1414";
+    for (let u = z - 160 - ((z - 160) % 12); u < z + 160; u += 12)
+      if (abs(u) < 760) c.fillRect(rail.x - 3, u, 6, 8);
   }
   // A frame around what a missile will follow, red once one follows us.
   const ahead3 = new T.Vector3();
@@ -2183,6 +2297,9 @@ export function mountHeat(host: HTMLElement) {
     if (game.medals.filter((n) => n === 3).length >= 10) log.unlock(70);
     if (game.station.closed.size === files.length) log.unlock(74);
     if (game.station.rank === grades.length - 1) log.unlock(75);
+    if (game.land.peak) log.unlock(76);
+    if (game.land.medals === country.trials.length) log.unlock(77);
+    if (game.land.count === country.fishes.length - 1) log.unlock(78);
     if (game.odd.count === told) log.unlock(71);
     if (game.odd.dug === treasures.length) log.unlock(72);
     if (game.odd.proof.size === legends.length) log.unlock(73);
@@ -2388,6 +2505,7 @@ export function mountHeat(host: HTMLElement) {
     fort.dispose();
     quarters.dispose();
     island.dispose();
+    outside.dispose();
     halls.dispose();
     rooms.dispose();
     chart.dispose();

@@ -55,6 +55,33 @@ function land() {
   m.receiveShadow = true;
   return m;
 }
+// A tuft of tall grass, lit from above like the ground it stands on.
+export function grass() {
+  const tuft = new T.BufferGeometry(),
+    points: number[] = [];
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4,
+      r = 0.1 + (i % 3) * 0.13,
+      x = r * Math.cos(a),
+      z = r * sin(a),
+      h = 0.34 + (i % 4) * 0.13;
+    points.push(x - 0.05 * sin(a), 0, z + 0.05 * Math.cos(a));
+    points.push(x + 0.05 * sin(a), 0, z - 0.05 * Math.cos(a));
+    points.push(x * 2.1, h, z * 2.1);
+    // The same blade from behind, lit from above as well.
+    points.push(...points.slice(-6, -3), ...points.slice(-9, -6));
+    points.push(...points.slice(-9, -6));
+  }
+  tuft.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+  tuft.setAttribute(
+    "normal",
+    new T.Float32BufferAttribute(
+      points.map((_, i) => (i % 3 === 1 ? 1 : 0)),
+      3,
+    ),
+  );
+  return tuft;
+}
 export function isleView(scene: T.Scene, low: boolean) {
   const root = new T.Group();
   scene.add(root);
@@ -305,33 +332,9 @@ export function isleView(scene: T.Scene, low: boolean) {
   stems.castShadow = leaves.castShadow = !low;
   root.add(stems, leaves);
   // Tufts of taller grass, away from everything built.
-  const tuft = new T.BufferGeometry(),
-    points: number[] = [];
-  for (let i = 0; i < 9; i++) {
-    const a = i * 2.4,
-      r = 0.1 + (i % 3) * 0.13,
-      x = r * Math.cos(a),
-      z = r * sin(a),
-      h = 0.34 + (i % 4) * 0.13;
-    points.push(x - 0.05 * sin(a), 0, z + 0.05 * Math.cos(a));
-    points.push(x + 0.05 * sin(a), 0, z - 0.05 * Math.cos(a));
-    points.push(x * 2.1, h, z * 2.1);
-    // The same blade from behind, lit from above as well.
-    points.push(...points.slice(-6, -3), ...points.slice(-9, -6));
-    points.push(...points.slice(-9, -6));
-  }
-  tuft.setAttribute("position", new T.Float32BufferAttribute(points, 3));
-  // Lit from above, like the ground they stand on.
-  tuft.setAttribute(
-    "normal",
-    new T.Float32BufferAttribute(
-      points.map((_, i) => (i % 3 === 1 ? 1 : 0)),
-      3,
-    ),
-  );
   const count = low ? 260 : 1100,
     tufts = new T.InstancedMesh(
-      tuft,
+      grass(),
       new T.MeshStandardMaterial({ roughness: 1 }),
       count,
     );
