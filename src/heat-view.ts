@@ -2873,6 +2873,9 @@ export function mountHeat(host: HTMLElement) {
         still = 0;
         me.turn(y);
       },
+      get clock() {
+        return clock;
+      },
       set clock(t: number) {
         clock = t;
       },
