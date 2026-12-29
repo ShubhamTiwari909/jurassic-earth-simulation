@@ -4973,10 +4973,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   }
   function action(): { label: string; run: () => void } | undefined {
     if (down) return;
-    if (gale.aboard || gale.stage === "on") {
-      const act = gale.action();
-      if (act && !busy()) return act;
-    }
+    const rescue = gale.action();
+    if (rescue) return rescue;
     if (jail.on && !car) {
       const act = jail.action();
       if (act) return act;
@@ -5153,11 +5151,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       };
     }
     const join =
-      gale.action() ??
-      squad.recruit() ??
-      events.action() ??
-      odd.action() ??
-      land.action();
+      squad.recruit() ?? events.action() ?? odd.action() ?? land.action();
     if (join) return join;
     if (inside && !law.stars)
       return {

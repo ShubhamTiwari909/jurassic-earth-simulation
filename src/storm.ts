@@ -478,6 +478,9 @@ export function storm(t: World, rows: Spot[], saved?: unknown) {
       noticed -= dt;
       if (watchman.state === "down") {
         watchman.age += dt;
+        // Nobody stays down for long.
+        if (watchman.age > 9)
+          Object.assign(watchman, { state: "walk", hp: 60, age: 0 });
         return;
       }
       stroll(watchman, t.walk, dt, 1.05);
