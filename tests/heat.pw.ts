@@ -1196,11 +1196,11 @@ test("ends in prison after four stars, and leaves by van or with one key", async
       }
     Object.assign(g.player, { x: -997, z: 569 });
   });
-  await expect(page.locator("#act")).toContainText("laundry bag");
+  await expect(page.locator("#ride")).toContainText("laundry bag");
   await page.keyboard.press("e");
   await expect(page.locator("#goal")).toContainText("Clean sheets");
   await play(page, (g) => Object.assign(g.player, { x: -929, z: 564 }));
-  await expect(page.locator("#act")).toContainText("Hide among the sheets", {
+  await expect(page.locator("#ride")).toContainText("Hide among the sheets", {
     timeout: 90000,
   });
   await page.keyboard.press("e");
