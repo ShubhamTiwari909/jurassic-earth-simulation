@@ -994,4 +994,4 @@ Checks: types clean, 692 unit tests, 120 Chromium tests, offline, Cloudflare and
 - Work for the police draws no stars for shots or bumps, but still does for hurt people.
 - One more line on the map's list, eighteen in all, and two achievements, seventy-five in all.
 
-@@CHECKS
+Checks: types clean, 700 unit tests, offline, Cloudflare and production builds passed. 120 of 121 Chromium tests passed in the full run; the new test of this step looked for the message in the wrong element, was corrected and then passed on its own.
