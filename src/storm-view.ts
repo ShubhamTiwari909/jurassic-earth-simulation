@@ -22,15 +22,16 @@ export function stormView(scene: T.Scene, simple: boolean) {
       uniforms,
       transparent: true,
       depthWrite: false,
-      vertexShader: `varying vec2 at,edge;varying vec3 eye;varying float far;
-void main(){edge=abs(uv*2.-1.);vec4 p=modelMatrix*vec4(position,1.);at=p.xz;eye=cameraPosition-p.xyz;
+      vertexShader: `varying vec2 at,side;varying vec3 eye;varying float far;
+void main(){side=uv*2.-1.;vec4 p=modelMatrix*vec4(position,1.);at=p.xz;eye=cameraPosition-p.xyz;
 vec4 v=viewMatrix*p;far=-v.z;gl_Position=projectionMatrix*v;}`,
-      fragmentShader: `varying vec2 at,edge;varying vec3 eye;varying float far;
+      fragmentShader: `varying vec2 at,side;varying vec3 eye;varying float far;
 uniform float time,level,dark,flash,thick;uniform vec3 haze;
 float wave(vec2 p){return sin(p.x*1.7+time*1.3)*.5+sin(p.y*2.3-time*1.7+p.x*.6)*.35+sin((p.x+p.y)*4.1+time*2.6)*.15;}
 float ring(vec2 p){vec2 c=floor(p),f=fract(p)-.5;float n=fract(sin(dot(c,vec2(12.98,78.23)))*4375.5),t=fract(time*1.4+n);
 return smoothstep(.05,.0,abs(length(f+vec2(n-.5,fract(n*7.)-.5)*.4)-t*.34))*(1.-t);}
 void main(){
+vec2 edge=abs(side);
 float d=min((1.-edge.y)*3.2,(1.-edge.x)*4.);
 float body=smoothstep(.02,.5,d*level);
 vec3 n=normalize(vec3(wave(at)-wave(at+vec2(.3,0.)),2.2,wave(at)-wave(at+vec2(0.,.3))));

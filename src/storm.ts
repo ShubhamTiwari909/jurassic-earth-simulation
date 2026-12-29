@@ -47,11 +47,11 @@ export const parts = [
 ] as const;
 export const partAt = (x: number, z: number) =>
   (x < 0 ? 0 : 1) + (z < 0 ? 0 : 2);
-// Flat roofs with nothing above them: a warehouse in the docks and an office
-// in the south-east.
+// Flat roofs with nothing above them: brick flats in the west and a villa on
+// the hill in the north.
 const roofs = [
-  { x: -553, z: -364, h: 10 },
-  { x: 133, z: 367, h: 25.2 },
+  { x: -366, z: -126.5, h: 12.8 },
+  { x: 63, z: -571, h: 12.77 },
 ];
 export type Call = Spot & {
   y: number;

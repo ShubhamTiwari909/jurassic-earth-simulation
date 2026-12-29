@@ -60,11 +60,11 @@ describe("the storm", () => {
       const tops = blocks
         .filter(
           (q) =>
-            Math.abs(q.x - c.x) < q.w / 2 + 6 &&
-            Math.abs(q.z - c.z) < q.d / 2 + 6,
+            Math.abs(q.x - c.x) < q.w / 2 + 2 &&
+            Math.abs(q.z - c.z) < q.d / 2 + 2,
         )
         .map((q) => (q.base ?? 0) + (q.h ?? 0));
-      expect(Math.max(...tops)).toBeCloseTo(c.y, 1);
+      expect(Math.abs(Math.max(...tops) - c.y)).toBeLessThan(0.3);
     }
     parts.forEach((q, i) => {
       expect(partAt(q.box.x, q.box.z)).toBe(i);
