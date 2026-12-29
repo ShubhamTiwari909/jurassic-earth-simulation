@@ -1098,8 +1098,11 @@ test("builds a track, shares it as a link, and drives it from there", async ({
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const errors = await open(page, { cash: 0 });
-  const press = async (name: string) =>
-    page.locator("#shop button", { hasText: name }).first().click();
+  // The mouse looks around, so the rows are chosen by their number.
+  const press = async (name: string) => {
+    const row = page.locator("#shop button", { hasText: name }).first();
+    await page.keyboard.press((await row.textContent())!.trim()[0]);
+  };
   await page.keyboard.press("t");
   await press("Work");
   await press("Street races");
