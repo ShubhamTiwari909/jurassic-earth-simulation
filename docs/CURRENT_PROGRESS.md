@@ -1071,4 +1071,4 @@ Checks: types, 776 of 776 unit tests, the offline and Cloudflare checks and the 
 - **Wardens** see up to 17 m ahead, 9 m when the player crouches, and walls hide. At night two lights wander over the yard, and only the own cell is safe.
 - Every way pays 750 credits once. Two achievements.
 
-@@CHECKS
+Checks: types, 788 of 788 unit tests, the offline and Cloudflare checks, the production build and 131 of 131 Chromium tests passed. The yard, a cell, the laundry, the van, the rope, the boat at night and the whole island were looked at in rendered pictures. The tests found one mistake: the boat lay too far from the pier to step across. Nothing was tried on a real phone, and nobody has listened to the new sounds.
