@@ -4,14 +4,14 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/files.mjs",
     "check": "tsc",
     "test": "vitest run src --testTimeout=40000",
     "smoke": "playwright test",
     "preview": "next start",
     "offline": "node scripts/offline.mjs",
     "start": "next start",
-    "build:cloudflare": "STATIC_EXPORT=1 next build",
+    "build:cloudflare": "STATIC_EXPORT=1 next build && node scripts/files.mjs out",
     "deploy:cloudflare": "wrangler deploy",
     "preview:cloudflare": "wrangler dev"
   },

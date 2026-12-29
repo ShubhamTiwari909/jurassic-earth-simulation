@@ -2730,3 +2730,207 @@ main [data-chosen] {
 .heat.duo #crew:not([hidden]) {
   display: none;
 }
+
+/* Settings, in front of every menu */
+header .options:has(+ #audio) {
+  margin-left: auto;
+}
+.options + #audio {
+  margin-left: 0;
+}
+@media (max-width: 560px) {
+  :is(#outbreak, #arcade) header {
+    flex-wrap: wrap;
+  }
+  :is(#outbreak, #arcade) header .presets {
+    margin-left: auto;
+  }
+}
+#options {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: max(20px, env(safe-area-inset-top)) 16px 40px;
+  background: #04100ffa;
+  color: #f3f6ef;
+  font: 15px/1.5 Arial, sans-serif;
+}
+#options > div {
+  max-width: 620px;
+  margin: 0 auto;
+}
+#options h2 {
+  margin: 0;
+  font-size: 27px;
+}
+#options h3 {
+  margin: 28px 0 8px;
+  font-size: 17px;
+  color: #ffdf9c;
+}
+#options p {
+  margin: 8px 0;
+  color: #c9d3cd;
+}
+#options button,
+#options .file,
+#bench button {
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 1px solid #ffffff55;
+  border-radius: 12px;
+  background: #12302f;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+#options button[aria-pressed="true"] {
+  background: #ffdf9c;
+  color: #10211f;
+}
+#options button:focus-visible,
+#options input:focus-visible,
+#options .file:focus-within,
+#options [data-chosen] {
+  outline: 3px solid #ffdf9c;
+  outline-offset: 2px;
+}
+#options .done {
+  position: sticky;
+  top: 0;
+  float: right;
+}
+#options .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+#options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+#options output {
+  position: static;
+  all: unset;
+  min-width: 48px;
+}
+#options input[type="range"] {
+  flex: 1;
+  accent-color: #ffdf9c;
+}
+#options input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #ffdf9c;
+}
+#options input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+#options .sure {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border: 1px solid #ffb066;
+  border-radius: 12px;
+}
+#options .sure button {
+  margin: 4px 8px 4px 0;
+}
+#options .note:not(:empty) {
+  color: #ffdf9c;
+}
+#options ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+#options li button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+}
+#rate {
+  position: fixed;
+  z-index: 29;
+  bottom: 4px;
+  right: 6px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: #000a;
+  color: #fff;
+  font: 12px/1.5 Arial, sans-serif;
+  pointer-events: none;
+}
+#bench {
+  position: fixed;
+  z-index: 28;
+  top: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border-radius: 20px;
+  background: #04100fe6;
+  color: #fff;
+  font: 15px/1.5 Arial, sans-serif;
+}
+#outbreak:has(#bench) :is(#goal, #ride, #cross) {
+  visibility: hidden;
+}
+#bench.done {
+  background: #04100ffa;
+  inset: 0;
+  transform: none;
+  overflow-y: auto;
+  border-radius: 0;
+  padding: 32px max(20px, calc(50vw - 340px));
+}
+#bench b {
+  font-size: 23px;
+}
+#bench pre {
+  margin: 18px 0;
+  font: 14px/1.7 ui-monospace, monospace;
+  white-space: pre-wrap;
+  user-select: text;
+}
+#bench button {
+  margin: 0 10px 10px 0;
+}
+/* Larger text for whatever is read while playing, and for the menus */
+:root[data-text="1"] {
+  --larger: 1.15;
+}
+:root[data-text="2"] {
+  --larger: 1.3;
+}
+:root:is([data-text="1"], [data-text="2"])
+  :is(
+    main > section,
+    #goal,
+    #meters,
+    #headline,
+    #hood,
+    #shop,
+    #scene,
+    #ride,
+    #second p,
+    #second .say,
+    #second .do,
+    .unlock,
+    #outbreak > output,
+    #outbreak > aside,
+    #options > div
+  ) {
+  zoom: var(--larger);
+}

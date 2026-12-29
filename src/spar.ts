@@ -1,3 +1,4 @@
+import { keyed } from "./prefs";
 import { homes, rider, resident, radius } from "./bond";
 import type { Pose } from "./navigation";
 
@@ -93,7 +94,7 @@ export class Spar {
         : this.counter - t < 0.6
           ? touch
             ? "Block now!"
-            : "Space · Block now!"
+            : keyed("Space · Block now!")
           : "Sparring";
     return (
       "You " +

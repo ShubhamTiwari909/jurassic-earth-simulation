@@ -1,3 +1,4 @@
+import { pain, type Level } from "./prefs";
 import { crawler, harm, meets, zoneAt, type Blow } from "./blow";
 import {
   layers,
@@ -404,7 +405,8 @@ export function outbreak(
     crowdSize = arena?.size ?? defaultSize,
     specials = arena?.specials ?? 6;
   // The Survivor run has fewer zombies that are harder to face.
-  let tough = false;
+  let tough = false,
+    grade: Level = "normal";
   // The daily run rolls its own dice, so it starts the same for everyone.
   let daily = "",
     seeded: ReturnType<typeof dice> | undefined;
@@ -3475,6 +3477,9 @@ export function outbreak(
   }
   // Perks that soften blows look at what the whole step cost.
   function endure(had: number) {
+    // The daily run is the same for everyone.
+    if (had > player.hp && !daily)
+      player.hp = Math.max(0, had - (had - player.hp) * pain(grade));
     if (had > player.hp) player.hp += fauna?.shelter(had - player.hp) ?? 0;
     const lost = had - player.hp;
     if (lost > 0 && rise.has("skin"))
@@ -3796,6 +3801,9 @@ export function outbreak(
     plan: () => (player.build = (player.build + 1) % builds.length),
     get daily() {
       return daily;
+    },
+    set level(l: Level) {
+      grade = l;
     },
     get tough() {
       return tough;

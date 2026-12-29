@@ -2,6 +2,7 @@
 // the second player.
 import * as T from "three";
 import { eased } from "./gamepad";
+import { prefs } from "./prefs";
 import { still, sturdy, type Turn } from "./guest";
 import { weapons } from "./gear";
 import type { heat, Point } from "./heat";
@@ -173,11 +174,19 @@ export function duo(t: {
       const { car } = friend,
         r = reads(pad, !!car),
         [u, v] = r.look,
-        rate = 2.4 * dt * (0.35 + 0.65 * Math.hypot(u, v)) * (r.aim ? 0.6 : 1);
+        rate =
+          2.4 *
+          dt *
+          (0.35 + 0.65 * Math.hypot(u, v)) *
+          (r.aim ? 0.6 : 1) *
+          prefs().look;
       if (r.pause && !held) t.pause();
       held = r.pause;
       yaw -= u * rate;
-      pitch = Math.max(-1.2, Math.min(1.1, pitch - v * rate * 0.75));
+      pitch = Math.max(
+        -1.2,
+        Math.min(1.1, pitch - v * rate * 0.75 * (prefs().flip ? -1 : 1)),
+      );
       idle = u || v || r.fire ? 0 : idle + dt;
       const ride = car ?? (friend.riding ? t.game().car : undefined);
       // The view comes round behind a moving car by itself.

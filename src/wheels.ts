@@ -1,3 +1,4 @@
+import { keyed } from "./prefs";
 import { tuneBay } from "./downtown";
 import { models } from "./driving";
 import { music, tunes } from "./music";
@@ -78,7 +79,7 @@ export function wheels(h: Hooks) {
   };
   const dial = button("radio", tune),
     hop = button("hop", () => push("all"));
-  hop.textContent = h.touch ? "Hop" : "H · Hop";
+  hop.textContent = h.touch ? "Hop" : keyed("H · Hop");
   hop.title = "Arrow keys lift one end or side";
   function tune() {
     if (driving === undefined) return;
@@ -221,7 +222,7 @@ export function wheels(h: Hooks) {
       dial.hidden = !inside;
       hop.hidden = !inside || !kits[driving!]?.hop;
       const label =
-        (h.touch ? "" : "B · ") +
+        (h.touch ? "" : keyed("B · ")) +
         "Radio: " +
         (station < off && h.sound() ? tunes[station].name : "off");
       if (dial.textContent !== label) dial.textContent = label;

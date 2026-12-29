@@ -1,3 +1,4 @@
+import { keyed, prefs } from "./prefs";
 import { Held } from "./held";
 import { guard, steady, trouble } from "./steady";
 import { tyreSmoke } from "./tyre-smoke";
@@ -405,9 +406,10 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
   function look(x: number, y: number) {
     if (paused) return;
     // Zoomed views turn more slowly.
-    const rate = (0.003 * camera.fov) / 68;
+    const { look, flip } = prefs(),
+      rate = (0.003 * look * camera.fov) / 68;
     yaw -= x * rate;
-    pitch = T.MathUtils.clamp(pitch - y * rate, -1.3, 1.3);
+    pitch = T.MathUtils.clamp(pitch - y * rate * (flip ? -1 : 1), -1.3, 1.3);
   }
   const stick = touchControls(pad, canvas, signal, look);
   // The directional pad takes a perk while cards are shown and builds otherwise.
@@ -831,6 +833,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     if (boat) game.helm(f, -r);
     game.aim(aiming);
     const { x: ox, z: oz } = p;
+    game.level = prefs().level;
     game.step(dt, dx, dz, firing, yaw, pitch);
     // Look along with the boat as it turns.
     if (boat) yaw += boat.yaw - heading;
@@ -1406,7 +1409,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
       denied > clock ? "Cannot place" : p.scrap + " scrap";
     if (flare)
       flare.textContent =
-        (touch ? "" : "G · ") +
+        (touch ? "" : keyed("G · ")) +
         throwables[p.hand] +
         " " +
         [p.flares, p.bottles, radioCost][p.hand];
@@ -1431,10 +1434,11 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     );
     if (planner) {
       const { name, cost } = builds[p.build];
-      get("#trap").textContent = (touch ? "" : "T · ") + name + " " + cost;
+      get("#trap").textContent =
+        (touch ? "" : keyed("T · ")) + name + " " + cost;
     }
     if (lampKey) {
-      lampKey.textContent = (touch ? "" : "L · ") + "Lamp";
+      lampKey.textContent = (touch ? "" : keyed("L · ")) + "Lamp";
       lampKey.style.opacity = game.headlamp ? "" : "0.5";
     }
     let count = 0;
@@ -1479,7 +1483,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     action.hidden = paused || !near;
     if (near)
       action.textContent =
-        (touch ? "" : "E · ") +
+        (touch ? "" : keyed("E · ")) +
         (near.gun === -3
           ? "Take 3 flares"
           : near.gun === -2
@@ -1498,7 +1502,7 @@ export function mountZombie(host: HTMLDivElement, hunt = false) {
     get("#sights").classList.toggle("on", aiming);
     if (motor && !paused) {
       action.hidden = false;
-      action.textContent = (touch ? "" : "E · ") + motor;
+      action.textContent = (touch ? "" : keyed("E · ")) + motor;
     }
     status.textContent = game.car
       ? Math.round(Math.abs(game.engine.speed) * 3.6) +

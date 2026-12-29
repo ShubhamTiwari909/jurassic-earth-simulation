@@ -1,5 +1,7 @@
 "use client";
-import { settings, choices, choose, type Quality } from "./quality";
+// First, so that saves from a file are in place before anything looks for its own.
+import "./backup";
+import { settings, choices, choose, type Quality as Tier } from "./quality";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { createUI } from "./ui";
@@ -9,8 +11,17 @@ import type { mount } from "./main";
 import { species } from "./guide";
 import { arcade, modeLinks, modeOf, type ModeKey } from "./modes";
 import { doors, note } from "./front";
+import Settings from "./Settings";
 
 function Presets() {
+  return (
+    <>
+      <Quality />
+      <Settings />
+    </>
+  );
+}
+function Quality() {
   const [setting, setSetting] = useState<ReturnType<typeof settings>>();
   useEffect(() => setSetting(settings()), []);
   return (
@@ -23,7 +34,7 @@ function Presets() {
         aria-label="Graphics quality"
         value={setting?.choice ?? "auto"}
         onChange={(e) => {
-          const value = e.target.value as Quality;
+          const value = e.target.value as Tier;
           choose(value);
           setSetting({
             ...settings(),
@@ -675,7 +686,7 @@ function Expedition() {
               fill="currentColor"
             />
           </svg>
-          WORLDS BEYOND{" "}
+          WORLDS BEYOND <Settings />
           <button
             id="audio"
             disabled={!ready}
@@ -868,7 +879,7 @@ function Expedition() {
               　 /　 Esc &nbsp; Menu　 /　 P &nbsp; Photo
             </span>
           )}
-          <Presets />
+          <Quality />
           <button
             id="motion"
             disabled={!ready}
