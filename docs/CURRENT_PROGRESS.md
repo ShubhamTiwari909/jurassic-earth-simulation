@@ -1051,4 +1051,4 @@ Checks: types, 755 of 755 unit tests, the offline and Cloudflare checks and the 
 - **Speed test** (`src/bench.ts`): a street by day and by night, a square in the rain and a roof, in a game of its own that never touches the save.
 - **A first split of `src/heat.ts`:** its types are in `src/heat-types.ts`. The rules themselves are still one function of about 5,600 lines. Its parts share too many variables to be moved safely in the same step, so that part of the plan is still open.
 
-@@CHECKS
+Checks: types, 767 of 767 unit tests, the offline and Cloudflare checks and the production build passed. All 129 Chromium tests passed in one run. The panel on a phone and a desktop, larger text and the four scenes of the speed test were looked at in rendered pictures. The speed test gave 6 to 9 frames a second here, on a machine without a graphics card, so that number says nothing about a real device. Installing the game and playing without a connection were tried in Chromium only, not on a phone.
