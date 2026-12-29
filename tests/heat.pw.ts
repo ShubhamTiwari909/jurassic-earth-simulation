@@ -853,6 +853,11 @@ test("solves a case at the police desk and closes a road on patrol", async ({
   await expect(rows.first()).toContainText("Patrol calls");
   await page.keyboard.press("1");
   await expect.poll(() => play(page, (g) => g.roads)).toBe(1);
+  // They start anywhere in the city. A road closes up to 260 m away.
+  await play(page, (g) => {
+    const c = g.cars.find((c: any) => c.tag === "suspect");
+    Object.assign(c, { x: g.player.x, z: g.player.z - 60 });
+  });
   await page.keyboard.press("g");
   await expect.poll(() => play(page, (g) => g.roads)).toBe(0);
   expect(errors).toEqual([]);
