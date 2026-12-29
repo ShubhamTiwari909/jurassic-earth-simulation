@@ -164,6 +164,15 @@ export function survivalAudio() {
       } else if (event === "siren") {
         const [a, b] = kind % 2 ? [960, 620] : [620, 960];
         sound(a, b, 0.6, 0.16 * k, false, pan, back);
+      } else if (event === "horn") {
+        // The chord of a diesel horn, long and then short.
+        for (const [i, note] of [277, 311, 370, 466].entries()) {
+          sound(note, note * 0.985, 1.5, 0.12 * k, false, pan, back);
+          setTimeout(
+            () => sound(note, note * 0.97, 0.7, 0.11 * k, false, pan, back),
+            1750 + i * 6,
+          );
+        }
       } else if (event === "gunfire") {
         sound(kind ? 3400 : 2600, 220, 0.12, 0.6 * k, true, pan, back);
         sound(190, 46, 0.18, 0.34 * k, false, pan, back);

@@ -1,8 +1,23 @@
 import * as T from "three";
 import "./shade";
 
-export type Lamp = { x: number; y: number; z: number; power?: number };
-export type Beam = { x: number; z: number; yaw: number; w?: number; d: number };
+// `base` is the height of the ground below it, for places with hills.
+export type Lamp = {
+  x: number;
+  y: number;
+  z: number;
+  power?: number;
+  base?: number;
+};
+export type Beam = {
+  x: number;
+  z: number;
+  yaw: number;
+  w?: number;
+  d: number;
+  y?: number;
+  tilt?: number;
+};
 const near = 6;
 // Lamps and headlights after dark. Every one paints a pool of light on the
 // ground. The closest also light walls, people and vehicles.
@@ -85,9 +100,9 @@ a=.42*smoothstep(1.,.15,abs(at.x)/w)*smoothstep(0.,.1,s)*pow(max(0.,1.-s),1.4);`
         list = lamps;
         pools.count = 0;
         for (const a of lamps.slice(0, 96)) {
-          o.position.set(a.x, 0.075, a.z);
+          o.position.set(a.x, (a.base ?? 0) + 0.075, a.z);
           o.rotation.set(0, 0, 0);
-          const r = 3.6 * a.y;
+          const r = 3.6 * (a.y - (a.base ?? 0));
           o.scale.set(r, 1, r);
           o.updateMatrix();
           pools.setColorAt(pools.count, tint.setScalar(a.power ?? 1));
@@ -101,8 +116,13 @@ a=.42*smoothstep(1.,.15,abs(at.x)/w)*smoothstep(0.,.1,s)*pow(max(0.,1.-s),1.4);`
         const s = Math.sin(c.yaw),
           k = Math.cos(c.yaw),
           reach = c.d / 2 + 15;
-        o.position.set(c.x - s * reach, 0.085, c.z - k * reach);
-        o.rotation.set(0, c.yaw, 0);
+        const rise = Math.tan(c.tilt ?? 0) * reach;
+        o.position.set(
+          c.x - s * reach,
+          (c.y ?? 0) + rise + (c.y ? 0.22 : 0.085),
+          c.z - k * reach,
+        );
+        o.rotation.set(c.tilt ?? 0, c.yaw, 0, "YXZ");
         o.scale.set(13, 1, 30);
         o.updateMatrix();
         beams.setMatrixAt(beams.count++, o.matrix);
@@ -128,8 +148,14 @@ a=.42*smoothstep(1.,.15,abs(at.x)/w)*smoothstep(0.,.1,s)*pow(max(0.,1.-s),1.4);`
           k = Math.cos(c.yaw),
           r = c.d / 2 + 0.1,
           d = Math.hypot(c.x - x, c.z - z);
-        l.position.set(c.x - s * r, 0.85, c.z - k * r);
-        l.target.position.set(c.x - s * (r + 14), 0.1, c.z - k * (r + 14));
+        const y = c.y ?? 0,
+          up = Math.tan(c.tilt ?? 0);
+        l.position.set(c.x - s * r, y + 0.85 + up * r, c.z - k * r);
+        l.target.position.set(
+          c.x - s * (r + 14),
+          y + 0.1 + up * (r + 14),
+          c.z - k * (r + 14),
+        );
         l.target.updateMatrixWorld();
         l.intensity = 330 * dark * Math.min(1, Math.max(0, (60 - d) / 15));
       });

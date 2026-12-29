@@ -313,6 +313,12 @@ function Heat() {
               rank and opens cases at the desk beside the police station: find
               three clues, say who it was, and bring them in.
             </p>
+            <p>
+              Two roads lead east out of the city to Ember, a small town by a
+              lake. Cast a line at the end of the jetty and pull when it bites,
+              drive the timed runs at the orange rings, jump on the freight
+              train, or climb the Summit. The map has a page for the country.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="newRun" hidden>

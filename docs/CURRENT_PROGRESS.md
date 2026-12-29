@@ -995,3 +995,16 @@ Checks: types clean, 692 unit tests, 120 Chromium tests, offline, Cloudflare and
 - One more line on the map's list, eighteen in all, and two achievements, seventy-five in all.
 
 Checks: types clean, 700 unit tests, offline, Cloudflare and production builds passed. 120 of 121 Chromium tests passed in the full run; the new test of this step looked for the message in the wrong element, was corrected and then passed on its own.
+
+### Crosstown Heat S6: beyond the city
+
+- **Two square kilometres of country** east of the last street (`src/country.ts`): hills from one height grid of ten metres, two asphalt roads that join the city, three dirt tracks, a forest, a lake, a farm, and Ember, a small town. Feet, wheels, bullets, sight lines, police and lamps all use the same heights. The elevated railway of the city ends before the hills in this mode; exploration keeps it.
+- **Fishing** from the jetty: seven kinds and a boot. The fish fights and rests in turns, and the line snaps when somebody pulls three times while it fights. Some kinds prefer the night or the rain.
+- **Three timed runs.** The simulation reaches the gold times of about 76 to 109 seconds with a normal car.
+- **A freight train** that comes out of one tunnel, halts in Ember and leaves through the other. People can ride on it, crates on it can be opened, and it neither brakes for people nor for cars. Barriers close before it, and other drivers wait.
+- Also a diner, a workshop, the Summit, drivers on the road and people on the main street.
+- **The map has two pages**, and opens the one where the player is. Two more lines on its list, twenty in all, and three achievements.
+- **Drawing cost**, counted in the running game. Low quality: 187 draw calls and 449,000 triangles in the city centre, 137 and 173,000 in Ember, 168 and 383,000 on the Summit. Medium: 400 and 1,052,000 in the centre, 276 and 302,000 in Ember. So the country costs less than the city. Frame rates on a real phone were not measured.
+- The slowest unit test file was split into three that run side by side, and random play in the country was added.
+
+Checks: types clean, 716 unit tests, offline, Cloudflare and production builds passed. 121 of 122 Chromium tests passed in the full run; the new test of this step stood too far from a car and expected a wrong number of gates, was corrected and then passed on its own. The town, the lake, the train, the farm, the forest, the Summit, night driving and both map pages were looked at in rendered pictures. Not played by a person, and not tried on a phone.

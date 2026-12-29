@@ -109,7 +109,11 @@ export function railAction(p: Pose) {
     };
   }
 }
-export function regional(scene: T.Scene): World {
+export function regional(
+  scene: T.Scene,
+  // Land that a mode puts in its way: no line and no trains there.
+  away: (x: number, z: number) => boolean = () => false,
+): World {
   const cars = lines.map((l, i) => {
     const b = parts(scene),
       color = i ? 0xf5b044 : 0x078a9d;
@@ -132,57 +136,59 @@ export function regional(scene: T.Scene): World {
       cars.forEach((car, i) => {
         const q = regionalTrain(i, t + (scene.userData.offsets?.[i] ?? 0));
         car.position.set(q.x, lines[i].y, q.z);
+        car.visible = !away(q.x, q.z);
       });
     },
     tile(cx, cz) {
       const group = new T.Group(),
         blocks: Block[] = [];
-      lines.forEach((l, i) => {
-        const along = l.vertical ? cz : cx;
-        if (
-          (l.vertical ? cx : cz) !== l.axis + 50 ||
-          along < l.first - 50 ||
-          along > l.first + (l.count - 1) * 1000 + 50
-        )
-          return;
-        const b = parts(group);
-        const box = (
-          x: number,
-          y: number,
-          z: number,
-          w: number,
-          h: number,
-          d: number,
-          c: number,
-        ) => {
-          const q = point(i, along + x, z);
-          b.box(q.x, y, q.z, l.vertical ? d : w, h, l.vertical ? w : d, c);
-        };
-        box(0, l.y - 1, 0, 100, 0.92, 4.1, 0x606c73);
-        for (const side of [-1, 1]) {
-          box(0, l.y - 0.44, side * 1.15, 100, 0.2, 0.15, 0x33383d);
-          box(
-            0,
-            (l.y - 1) / 2,
-            side * 9,
-            l.vertical ? 0.9 : 1,
-            l.y - 1,
-            1,
-            0xd6cfc1,
-          );
-          blocks.push({ ...point(i, along, side * 9), w: 1, d: 1, h: l.y });
-        }
-        box(0, l.y - 1.6, 0, 1.2, 0.65, 19, 0x879192);
-        if ((along - 50 - l.first) % 1000 === 0) {
-          box(-50, l.y - 0.35, 5.4, 42, 0.7, 7, 0xe4e0cd);
-          box(-50, l.y + 4, 5.4, 42, 0.36, 7, i ? 0xf5b044 : 0x078a9d);
-          box(-50, l.y / 2, 10, 3, l.y, 2, 0x416476);
-          blocks.push({ ...point(i, along - 50, 10), w: 2, d: 2, h: l.y });
-          for (let k = -18; k <= 18; k += 6)
-            box(k - 50, l.y + 2, 8, 0.23, 4, 0.23, 0x324750);
-        }
-        b.finish();
-      });
+      if (!away(cx, cz))
+        lines.forEach((l, i) => {
+          const along = l.vertical ? cz : cx;
+          if (
+            (l.vertical ? cx : cz) !== l.axis + 50 ||
+            along < l.first - 50 ||
+            along > l.first + (l.count - 1) * 1000 + 50
+          )
+            return;
+          const b = parts(group);
+          const box = (
+            x: number,
+            y: number,
+            z: number,
+            w: number,
+            h: number,
+            d: number,
+            c: number,
+          ) => {
+            const q = point(i, along + x, z);
+            b.box(q.x, y, q.z, l.vertical ? d : w, h, l.vertical ? w : d, c);
+          };
+          box(0, l.y - 1, 0, 100, 0.92, 4.1, 0x606c73);
+          for (const side of [-1, 1]) {
+            box(0, l.y - 0.44, side * 1.15, 100, 0.2, 0.15, 0x33383d);
+            box(
+              0,
+              (l.y - 1) / 2,
+              side * 9,
+              l.vertical ? 0.9 : 1,
+              l.y - 1,
+              1,
+              0xd6cfc1,
+            );
+            blocks.push({ ...point(i, along, side * 9), w: 1, d: 1, h: l.y });
+          }
+          box(0, l.y - 1.6, 0, 1.2, 0.65, 19, 0x879192);
+          if ((along - 50 - l.first) % 1000 === 0) {
+            box(-50, l.y - 0.35, 5.4, 42, 0.7, 7, 0xe4e0cd);
+            box(-50, l.y + 4, 5.4, 42, 0.36, 7, i ? 0xf5b044 : 0x078a9d);
+            box(-50, l.y / 2, 10, 3, l.y, 2, 0x416476);
+            blocks.push({ ...point(i, along - 50, 10), w: 2, d: 2, h: l.y });
+            for (let k = -18; k <= 18; k += 6)
+              box(k - 50, l.y + 2, 8, 0.23, 4, 0.23, 0x324750);
+          }
+          b.finish();
+        });
       return {
         group,
         blocks,

@@ -723,7 +723,7 @@ export function motors(scene: T.Scene) {
     root.rotation.set(
       own ? (c.tilt ?? 0) : 0,
       own ? c.yaw : (c.yaw ?? heading(c)),
-      0,
+      own ? (c.roll ?? 0) : 0,
       "YXZ",
     );
     const v = own ? c.v : undefined;
@@ -783,7 +783,7 @@ export function motors(scene: T.Scene) {
       ),
       { root, body, top } = rig;
     root.position.set(c.x, c.y, c.z);
-    root.rotation.set(c.tilt ?? 0, c.yaw, 0, "YXZ");
+    root.rotation.set(c.tilt ?? 0, c.yaw, c.roll ?? 0, "YXZ");
     body.rotation.set(c.v.pitch, 0, c.v.lean);
     if (rig.rider) rig.rider.visible = !c.dead && (mine || c.crew > 0);
     if (c.craft === "patrol")

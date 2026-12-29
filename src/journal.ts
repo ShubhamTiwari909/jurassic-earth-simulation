@@ -159,6 +159,9 @@ const achievements = [
   "I have proof",
   "Case closed",
   "Captain of Crosstown",
+  "Top of the world",
+  "Country driver",
+  "Patient angler",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,
@@ -219,6 +222,8 @@ export function journal(host: HTMLElement) {
       halls?: { x0: number; x1: number; z0: number; z1: number }[],
       // Areas on top of the streets, in their colours.
       zones?: Zone[],
+      // Land without streets, painted over them.
+      land?: (c: CanvasRenderingContext2D) => void,
     ) {
       const now = performance.now();
       radar.hidden = !playing;
@@ -271,6 +276,7 @@ export function journal(host: HTMLElement) {
           ctx.fillRect(a - 60, -7.5, b - a + 114, 15);
         }
       }
+      land?.(ctx);
       for (const zone of zones ?? []) {
         ctx.fillStyle = zone.fill;
         ctx.strokeStyle = zone.line;
