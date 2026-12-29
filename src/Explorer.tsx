@@ -297,6 +297,11 @@ function Heat() {
               parts, paint, neon and plates. Pink dots on the map are street
               races, the drag strip and drift meets.
             </p>
+            <p>
+              The story has twenty jobs. Sometimes you decide how it goes on.
+              Every job gives a medal for its time, and your phone starts any of
+              them again under Story.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="newRun" hidden>

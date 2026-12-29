@@ -1,7 +1,7 @@
 // Three big jobs. Each has two preparations and then the heist itself, which
 // goes quietly or loudly, with people from a crew who want their share.
 import { workshop, type Caper, type Cast, type Step } from "./capers";
-import type { Spot } from "./crosstown";
+import { lot, type Spot } from "./crosstown";
 import { ship } from "./hoods";
 import { strip } from "./isle";
 import { bank, casino } from "./plots";
@@ -537,7 +537,7 @@ export const heists: Heist[] = [
           },
           {
             text: "Land it on the empty lot at the docks",
-            bring: { x: -540, z: -276 },
+            bring: lot,
             car: "mule",
             r: 14,
             stars: 2,
@@ -605,8 +605,7 @@ export const heists: Heist[] = [
               tag: "mule",
               kind: "heli",
               craft: "cargo",
-              x: -540,
-              z: -276,
+              ...lot,
               yaw: Math.PI / 2,
             },
           ],

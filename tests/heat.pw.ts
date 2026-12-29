@@ -605,14 +605,14 @@ test("sets a mark on the phone map, takes a photo and calls a cab", async ({
     map = page.locator("#cityMap");
   await play(page, (g) => g.place(-188.5, 40));
   await page.keyboard.press("t");
-  await expect(rows).toHaveCount(6);
+  await expect(rows).toHaveCount(7);
   await page.keyboard.press("1");
   await expect(map).toBeVisible();
   // The city waits while the map is open.
   const time = await play(page, (g) => g.time);
   await page.waitForTimeout(400);
   expect(await play(page, (g) => g.time)).toBe(time);
-  await expect(map.locator("li").first()).toHaveText(/Story jobs0 \/ 8/);
+  await expect(map.locator("li").first()).toHaveText(/Story jobs0 \/ 20/);
   const box = (await map.locator("canvas").boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.2);
   await expect(map.locator("p")).toHaveText(/Mark set · \d/);
@@ -743,5 +743,39 @@ test("tunes a car at Quick coat and races it on the strip", async ({
   await page.keyboard.press("e");
   await expect(page.locator("#goal")).toContainText("Pilar’s cousin");
   expect(await play(page, (g) => g.player.cash)).toBe(3000 - 400 - 300 - 50);
+  expect(errors).toEqual([]);
+});
+
+test("asks for a decision in the story and plays a job once more", async ({
+  page,
+}) => {
+  const errors = await open(page, { done: 15, cash: 0, medals: [3, 2] });
+  await play(page, (g) => {
+    g.place(-388.5, 211.5);
+    g.begin();
+    g.film.next(true);
+  });
+  await expect(page.locator("#goal")).toContainText("Stop the car");
+  await play(page, (g) => {
+    for (const c of g.cars) if (c.tag === "book") c.burning = 0.1;
+  });
+  const rows = page.locator("#shop button:visible");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Give it to Ines");
+  await page.keyboard.press("2");
+  await expect(rows).toHaveCount(0);
+  expect(await play(page, (g) => [g.player.cash, g.paths.ledger])).toEqual([
+    3000, 1,
+  ]);
+  await play(page, (g) => g.abandon());
+  await page.keyboard.press("t");
+  await expect(rows.nth(5)).toContainText("15 of 20");
+  await page.keyboard.press("6");
+  await expect(rows).toHaveCount(6);
+  await page.keyboard.press("1");
+  await expect(rows.first()).toContainText("Gold · gold:");
+  await page.keyboard.press("1");
+  await expect(rows).toHaveCount(0);
+  expect(await play(page, (g) => [g.job!.replay, g.progress])).toEqual([0, 15]);
   expect(errors).toEqual([]);
 });

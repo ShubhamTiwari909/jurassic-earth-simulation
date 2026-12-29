@@ -163,6 +163,9 @@ export const posts: [Spot, Spot?][] = [
   ],
   [{ x: 528, z: 366 }],
 ];
+export const workshop = { x: -133, z: 83 };
+// The empty lot at the docks, where a helicopter can land.
+export const lot = { x: -625, z: -250 };
 export const places = {
   safe: { x: -88.5, z: 111.5, name: "Safe house", color: "#8fe9a8" },
   hospital: { x: 211.5, z: -188.5, name: "Hospital", color: "#ffffff" },

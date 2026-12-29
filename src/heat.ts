@@ -13,7 +13,7 @@ import {
   tills,
   type Spot,
 } from "./crosstown";
-import { capers, type Caper, type Step } from "./capers";
+import { capers, first, type Caper, type Step } from "./capers";
 import { brief, count, heists, helpers, share, stageOf, table } from "./heists";
 import { doors, plotAt, type Door } from "./plots";
 import { estate as holding, holdings, type EstateSave } from "./estate";
@@ -73,6 +73,14 @@ import { jumps, lift, ramps, sides, slices } from "./ramps";
 import { rivals } from "./derby";
 import { drags, drifts, meeting, meets, met } from "./meets";
 import { fits, shield, tune, workshop, type Mods } from "./mods";
+import {
+  ending,
+  goes,
+  grade,
+  medals as prizes,
+  par,
+  type Paths,
+} from "./story";
 import { share as portion, type Line } from "./tally";
 import {
   best as peak,
@@ -111,7 +119,7 @@ export type Car = {
   burning?: number;
   dead: boolean;
   // Who drives, when it is not the player.
-  driver?: "police" | "army" | "flees" | "gang" | "races";
+  driver?: "police" | "army" | "flees" | "gang" | "races" | "errand";
   gang?: number;
   // Where a gang car is going. It follows the player as its prey.
   goal?: Spot;
@@ -137,6 +145,11 @@ export type Car = {
   tilt?: number;
   // Parts from the workshop.
   mods?: Mods;
+  // Crossings still ahead of a car on an errand, and whether it is there.
+  way?: Spot[];
+  pace?: number;
+  there?: boolean;
+  near?: Spot;
   // Which plane, boat or heavy helicopter it is.
   craft?: Craft;
   // What hangs under it, and whether this hangs somewhere.
@@ -281,6 +294,9 @@ export type Save = {
   // Won drag races, and the best points of each drift meet.
   drags: number;
   drifts: number[];
+  // The best medal of every story job, and what the player decided.
+  medals: number[];
+  paths: Paths;
 };
 // Guns in the order that Q goes through them.
 export { order, stock };
@@ -920,6 +936,23 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   }
 
   // --- jobs ---
+  const paths: Paths = {};
+  for (const s of capers.flatMap((c) => c.steps)) {
+    const id = s.choose?.id,
+      n = id && saved?.paths?.[id];
+    if (typeof n === "number" && s.choose!.options[n]) paths[id!] = n;
+  }
+  const medals = Array.from({ length: done }, (_, i) =>
+    // Whoever played before there were medals has bronze, a skipped job none.
+    Math.min(
+      3,
+      Math.floor(
+        clamp((Array.isArray(saved?.medals) ? saved.medals[i] : 1) ?? 1, 0, 3),
+      ) || 0,
+    ),
+  );
+  // The story job that went wrong during a replay.
+  let redo: number | undefined;
   let progress = done,
     // Where the next job goes on after a failed try or a new visit.
     kept = capers[done]?.steps[Number(saved?.step)]?.save
@@ -952,6 +985,16 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
           held: number;
           // Whether the player has been close to the car that flees.
           near?: boolean;
+          // Too close behind somebody, or too far, in seconds, and the
+          // condition of that car at the start.
+          close?: number;
+          lost?: number;
+          had?: number;
+          // Seconds since the start, if it began there, and which job of the
+          // story is played once more.
+          t: number;
+          late?: boolean;
+          replay?: number;
           got: Set<number>;
           // What is in the bags, whether the guards know, and how many more
           // of them came.
@@ -973,6 +1016,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     job!.left = s.limit;
     job!.heat = s.douse?.map(() => 1);
     if (s.scene) film.play(s.scene);
+    job!.close = job!.lost = 0;
     for (const w of s.cars ?? []) {
       // Something else may have parked there.
       for (const c of cars.slice())
@@ -982,14 +1026,18 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         kind: w.kind ?? "car",
         craft: w.craft,
         van: w.van,
+        livery: w.livery,
+        paint: w.paint,
+        way: w.way && [...w.way],
+        pace: w.pace,
         y: w.y ?? (w.kind === "boat" ? sea : 0),
         model: w.model ?? 0,
         x: w.x,
         z: w.z,
         yaw: w.yaw ?? 0,
         tag: w.tag,
-        driver: w.flees ? "flees" : undefined,
-        crew: w.flees ? 1 : 0,
+        driver: w.flees ? "flees" : w.way ? "errand" : undefined,
+        crew: w.flees || w.way ? 1 : 0,
         hold: w.waits,
         hp: w.craft
           ? crafts[w.craft].hp * 1.4
@@ -997,7 +1045,9 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
             ? 700
             : w.flees
               ? 190
-              : 260,
+              : w.way
+                ? 500
+                : 260,
       });
     }
     for (const q of s.people ?? [])
@@ -1008,6 +1058,12 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         y: q.y ?? 0,
         elite: q.elite,
       });
+    // Off they go.
+    const runs = tagged(s.trail ?? s.beat ?? "");
+    if (runs?.driver === "errand") {
+      runs.hold = undefined;
+      job!.had = runs.hp;
+    }
     job!.near = undefined;
     if (s.pick)
       person("civil", s.pick.x, s.pick.z, {
@@ -1044,7 +1100,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     more: Partial<
       Pick<
         NonNullable<typeof job>,
-        "firm" | "shift" | "race" | "meet" | "favour"
+        "firm" | "shift" | "race" | "meet" | "favour" | "replay"
       >
     > = {},
   ) => {
@@ -1054,6 +1110,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       heist,
       ...more,
       step: story ? kept : 0,
+      t: 0,
+      late: story && kept > 0,
       held: 0,
       got: new Set(),
       loot: 0,
@@ -1070,6 +1128,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       until: time + 6.5,
     };
     offer = 0;
+    redo = undefined;
     sound("call");
     enter();
     // Friends help whoever has to try again.
@@ -1139,6 +1198,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   // Nobody has to stay with a job that does not work out.
   let tries = 0;
   function stumble() {
+    if (job?.replay !== undefined) {
+      redo = job.replay;
+      offer = time + 24;
+    }
     if (!job?.story) return;
     offer = time + 24;
     if (++tries === 3)
@@ -1186,10 +1249,12 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         steps: [...c.steps, ...next.steps],
       };
     }
-    if (++job!.step < job!.c.steps.length) {
+    do job!.step++;
+    while (stage() && !goes(stage()!, paths));
+    if (stage()) {
       sound("gate");
       enter();
-      if (job!.story && stage()!.save) {
+      if (stage()!.save && job!.story) {
         kept = job!.step;
         dirty = true;
       }
@@ -1216,20 +1281,50 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       };
       return drop();
     }
+    const which = job!.replay ?? progress,
+      medal = job!.late ? 1 : grade(job!.t, par(c, paths)),
+      better = medal > (medals[which] ?? 0),
+      won =
+        prizes[medal] +
+        " · " +
+        Math.floor(job!.t / 60) +
+        ":" +
+        String(Math.floor(job!.t % 60)).padStart(2, "0");
+    medals[which] = Math.max(medals[which] ?? 0, medal);
+    if (job!.replay !== undefined) {
+      const pay = Math.round(c.pay / 4);
+      p.cash += pay;
+      banner = {
+        title: c.name + " · " + won,
+        line:
+          "+" +
+          pay.toLocaleString("en-US") +
+          " credits" +
+          (better ? " · Your best so far." : "") +
+          (which === capers.length - 1 ? " · " + ending(paths) : ""),
+        until: time + 8,
+      };
+      return drop();
+    }
     p.cash += c.pay;
     squad.earn(10);
     progress = Math.min(capers.length, progress + 1);
     tries = kept = offer = 0;
     banner = {
-      title: progress === capers.length ? "The prototype is home" : "Job done",
+      title:
+        progress === capers.length
+          ? "The end · " + won
+          : progress === first
+            ? "The prototype is home · " + won
+            : "Job done · " + won,
       line:
         "+" +
-        c.pay +
+        c.pay.toLocaleString("en-US") +
         " credits" +
         (progress === capers.length
-          ? " · The city is yours to roam."
+          ? " · " + ending(paths)
           : " · Next: " + capers[progress].name),
-      until: time + 7,
+      until: time + 8,
     };
     drop();
     if (progress === invited && !scored)
@@ -1317,7 +1412,10 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   }
   function choose(i: number) {
     const own =
-      handy.rows() ?? tuner.rows() ?? (planning() ? undefined : desk());
+      asked() ??
+      handy.rows() ??
+      tuner.rows() ??
+      (planning() ? undefined : desk());
     if (own) return own[i]?.run();
     const rows = planning();
     if (!rows?.[i]) return;
@@ -1380,6 +1478,12 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     }
     const r = s.r ?? 4;
     if (s.near) return { ...s.near, r };
+    if (s.snap) return { ...s.snap, r, plain: true };
+    if (s.choose) return;
+    if (s.trail) {
+      const c = tagged(s.trail);
+      return c && { x: c.x, z: c.z, r, plain: true };
+    }
     if (s.blow) return { ...s.blow, r };
     if (s.hook && car?.tag === s.car) {
       const c = tagged(s.hook);
@@ -1459,6 +1563,42 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       const end = meet.step(dt, car);
       if (end === "left") return fail("The crowd is somewhere else.");
       return end && judge(job.meet, end === "won");
+    }
+    job.t += dt;
+    if (s.choose) return;
+    if (s.trail || s.beat) {
+      const c = tagged((s.trail ?? s.beat)!),
+        d = c ? far(c, p) : 0;
+      if (!c) return fail("The car is a wreck.");
+      if (s.beat && c.there) return fail("Kestrel was there first.");
+      if (s.trail) {
+        if (c.there) return advance();
+        job.close = d < 15 ? job.close! + dt : Math.max(0, job.close! - dt);
+        job.lost = d > 150 ? job.lost! + dt : 0;
+        if (job.close > 2.2 || c.hp < job.had! - 15)
+          return fail("They noticed you.");
+        if (job.lost > 5) return fail("They are out of sight.");
+        if (d < 22 && job.close > 0.6 && !job.near) {
+          job.near = true;
+          say("Too close! Fall back.", 2);
+        }
+        if (d > 30) job.near = undefined;
+      }
+    }
+    if (s.snap) {
+      const q = chest(),
+        d = { x: s.snap.x - q.x, y: 1.3 - q.y, z: s.snap.z - q.z },
+        l = Math.hypot(d.x, d.y, d.z) || 1,
+        look = toward(p.yaw, p.pitch),
+        on =
+          p.aiming &&
+          l < (s.r ?? 50) &&
+          (d.x * look.x + d.y * look.y + d.z * look.z) / l > 0.985 &&
+          sight(q, { ...s.snap, y: 1.3 });
+      job.held = on ? job.held + dt : 0;
+      if (job.held < 1.5) return;
+      sound("loaded");
+      return advance();
     }
     const mine = !s.car || car?.tag === s.car;
     if (
@@ -2595,6 +2735,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     // Part of a roadblock: it stays where it is.
     if (c.hold) return;
     if (c.driver === "gang") return ride(c, dt);
+    if (c.driver === "errand") return errand(c, dt);
     if (c.driver === "races")
       return meet.now ? meet.pilot(c, dt) : derby.pilot(c, dt, job?.step ?? 0);
     c.think -= dt;
@@ -2775,6 +2916,59 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       true,
     );
   }
+  // From crossing to crossing, whoever is watching.
+  function errand(c: Car, dt: number) {
+    if (!c.path.length && c.way?.length) {
+      const next = c.way.shift()!;
+      c.path = roadPath(c.path.at(-1) ?? ahead(c), next);
+      skip(c);
+      if (!c.path.length) c.path = [next];
+    }
+    while (
+      c.path.length > (c.way?.length ? 0 : 1) &&
+      far(c, c.path[0]) < 11 + Math.abs(c.v.speed) * 0.35
+    )
+      c.path.shift();
+    const next = c.path[0];
+    if (!next) return;
+    c.there ||= !c.way?.length && c.path.length < 2 && far(c, next) < 16;
+    if (c.there) return follow(c, undefined, 0, dt);
+    const wide = Math.abs(next.x - c.x) > Math.abs(next.z - c.z),
+      to = lane(c, next),
+      left = far(c, next),
+      pace = c.pace ?? 14,
+      // Aims at the lane a little ahead, so it does not cut across.
+      reach = Math.min(left, 12 + Math.abs(c.v.speed) * 0.8),
+      aim =
+        left < 14
+          ? to
+          : wide
+            ? { x: c.x + Math.sign(next.x - c.x) * reach, z: to.z }
+            : { x: to.x, z: c.z + Math.sign(next.z - c.z) * reach },
+      after = c.path[1] ?? c.way?.[0],
+      bends =
+        !after ||
+        Math.abs(after.x - next.x) > Math.abs(after.z - next.z) !== wide;
+    // Whoever gets no further is put back on the road.
+    c.idle += dt;
+    if (!c.near || far(c, c.near) > 7) {
+      c.near = { x: c.x, z: c.z };
+      c.idle = 0;
+    }
+    if (c.idle > 4) {
+      if (wide) c.z = to.z;
+      else c.x = to.x;
+      c.yaw = Math.atan2(-(next.x - c.x), -(next.z - c.z));
+      c.v.speed = 6;
+      c.v.steer = c.vx = c.vz = c.back = c.stuck = c.idle = 0;
+    }
+    // Slow into a bend and out of it, straight on at full speed.
+    const off = Math.abs(
+        turn(c.yaw, Math.atan2(-(aim.x - c.x), -(aim.z - c.z))),
+      ),
+      bend = bends ? Math.sqrt(49 + Math.max(0, left - 17) * 12) : pace;
+    follow(c, aim, Math.min(pace, bend, off > 0.3 ? 9 : pace), dt);
+  }
   function circle(c: Car, d: number, dt: number) {
     if (!law.stars || down) {
       c.y += 9 * dt;
@@ -2911,6 +3105,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         c.driver !== "flees" &&
         c.driver !== "gang" &&
         c.driver !== "races" &&
+        c.driver !== "errand" &&
         !law.stars &&
         c.kind !== "heli"
       )
@@ -3654,8 +3849,45 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         }
     return list.sort((a, b) => far(a, p) - far(b, p))[0];
   }
+  function replay(i: number) {
+    if (busy() || law.stars) return say("Not now.", 3);
+    if (car) leave(true);
+    const { at } = capers[i];
+    Object.assign(p, { ...at, y: 0, vy: 0, canopy: false, swim: false });
+    p.hp = 100;
+    trail = [];
+    scan = 0;
+    field.reset();
+    squad.gather();
+    fresh(capers[i], false, undefined, { replay: i });
+  }
+  // The question of the current step.
+  function asked() {
+    const q = film.now ? undefined : stage()?.choose;
+    return q?.options.map(({ name, line, pay = 0 }, i) => ({
+      name,
+      note: pay ? "+" + pay.toLocaleString("en-US") : "",
+      on: false,
+      line,
+      run() {
+        paths[q.id] = i;
+        p.cash += job!.replay === undefined ? pay : 0;
+        dirty = true;
+        sound("level");
+        say(line, 5);
+        advance();
+      },
+    }));
+  }
   const handy = handset({
     p,
+    story: {
+      get done() {
+        return progress;
+      },
+      medals,
+      play: replay,
+    },
     skill,
     busy: () => busy() || !!car,
     stars: () => law.stars,
@@ -3843,7 +4075,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
   }
   // Straight back to a job that went wrong, without the long way.
   function onceMore() {
-    const c = capers[progress];
+    const c = capers[redo ?? progress];
     if (!c || job || car || down || turf.war || law.stars || time > offer)
       return;
     return {
@@ -3855,7 +4087,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         scan = 0;
         field.reset();
         squad.gather();
-        begin();
+        if (redo === undefined) begin();
+        else replay(redo);
       },
     };
   }
@@ -4360,7 +4593,11 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
       if (few) traffic = traffic.filter((b) => far(b, p) < 170);
     }
     // The streets stay clear for a race.
-    if ((derby.now || meet.now) && traffic.length) traffic = [];
+    if (
+      (derby.now || meet.now || stage()?.trail || stage()?.beat) &&
+      traffic.length
+    )
+      traffic = [];
     advanceFleet(
       traffic,
       car && car.y < 2
@@ -4444,6 +4681,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     get job() {
       return job;
     },
+    medals,
+    paths,
     get progress() {
       return progress;
     },
@@ -4509,6 +4748,7 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     skip() {
       if (tries < 3 || progress >= capers.length) return;
       if (job) drop();
+      medals[progress] = 0;
       progress++;
       tries = kept = offer = 0;
       dirty = true;
@@ -4555,6 +4795,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
         skills: skill.save(),
         drags: dragged,
         drifts: [...slides],
+        medals: Array.from({ length: progress }, (_, i) => medals[i] ?? 1),
+        paths: { ...paths },
       };
     },
     // Whether something worth saving happened.
@@ -4588,7 +4830,8 @@ export function heat(random = Math.random, saved?: Partial<Save>, few = false) {
     opened,
     // The lines of a panel: the phone, the plan of a heist, the desk of a firm
     // or the radio of an ambulance.
-    planning: () => handy.rows() ?? tuner.rows() ?? planning() ?? desk(),
+    planning: () =>
+      asked() ?? handy.rows() ?? tuner.rows() ?? planning() ?? desk(),
     phone: handy,
     get finished() {
       return whole;

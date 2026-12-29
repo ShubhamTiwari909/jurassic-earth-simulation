@@ -1,7 +1,11 @@
 import type { Craft } from "./craft";
 import type { Door } from "./plots";
 import type { Scene } from "./scenes";
-import { armoury, helipad, powerBoxes, type Spot } from "./crosstown";
+import type { Livery } from "./calls";
+import { armoury, helipad, powerBoxes, workshop, type Spot } from "./crosstown";
+import { tale } from "./story";
+
+export { workshop };
 
 // The story of three friends who take a stolen prototype back from the
 // company that runs the base. Every job is a list of steps.
@@ -18,6 +22,11 @@ export type Wheels = {
   // Drives away from the player, but only once the player is close by.
   flees?: boolean;
   waits?: boolean;
+  // Drives along these crossings by itself, at this speed.
+  way?: Spot[];
+  pace?: number;
+  paint?: number;
+  livery?: Livery;
 };
 export type Cast = {
   tag: string;
@@ -88,6 +97,20 @@ export type Step = {
   alight?: boolean;
   // Fires to put out with the fire engine.
   douse?: Spot[];
+  // Follow the car with this tag to where it is going, unnoticed.
+  trail?: string;
+  // Aim at this spot for a moment to take a picture.
+  snap?: Spot;
+  // The car with this tag must not reach the end of its way first.
+  beat?: string;
+  // The player decides. Later steps and jobs ask what it was.
+  choose?: {
+    id: string;
+    ask: string;
+    options: { name: string; line: string; pay?: number }[];
+  };
+  // Only happens after this choice.
+  when?: [id: string, option: number];
   // Trouble on the player’s own ground. Nobody calls the police.
   own?: boolean;
 };
@@ -99,7 +122,8 @@ export type Caper = {
   pay: number;
   steps: Step[];
 };
-export const workshop = { x: -133, z: 83 };
+// The first eight end with the prototype.
+export const first = 8;
 export const capers: Caper[] = [
   {
     name: "Fresh Paint",
@@ -330,4 +354,5 @@ export const capers: Caper[] = [
       },
     ],
   },
+  ...tale,
 ];

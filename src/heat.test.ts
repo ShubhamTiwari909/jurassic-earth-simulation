@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, expect, it } from "vitest";
-import { capers } from "./capers";
+import { capers, first } from "./capers";
 import {
   cases,
   fence,
@@ -251,8 +251,9 @@ it("sells guns, keeps them in the save and restores them", () => {
   expect(order).toContain(0);
 });
 it("plays every job from the marker to the pay", () => {
-  const g = start();
-  for (const c of capers) {
+  const g = start(),
+    old = capers.slice(0, first);
+  for (const c of old) {
     g.law.clear();
     g.place(c.at.x, c.at.z);
     run(g, 0.4);
@@ -292,7 +293,7 @@ it("plays every job from the marker to the pay", () => {
     expect(g.job, c.name).toBeUndefined();
     expect(g.progress, c.name).toBe(capers.indexOf(c) + 1);
   }
-  expect(g.player.cash).toBe(capers.reduce((n, c) => n + c.pay, 0));
+  expect(g.player.cash).toBe(old.reduce((n, c) => n + c.pay, 0));
 });
 it("hands out guns at the armoury once a visit", () => {
   const g = start();

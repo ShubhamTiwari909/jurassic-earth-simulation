@@ -2322,6 +2322,43 @@ main [data-chosen] {
   background: #1a262edb;
   color: #e6f1f7;
 }
+/* A decision in the story stands in the middle, with its question. */
+.heat #shop.ask:not([hidden]) {
+  inset: auto auto 24% 50%;
+  width: min(30rem, calc(100vw - 32px));
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 14px;
+  gap: 8px;
+  background: #0b1418e8;
+  border: 1px solid #ffffff38;
+  border-radius: 16px;
+  grid-template-columns: 1fr;
+}
+.heat #shop.ask::before {
+  content: attr(data-ask);
+  padding: 0 4px 4px;
+  color: #ffcf4a;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+.heat #shop.ask button {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  white-space: normal;
+}
+.heat #shop.ask button b {
+  font-size: 15px;
+}
+.heat #shop.ask button span {
+  font-size: 13px;
+  text-align: left;
+}
 .heat #shop button.aimed {
   outline: 2px solid #ffcf4a;
 }
