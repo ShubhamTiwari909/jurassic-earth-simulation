@@ -260,7 +260,7 @@ export function jail(t: World) {
     get goal(): (Spot & { r: number }) | undefined {
       if (!on || plan === undefined) return;
       if (out === 0) return { ...at(-11.2, -90), r: 4 };
-      if (out === 2) return { ...at(108, 14.6), r: 4 };
+      if (out === 2) return { ...at(108, 12.9), r: 4 };
       if (out === 3) return { ...spots.boat, r: 5 };
       if (out !== undefined) return;
       const to =

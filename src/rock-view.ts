@@ -338,7 +338,7 @@ export function rockView(scene: T.Scene, low: boolean) {
         new T.MeshBasicMaterial({
           color: 0xfff1c8,
           transparent: true,
-          opacity: 0.085,
+          opacity: 0.05,
           depthWrite: false,
           side: T.DoubleSide,
           blending: T.AdditiveBlending,
