@@ -834,13 +834,13 @@ test("solves a case at the police desk and closes a road on patrol", async ({
   await play(page, (g) => g.place(-311.5, 111.5));
   await expect(page.locator("#ride")).toHaveText(/Look closer/);
   await page.keyboard.press("e");
-  await expect(page.locator("#message")).toContainText("Clue 1");
+  await expect(page.locator("output")).toContainText("Clue 1");
   await play(page, (g) => [1, 2].forEach((i) => g.job!.got.add(i)));
   await expect(page.locator("#shop")).toHaveAttribute("data-ask", /green wool/);
   await expect(rows).toHaveCount(3);
   // A wrong name first, then the right one.
   await page.keyboard.press("1");
-  await expect(page.locator("#message")).toContainText("somewhere else");
+  await expect(page.locator("output")).toContainText("somewhere else");
   await page.keyboard.press("3");
   await expect(page.locator("#goal")).toContainText("Pim");
   await play(page, (g) => g.abandon());
