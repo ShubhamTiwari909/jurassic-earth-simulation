@@ -360,6 +360,12 @@ function Heat() {
               boost strip or barrels. <b>R</b> goes back to the last gate. Share
               it, and the link holds the track and your ghost.
             </p>
+            <p>
+              An arrest with four stars or more ends on Cormorant Rock, a small
+              prison in the sea. Talk to people in the yard: they know four ways
+              out. <b>H</b> or the button on the left serves the rest at once.
+              Your guns wait for you either way.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="invited" hidden />
@@ -417,6 +423,7 @@ function Heat() {
       <div id="meters" hidden>
         <button id="crew" hidden />
         <button id="dial" hidden />
+        <button id="serve" hidden />
         <p id="wire" hidden>
           <b />
           <span />

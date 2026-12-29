@@ -1,5 +1,5 @@
 // Crosstown Heat on screen: camera, controls, effects and panels.
-import { keyed, prefs } from "./prefs";
+import { cap, keyed, prefs } from "./prefs";
 import { bench } from "./bench";
 import { Held } from "./held";
 import * as T from "three";
@@ -73,6 +73,9 @@ import { paper, type Story } from "./gossip";
 import { gossipView } from "./gossip-view";
 import { outfits } from "./chase-map";
 import { isleView } from "./isle-view";
+import { ways } from "./jail";
+import { rock } from "./rock";
+import { rockView } from "./rock-view";
 import { isle, refuge, strip } from "./isle";
 import { tyreSmoke } from "./tyre-smoke";
 import { hunt } from "./chase-view";
@@ -153,6 +156,14 @@ const water = { fill: "#1d5563", line: "#1d5563" },
       z1: isle.z + isle.d / 2 - 14,
       fill: "#5b7a45",
       line: "#e6d3a2",
+    },
+    {
+      x0: rock.x - rock.w / 2 + 6,
+      x1: rock.x + rock.w / 2 - 6,
+      z0: rock.z - rock.d / 2 + 6,
+      z1: rock.z + rock.d / 2 - 6,
+      fill: "#77746b",
+      line: "#c9c4b4",
     },
     {
       x0: strip.x - strip.w / 2,
@@ -412,6 +423,7 @@ export function mountHeat(host: HTMLElement) {
     smoke = tyreSmoke(scene),
     pursuit = hunt(scene),
     island = isleView(scene, low),
+    gaol = rockView(scene, low),
     outside = countryView(scene, low),
     photos = album(),
     posters = gossipView(scene, low, photos),
@@ -505,6 +517,7 @@ export function mountHeat(host: HTMLElement) {
     lockBox = get("#lock"),
     dive = get("#roll"),
     trigger = get("#trigger"),
+    serve = get("#serve"),
     goalLine = get("#goal"),
     quarter = get("#hood"),
     stageBox = get("#scene"),
@@ -1051,7 +1064,13 @@ export function mountHeat(host: HTMLElement) {
     { signal },
   );
   const use = () => game.action()?.run(),
-    ring = () => game.phone.toggle();
+    ring = () =>
+      game.jail.on
+        ? game.tell("They kept your phone. " + serving(), 4)
+        : game.phone.toggle(),
+    serving = () =>
+      (touch ? "Serve the rest" : cap("H") + " serves the rest") +
+      " at once, for the price of a night in hospital.";
   get("#phone").addEventListener("click", ring, { signal });
   if (!touch) get("#phone").textContent = keyed("T · Phone");
   action.addEventListener("click", use, { signal });
@@ -1062,6 +1081,7 @@ export function mountHeat(host: HTMLElement) {
   sights.addEventListener("click", () => (aiming = !aiming), { signal });
   dive.addEventListener("click", () => tap("KeyV"), { signal });
   trigger.addEventListener("click", () => tap("KeyG"), { signal });
+  serve.addEventListener("click", () => game.jail.serve(), { signal });
   // A short press of a key that has no finger on it.
   function tap(key: string) {
     keys.add(key);
@@ -1194,6 +1214,7 @@ export function mountHeat(host: HTMLElement) {
       if (e.code === "KeyE") use();
       if (e.code === "KeyT") ring();
       if (e.code === "KeyB") tune();
+      if (e.code === "KeyH") game.jail.serve();
       if (e.code === "KeyQ") game.cycle();
       if (e.code === "KeyR") game.reload();
       if (e.code === "KeyX") game.squad.command();
@@ -1354,6 +1375,8 @@ export function mountHeat(host: HTMLElement) {
     way.x = game.player.x - x;
     way.z = game.player.z - z;
     clock += dt;
+    // Somebody sleeps until it is dark.
+    if (game.jail.night) clock = 530;
     const c = game.car;
     smoke.step(
       dt,
@@ -1856,6 +1879,13 @@ export function mountHeat(host: HTMLElement) {
     const dark = scene.userData.glow ?? 0;
     fort.update(p.x, p.z, game.gate, game.broken, dt, dark);
     quarters.update(p.x, p.z, p.y, clock, scene.userData.dark ?? 0);
+    gaol.update(
+      game.jail,
+      camera.position,
+      clock,
+      scene.userData.dark ?? 0,
+      (scene.userData.dark ?? 0) > 0.5,
+    );
     island.update(
       camera.position,
       clock,
@@ -2287,6 +2317,7 @@ export function mountHeat(host: HTMLElement) {
       order = step ? undefined : game.turf.order,
       race = game.rings.run,
       text =
+        game.jail.text ??
         game.road.text ??
         game.land.text ??
         (race &&
@@ -2383,6 +2414,8 @@ export function mountHeat(host: HTMLElement) {
     offers().forEach((b, i) =>
       b.classList.toggle("aimed", browsing && i === cursor),
     );
+    serve.hidden = !game.jail.on || !!down;
+    set(serve, (touch ? "" : keyed("H · ")) + "Serve the rest");
     trigger.hidden =
       !(touch && airborne(car)) &&
       !(touch && game.roads) &&
@@ -2479,6 +2512,7 @@ export function mountHeat(host: HTMLElement) {
                 .map((w) => ({ x: w.x, z: w.z, color: "#c8452f", dot: 5 })),
             ]
           : []),
+        ...game.jail.pins.map((q) => ({ ...q, color: "#ffb13d", dot: 5 })),
         ...(game.road.plan?.pieces ?? [])
           .filter((q) => !q.k)
           .map((q) => ({
@@ -2600,6 +2634,8 @@ export function mountHeat(host: HTMLElement) {
     if (game.beaten) log.unlock(82);
     if (game.road.stats.built) log.unlock(86);
     if (game.road.stats.passed) log.unlock(87);
+    if (game.broke.size) log.unlock(88);
+    if (game.broke.size === ways.length) log.unlock(89);
     if (game.week.sets) log.unlock(83);
     if (game.odd.count === told) log.unlock(71);
     if (game.odd.dug === treasures.length) log.unlock(72);
@@ -2844,6 +2880,7 @@ export function mountHeat(host: HTMLElement) {
     fort.dispose();
     quarters.dispose();
     island.dispose();
+    gaol.dispose();
     outside.dispose();
     posters.dispose();
     rival.dispose();

@@ -4,6 +4,7 @@ import * as country from "./country";
 import { stands } from "./columns";
 import * as hoods from "./hoods";
 import { pieces } from "./isle";
+import { stones } from "./rock";
 import { fits, plotAt } from "./plots";
 import type { Block } from "./types";
 
@@ -299,6 +300,7 @@ export const extra: Block[] = [
   ...props,
   ...hoods.props,
   ...pieces,
+  ...stones,
   ...fits,
   ...country.solid,
   ...stands,

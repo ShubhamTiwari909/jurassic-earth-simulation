@@ -5,6 +5,7 @@ import { frond, palmStem } from "./botany";
 import { bladeGeometry } from "./city";
 import { gangs } from "./gangs";
 import { shoreGlsl, slope } from "./isle";
+import { fall, rockGlsl } from "./rock";
 import {
   bed,
   coast,
@@ -519,6 +520,7 @@ float grain(vec2 p){return fract(sin(dot(mod(p,512.),vec2(127.1,311.7)))*43758.5
 float wave(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 return mix(mix(grain(i),grain(i+vec2(1,0)),f.x),mix(grain(i+vec2(0,1)),grain(i+1.),f.x),f.y);}
 ${shoreGlsl}
+${rockGlsl}
 float swell(vec2 p){float h=1.1*wave(p*.11+vec2(-.32,.06)*time)+.5*wave(p*.43+vec2(-.5,.3)*time);
 ${fine ? "h+=.25*wave(p*1.6+vec2(-.9,-.7)*time);" : ""}return h;}`,
       )
@@ -539,7 +541,7 @@ ${
     ? ""
     : `float bay=step(0.,at.y)*step(at.y,300.);
 float shallow=mix(9.,(${(sand + sea / 0.032).toFixed(1)}-at.x),bay);
-float reef=isle(at)-${(-sea / slope).toFixed(1)};
+float reef=min(isle(at)-${(-sea / slope).toFixed(1)},gaol(at)-${(-sea / fall).toFixed(1)});
 if(reef<60.){shallow=reef;bay=1.;}
 float lap=sin(time*.7+at.y*.05)*2.2+(h-.8)*3.;
 float foam=smoothstep(3.4,.4,shallow+lap)+.55*bay*smoothstep(1.2,.2,abs(shallow-9.-lap*1.6));

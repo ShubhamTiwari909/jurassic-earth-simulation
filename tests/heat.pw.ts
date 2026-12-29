@@ -1153,3 +1153,57 @@ test("builds a track, shares it as a link, and drives it from there", async ({
   await expect(other.locator("#invited")).toBeDisabled();
   expect(errors).toEqual([]);
 });
+
+test("ends in prison after four stars, and leaves by van or with one key", async ({
+  page,
+}) => {
+  const errors = await open(page, { cash: 1000, guns: [1] });
+  // An officer beside a player who stands still, with four stars.
+  const arrest = () =>
+    play(page, (g) => {
+      g.law.raise(4, g.player.x, g.player.z);
+      const q = g.people.find((q: { role: string }) => q.role === "civil");
+      const held = setInterval(() => {
+        if (g.jail.on) return clearInterval(held);
+        if (g.down) return;
+        g.player.hp = 100;
+        if (!g.people.includes(q)) g.people.push(q);
+        Object.assign(q, { role: "police", state: "fight", hp: 85, cool: 9 });
+        Object.assign(q, { x: g.player.x + 1, z: g.player.z, y: g.player.y });
+      }, 30);
+    });
+  await arrest();
+  await expect(page.locator("#goal")).toContainText("Cormorant Rock", {
+    timeout: 90000,
+  });
+  await expect(page.locator("#serve")).toBeVisible();
+  await page.keyboard.press("t");
+  await expect(page.locator("output")).toContainText("They kept your phone");
+  await page.keyboard.press("h");
+  await expect(page.locator("#serve")).toBeHidden();
+  expect(await play(page, (g) => [g.player.cash, g.owned.has(1)])).toEqual([
+    800,
+    true,
+  ]);
+  await arrest();
+  await expect(page.locator("#serve")).toBeVisible({ timeout: 90000 });
+  // The wardens look at the wall.
+  await play(page, (g) => {
+    for (const q of g.people)
+      if (q.tag === "rock" && q.role === "police") {
+        const spot = { x: -918, z: 592 };
+        Object.assign(q, { ...spot, post: [spot, spot], yaw: -Math.PI / 2 });
+      }
+    Object.assign(g.player, { x: -997, z: 569 });
+  });
+  await expect(page.locator("#act")).toContainText("laundry bag");
+  await page.keyboard.press("e");
+  await expect(page.locator("#goal")).toContainText("Clean sheets");
+  await play(page, (g) => Object.assign(g.player, { x: -929, z: 564 }));
+  await expect(page.locator("#act")).toContainText("Hide among the sheets", {
+    timeout: 90000,
+  });
+  await page.keyboard.press("e");
+  await expect(page.locator("#headline")).toContainText("Out! Clean sheets");
+  expect(errors).toEqual([]);
+});

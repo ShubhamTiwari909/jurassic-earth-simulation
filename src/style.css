@@ -1994,7 +1994,8 @@ main [data-chosen] {
   width: 116px;
 }
 .heat #crew:not([hidden]),
-.heat #dial:not([hidden]) {
+.heat #dial:not([hidden]),
+.heat #serve:not([hidden]) {
   width: auto;
   height: auto;
   margin-top: 3px;

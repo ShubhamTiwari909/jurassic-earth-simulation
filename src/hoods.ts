@@ -4,6 +4,7 @@
 import { edge, hill as rise } from "./country";
 import type { Spot } from "./crosstown";
 import { isleBed, near } from "./isle";
+import { close, rockBed } from "./rock";
 import type { Lamp } from "./night";
 import { gym } from "./skills";
 import type { Block } from "./types";
@@ -37,6 +38,7 @@ const deep = -6;
 export function bed(x: number, z: number) {
   if (x >= sand) return x > edge ? rise(x, z) : 0;
   if (near(x, z)) return Math.max(deep, isleBed(x, z));
+  if (close(x, z)) return Math.max(deep, rockBed(x, z));
   if (z >= 0 && z <= 300) return Math.max(deep, (x - sand) * 0.032);
   return x >= (z > -400 && z < -100 ? dock : quay) ? 0 : deep;
 }
