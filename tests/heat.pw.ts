@@ -2,6 +2,9 @@ import { test, expect, type Page } from "@playwright/test";
 async function open(page: Page, save?: object) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (/Shader Error|WebGLProgram/.test(m.text())) errors.push(m.text());
+  });
   if (save)
     await page.addInitScript((s) => {
       // Only before the first visit. A reload keeps what the game saved.
@@ -665,5 +668,38 @@ test("starts the fire calls and puts a fire out", async ({ page }) => {
     .toBeLessThanOrEqual(0);
   await page.screenshot({ path: "test-results/fire.png" });
   await page.keyboard.up("f");
+  expect(errors).toEqual([]);
+});
+
+test("draws rain and night without a broken shader", async ({ page }) => {
+  const errors = await open(page, { done: 1 });
+  for (const time of [345, 530]) {
+    await page.evaluate(`window.heat.clock = ${time}`);
+    await page.waitForTimeout(2500);
+  }
+  expect(errors).toEqual([]);
+});
+test("goes on from a checkpoint, and plays the car radio", async ({ page }) => {
+  const errors = await open(page, { done: 2, step: 2 });
+  await play(page, (g) => g.place(-88.5, -88.5));
+  await expect(page.locator("#ride")).toHaveText("E · Start “Loud Neighbours”");
+  await page.keyboard.press("e");
+  await expect(page.locator("#goal")).toContainText("Pick up the flight case");
+  // Somewhere without a marker of its own.
+  await play(page, (g) => g.place(-20, -88.5));
+  await page.keyboard.press("Escape");
+  await page.locator("#abandon").click();
+  await expect(page.locator("#ride")).toContainText(
+    "Try “Loud Neighbours” again",
+  );
+  const dial = page.locator("#dial");
+  await expect(dial).toBeHidden();
+  await play(page, (g) => {
+    g.make({ x: g.player.x + 2, z: g.player.z, model: 0, yaw: 0 });
+    g.action().run();
+  });
+  await expect(dial).toHaveText("B · Radio: Pulsar FM");
+  await page.keyboard.press("b");
+  await expect(dial).toHaveText("B · Radio: Neon Coast");
   expect(errors).toEqual([]);
 });

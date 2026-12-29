@@ -924,3 +924,18 @@ Checks: types, 628 unit tests, 111 Chromium tests and the production, offline an
 - Five new achievements bring the total to sixty-three.
 
 Checks: types, 652 unit tests, 114 Chromium tests and the production, offline and Cloudflare builds passed. Random play with calls, races, ramps, events and the phone found no broken number. Renders were inspected for both vehicles, ramps, races, events, flames and water, the map and the camera, some of them by night, and the phone on a simulated touch screen in both directions. No real phone, controller or graphics card was used, and nobody has listened to the street music.
+
+### Crosstown Heat: check and polish
+
+- **Rain in the city was broken.** Buildings west or north of the centre wrote `x--50.` into the rain shader, which then failed as a whole. No rain fell in Future Civilization and Crosstown Heat. The browser tests only listened for page errors; those of Crosstown Heat now also fail on a shader error, in rain and at night.
+- **Speckled walls:** a rounding error between the corners of a wall mixed two building styles pixel by pixel. The style is now the same across a wall.
+- **Checkpoints** in “Loud Neighbours”, “Tail Lights” and “Last Flight”, which are also saved. After a failed story job **E** leads straight back to its start for about twenty seconds, and friends bring a vest.
+- **“Tail Lights”:** the courier used to drive off at once, before the player had a car. It now waits until somebody comes close.
+- **Car radio** with the five stations of the exploration worlds, on **B**, a button and the D-pad.
+- **People in cars:** drivers, officers, the crew and guests sit behind the glass (`src/sitters.ts`). All of them together take two draw calls.
+- **Gang members** walk around their group now and then.
+- **Small screens:** messages no longer cover the lower part of a low window, with or without touch.
+
+Every world and mode was opened to look for graphics errors, the two exploration worlds and Crosstown Heat also in rain, the first two also at night; none was left. Three trips across the city showed no growing memory. A simulated player won “Loud Neighbours” on its second try with both seeds, and “Tail Lights” on its first with the one seed that finished. “Lights Out” and “Heavy Metal” stay hard: it did not finish them.
+
+Checks: types, 662 unit tests, 116 Chromium tests and the production, offline and Cloudflare builds passed. The two shader tests fail on the old code. The long random play is now split over two files, so that both halves can run at once. Renders were inspected for cars with people, the walls, rain, and the radio button at phone size in both directions. No phone, controller or graphics card was used, and nobody has listened to the car radio.

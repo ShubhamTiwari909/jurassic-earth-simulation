@@ -144,7 +144,8 @@ export function rainfall(
           ${places
             .map(
               (p) =>
-                `if(abs(world.x-${p.x.toFixed(1)})<${p.half.toFixed(1)}&&abs(world.z-${(p.z + (front - p.back) / 2).toFixed(1)})<${((front + p.back) / 2).toFixed(1)}&&world.y<${p.tall.toFixed(1)})alpha=0.;`,
+                // The brackets keep “x--50.” out of the shader.
+                `if(abs(world.x-(${p.x.toFixed(1)}))<${p.half.toFixed(1)}&&abs(world.z-(${(p.z + (front - p.back) / 2).toFixed(1)}))<${((front + p.back) / 2).toFixed(1)}&&world.y<${p.tall.toFixed(1)})alpha=0.;`,
             )
             .join("\n")}
           if(abs(world.x-33.)<13. && abs(world.z+33.)<11. && world.y<8.) alpha=0.;

@@ -281,6 +281,12 @@ function Heat() {
               Now and then somebody in the street needs you. The map also counts
               how much of the city is done.
             </p>
+            <p>
+              <b>B</b> changes the station of the car radio. If a job goes
+              wrong, <b>E</b> takes you straight back to its start for a while,
+              and your friends bring a vest. Some jobs go on from a checkpoint,
+              also after you close the game.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="newRun" hidden>
@@ -319,6 +325,7 @@ function Heat() {
       </aside>
       <div id="meters" hidden>
         <button id="crew" hidden />
+        <button id="dial" hidden />
       </div>
       <div id="stars" role="img" hidden>
         <b />

@@ -7,7 +7,8 @@ const varyings = `
 varying vec2 bay;
 varying vec3 facadePosition;
 varying vec3 facadeSun;
-varying vec2 facadeSeed;
+// Flat: a rounding error between the corners would mix the styles per pixel.
+flat varying vec2 facadeSeed;
 `;
 const layout = `
 #include <begin_vertex>

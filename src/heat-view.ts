@@ -68,7 +68,7 @@ import { bribes } from "./chase-map";
 import { count, heists, stageOf, table } from "./heists";
 import { plotView } from "./plot-view";
 import { holdings } from "./estate";
-import { music } from "./music";
+import { music, tunes } from "./music";
 import { club } from "./rooms";
 import { roomsView } from "./rooms-view";
 import { bays as ranks, sprints } from "./calls";
@@ -445,6 +445,24 @@ export function mountHeat(host: HTMLElement) {
     firing = () => keys.has("Fire") || keys.has("KeyF");
   // The club plays its own music, which the walls dampen.
   let band: ReturnType<typeof music> | undefined;
+  // The car radio. One past the last station is silence.
+  const dial = get("#dial");
+  let station = 0;
+  try {
+    const n = Number(localStorage.getItem("wb-radio"));
+    if (Number.isInteger(n) && n >= 0 && n <= tunes.length) station = n;
+  } catch {}
+  const listening = () =>
+    !!game.car && /car|jeep/.test(game.car.kind) && !game.car.dead;
+  function tune() {
+    if (!listening()) return;
+    if (!sound)
+      return game.say("Switch on Sound in the menu to hear the radio.", 4);
+    station = (station + 1) % (tunes.length + 1);
+    try {
+      localStorage.setItem("wb-radio", String(station));
+    } catch {}
+  }
   let audio: ReturnType<typeof survivalAudio> | undefined,
     sound = true,
     paused = true,
@@ -568,7 +586,7 @@ export function mountHeat(host: HTMLElement) {
     signal,
     {
       ...layouts.fight,
-      help: "Left stick to move, right stick to aim · RT fire, or throttle · LT sights, or brake · LB fire from a car · A jump, climb or handbrake · B crouch or sink · X use, or reload · Y next weapon · RB nitro · D-pad up for the crew, down to roll, left to set off bombs · In a panel, D-pad and X choose · Back for the phone · Start for menu",
+      help: "Left stick to move, right stick to aim · RT fire, or throttle · LT sights, or brake · LB fire from a car · A jump, climb or handbrake · B crouch or sink · X use, or reload · Y next weapon · RB nitro · D-pad up for the crew, down to roll, left to set off bombs, or for the car radio · In a panel, D-pad and X choose · Back for the phone · Start for menu",
       pedals: () => !!game.car && !airborne(game.car),
       buttons: {
         0: "Space",
@@ -602,7 +620,7 @@ export function mountHeat(host: HTMLElement) {
           if (down) browse(browsing ? 1 : 0);
           browsing = true;
         },
-        14: "KeyG",
+        14: () => (listening() ? "KeyB" : "KeyG"),
         15: () => void (closer = !closer),
       },
     },
@@ -783,6 +801,7 @@ export function mountHeat(host: HTMLElement) {
   get("#phone").addEventListener("click", ring, { signal });
   if (!touch) get("#phone").textContent = "T · Phone";
   action.addEventListener("click", use, { signal });
+  dial.addEventListener("click", tune, { signal });
   crew.addEventListener("click", () => game.squad.command(), { signal });
   get("#cycle").addEventListener("click", () => game.cycle(), { signal });
   get("#reload").addEventListener("click", () => game.reload(), { signal });
@@ -913,6 +932,7 @@ export function mountHeat(host: HTMLElement) {
       }
       if (e.code === "KeyE") use();
       if (e.code === "KeyT") ring();
+      if (e.code === "KeyB") tune();
       if (e.code === "KeyQ") game.cycle();
       if (e.code === "KeyR") game.reload();
       if (e.code === "KeyX") game.squad.command();
@@ -1535,7 +1555,9 @@ export function mountHeat(host: HTMLElement) {
     );
     wakes.draw(game.cars, clock, scene.userData.dark ?? 0);
     const now = game.stage();
-    const beat = ((band?.time ?? clock) * 122) / 60;
+    // Dancers follow the club’s own track, not the car radio.
+    const beat =
+      (((band?.tune === tunes[0] ? band.time : undefined) ?? clock) * 122) / 60;
     rooms.update(
       p,
       clock,
@@ -1773,6 +1795,13 @@ export function mountHeat(host: HTMLElement) {
         orders[game.squad.order],
     );
     crew.title = respect + " respect";
+    dial.hidden = !listening();
+    set(
+      dial,
+      (touch ? "" : "B · ") +
+        "Radio: " +
+        (sound && station < tunes.length ? tunes[station].name : "off"),
+    );
     bar("Bag", game.robbing ? 1 - game.robbing.left / 5 : undefined);
     bar("Arrest", game.caught ? game.caught / (car ? 2.6 : 1.6) : undefined);
     const lit = "★".repeat(law.stars) + "☆".repeat(5 - law.stars);
@@ -2133,9 +2162,13 @@ export function mountHeat(host: HTMLElement) {
           ? 0.4 * max(0, 1 - hypot(p.x - party.x, p.z - party.z) / 55)
           : 0,
         blue = d < 78 ? loud : 0;
-      if ((blue > 0 || near > 0) && !band.tune) band.start(0);
+      const radio = listening() && station < tunes.length,
+        track = tunes[radio ? station : 0];
+      if ((radio || blue > 0 || near > 0) && band.tune !== track)
+        band.start(radio ? station : 0);
       // A speaker in the street sounds clearer than a wall with a club.
-      band.level(max(blue, near), inside || near > blue ? 0 : 0.72);
+      if (radio) band.level(0.3);
+      else band.level(max(blue, near), inside || near > blue ? 0 : 0.72);
     }
     if (clock > wail) {
       wail = clock + 0.62;
@@ -2231,6 +2264,7 @@ export function mountHeat(host: HTMLElement) {
         paused,
         calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
+        ...renderer.info.memory,
         bodies: folk.ready,
         yaw,
         pitch,

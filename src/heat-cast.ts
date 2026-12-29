@@ -2,6 +2,7 @@
 import * as T from "three";
 import { dance } from "./moves";
 import { rescue } from "./rescue";
+import { sitters } from "./sitters";
 import { craftModel } from "./craft-model";
 import { helicopter, jeep, tank, van, type Machine } from "./army";
 import { model as gunModel, muzzles } from "./arsenal";
@@ -632,7 +633,8 @@ export function hero(scene: T.Scene, plain: T.Material) {
 export function motors(scene: T.Scene) {
   type Built = ReturnType<typeof build>;
   const cars = new Map<string, { rig: Built; used: boolean }[]>(),
-    army = new Map<string, { rig: Machine; used: boolean }[]>();
+    army = new Map<string, { rig: Machine; used: boolean }[]>(),
+    inside = sitters(scene);
   function borrow<R extends { root: T.Object3D }>(
     pools: Map<string, { rig: R; used: boolean }[]>,
     key: string,
@@ -649,6 +651,10 @@ export function motors(scene: T.Scene) {
     slot.used = slot.rig.root.visible = true;
     return slot.rig;
   }
+  // How far away people in cars still show, and who rides with the player.
+  let sharp = 45,
+    along: number[] = [];
+  const drivers = new WeakMap<object, number>();
   function wheeled(c: Car | RoadUser, d: number, mine: boolean, t: number) {
     const own = "kind" in c,
       wreck = own && c.dead,
@@ -704,6 +710,13 @@ export function motors(scene: T.Scene) {
             : 1,
         ),
       );
+    if (!wreck && d < sharp) {
+      let id = own ? c.id : drivers.get(c);
+      if (id === undefined) drivers.set(c, (id = Math.floor(c.x * 7 + c.z)));
+      if (!own || mine || c.crew > 0) inside.add(body, c.model, 0, id);
+      for (const n of own ? (mine ? along : c.crew > 1 ? [1] : []) : [])
+        inside.add(body, c.model, n, id + n * 5);
+    }
     const roll = v
       ? v.spin
       : -(((c as RoadUser).vertical ? c.z : c.x) / wheelRadius(c.model));
@@ -787,6 +800,13 @@ export function motors(scene: T.Scene) {
       // How far away vehicles still show.
       reach: number,
     ) {
+      sharp = low ? 22 : 45;
+      inside.clear();
+      // The crew sits still until somebody leans out, a guest sits behind.
+      along = game.people
+        .filter((q) => q.seat !== undefined && q.aim <= 0.05)
+        .map((q) => q.seat!);
+      if (game.stage()?.alight && !along.includes(3)) along.push(3);
       for (const pools of [cars, army])
         for (const pool of pools.values())
           for (const s of pool as { used: boolean }[]) s.used = false;
@@ -805,6 +825,7 @@ export function motors(scene: T.Scene) {
       for (const pools of [cars, army])
         for (const pool of pools.values())
           for (const s of pool) if (!s.used) s.rig.root.visible = false;
+      inside.show();
     },
   };
 }
