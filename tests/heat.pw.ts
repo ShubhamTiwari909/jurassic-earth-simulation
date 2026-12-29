@@ -605,7 +605,7 @@ test("sets a mark on the phone map, takes a photo and calls a cab", async ({
     map = page.locator("#cityMap");
   await play(page, (g) => g.place(-188.5, 40));
   await page.keyboard.press("t");
-  await expect(rows).toHaveCount(5);
+  await expect(rows).toHaveCount(6);
   await page.keyboard.press("1");
   await expect(map).toBeVisible();
   // The city waits while the map is open.
@@ -709,7 +709,7 @@ test("shows the skills on the phone and celebrates a level", async ({
 }) => {
   const errors = await open(page, { skills: [29.9, 0, 0, 0, 0] });
   await page.keyboard.press("t");
-  await page.locator("#shop button", { hasText: "Skills" }).click();
+  await page.keyboard.press("5");
   await expect(page.locator("#shop")).toContainText("Level 0 · 99 %");
   await page.keyboard.press("t");
   await play(page, (g) => g.skill.grow(0, 1));
