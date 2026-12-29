@@ -1,4 +1,5 @@
 // The phone: map, camera, people to call, and work nearby.
+import { desk } from "./badge";
 import { duties, sprints } from "./calls";
 import type { Spot } from "./crosstown";
 import { capers } from "./capers";
@@ -219,6 +220,15 @@ export function phone(t: World) {
                 t.aim(s.at, s.name);
               },
             ),
+          ),
+          row(
+            "Police desk",
+            "Cases · " + Math.round(far(desk, p)) + " m",
+            "Cases with clues, for whoever works on patrol.",
+            () => {
+              shut();
+              t.aim(desk, "The police desk");
+            },
           ),
           back,
         ];

@@ -29,6 +29,8 @@ type Block = Strip & {
   along: number;
   age: number;
   passed: boolean;
+  // Whom the player closed this road for.
+  prey?: Car;
 };
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 // Stars from which each kind of trouble starts.
@@ -43,24 +45,27 @@ export function chase(t: Posse) {
   let wait = 8,
     broken = 0;
 
-  // The road ahead of a fast player, if it is a straight one.
-  function road() {
-    const c = t.car();
+  // The road ahead of a fast car, if it is a straight one.
+  function road(c: Car | undefined) {
     if (!c || c.kind === "heli" || c.kind === "tank" || c.y > 1) return;
     if (Math.abs(c.v.speed) < 10) return;
     const s = -Math.sin(c.yaw) * Math.sign(c.v.speed),
       k = -Math.cos(c.yaw) * Math.sign(c.v.speed),
       vertical = Math.abs(k) > 0.9;
     if (!vertical && Math.abs(s) < 0.9) return;
-    const axis = Math.round((vertical ? p.x : p.z) / 100) * 100;
-    if (Math.abs((vertical ? p.x : p.z) - axis) > 8) return;
+    const axis = Math.round((vertical ? c.x : c.z) / 100) * 100;
+    if (Math.abs((vertical ? c.x : c.z) - axis) > 8) return;
     return { axis, vertical, dir: Math.sign(vertical ? k : s) };
   }
-  function build() {
-    const r = road();
+  // Against the player, or against somebody the player is after.
+  function build(prey?: Car) {
+    const r = road(prey ?? t.car());
     if (!r) return false;
-    const { axis, vertical, dir } = r;
-    let along = (vertical ? p.z : p.x) + dir * (125 + t.random() * 35);
+    const { axis, vertical, dir } = r,
+      who = prey ?? p;
+    let along =
+      (vertical ? who.z : who.x) +
+      dir * ((prey ? 85 : 125) + t.random() * (prey ? 20 : 35));
     const cross = Math.round(along / 100) * 100;
     // Not on a junction, but shortly behind it.
     if (Math.abs(along - cross) < 24) along = cross + dir * 26;
@@ -85,8 +90,10 @@ export function chase(t: Posse) {
         driver: "police",
         hold: true,
         yaw: vertical ? Math.PI / 2 : 0,
+        tag: prey && "road",
       });
     blocks.push({
+      prey,
       ...at(5.7 * m),
       vertical,
       w: 5,
@@ -105,6 +112,7 @@ export function chase(t: Posse) {
         {
           yaw: vertical ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? 1 : -1) * 1.57,
           ...(elite ? { elite: true, hp: 150 } : {}),
+          ...(prey ? { tag: "road" } : {}),
         },
       );
     t.sound("call");
@@ -121,6 +129,30 @@ export function chase(t: Posse) {
     blocks,
     back,
     burst,
+    // The player calls for a closed road ahead of this car.
+    close: (prey: Car) => blocks.length < 2 && build(prey),
+    // Where somebody squeezes past: over the spikes.
+    gap(c: Car): Spot | undefined {
+      const b = blocks.find((b) => b.prey === c);
+      if (!b || c.flat) return;
+      const on = ((b.vertical ? c.z : c.x) - b.along) * b.dir,
+        off = Math.abs(b.vertical ? c.x - b.x : c.z - b.z);
+      if (on > 0 || on < -62 || off > 14) return;
+      const next = on < -9 ? 0 : 12;
+      return b.vertical
+        ? { x: b.x, z: b.along + b.dir * next }
+        : { x: b.along + b.dir * next, z: b.z };
+    },
+    // Everybody at a closed road goes home.
+    reopen() {
+      for (let i = blocks.length - 1; i >= 0; i--)
+        if (blocks[i].prey) blocks.splice(i, 1);
+      for (let i = t.cars.length - 1; i >= 0; i--)
+        if (t.cars[i].tag === "road" && t.cars[i] !== t.car())
+          t.cars.splice(i, 1);
+      for (let i = t.people.length - 1; i >= 0; i--)
+        if (t.people[i].tag === "road") t.people.splice(i, 1);
+    },
     get broken() {
       return broken;
     },
@@ -184,18 +216,25 @@ export function chase(t: Posse) {
           off = Math.abs(b.vertical ? p.x - b.x : p.z - b.z);
         if (
           !b.passed &&
+          !b.prey &&
           off < 15 &&
           ((b.vertical ? p.z : p.x) - b.along) * b.dir > 6
         ) {
           b.passed = true;
           if (c && c.kind !== "heli" && !c.dead) broken++;
         }
-        if (far(b, p) > 230 || (!law.stars && far(b, p) > 80)) {
+        if (
+          b.prey
+            ? far(b, p) > 420
+            : far(b, p) > 230 || (!law.stars && far(b, p) > 80)
+        ) {
           blocks.splice(i, 1);
           continue;
         }
         for (const q of t.cars) {
           if (q.hold || q.y > 0.6 || Math.abs(q.v.speed) < 1) continue;
+          // The own spikes spare the own car.
+          if (b.prey && q === t.car()) continue;
           const on = b.vertical ? q.z - b.z : q.x - b.x,
             side = b.vertical ? q.x - b.x : q.z - b.z;
           // The front or the rear axle, whichever way it faces.

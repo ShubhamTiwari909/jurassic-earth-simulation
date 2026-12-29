@@ -983,3 +983,15 @@ Checks: types clean, 685 unit tests, offline, Cloudflare and production builds. 
 - Old saves start with no stories told. Whoever already had a hundred percent keeps it.
 
 Checks: types clean, 692 unit tests, 120 Chromium tests, offline, Cloudflare and production builds. A test plays all twenty-three stories and digs up all six treasures. The phone page, the old maps and all five legends were looked at in rendered pictures. Not played by a person.
+
+### Crosstown Heat S5: wear the badge
+
+- **Five kinds of calls** for the patrol car (`src/badge.ts`): a car that runs, a thief on foot, a speeder, a fight, and a car whose driver gets out and runs on. The first call of a shift stays the simple one.
+- **Roads closed on request.** The roadblocks of the police (`src/chase.ts`) now also work for the player. The fleeing car squeezes past over the spikes, and on a burst tyre it gives up when the patrol car stays close. Colleagues and cars disappear with the call. The own spikes spare the own car.
+- **Chases on foot.** Somebody who runs keeps to the corners of the pavement, away from the player, and stops for breath now and then. In a test with five different runs a steady runner needed about 20 seconds.
+- **Five ranks**, from Cadet to Captain. They are never lost.
+- **Six cases** at a desk beside the station, each with three clues, one question with three names, and an arrest. A wrong answer costs a quarter of the pay and nothing else.
+- Work for the police draws no stars for shots or bumps, but still does for hurt people.
+- One more line on the map's list, eighteen in all, and two achievements, seventy-five in all.
+
+@@CHECKS

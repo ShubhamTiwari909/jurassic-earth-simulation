@@ -13,7 +13,7 @@ export type Stranger = {
   stories: Caper[];
 };
 // One of them talks to the player, seen from two sides in turn.
-const tell = (at: Spot, who: string, lines: string[]): Scene => ({
+export const tell = (at: Spot, who: string, lines: string[]): Scene => ({
   cast: [{ who, x: at.x, z: at.z, yaw: Math.PI }],
   shots: lines.map((text, i) => {
     const s = i % 2 ? 1 : -1;

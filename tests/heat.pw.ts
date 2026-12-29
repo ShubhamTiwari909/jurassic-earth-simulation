@@ -820,3 +820,40 @@ test("meets a stranger, opens the old map and photographs a sight", async ({
   );
   expect(errors).toEqual([]);
 });
+test("solves a case at the police desk and closes a road on patrol", async ({
+  page,
+}) => {
+  const errors = await open(page, { cash: 0 });
+  await play(page, (g) => g.place(-211.5, -76));
+  const rows = page.locator("#shop button:visible");
+  await expect(rows).toHaveCount(7);
+  await expect(rows.nth(1)).toContainText("Sealed file");
+  await page.keyboard.press("1");
+  await expect(page.locator("#scene")).toContainText("A cake is missing");
+  await page.keyboard.press("Enter");
+  await play(page, (g) => g.place(-311.5, 111.5));
+  await expect(page.locator("#ride")).toHaveText(/Look closer/);
+  await page.keyboard.press("e");
+  await expect(page.locator("#message")).toContainText("Clue 1");
+  await play(page, (g) => [1, 2].forEach((i) => g.job!.got.add(i)));
+  await expect(page.locator("#shop")).toHaveAttribute("data-ask", /green wool/);
+  await expect(rows).toHaveCount(3);
+  // A wrong name first, then the right one.
+  await page.keyboard.press("1");
+  await expect(page.locator("#message")).toContainText("somewhere else");
+  await page.keyboard.press("3");
+  await expect(page.locator("#goal")).toContainText("Pim");
+  await play(page, (g) => g.abandon());
+  await play(page, (g) => {
+    g.make({ x: 104.6, z: -240, model: 8, hp: 900 });
+    g.place(104.6, -236.6);
+  });
+  await expect(page.locator("#ride")).toHaveText(/Take the/);
+  await page.keyboard.press("e");
+  await expect(rows.first()).toContainText("Patrol calls");
+  await page.keyboard.press("1");
+  await expect.poll(() => play(page, (g) => g.roads)).toBe(1);
+  await page.keyboard.press("g");
+  await expect.poll(() => play(page, (g) => g.roads)).toBe(0);
+  expect(errors).toEqual([]);
+});

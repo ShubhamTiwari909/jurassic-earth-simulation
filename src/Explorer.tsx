@@ -307,6 +307,12 @@ function Heat() {
               Strangers your phone also has an old treasure map, hints for ten
               sights to photograph, and five legends that need proof.
             </p>
+            <p>
+              On patrol, <b>G</b> closes the road ahead of a car that runs, and{" "}
+              <b>E</b> arrests somebody on foot. Every arrest counts for your
+              rank and opens cases at the desk beside the police station: find
+              three clues, say who it was, and bring them in.
+            </p>
             <p className="pads" hidden />
           </details>
           <button id="newRun" hidden>

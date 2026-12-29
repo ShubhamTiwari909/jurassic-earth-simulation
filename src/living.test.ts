@@ -110,8 +110,10 @@ it("plans calls that can be reached in time", () => {
       const from = curbs()[Math.floor(random() * curbs().length)],
         { steps, pay } = round(duty, from, random, n);
       expect(pay).toBeGreaterThan(60);
+      // Whoever has arrived on patrol takes the time it takes.
+      expect(steps[0].limit).toBeGreaterThan(25);
       for (const s of steps) {
-        expect(s.limit).toBeGreaterThan(25);
+        if (duty < 2) expect(s.limit).toBeGreaterThan(25);
         for (const q of s.douse ?? []) expect(free(q.x, q.z, 0.2)).toBe(true);
       }
     }
@@ -210,7 +212,9 @@ it("stops reported cars from a patrol car", () => {
   wait(g, 0.2);
   expect(g.calls[2]).toBe(1);
   expect(g.law.stars).toBe(0);
-  expect(g.cars.filter((c) => c.tag === "suspect")).toHaveLength(1);
+  // The next call is somebody on foot.
+  expect(g.cars.filter((c) => c.tag === "suspect")).toHaveLength(0);
+  expect(g.people.filter((q) => q.tag === "thief")).toHaveLength(1);
 });
 it("forgives bumps on patrol, but not hurt people", () => {
   const g = start(),
