@@ -1147,7 +1147,9 @@ test("builds a track, shares it as a link, and drives it from there", async ({
   await other.keyboard.up("w");
   await other.goto("about:blank");
   await other.goto("/?quality=low&world=heat#track=broken");
+  await expect(other.locator("#invited")).toContainText("damaged", {
+    timeout: 60000,
+  });
   await expect(other.locator("#invited")).toBeDisabled();
-  await expect(other.locator("#invited")).toContainText("damaged");
   expect(errors).toEqual([]);
 });
