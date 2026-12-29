@@ -72,7 +72,7 @@ export function note(
       return Number.isInteger(done) && done > 0
         ? done > 7
           ? "All jobs done"
-          : "Jobs " + done + " of 8"
+          : "Jobs " + done + " of 20"
         : "";
     }
     const names = Array.from(
