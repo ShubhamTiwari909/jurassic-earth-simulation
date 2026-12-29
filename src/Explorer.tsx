@@ -331,8 +331,18 @@ function Heat() {
               phone can also show the last seconds again and save them as a
               clip.
             </p>
+            <p>
+              Two can play on one screen. With one controller, Player 1 keeps
+              the keyboard: choose <b>Player 2</b> below. With two controllers,
+              Player 2 presses Start. <b>X</b> gets in and out of cars, <b>Y</b>{" "}
+              changes the gun, and the triggers aim and fire, or drive. You
+              share the purse and the stars.
+            </p>
             <p className="pads" hidden />
           </details>
+          <button id="together" disabled>
+            Player 2: connect a controller first
+          </button>
           <button id="newRun" hidden>
             Start over
           </button>
@@ -354,6 +364,20 @@ function Heat() {
         </section>
       </main>
       <div id="scope" hidden />
+      <div id="second" hidden>
+        <p>
+          <b />
+          <progress max={1} value={1} aria-label="Health of Player 2" />
+          <span className="gun" />
+        </p>
+        <div className="cross">+</div>
+        <div className="way" hidden>
+          <i aria-hidden="true">➤</i>
+          <span />
+        </div>
+        <span className="say" role="status" hidden />
+        <span className="do" hidden />
+      </div>
       <div id="lock" hidden />
       <div className="radar" hidden />
       <div className="unlock" hidden />

@@ -49,6 +49,8 @@ export function squad(
     free: (x: number, z: number) => boolean;
     gap: (c: Car, x: number, z: number) => number;
     size: (c: Car) => { w: number; d: number };
+    // Seats of the player’s car that somebody else has.
+    taken?: () => number;
   },
   saved?: Partial<SquadSave>,
 ) {
@@ -63,7 +65,7 @@ export function squad(
     late: string[] = (Array.isArray(saved?.names) ? saved!.names : [])
       .filter((n) => names.includes(n))
       .slice(0, ranks.length);
-  const mates = () => people.filter((q) => q.mate),
+  const mates = () => people.filter((q) => q.mate && !q.guest),
     fit = () => mates().filter((q) => q.state !== "down"),
     room = () => ranks.filter((n) => respect >= n).length;
   function enlist(q: Person, name: string) {
@@ -161,7 +163,7 @@ export function squad(
     q.aim = Math.max(0, q.aim - dt * 2);
     if (order === 1) return { want: 0 };
     const c = t.car();
-    if (c && places(c) > i) {
+    if (c && places(c) - (t.taken?.() ?? 0) > i) {
       // Everybody runs to the car.
       const s = Math.sin(c.yaw),
         k = Math.cos(c.yaw),

@@ -53,8 +53,18 @@ const colours = factions.map(({ clothes: [top, extra, legs] }) => ({
   commuter: { Purple: top, White: extra, LightBlue: legs },
   local: { White: top, Orange: extra, Grey: legs, Brown: 0x26211d },
 }));
+// The second player is easy to find in a crowd.
+const second = {
+  Purple: 0xe07b1a,
+  White: 0xf2eee4,
+  LightBlue: 0x27323f,
+  Orange: 0xe07b1a,
+  Grey: 0x27323f,
+  Brown: 0x26211d,
+};
 function dress(q: Person, name: string): Record<string, number> | undefined {
   if (q.role === "civil") return;
+  if (q.guest) return second;
   if (q.elite) return special;
   if (q.role !== "gang") return uniforms[q.role];
   return colours[q.gang ?? 0][name === "local" ? "local" : "commuter"];
@@ -326,10 +336,18 @@ export function cast(scene: T.Scene, plain: T.Material) {
       low: boolean,
       // Beats of the music, for those who dance.
       beat = t * 2,
+      // Where a second player looks from.
+      also?: { x: number; z: number },
     ) {
       const limit = low ? 6 : most;
       const near = list
-        .map((q) => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) }))
+        .map((q) => ({
+          q,
+          d: Math.min(
+            Math.hypot(q.x - p.x, q.z - p.z),
+            also ? Math.hypot(q.x - also.x, q.z - also.z) : Infinity,
+          ),
+        }))
         .filter(({ d }) => d < (low ? 80 : 130))
         .sort((a, b) => a.d - b.d);
       const rich = new Set(
@@ -381,7 +399,7 @@ export function cast(scene: T.Scene, plain: T.Material) {
             police: q.elite ? 1 : 0,
             army: 1,
             crew: 2,
-            gang: 3 + (q.gang ?? 0),
+            gang: q.guest ? -1 : 3 + (q.gang ?? 0),
           }[q.role];
           a.hats.forEach((h, i) => (h.visible = i === hat));
           a.root.scale.setScalar(0.95 + (q.id % 7) * 0.012);
@@ -405,7 +423,7 @@ export function cast(scene: T.Scene, plain: T.Material) {
           "YXZ",
         );
         const armed = uniform && !down && a.lie < 0.1,
-          id = q.role === "army" ? 1 : 0,
+          id = q.role === "army" || q.long ? 1 : 0,
           shown = armed && (id === 1 || q.aim > 0.05);
         guns.forEach((g, i) => (g.visible = !!shown && i === id));
         // Joints of distant people move at a lower rate.
@@ -450,7 +468,7 @@ export function cast(scene: T.Scene, plain: T.Material) {
             id,
             { x: q.x, y: q.y, z: q.z, yaw: q.yaw },
             ease(q.aim),
-            Math.atan2(p.y + 1.2 - high, max(2, d)) * q.aim,
+            (q.look ?? Math.atan2(p.y + 1.2 - high, max(2, d))) * q.aim,
           );
         }
       }
@@ -845,15 +863,23 @@ export function motors(scene: T.Scene) {
       inside.clear();
       // The crew sits still until somebody leans out, a guest sits behind.
       along = game.people
-        .filter((q) => q.seat !== undefined && q.aim <= 0.05)
+        // The driver of another car has seat 0.
+        .filter((q) => q.seat && q.aim <= 0.05)
         .map((q) => q.seat!);
       if (game.stage()?.alight && !along.includes(3)) along.push(3);
       for (const pools of [cars, army])
         for (const pool of pools.values())
           for (const s of pool as { used: boolean }[]) s.used = false;
       const p = game.player,
+        also = game.friend.body ?? p,
         list = [...game.cars, ...game.traffic]
-          .map((c) => ({ c, d: Math.hypot(c.x - p.x, c.z - p.z) }))
+          .map((c) => ({
+            c,
+            d: Math.min(
+              Math.hypot(c.x - p.x, c.z - p.z),
+              Math.hypot(c.x - also.x, c.z - also.z),
+            ),
+          }))
           .filter(({ c, d }) => c === game.car || d < reach)
           .sort((a, b) => a.d - b.d)
           .slice(0, low ? 16 : 34);

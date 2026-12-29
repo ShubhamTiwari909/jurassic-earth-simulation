@@ -2249,6 +2249,7 @@ main [data-chosen] {
     max-width: min(430px, 52vw);
   }
 }
+.heat #together,
 .heat #newRun,
 .heat #skip,
 .heat #abandon {
@@ -2633,4 +2634,99 @@ main [data-chosen] {
     flex: 1;
     min-height: 0;
   }
+}
+/* Two players: the first one above, the second one below. */
+#second:not([hidden]) {
+  position: fixed;
+  z-index: 1;
+  inset: 50% 0 0;
+  border-top: 3px solid #0b0f14;
+  pointer-events: none;
+  color: #fff;
+  font-size: 13px;
+  text-shadow: 0 1px 3px #000;
+}
+#second p {
+  position: absolute;
+  top: 12px;
+  left: 18px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 14px;
+  border-radius: 20px;
+  background: #0f1418d9;
+}
+#second p b {
+  color: #ffb066;
+}
+#second progress {
+  width: 110px;
+  height: 6px;
+  accent-color: #ffb066;
+}
+#second .cross:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 23px;
+  opacity: 0.75;
+}
+#second .cross.aiming {
+  opacity: 1;
+}
+#second .way:not([hidden]) {
+  position: absolute;
+  top: 56px;
+  left: 18px;
+  display: flex;
+  gap: 8px;
+}
+#second .way i {
+  font-style: normal;
+  color: #ffcf4a;
+}
+#second .say:not([hidden]),
+#second .do:not([hidden]) {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 20px;
+  background: #0f1418d9;
+  white-space: nowrap;
+}
+#second .say {
+  bottom: 64px;
+}
+#second .do {
+  bottom: 18px;
+  color: #ffb066;
+}
+.heat.duo #aim,
+.heat.duo #scope {
+  bottom: 50%;
+}
+.heat.duo output {
+  top: auto;
+  bottom: calc(50% + 74px);
+}
+.heat.duo #nitro:not(.touchBoost) {
+  bottom: calc(50% + 14px);
+}
+.heat.duo #headline:not([hidden]) {
+  top: 13%;
+}
+@media not all and (any-pointer: coarse) {
+  .heat.duo #ride {
+    top: auto;
+    bottom: calc(50% + 16px);
+  }
+}
+/* Half the height leaves room for the first bars only. */
+.heat.duo #meters .mate,
+.heat.duo #crew:not([hidden]) {
+  display: none;
 }

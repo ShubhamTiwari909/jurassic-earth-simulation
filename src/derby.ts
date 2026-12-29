@@ -13,7 +13,7 @@ type World = {
   // lies behind.
   ahead: (c: Car) => Spot;
   skip: (c: Car) => void;
-  sound: (name: string, gun?: number) => void;
+  sound: (name: string, gun?: number, at?: Spot) => void;
   say: (text: string, seconds?: number) => void;
 };
 // `idle` counts the seconds since it last got closer to its gate.
@@ -23,6 +23,9 @@ type Rival = {
   done: boolean;
   idle?: number;
   best?: number;
+  // The second player, and the place they came in.
+  human?: boolean;
+  place?: number;
 };
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 export function rivals(t: World) {
@@ -55,7 +58,11 @@ export function rivals(t: World) {
           .length
       );
     },
-    start(i: number, car: Car) {
+    // The place of the second player, once they are in.
+    get friend() {
+      return now?.list.find((r) => r.human);
+    },
+    start(i: number, car: Car, friend?: Car) {
       const s = sprints[i],
         yaw = Math.atan2(-(s.gates[0].x - s.at.x), -(s.gates[0].z - s.at.z)),
         f = { x: -Math.sin(yaw), z: -Math.cos(yaw) },
@@ -68,7 +75,12 @@ export function rivals(t: World) {
         spots = [grid(1, 0), grid(-1, 0), grid(-1, 9)];
       // The street is free for a race.
       for (let k = t.cars.length - 1; k >= 0; k--)
-        if (t.cars[k] !== car && !t.cars[k].tag && far(t.cars[k], s.at) < 24)
+        if (
+          t.cars[k] !== car &&
+          t.cars[k] !== friend &&
+          !t.cars[k].tag &&
+          far(t.cars[k], s.at) < 24
+        )
           t.cars.splice(k, 1);
       Object.assign(car, grid(1, 9), { y: 0, vx: 0, vz: 0 });
       car.v.speed = 0;
@@ -90,6 +102,10 @@ export function rivals(t: World) {
           }),
         })),
       };
+      if (!friend) return;
+      Object.assign(friend, grid(1, 18), { y: 0, vx: 0, vz: 0 });
+      friend.v.speed = 0;
+      now.list.push({ gate: 0, done: false, car: friend, human: true });
     },
     end() {
       // Those who are left go home on foot.
@@ -112,6 +128,15 @@ export function rivals(t: World) {
         if (n !== before) {
           t.sound(n > 0 ? "tick" : "gate");
           t.say(n > 0 ? String(n) : "Go!", 1.2);
+        }
+      }
+      const second = now.list.find((r) => r.human && !r.done),
+        { gates } = sprints[now.i];
+      if (second && now.left <= 0 && far(second.car, gates[second.gate]) < 15) {
+        t.sound("level", 0, second.car);
+        if (++second.gate === gates.length) {
+          second.done = true;
+          second.place = ++now.in;
         }
       }
       if (now.list.every((r) => r.done || r.car.dead) && now.in) now.late += dt;
