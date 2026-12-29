@@ -165,6 +165,9 @@ const achievements = [
   "Front page",
   "Somebody else",
   "The city knows you",
+  "Faster than yourself",
+  "Five out of five",
+  "The director",
 ];
 export function journal(host: HTMLElement) {
   const radar = host.querySelector<HTMLElement>(".radar")!,

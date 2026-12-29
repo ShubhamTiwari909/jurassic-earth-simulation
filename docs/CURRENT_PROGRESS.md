@@ -1020,3 +1020,13 @@ Checks: types clean, 716 unit tests, offline, Cloudflare and production builds p
 - Three achievements, and dots for the columns on the map.
 
 Checks: types clean, 728 unit tests, offline, Cloudflare and production builds passed. 122 of 123 Chromium tests passed in the full run; the new test of this step expected the wrong caption under a photo, was corrected and then passed on its own. The columns by day and night, the paper, the photo wall, the frames in the villa and the news line were looked at in rendered pictures. The voice and the sounds were not heard, and nobody has played it yet.
+
+### Crosstown Heat S8: challenges and replay
+
+- **Five challenges a week** (`src/weekly.ts`), one from each of five groups: distance, races, work, daring and quiet things. The Monday of the player's own calendar is the only input, so nothing is fetched. This week and the three before can be chosen; only the chosen one counts. No streaks and no loss for a missed week. 250 to 500 credits each, 1,500 more for all five.
+- **Ghosts** (`src/ghost.ts`, `src/ghost-view.ts`) for ring races, the timed runs outside the city and street races. A pose every fifth of a second, stored as small differences under `wb-ghosts`; the clock of a street race starts with the green light.
+- **Replay** (`src/tape.ts`, `src/clips.ts`): ten times a second the game notes where the player, people and vehicles are. The replay puts them back there, shows it from four cameras, and then returns everybody to where the game stopped. Nothing of it reaches the save.
+- **Clips** are filmed from the canvas while the replay runs, as MP4 or WebM, whichever the browser can write. They are downloaded and never uploaded.
+- The Work page of the phone has the week and the races on pages of their own. Three achievements.
+
+Checks: types, 741 of 741 unit tests, the offline and Cloudflare checks and the production build passed. All 124 Chromium tests passed in one run. The week page, the replay from three cameras and the ghost by day and by night were looked at in rendered pictures. Clips were saved in Chromium only, and nothing was tried on a real phone.

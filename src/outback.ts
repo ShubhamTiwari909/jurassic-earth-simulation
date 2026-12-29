@@ -61,6 +61,10 @@ export type Host<C extends Ride> = {
   wound: (c: C, n: number) => void;
   make: (o: { x: number; z: number; yaw: number; model: number }) => C;
   drop: (c: C) => void;
+  // A timed run begins, passes a gate or ends. The end has something to say.
+  lap?: (what: "start" | "gate" | "lost" | "done", i: number) => string;
+  // A fish of so many centimetres.
+  landed?: (cm: number) => void;
   follow: (c: C, way: Spot, limit: number, dt: number) => void;
 };
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -133,6 +137,7 @@ export function outback<C extends Ride>(t: Host<C>, saved?: Partial<Rural>) {
     if (best) fish[l.i] = l.cm;
     p.cash += pay;
     changed = true;
+    if (l.i < 7) t.landed?.(l.cm);
     t.sound(best ? "victory" : "pickup");
     t.banner(
       f.name + " · " + l.cm + " cm",
@@ -205,13 +210,14 @@ export function outback<C extends Ride>(t: Host<C>, saved?: Partial<Rural>) {
     run.time += dt;
     if (!c || t.busy() || run.time > times[2]) {
       const late = run.time > times[2];
+      t.lap?.("lost", run.i);
       run = undefined;
       t.sound("lost");
       return t.say(late ? "Time is up." : "The run is off.", 3);
     }
     if (far(c, q.gates[run.next]) > 13) return;
     t.sound("gate");
-    if (++run.next < q.gates.length) return;
+    if (++run.next < q.gates.length) return void t.lap?.("gate", run.i);
     const place = times.findIndex((n) => run!.time <= n),
       rank = 3 - place,
       better = rank > runs[run.i],
@@ -222,7 +228,11 @@ export function outback<C extends Ride>(t: Host<C>, saved?: Partial<Rural>) {
     t.sound("victory");
     t.banner(
       q.name + " · " + grades[place],
-      run.time.toFixed(1) + " s · +" + pay + " credits",
+      run.time.toFixed(1) +
+        " s · +" +
+        pay +
+        " credits" +
+        (t.lap?.("done", run.i) ?? ""),
     );
     run = undefined;
   }
@@ -404,6 +414,7 @@ export function outback<C extends Ride>(t: Host<C>, saved?: Partial<Rural>) {
             run() {
               if (t.stars()) return t.say("Lose the police first.", 3);
               run = { i, next: 0, time: 0 };
+              t.lap?.("start", i);
               t.sound("gate");
               t.say(trials[i].line, 5);
             },

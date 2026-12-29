@@ -111,6 +111,8 @@ export function photoMode(
   close: () => void,
   // Whoever wants a copy of the finished picture.
   keep?: (picture: HTMLCanvasElement) => void,
+  // Looks at the last seconds again.
+  replay?: () => void,
 ) {
   const panel = document.createElement("div");
   panel.id = "photo";
@@ -141,7 +143,10 @@ export function photoMode(
     row.append(b);
     return b;
   });
-  panel.append(status, row, label, take, exit);
+  const film = document.createElement("button");
+  film.textContent = "Replay";
+  film.onclick = () => replay?.();
+  panel.append(status, row, label, take, ...(replay ? [film] : []), exit);
   host.append(panel);
   let canvas: HTMLCanvasElement | undefined;
   function choose(i: number) {
@@ -235,6 +240,10 @@ export function photoMode(
       state.x = center.x + x * k;
       state.z = center.z + z * k;
       state.y = Math.max(ground(state.x, state.z) + 0.35, center.y + h * k);
+    },
+    // Out of the way while something else uses the screen.
+    hide(on: boolean) {
+      panel.hidden = on;
     },
     dispose() {
       panel.remove();

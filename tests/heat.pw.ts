@@ -960,3 +960,61 @@ test("reads the paper, hears the news and hangs up a photo", async ({
   ).toHaveLength(1);
   expect(errors).toEqual([]);
 });
+test("shows the week and the ghost, replays and saves a clip", async ({
+  page,
+}) => {
+  const errors = await open(page, { cash: 100 });
+  const rows = page.locator("#shop button:visible"),
+    replay = page.locator("#replay");
+  await play(page, (g) => {
+    g.place(-100, 150);
+    g.make({ x: -103, z: 150, model: 0 });
+  });
+  await expect(page.locator("#ride")).toHaveText(/Take the/);
+  await page.keyboard.press("e");
+  await page.keyboard.down("w");
+  await page.waitForTimeout(3000);
+  await page.keyboard.up("w");
+  await page.keyboard.press("t");
+  await page.keyboard.press("4");
+  await expect(rows).toHaveCount(7);
+  await page.keyboard.press("1");
+  await expect(rows).toHaveCount(7);
+  await expect(rows.nth(5)).toContainText("This week");
+  await page.keyboard.press("6");
+  await expect(rows.nth(5)).toContainText("Last week");
+  await page.keyboard.press("7");
+  await page.keyboard.press("2");
+  await expect(rows.nth(3)).toContainText("Drives along");
+  await page.keyboard.press("4");
+  await expect(rows.nth(3)).toContainText("Stays away");
+  await page.keyboard.press("t");
+  // The camera of the phone looks back.
+  await page.keyboard.press("t");
+  await page.keyboard.press("2");
+  const now = await play(page, (g) => [g.player.x, g.player.z, g.time]);
+  await page.locator("#photo").getByRole("button", { name: "Replay" }).click();
+  await expect(replay).toBeVisible();
+  await expect(page.locator("#photo")).toBeHidden();
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: "test-results/replay.png" });
+  const save = replay.getByRole("button", { name: "Save clip" });
+  if (await save.isVisible()) {
+    const [film] = await Promise.all([
+      page.waitForEvent("download", { timeout: 60000 }),
+      save.click(),
+    ]);
+    expect(film.suggestedFilename()).toMatch(/clip-\d+\.(mp4|webm)$/);
+    await expect(replay).toContainText("Clip saved");
+  }
+  await page.keyboard.press("Escape");
+  await expect(replay).toBeHidden();
+  await expect(page.locator("#photo")).toBeVisible();
+  // Everything is where it was.
+  expect(await play(page, (g) => [g.player.x, g.player.z, g.time])).toEqual(
+    now,
+  );
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#photo")).toBeHidden();
+  expect(errors).toEqual([]);
+});
