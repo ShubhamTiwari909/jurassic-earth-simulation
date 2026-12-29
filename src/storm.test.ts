@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { free, lay, run, start, type Game } from "./heat.kit";
+import { blocks, free, lay, run, start, type Game } from "./heat.kit";
 import { bed, sea } from "./hoods";
 import {
   calls,
@@ -53,7 +53,19 @@ describe("the storm", () => {
       if (c.by === "boat") expect(bed(c.x, c.z)).toBeLessThan(sea - 1);
       if (c.by === "street") expect(depth(c.x, c.z)).toBeGreaterThan(0.2);
     }
-    expect(calls.filter((c) => c.by === "air")).toHaveLength(2);
+    // Both roofs are real, and nothing stands on them.
+    const air = calls.filter((c) => c.by === "air");
+    expect(air).toHaveLength(2);
+    for (const c of air) {
+      const tops = blocks
+        .filter(
+          (q) =>
+            Math.abs(q.x - c.x) < q.w / 2 + 6 &&
+            Math.abs(q.z - c.z) < q.d / 2 + 6,
+        )
+        .map((q) => (q.base ?? 0) + (q.h ?? 0));
+      expect(Math.max(...tops)).toBeCloseTo(c.y, 1);
+    }
     parts.forEach((q, i) => {
       expect(partAt(q.box.x, q.box.z)).toBe(i);
       // Somebody can stand in front of it.
@@ -162,7 +174,12 @@ describe("the storm", () => {
       act(g, "Take them on board");
       expect(g.storm.aboard).toBe(1);
       expect(g.player.cash).toBe(100);
-      Object.assign(ride, { x: shelters[to].x, z: shelters[to].z });
+      // High above does not count, low beside it does.
+      Object.assign(ride, { x: shelters[to].x, z: shelters[to].z, y: 30 });
+      ride.v.speed = 0;
+      g.storm.step(0.05);
+      expect(g.storm.aboard).toBe(1);
+      ride.y = by === "air" ? 3 : 0;
       Object.assign(g.player, { x: ride.x, z: ride.z });
       ride.v.speed = 0;
       g.storm.step(0.05);
@@ -174,7 +191,8 @@ describe("the storm", () => {
     go(g, -11.5, -140);
     let hits = 0,
       signs = 0,
-      had = false;
+      // One may lie there already.
+      had = !!g.storm.sign;
     for (let i = 0; i < 60 * 60; i++) {
       const hp = g.player.hp;
       g.storm.step(1 / 60);

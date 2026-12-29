@@ -3,7 +3,7 @@
 // Nothing that belongs to the player is ever damaged.
 import type { Spot } from "./crosstown";
 import type { Car, Person } from "./heat-types";
-import { props, sea } from "./hoods";
+import { sea } from "./hoods";
 import { sees, stroll } from "./jail";
 
 // --- where ---
@@ -47,30 +47,12 @@ export const parts = [
 ] as const;
 export const partAt = (x: number, z: number) =>
   (x < 0 ? 0 : 1) + (z < 0 ? 0 : 2);
-// Roofs of houses that stand anyway, one in each half of the city.
-const roofs = [-1, 1].map(
-  (s) =>
-    props
-      .filter(
-        (q) =>
-          q.h > 7 &&
-          q.h < 30 &&
-          q.w > 8 &&
-          q.d > 8 &&
-          !q.base &&
-          Math.sign(q.x + 150) === s &&
-          // Nothing else stands on it.
-          !props.some(
-            (o) =>
-              o !== q &&
-              o.h > 0.3 &&
-              (o.base ?? 0) + o.h > q.h + 0.2 &&
-              Math.abs(o.x - q.x) < o.w / 2 + 2 &&
-              Math.abs(o.z - q.z) < o.d / 2 + 2,
-          ),
-      )
-      .sort((a, b) => b.w * b.d - a.w * a.d)[0],
-);
+// Flat roofs with nothing above them: a warehouse in the docks and an office
+// in the south-east.
+const roofs = [
+  { x: -553, z: -364, h: 10 },
+  { x: 133, z: 367, h: 25.2 },
+];
 export type Call = Spot & {
   y: number;
   by: "street" | "boat" | "air";
@@ -93,15 +75,13 @@ export const calls: Call[] = [
   },
   { x: -742, z: 60, y: sea, by: "boat", text: "A raft drifts off the beach" },
   { x: -752, z: -190, y: sea, by: "boat", text: "A raft drifts off the docks" },
-  ...roofs
-    .filter((q) => !!q)
-    .map((q): Call => ({
-      x: q.x,
-      z: q.z,
-      y: q.h,
-      by: "air",
-      text: "Somebody waves from a roof",
-    })),
+  ...roofs.map((q): Call => ({
+    x: q.x,
+    z: q.z,
+    y: q.h,
+    by: "air",
+    text: "Somebody waves from a roof",
+  })),
 ];
 // Where people are brought: the hospital, and the harbour from a boat.
 export const shelters = [
@@ -334,7 +314,7 @@ export function storm(t: World, rows: Spot[], saved?: unknown) {
             }
             aboard++;
             ride = t.car();
-            t.say("On board. Bring them to the hospital or the harbour.", 5);
+            t.say("On board. Stop low at the hospital or the harbour.", 5);
           },
         };
       }
